@@ -1,0 +1,458 @@
+import Foundation
+
+// TaskModel is one task's page, as task.js is the console's: it subscribes
+// to the session (or reads a closed one's log), draws its events through a
+// Transcript, keeps the questions it waits on, and sends what the person
+// says. It follows protocol.md's order for catching up: subscribe, read the
+// rest of the fixed prefix, then draw what arrived live meanwhile.
+@MainActor
+@Observable
+final class TaskModel {
+    let id: String
+    let desk: Desk
+    var conn: Connection { desk.conn }
+    let transcript = Transcript()
+
+    private(set) var loading = true
+    private(set) var failed: String?
+    private(set) var busy = false
+    private(set) var statusDetail = ""
+    private(set) var prompts: [JSON] = [] // waiting questions, oldest first
+    private(set) var info: JSON = .null
+    private(set) var totals: JSON = .null
+    private(set) var plan: (steps: [String], marks: [Int: JSON])?
+    private(set) var earlier = false
+    private(set) var held: [String] = []
+    private(set) var context: (est: Double, high: Double) = (0, 0)
+    var acting = false
+    var notice: String?
+
+    @ObservationIgnored private var resolved: Set<String> = []
+    @ObservationIgnored private var seen: Set<Int> = []
+    @ObservationIgnored private var queued: [JSON] = []
+    @ObservationIgnored private var subscribed = false
+    @ObservationIgnored private var listener: UUID?
+    @ObservationIgnored private var version = 0
+    @ObservationIgnored private var totalsTask: Task<Void, Never>?
+    @ObservationIgnored private var streamTask: Task<Void, Never>?
+    @ObservationIgnored private var streams: [(kind: String, text: String)] = []
+    @ObservationIgnored private var historyCursor = 0
+    @ObservationIgnored private var historyThrough = 0
+    @ObservationIgnored private var gaugeFrames: [(agent: String, est: Double, reported: Double)] = []
+    @ObservationIgnored private var gaugeConversation: (est: Double, reported: Double) = (0, 0)
+    @ObservationIgnored private var gaugeFollowed: Int? // -1 the conversation, else a frame
+    // The latest turn's clock, as the console's monitor reads it: from its
+    // message to its turn.end, or to now while it runs.
+    private(set) var turnStart: Date?
+    private(set) var turnEnd: Date?
+    private(set) var lastAt: Date?
+
+    init(id: String, desk: Desk) {
+        self.id = id
+        self.desk = desk
+    }
+
+    var session: Session? { desk.sessions[id] }
+    var open: Bool { session?.open ?? false }
+    var activePrompt: JSON? { prompts.first { !resolved.contains($0["payload"]["ID"].str) } }
+
+    func start() {
+        if listener == nil {
+            listener = conn.onEvent { [weak self] method, params in self?.frame(method, params) }
+        }
+        Task { await load() }
+    }
+
+    func stop() {
+        if let listener { conn.removeListener(listener) }
+        listener = nil
+        if subscribed { Task { [conn, id] in _ = try? await conn.call("session.unsubscribe", ["id": .string(id)]) } }
+        subscribed = false
+        totalsTask?.cancel()
+        streamTask?.cancel()
+    }
+
+    func load() async {
+        version += 1
+        let mine = version
+        loading = true
+        failed = nil
+        subscribed = false
+        seen = []
+        shownEvents = []
+        queued = []
+        resolved = []
+        prompts = []
+        plan = nil
+        streams = []
+        gaugeFrames = []
+        gaugeConversation = (0, 0)
+        gaugeFollowed = nil
+        context = (0, 0)
+        turnStart = nil
+        turnEnd = nil
+        lastAt = nil
+        transcript.reset()
+        if desk.sessions[id] == nil { await desk.refresh() }
+        guard mine == version, let item = desk.sessions[id] else {
+            loading = false
+            failed = "No such task. It may have been started by a daemon that is no longer running."
+            return
+        }
+        busy = item.busy
+        do {
+            var page: JSON
+            var pending: [JSON] = []
+            let latest: JSON = conn.has("log.runs") ? true : false
+            if item.open {
+                let snapshot = try await conn.call("session.subscribe", ["id": .string(id), "after": 0, "limit": 500, "latest_run": latest])
+                guard mine == version else { return }
+                subscribed = true
+                page = snapshot["page"]
+                pending = snapshot["pending"].array
+                busy = snapshot["busy"].bool
+            } else {
+                page = try await conn.call("log.read", ["id": .string(id), "after": 0, "limit": 500, "latest_run": latest])
+            }
+            guard mine == version else { return }
+            historyCursor = page["run"]["seq"].int ?? 0
+            historyThrough = page["through"].int ?? 0
+            earlier = page["earlier"].bool
+            for event in page["context"].array {
+                if let s = event["seq"].int { seen.insert(s) }
+                gauge(event)
+            }
+            let through = page["through"]
+            while true {
+                guard mine == version else { return }
+                for event in page["events"].array { render(event, live: false) }
+                if !page["more"].bool { break }
+                page = try await conn.call("log.read", ["id": .string(id), "after": page["next"], "through": through, "limit": 500])
+            }
+            guard mine == version else { return }
+            loading = false
+            for event in pending { render(event, live: false) }
+            for event in queued { render(event, live: true) }
+            queued = []
+            transcript.waiting(activePrompt != nil)
+            transcript.publish()
+            if item.open { await loadInfo() }
+            await loadTotals()
+        } catch {
+            guard mine == version else { return }
+            loading = false
+            failed = "Could not read the conversation: \(error.localizedDescription)"
+        }
+    }
+
+    // loadEarlier reads the runs before the one shown, whole (a phone shows
+    // fewer runs than the console's five-at-a-time list, and has the room
+    // for one at a time).
+    func loadEarlier() async {
+        guard earlier, conn.has("log.runs"), historyCursor > 0 else { return }
+        do {
+            let runs = try await conn.call("log.runs", ["id": .string(id), "before": .number(Double(historyCursor)), "through": .number(Double(historyThrough)), "limit": 1])
+            guard let run = runs["runs"].array.first else {
+                earlier = false
+                return
+            }
+            var events: [JSON] = []
+            var page = try await conn.call("log.read", ["id": .string(id), "after": .number(Double((run["seq"].int ?? 1) - 1)), "through": run["through"], "limit": 500])
+            while true {
+                events += page["events"].array
+                if !page["more"].bool { break }
+                page = try await conn.call("log.read", ["id": .string(id), "after": page["next"], "through": run["through"], "limit": 500])
+            }
+            historyCursor = run["seq"].int ?? 0
+            earlier = runs["more"].bool
+            // The earlier run is drawn ahead of what is shown, as the
+            // console draws it, by drawing everything again in order.
+            let shown = shownEvents
+            transcript.reset()
+            plan = nil
+            seen = []
+            shownEvents = []
+            for e in events + shown { render(e, live: false) }
+            transcript.waiting(activePrompt != nil)
+            transcript.publish()
+        } catch {
+            notice = "Could not read the earlier runs: \(error.localizedDescription)"
+        }
+    }
+
+    @ObservationIgnored private var shownEvents: [JSON] = []
+
+    func loadInfo() async {
+        guard conn.has("session.info"), let i = try? await conn.call("session.info", ["id": .string(id)]) else { return }
+        info = i
+    }
+
+    func loadTotals() async {
+        guard conn.has("session.totals"), let t = try? await conn.call("session.totals", ["id": .string(id)]) else { return }
+        totals = t
+    }
+
+    private func scheduleTotals() {
+        totalsTask?.cancel()
+        totalsTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await loadTotals()
+        }
+    }
+
+    private func frame(_ method: String, _ params: JSON) {
+        guard params["id"].str == id else { return }
+        if method == "session.closed" || (method == "session.event" && params["kind"].str == "session.closed") {
+            flushStreams()
+            subscribed = false
+            busy = false
+            prompts = []
+            held = []
+            notice = "This task was closed. Its conversation is kept."
+            Task { await desk.refresh() }
+            return
+        }
+        guard method == "session.event", params["kind"].str != "session.state" else { return }
+        if loading {
+            queued.append(params)
+            return
+        }
+        let kind = params["kind"].str
+        if kind == "stream.text" || kind == "stream.thinking" {
+            // Fragments are joined before they are drawn, so a reply is not
+            // laid out again for every token.
+            let text = params["payload"].first("Text", "text").str
+            if let last = streams.last, last.kind == kind { streams[streams.count - 1].text += text } else { streams.append((kind, text)) }
+            if streamTask == nil {
+                streamTask = Task {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    self.flushStreams()
+                }
+            }
+            return
+        }
+        flushStreams()
+        render(params, live: true)
+        transcript.waiting(activePrompt != nil)
+        transcript.publish()
+    }
+
+    private func flushStreams() {
+        streamTask?.cancel()
+        streamTask = nil
+        guard !streams.isEmpty else { return }
+        for s in streams { transcript.draw(["kind": .string(s.kind), "payload": ["Text": .string(s.text)]]) }
+        streams = []
+        transcript.publish()
+    }
+
+    private func render(_ event: JSON, live: Bool) {
+        if let seq = event["seq"].int, seq > 0 {
+            if seen.contains(seq) { return }
+            seen.insert(seq)
+            shownEvents.append(event)
+            if live { scheduleTotals() }
+        }
+        let p = event["payload"]
+        let kind = event["kind"].str
+        gauge(event)
+        if let seq = event["seq"].int, seq > 0 {
+            // Live notifications carry no time; their arrival stands in.
+            let at = parseTime(event["ts"].str) ?? Date()
+            lastAt = at
+            if kind == "user.msg" || kind == "eval.req" {
+                turnStart = at
+                turnEnd = nil
+            } else if kind == "turn.end", turnStart != nil {
+                turnEnd = at
+            }
+        }
+        if !p["prompt_id"].str.isEmpty, ["guard.decision", "turn.checkpoint", "cred.register", "run.checkpoint", "setting.change"].contains(kind) { resolve(p["prompt_id"].str) }
+        if live, ["approval.change", "schedule.run", "session.schedule", "session.model", "session.judge", "session.limits"].contains(kind), open { Task { await loadInfo() } }
+        if live, kind == "session.title" { Task { await desk.refresh() } }
+        switch kind {
+        case "prompt.confirm", "prompt.secret", "prompt.checkpoint", "prompt.choice":
+            let pid = p["ID"].str
+            if !resolved.contains(pid), !prompts.contains(where: { $0["payload"]["ID"].str == pid }) { prompts.append(event) }
+        case "status":
+            let state = p.first("State", "state").str
+            if state == "idle" {
+                busy = false
+                held = []
+                transcript.draw(["kind": "turn.end", "payload": [:]])
+                for e in prompts { resolved.insert(e["payload"]["ID"].str) }
+                prompts = []
+                if live, open { Task { await loadInfo() } }
+            } else { busy = true }
+            statusDetail = p.first("Detail", "detail").str
+        case "user.msg", "eval.req":
+            if !loading { busy = true }
+            if kind == "user.msg", let i = held.firstIndex(of: p["text"].str) { held.remove(at: i) }
+            transcript.draw(event)
+        case "prompt.closed":
+            resolve(p["ID"].str)
+        case "gate.plan":
+            let steps = planSteps(p["plan"].str)
+            var marks: [Int: JSON] = [:]
+            for m in p["marks"].array { if let s = m["step"].int { marks[s] = m } }
+            plan = steps.isEmpty ? nil : (steps, marks)
+            transcript.draw(event)
+        case "plan.step":
+            if plan != nil, let s = p["step"].int { plan!.marks[s] = p }
+            transcript.draw(event)
+        default:
+            transcript.draw(event)
+        }
+    }
+
+    // gauge follows how big the context the model holds is (transcript.js,
+    // contextGauge), as events arrive.
+    private func gauge(_ e: JSON) {
+        let p = e["payload"]
+        switch e["kind"].str {
+        case "session.start", "session.resume", "session.model":
+            if let h = p["context"]["high_water"].double, h > 0 { context.high = h }
+        case "user.msg", "context.widen": gaugeFrames = []
+        case "context.narrow": if !p["lasting"].bool { gaugeFrames.append((p["agent"].string ?? "narrowed", 0, 0)) }
+        case "context.fold": if !gaugeFrames.isEmpty { gaugeFrames.removeLast() }
+        case "llm.req":
+            if !p["endpoint"].str.isEmpty { gaugeFollowed = nil } else if gaugeFrames.isEmpty {
+                gaugeFollowed = -1
+                gaugeConversation = (p["est_tokens"].double ?? 0, 0)
+            } else {
+                gaugeFollowed = gaugeFrames.count - 1
+                gaugeFrames[gaugeFrames.count - 1].est = p["est_tokens"].double ?? 0
+            }
+        case "llm.resp":
+            let r = p["usage"]["prompt_tokens"].double ?? 0
+            if gaugeFollowed == -1 { gaugeConversation.reported = r } else if let i = gaugeFollowed, i < gaugeFrames.count { gaugeFrames[i].reported = r }
+            gaugeFollowed = nil
+        case "context.compact":
+            if p["compacted"].bool { gaugeConversation = (p["after_tokens"].double ?? 0, 0) }
+        default: return
+        }
+        let est = (gaugeFrames.last?.est ?? 0) > 0 ? gaugeFrames.last!.est : gaugeConversation.est
+        context.est = est
+    }
+
+    private func resolve(_ pid: String) {
+        resolved.insert(pid)
+        prompts.removeAll { $0["payload"]["ID"].str == pid }
+    }
+
+    // answer replies to a waiting question with one of the methods its
+    // card offers.
+    func answer(_ prompt: JSON, method: String, params: JSON = [:]) async {
+        guard !acting else { return }
+        acting = true
+        defer { acting = false }
+        let pid = prompt["payload"]["ID"].str
+        var all = params.object
+        all["id"] = .string(id)
+        all["prompt_id"] = .string(pid)
+        do {
+            _ = try await conn.call(method, .object(all))
+            resolve(pid)
+            transcript.waiting(activePrompt != nil)
+        } catch {
+            notice = "\(error.localizedDescription) Nothing was retried; check the conversation before answering again."
+            if conn.live { await load() }
+        }
+        await desk.refreshAttention()
+    }
+
+    // send says what was typed: to an idle task as a turn, to a working one
+    // as a steer (Send) or queued for after (Queue), as the console's reply
+    // box does. A closed task is resumed first. It returns whether the text
+    // went, so the box empties only then. The text is the box's own state,
+    // not this model's: a keystroke redraws the box, never the conversation.
+    func send(_ draft: String, mode: String? = nil) async -> Bool {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !acting else { return false }
+        acting = true
+        defer { acting = false }
+        var queuedHere = false
+        do {
+            if !open {
+                _ = try await conn.call("session.resume", ["id": .string(id)])
+                await desk.refresh()
+                acting = false
+                await load()
+                acting = true
+            }
+            var params: JSON = ["id": .string(id), "text": .string(draft)]
+            if busy {
+                params = ["id": .string(id), "text": .string(draft), "mode": .string(mode ?? "steer")]
+                held.append(draft)
+                queuedHere = true
+            }
+            _ = try await conn.call("session.send", params)
+            if !busy { busy = true }
+            return true
+        } catch {
+            notice = "\(error.localizedDescription) Nothing was retried; check the conversation before sending again."
+            if queuedHere, let i = held.lastIndex(of: draft) { held.remove(at: i) }
+            if conn.live { await load() }
+            return false
+        }
+    }
+
+    func abort() async {
+        do { _ = try await conn.call("session.abort", ["id": .string(id)]) } catch { notice = error.localizedDescription }
+    }
+
+    // act runs one of the task's menu actions and reads the list again.
+    func act(_ method: String, _ params: JSON = [:]) async -> Bool {
+        var all = params.object
+        all["id"] = .string(id)
+        do {
+            _ = try await conn.call(method, .object(all))
+            await desk.refresh()
+            return true
+        } catch {
+            notice = error.localizedDescription
+            return false
+        }
+    }
+
+    func resume() async {
+        do {
+            _ = try await conn.call("session.resume", ["id": .string(id)])
+            await desk.refresh()
+            await load()
+        } catch { notice = "Could not resume this task: \(error.localizedDescription)" }
+    }
+
+    // What the stats row says, as the console's task panel does.
+    var spend: String {
+        guard !totals.isNull else { return "—" }
+        let cost = totals["cost"].double ?? 0
+        let unpriced = totals["unpriced"].int ?? 0
+        if cost == 0 && unpriced > 0 { return "unpriced" }
+        return (unpriced > 0 ? "at least " : "") + usd(cost, estimated: totals["estimated"].bool)
+    }
+
+    var turnTime: String {
+        guard let start = turnStart else { return "—" }
+        let until = turnEnd ?? (busy ? Date() : lastAt ?? start)
+        let ms = max(0, until.timeIntervalSince(start) * 1000)
+        let m = ms / 60000
+        if m < 1 { return "\(Int((ms / 1000).rounded())) s" }
+        if m < 90 { return "\(Int(m.rounded())) min" }
+        return String(format: "%.1f h", m / 60)
+    }
+
+    var contextShare: String {
+        guard context.high > 0, context.est > 0 else { return "—" }
+        return "\(Int((100 * context.est / context.high).rounded()))%"
+    }
+
+    // status is what the header's pill says.
+    var status: (text: String, kind: String) {
+        if activePrompt != nil || (session?.needsAnswer ?? false) { return ("Waiting for you", "warn") }
+        if busy { return (statusDetail.isEmpty ? "Working" : "Working · \(statusDetail)", "busy") }
+        if !open { return ("Closed", "idle") }
+        return ("Idle", "idle")
+    }
+}

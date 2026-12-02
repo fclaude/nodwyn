@@ -3462,6 +3462,27 @@ Safari shows notifications only to an app on the Home Screen, and Settings
 says so on an iPhone. Over plain http to another address the console works
 in a phone's browser but neither installs as an app nor notifies.
 
+### The iPhone app
+
+`ios/` holds a native iPhone app (ADR 64) with the console's screens: Home,
+the tasks by folder, a task's conversation, its plan and the question it
+waits on, the task's model, judge, approvals and limits, Workflows, Search,
+Settings and the paired consoles. Whoever builds it signs it with their own
+Apple developer team and installs it (`ios/README.md`); it is not in a
+store. Open it, type the console's address or paste an invitation link
+(`nodwyn devices invite` makes one), name the phone and tap **Connect and
+make a passkey**, or **Sign in with a passkey** you already have for that
+console. With the passkey the phone is your device: it chooses models,
+judges and approvals, and changes setup after a touch of the passkey, as a
+browser signed in with it does. For that, the console names the app
+(`nodwyn ui --apple-app TEAMID.BUNDLE`) and the app is built for the
+console's host; a console reached only on a tailnet also needs a
+development build and, in the iPhone's own settings, Developer, Associated
+Domains Development on. Without a passkey the app pairs as a device that answers.
+Each answer is recorded as `via web:NAME`, as a browser's is. Settings ›
+Keys & devices lists and revokes the phone; **Hosts › Forget** removes the
+console from it. The app shows no notices while it is in the background.
+
 ## Windows through WSL 2
 
 The chosen Windows route is the Linux build inside WSL 2, with its console

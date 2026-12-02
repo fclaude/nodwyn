@@ -748,6 +748,7 @@ nodwyn ui --listen 127.0.0.1:7777 --name https://desk.example.net   # behind you
 nodwyn ui --listen 0.0.0.0:7777 --name desk.example.net:7777 --tls-cert cert.pem --tls-key key.pem
 nodwyn ui --acme nodwyn.example.net --acme-accept-terms   # the console gets its own certificate, on :443
 nodwyn ui --listen 100.101.102.103:7777          # a VPN address, plain http: devices only answer
+nodwyn ui --name https://desk.example.net --apple-app TEAMID.BUNDLE   # the iPhone app may use your passkeys here
 nodwyn devices invite                            # an invitation for another device
 nodwyn devices                                   # list paired devices
 nodwyn devices revoke phone
@@ -852,6 +853,13 @@ from another address or names this console by anything but its loopback
 address (a proxy connects from loopback on a phone's behalf). Launch tickets
 pair only local browsers. Without https, traffic is unencrypted unless the
 network encrypts it, and the cookie can be read on the way.
+
+**The iPhone app** (ADR 64) pairs as a browser does and signs in with the
+passkey when the console names it: `--apple-app TEAMID.BUNDLE` (repeatable)
+serves `/.well-known/apple-app-site-association`, which iOS reads before it
+lets an app ask for a host's passkeys. Without the flag there is no such
+file and the app pairs as a device that answers. The file grants nothing:
+the person still touches the passkey and the console still checks it.
 
 **On a phone, the console is an app** (ADR 52). The page links a manifest
 (`manifest.json`, its icons in `icons/`) and registers a service worker

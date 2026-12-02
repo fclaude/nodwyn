@@ -1,6 +1,6 @@
 # Clients: what each front-end does
 
-nodwyn has four ways in, over one core:
+nodwyn has five ways in, over one core:
 
 - **The console**: the browser view, also shown by `nodwyn app` and
   `nodwyn ui` (`internal/frontend/web`, [browser.md](browser.md),
@@ -17,6 +17,10 @@ nodwyn has four ways in, over one core:
   it starts in its own process when none answers, as the TUI does (ADR 30,
   amended 2026-10-17); its operations are calls in `daemon.go`, and
   "Line mode and the daemon" below says what became of its per-run flags.
+- **The iPhone app**: `ios/` (ADR 64), a SwiftUI client of the console's
+  bridge, built and signed by whoever installs it. It has its own section
+  below rather than a column in every table: it does a part of what the
+  console does, on the console's methods.
 - **The CLI**: the other subcommands in `cmd/nodwyn/cli.go` (`sessions`,
   `replay`, `versions`, `undo`, `credential`, `keychain`, `mcp`, `trust`,
   `devices`, `startup`, `run`, `summary`, `eval`, `repl`).
@@ -55,7 +59,7 @@ it can see the thing but not change it.
 | Told when a task needs an answer while looking elsewhere | yes, Settings › This browser › Notifications; on a phone through the console's service worker (ADR 52); with no window open, the daemon's desktop notices (Settings › General › While you're away, ADR 53 §11) | not built | — | — |
 | Connected and execution daemon identity | Console header: daemon-supplied account@host for the connection and selected linked route | — | — | — |
 | Application shortcut icon | yes, the macOS bundle, which the native window also carries; the `scripts/install-desktop.py` Linux launcher uses the console mark | — | — | — |
-| Installed on a phone's Home Screen (ADR 52) | yes, over https: the console is a web app | deliberate gap: a terminal client | — | — |
+| Installed on a phone's Home Screen (ADR 52) | yes, over https: the console is a web app; the iPhone app is native (ADR 64, below) | deliberate gap: a terminal client | — | — |
 | Create and manage schedules (ADR 49) | yes, Home’s **Options › Schedule…** and a task’s **Schedule…** (in its **⋯** menu): set times on chosen weekdays, an interval within hours of the day, monthly dates or weekday, once, a first minute and a last day; the daemon's sentence, next times and zone name; Home’s cards pause and run now; a device signed in with a passkey creates and changes them, and other paired devices can pause or run now | not built, and it does not show a `session.schedule` record or a run's marker either | not built | not built |
 | A schedule's recent runs: when, how each ended or why it was skipped, cost (`history` in `schedule.read`, ADR 49 amended 2026-10-17) | yes, **Recent runs** in a task's **Schedule…** | not built | — | `replay` shows the records |
 | Every workflow in one place, with today's runs and spend and a daily spend limit (ADR 53, slices 2 and 6): timetables and the ones that watch a source, pause, resume, check or run now | yes, the **Workflows** page; **New timetable** opens Home's Schedule dialog or prompts for a folder | read and act: `:workflows`, `:workflows pause\|resume\|check\|run REF` (REF is in brackets in the list) | — | `nodwyn workflows`, `nodwyn workflows pause\|resume\|check\|run REF` |
@@ -237,6 +241,34 @@ limits, models and default model, with no touch (its approvals, loosening ones a
 |---|---|---|---|---|
 | Start, stop, resume a run | shows a run and **Stop** aborts it; starts none (ADR 35) | follows a run and answers its checkpoint | — | `nodwyn run` |
 | A run in sandbox mode, on a disposable machine whose every path but nodwyn's own and credential files is its tools' (`sandbox`, ADR 55) | shows it as the unattended run it is; starts none | follows it | — | `nodwyn run --sandbox container`, and again at `resume` |
+
+## The iPhone app (ADR 64)
+
+The app speaks to the bridge as the console does, so what it may do is what
+the bridge grants the device it paired as; it offers a control only when
+`hello` lists its method. As of 2026-12-01:
+
+| | iPhone app |
+|---|---|
+| Pair | yes: an invitation (typed, or an invitation link pasted) and a name; a loopback console's pairing code in the simulator. Several consoles, one shown at a time |
+| Sign in with a passkey: make one with an invitation, sign in with one already made, the touch before a setup change | yes, where the console names the app (`--apple-app`) and the app is built for its host (ADR 64 §7); otherwise it pairs as a device that answers |
+| Home: Needs you (Review, Allow once), start a task in a folder, in a worktree when offered, the model and effort, the judge and who answers commands when the bridge offers them, running and finished tasks | yes |
+| Add a folder (`workspace.save`) | yes, when the bridge offers it (this computer's) |
+| Answers waiting to be posted (ADR 53): post or discard | yes; editing the words is the console's |
+| Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
+| A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes |
+| Answer questions: confirm (once, for this turn, always under a prefix, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
+| Send, steer, queue, stop, resume a closed task | yes |
+| The plan, spend, turn time, context | read |
+| A task's model and effort, judge, approvals, Don't ask, limits | yes, when the bridge offers each |
+| A worktree's changes (`worktree.diff`) | read; comments for a review are the console's |
+| Workflows: pause, resume, check now | yes; making and changing one is the console's |
+| Conversation search (ADR 51) | yes; opening a match opens the task, not its history |
+| Settings: approvals, the judge, timeouts, the default model, unlocking the keychain, inviting and revoking devices | yes, when the bridge offers each; read otherwise |
+| Attachments, schedules, providers and models, credentials, MCP servers, workspaces, the policy files | not built: the console's |
+| Several hosts in one window (ADR 54) | not built: the console's linked hosts are not shown |
+| Notices while in the background | not built (ADR 64 §9) |
+| Come back after the connection drops | yes, as the console: a wait that grows to 30 s, at once on coming to the foreground; a revoked device goes back to pairing |
 
 ## Not built, in the order proposed
 

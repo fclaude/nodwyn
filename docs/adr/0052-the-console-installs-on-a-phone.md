@@ -87,3 +87,14 @@ latter. So on a phone the console's notices never appeared.
 - The safe-area padding and the install itself were not tried on a phone:
   Chromium's checks see insets of zero and cannot add an app to a Home
   Screen.
+
+## Amendment 2026-12-01: a native app beside the web app
+
+The person asked for a native iPhone app, and holds the developer account
+and the signing team this ADR said someone would have to hold. ADR 64 builds
+it as a client of the same bridge, signed ad hoc with the builder's team and
+installed by the builder; nothing here changes. The web app stays what a
+person who hosts nodwyn without building the app installs. The native app
+signs in with the person's passkey only where the console names it
+(`--apple-app`, ADR 64 §7); elsewhere the web app is the phone's way to
+change setup.

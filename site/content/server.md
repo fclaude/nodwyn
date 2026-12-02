@@ -64,6 +64,8 @@ It prints an invitation. Open the console's address on your laptop or phone, nam
 
 A device stays signed in while you use it and signs out after 90 days of inactivity. Restarting or upgrading nodwyn signs nobody out. A device signed in with the passkey can make the choices the computer makes: a task's model, judge, limits and schedule, and unlocking the keychain. Before it changes setup it asks for a touch of the passkey, once per sitting of changes. A device that paired with a plain invitation can start and answer tasks and no more.
 
+There is also a native iPhone app in the repository's `ios/` folder, which you build and sign with your own Apple developer account. It pairs with the same invitation (paste the invitation link into it) and makes or uses your passkey when the console names it with `nodwyn ui --apple-app TEAMID.BUNDLE`; without that it pairs as a device that answers.
+
 The console's journal records every sign-in, invitation and setup change, with the device that made it. On the server, `nodwyn devices` lists devices and `nodwyn devices revoke NAME` ends one. Settings removes a lost phone's passkey.
 
 ## After a restart

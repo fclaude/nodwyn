@@ -1361,3 +1361,45 @@ func TestAReadOnlySharedConsolePairsAReader(t *testing.T) {
 		t.Fatal("the paired device does more than read")
 	}
 }
+
+// iOS lets an app ask for a host's passkeys only when the host names it in
+// /.well-known/apple-app-site-association (ADR 64): the console names the
+// apps its starter listed, to whoever reaches it by a name it answers to,
+// and has no such file when none were listed.
+func TestTheConsoleNamesTheIPhoneAppsThatMayUseItsPasskeys(t *testing.T) {
+	get := func(b *bridge, host string) *httptest.ResponseRecorder {
+		t.Helper()
+		response := httptest.NewRecorder()
+		b.ServeHTTP(response, httptest.NewRequest("GET", "https://"+host+appleAssociation, nil))
+		return response
+	}
+	b := &bridge{ctx: context.Background(), code: testCode, session: testSession, appleApps: []string{"ABCDE12345.com.nodwyn.app"}, extra: []string{"https://desk.example.net"}}
+	b.listensAt("127.0.0.1:34567")
+	response := get(b, "desk.example.net")
+	if response.Code != http.StatusOK {
+		t.Fatalf("the association returned %d: %s", response.Code, response.Body)
+	}
+	if kind := response.Header().Get("Content-Type"); kind != "application/json" {
+		t.Errorf("the association is served as %q", kind)
+	}
+	var file struct {
+		WebCredentials struct {
+			Apps []string `json:"apps"`
+		} `json:"webcredentials"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &file); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(file.WebCredentials.Apps, []string{"ABCDE12345.com.nodwyn.app"}) {
+		t.Errorf("the association names %v", file.WebCredentials.Apps)
+	}
+	if response := get(b, "elsewhere.example.net"); response.Code != http.StatusForbidden {
+		t.Errorf("a name the console does not answer to was served the association: %d", response.Code)
+	}
+
+	none := &bridge{ctx: context.Background(), code: testCode, session: testSession, extra: []string{"https://desk.example.net"}}
+	none.listensAt("127.0.0.1:34567")
+	if response := get(none, "desk.example.net"); response.Code != http.StatusNotFound {
+		t.Errorf("a console started without --apple-app served an association: %d %s", response.Code, response.Body)
+	}
+}

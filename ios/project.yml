@@ -1,0 +1,58 @@
+# The iPhone app (ADR 64). Generate the Xcode project with `xcodegen` from
+# this directory, or let ios/scripts/build.sh do it. The project file is not
+# committed: this file is its source.
+#
+# The signing team and the bundle identifier are the builder's, never the
+# repository's: ios/scripts/build.sh passes DEVELOPMENT_TEAM and
+# PRODUCT_BUNDLE_IDENTIFIER from NODWYN_IOS_TEAM and NODWYN_IOS_BUNDLE.
+name: Nodwyn
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Nodwyn:
+    type: application
+    platform: iOS
+    sources:
+      - path: Nodwyn
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nodwyn.app
+        PRODUCT_NAME: Nodwyn
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: nodwyn
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: nodwyn connects to the nodwyn console you name, which may be on your local network.
+        # Written by ios/scripts/build.sh from NODWYN_IOS_PASSKEY_HOSTS: the
+        # consoles whose passkeys the app may use (ADR 64).
+        CODE_SIGN_ENTITLEMENTS: Nodwyn/Nodwyn.entitlements
+    info:
+      path: Nodwyn/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UIAppFonts:
+          - newsreader.ttf
+          - instrument-sans.ttf
+          - plex-mono-400.ttf
+          - plex-mono-500.ttf
+        # A console may be reached over plain http at a VPN address
+        # (`nodwyn ui --listen 100.x.y.z:7777`, browser.md): the network
+        # encrypts it, or nothing does, which the pairing screen says. The
+        # app talks only to the console the person names.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true

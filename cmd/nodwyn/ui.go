@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +31,10 @@ type names []string
 func (n *names) String() string     { return strings.Join(*n, ",") }
 func (n *names) Set(v string) error { *n = append(*n, v); return nil }
 
+// appleApp is an iPhone app's identifier: its ten-character team id and its
+// bundle identifier.
+var appleApp = regexp.MustCompile(`^[A-Z0-9]{10}\.[A-Za-z0-9][A-Za-z0-9.-]*$`)
+
 // remoteFlags are the options that make a console reachable from other
 // machines (ADR 30); nodwyn ui and nodwyn app share them.
 type remoteFlags struct {
@@ -43,6 +48,9 @@ type remoteFlags struct {
 	// it may otherwise change (ADR 54, amended 2026-10-23). It is a flag of
 	// whoever starts the console, which no console can change.
 	noLinkSettings bool
+	// appleApps are the iPhone apps the console lets use the person's
+	// passkeys (ADR 64), a choice of whoever starts it.
+	appleApps names
 }
 
 // shared reports whether the flags make the console reachable from other
@@ -59,6 +67,7 @@ func (r *remoteFlags) register(flags *flag.FlagSet) {
 	flags.StringVar(&r.acmeEmail, "acme-email", "", "an address the CA may write to about the certificate (optional)")
 	flags.StringVar(&r.acmeDirectory, "acme-directory", "", "the CA's ACME directory URL (default: Let's Encrypt's; a staging or private CA's goes here)")
 	flags.BoolVar(&r.noLinkSettings, "no-link-settings", false, "refuse other nodwyns linked to this one the settings they may otherwise change")
+	flags.Var(&r.appleApps, "apple-app", "an iPhone app, TEAMID.BUNDLE, that may sign in with your passkeys for this console (repeatable; the app built from ios/)")
 }
 
 // listener opens the console's listener: loopback on a random port, or the
@@ -126,6 +135,13 @@ func (r *remoteFlags) listener(paths config.Paths, options webui.Options) (net.L
 	}
 	options.Hosts = r.hosts
 	options.NoLinkSettings = r.noLinkSettings
+	for _, app := range r.appleApps {
+		if !appleApp.MatchString(app) {
+			listener.Close()
+			return nil, options, fmt.Errorf("--apple-app takes the app's team id and bundle identifier, such as ABCDE12345.com.nodwyn.app: not %q", app)
+		}
+	}
+	options.AppleApps = r.appleApps
 	if r.shared() {
 		options.Devices = webui.OpenDevices(devicesFile(paths))
 		options.Audit = os.Stderr

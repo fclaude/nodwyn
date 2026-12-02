@@ -49,6 +49,11 @@ type Options struct {
 	// to this one, which may otherwise change this computer's settings when
 	// it is the person's (ADR 54, amended 2026-10-23).
 	NoLinkSettings bool
+	// AppleApps are the iPhone apps (TEAMID.BUNDLE) iOS may let ask for the
+	// person's passkeys for this console (ADR 64): the console names them in
+	// /.well-known/apple-app-site-association, which iOS reads before it lets
+	// an app use a passkey of a host. Whoever starts the console names them.
+	AppleApps []string
 
 	// Remote pairing (ADR 30). Devices remembers browsers paired from other
 	// machines; without it only this machine's browsers can pair. Hosts are
@@ -69,7 +74,8 @@ type Options struct {
 
 type bridge struct {
 	readOnly       bool
-	noLinkSettings bool // Options.NoLinkSettings
+	noLinkSettings bool     // Options.NoLinkSettings
+	appleApps      []string // Options.AppleApps
 	ctx            context.Context
 	socket, code   string
 	// session is what this computer's paired page holds, in its own
@@ -102,7 +108,7 @@ type Server struct {
 // New prepares a console for options.
 func New(options Options) *Server {
 	session, _ := PairingCode() // crypto/rand does not fail
-	return &Server{b: &bridge{socket: options.Socket, code: options.PairingCode, session: session, readOnly: options.ReadOnly, noLinkSettings: options.NoLinkSettings,
+	return &Server{b: &bridge{socket: options.Socket, code: options.PairingCode, session: session, readOnly: options.ReadOnly, noLinkSettings: options.NoLinkSettings, appleApps: options.AppleApps,
 		devices: options.Devices, extra: options.Hosts, tls: options.TLS, audit: options.Audit, tickets: map[string]time.Time{}}}
 }
 
@@ -256,6 +262,8 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case appleAssociation:
+		b.associate(w, r)
 	case "/pair":
 		if r.Method == http.MethodGet {
 			b.pairing(w, r)
@@ -311,6 +319,27 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		b.asset(w, r)
 	}
+}
+
+// appleAssociation is where iOS reads which apps may use a host's passkeys.
+const appleAssociation = "/.well-known/apple-app-site-association"
+
+// associate answers iOS's question of which apps may ask for the person's
+// passkeys for this console (ADR 64): the ones its starter named with
+// --apple-app, and none otherwise. It says nothing a stranger could not
+// learn by trying, and grants nothing: a passkey's answer is still checked
+// by this console, and asked of the person by the phone.
+func (b *bridge) associate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if len(b.appleApps) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"webcredentials": map[string]any{"apps": b.appleApps}})
 }
 
 // asset serves the embedded console: a fixed file set compiled into the
