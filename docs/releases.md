@@ -93,10 +93,11 @@ You also need the GTK3 and WebKitGTK 4.1 development dependencies listed in
 is built on Ubuntu 24.04 amd64 and its command-line selfcheck runs there; the
 release runner does not exercise its native window.
 
-You need Go 1.26, Python 3.12 or newer, bash, make, latexmk and the TeX packages
-both books use (including Latin Modern, Libertine and Inconsolata). The release
-workflow installs `lmodern` explicitly so the design book's `lmodern.sty` is
-available when recommended packages are disabled.
+You need Go 1.27 or newer, Python 3.12 or newer, bash, make, latexmk and the
+TeX packages both books use (including Latin Modern, Libertine and Inconsolata).
+The release workflow uses the Go toolchain pinned in `go.mod` and installs
+`lmodern` explicitly so the design book's `lmodern.sty` is available when
+recommended packages are disabled.
 
 ## Books
 
