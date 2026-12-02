@@ -341,13 +341,23 @@ the daemon or other clients.
 |---|---|---|
 | `session.send` | `{"id":"SESSION_ID","text":"your message"}`, and optionally `"mode":"queue"` or `"mode":"steer"` | `{}` when the turn is accepted. Without `mode` a send while a turn runs is refused (`-32000`). `queue` holds the text and runs it as its own turn when the running turn has ended, after any queued before it; `steer` stops the running turn, as `session.abort` does, and runs the text next, ahead of those queued. On an idle session both are a plain send. Any other `mode` is `-32602`. Both are refused where a plain send is: no model chosen, an attachment waiting, a model switch under way, a run active |
 | `session.abort` | `{"id":"SESSION_ID"}` | `{}` when cancellation is requested. Messages queued behind the turn are discarded |
-| `session.subscribe` | `{"id":"SESSION_ID","after":0,"limit":100}` | First catch-up page, `busy`, and `pending` |
+| `session.subscribe` | `{"id":"SESSION_ID","after":0,"limit":100}` | First catch-up page, `busy`, `pending` and `queue` |
 | `session.unsubscribe` | `{"id":"SESSION_ID"}` | `{}` after stopping new delivery |
 | `log.runs` | `{"id":"SESSION_ID","before":0,"through":0,"limit":10}` | Run previews, newest first, over a fixed durable prefix |
 | `log.read` | `{"id":"SESSION_ID","after":0,"through":0,"limit":100}` | One page of durable records |
 
 Only one turn may run in a session. Send and abort return immediately; subscribe
 before sending to observe progress. Disconnecting does not abort a turn.
+
+The messages a `queue` or `steer` send holds are the daemon's, not the
+sending client's, and every client is told of them: `session.subscribe`
+returns them as `queue` `{revision, messages}`, the next to run first, and an
+ephemeral `queue` event with the same payload follows each change, whichever
+client made it: a message queued, a steering one put first, the next one
+starting as its turn, or `session.abort` discarding them. `revision` grows
+with each change; a client keeps the queue with the highest it has seen, since
+a snapshot and an event can arrive in either order. The messages are what was
+sent, redacted as every event is; who queued one is not recorded.
 If a send response is lost, inspect session state and history before deciding
 whether to resend: another send starts a new turn, not an idempotent retry.
 

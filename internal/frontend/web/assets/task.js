@@ -56,7 +56,8 @@ export class TaskView {
     this.olderLoading = false;
     this.prompts = new Map(); // live prompt events by ID, in arrival order
     this.resolved = new Set();
-    this.held = []; // messages sent to wait behind the running response, shown until their user.msg
+    this.held = []; // messages waiting behind the running response, whoever queued them (takeQueue)
+    this.queueRevision = 0; // the revision of the daemon's queue this.held shows
     this.info = null;
     this.totalSnapshot = null;
     this.infoVersion = 0; // only the newest session.info read may redraw this task
@@ -163,6 +164,7 @@ export class TaskView {
     this.prompts = new Map();
     this.resolved = new Set();
     this.held = [];
+    this.queueRevision = 0;
     this.queuing = false;
     this.info = null;
     this.totalSnapshot = null;
@@ -213,6 +215,9 @@ export class TaskView {
         page = snapshot.page;
         pending = snapshot.pending || [];
         busy = snapshot.busy;
+        // What waits behind the running response, whichever client queued
+        // it; an older daemon says nothing, and the list is this page's own.
+        if (snapshot.queue) this.takeQueue(snapshot.queue);
       } else page = await this.conn.call("log.read", { id, after: 0, limit: 500, ...(this.conn.has("log.runs") ? { latest_run: true } : {}) });
       if (version !== this.version) return;
       this.historyCursor = page.run?.seq || 0;
@@ -626,6 +631,9 @@ export class TaskView {
         break;
       case "prompt.closed":
         this.resolve(p.ID);
+        break;
+      case "queue":
+        this.takeQueue(p);
         break;
       default:
         this.transcript.render(event);
@@ -1103,6 +1111,17 @@ export class TaskView {
         this.controls();
       }
     }
+  }
+  // takeQueue shows the daemon's queue: the messages waiting behind the
+  // running response, the next first, whichever client queued them (a
+  // phone's as well as this page's). A snapshot and an event can arrive in
+  // either order, so the highest revision wins.
+  takeQueue(queue) {
+    const revision = queue.revision || 0;
+    if (revision < this.queueRevision) return;
+    this.queueRevision = revision;
+    this.held = [...(queue.messages || [])];
+    this.drawHeld();
   }
   // releaseHeld drops one listed message: it has started, or was refused.
   releaseHeld(text) {

@@ -32,6 +32,7 @@ const (
 	Error            = "error"             // Payload: ErrorInfo
 	Output           = "output"            // Payload: Text — Scheme display/write output
 	PromptClosed     = "prompt.closed"     // Payload: Closed; a prompt is no longer pending, however it ended
+	Queue            = "queue"             // Payload: QueueInfo; the messages waiting behind the running turn changed
 )
 
 // Text is a fragment of streamed text or output.
@@ -69,6 +70,15 @@ type Closed struct {
 type StatusInfo struct {
 	State  string // "idle" | "busy"
 	Detail string // e.g. "waiting for model", "running fs-read"
+}
+
+// QueueInfo is the messages queued behind the running turn (Session.Queue,
+// Steer), the next first, as every client shows them, whichever queued
+// them. Revision grows with each change, so a client that hears of the queue
+// twice, from a snapshot and an event, keeps the newer.
+type QueueInfo struct {
+	Revision uint64   `json:"revision"`
+	Messages []string `json:"messages"`
 }
 
 // ErrorInfo reports a turn-level failure.

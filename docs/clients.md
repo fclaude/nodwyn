@@ -79,7 +79,7 @@ it can see the thing but not change it.
 | Jump from a search match to bounded, read-only turn history (`log.context`) | yes; load earlier/later within that turn, or open the live task | deliberate gap: replays whole history | replays whole | `memory recall` reads an event and the turn’s card |
 | Open at the latest run; page back through collapsed earlier runs (ADR 49) | yes; earlier contents load on expansion | deliberate gap: replays the conversation whole | replays whole | `replay` reads whole |
 | Send a message, abort a turn | yes | yes; Ctrl+C aborts, and clears an unsent draft before it quits | yes, including typed and pasted lines longer than 4096 characters | — |
-| Queue a message behind a running turn, or steer with it (stop the turn and send it next) | yes; Send or Enter steers a running response; Queue waits; listed as queued until it starts | yes; Ctrl+O queues the draft, Ctrl+S steers with it, shown as `queued>` until it starts | — (line mode reads no line while a turn runs) | — |
+| Queue a message behind a running turn, or steer with it (stop the turn and send it next) | yes; Send or Enter steers a running response; Queue waits; every queued message is listed until it starts, whichever client queued it (the daemon's `queue`) | yes; Ctrl+O queues the draft, Ctrl+S steers with it, shown as `queued>` until it starts; not built: another client's queued messages, which it does not list | — (line mode reads no line while a turn runs) | — |
 | A turn another client or the schedule started | live | live | shown when line mode next reads a line, with its message | — |
 | `/compact`, `/optimize` | yes | yes | yes | — |
 | Evaluate Scheme (`session.eval`) | deliberate gap: the console never offers it (protocol.md) | yes, `:eval` | yes, `:eval` (recorded as `eval.req` and `eval.result`, as in the TUI) | `nodwyn eval`, `nodwyn repl` |
@@ -140,7 +140,9 @@ and no client shows one for the judge. Making the judge queue is a change in
 every client's picker, not in the core's guard.
 
 Queued messages are held by the session, first in first out; a steering
-message goes ahead of them. Stop discards them with the turn. A model chosen
+message goes ahead of them. The daemon tells every client what is queued
+(`queue` in `session.subscribe` and a `queue` event at each change), so a
+client lists another's queued messages too. Stop discards them with the turn. A model chosen
 while the turn ran is applied first, so a queued message runs on it. An
 attachment or a model switch under way, no model chosen, and a task a run
 drives refuse a queued or steering message as they refuse a plain one, and
@@ -258,7 +260,7 @@ the bridge grants the device it paired as; it offers a control only when
 | Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
 | A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes |
 | Answer questions: confirm (once, for this turn, always under a prefix, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
-| Send, steer, queue, stop, resume a closed task | yes |
+| Send, steer, queue, stop, resume a closed task | yes; every queued message is listed, whichever client queued it |
 | The plan, spend, turn time, context | read |
 | A task's model and effort, judge, approvals, Don't ask, limits | yes, when the bridge offers each |
 | A worktree's changes (`worktree.diff`) | read; comments for a review are the console's |

@@ -1446,6 +1446,28 @@
       ],
       "type": "object"
     },
+    "event.QueueInfo": {
+      "properties": {
+        "messages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "messages"
+      ],
+      "type": "object"
+    },
     "event.SecretPrompt": {
       "properties": {
         "Class": {
@@ -3630,6 +3652,9 @@
     },
     "payload.prompt.secret": {
       "$ref": "#/$defs/event.SecretPrompt"
+    },
+    "payload.queue": {
+      "$ref": "#/$defs/event.QueueInfo"
     },
     "payload.redact.event": {
       "properties": {
@@ -10988,12 +11013,16 @@
             "array",
             "null"
           ]
+        },
+        "queue": {
+          "$ref": "#/$defs/event.QueueInfo"
         }
       },
       "required": [
         "page",
         "busy",
-        "pending"
+        "pending",
+        "queue"
       ],
       "type": "object"
     },
@@ -12413,6 +12442,30 @@
             },
             "payload": {
               "$ref": "#/$defs/event.SecretPrompt"
+            },
+            "seq": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "seq",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "queue"
+            },
+            "payload": {
+              "$ref": "#/$defs/event.QueueInfo"
             },
             "seq": {
               "minimum": 0,

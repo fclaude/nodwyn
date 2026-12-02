@@ -54,6 +54,9 @@ type subscription struct {
 	Page    core.LogPage   `json:"page"`
 	Busy    bool           `json:"busy"`
 	Pending []sessionEvent `json:"pending"`
+	// Queue is the messages waiting behind the running turn, whoever
+	// queued them; queue events follow its changes.
+	Queue event.QueueInfo `json:"queue"`
 }
 
 func (stream *eventStream) subscribe(client *peer, store core.Store, after uint64, limit int, latest bool) (subscription, error) {
@@ -82,7 +85,7 @@ func (stream *eventStream) subscribe(client *peer, store core.Store, after uint6
 		return subscription{}, err
 	}
 	stream.subscribers[client] = through
-	result := subscription{Page: page, Busy: stream.session.Busy(), Pending: []sessionEvent{}}
+	result := subscription{Page: page, Busy: stream.session.Busy(), Pending: []sessionEvent{}, Queue: stream.session.Queued()}
 	for _, ev := range pending {
 		result.Pending = append(result.Pending, sessionEvent{stream.session.ID(), ev.Kind, ev.Seq, ev.Payload})
 	}

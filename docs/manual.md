@@ -304,11 +304,15 @@ they stop the running response and send your message next, ahead of any
 queued messages. There is no separate Steer button. A stopped turn keeps
 its plan, so the message can be a correction. **Queue** holds the message
 until the running response and any messages already queued have finished;
-the conversation lists it as queued until it starts. An empty reply cannot
-be sent, and a pending approval must be answered first.
+the conversation lists it as queued until it starts. The queue is the
+daemon's, so the console and the iPhone app list every queued message,
+whichever device queued it, and a message queued on the computer shows on
+the phone too. An empty reply cannot be sent, and a pending approval must be
+answered first.
 
 The TUI keeps its explicit shortcuts: Ctrl+O queues, Ctrl+S steers, and an
-ordinary send while busy is refused with the draft kept. Line mode reads
+ordinary send while busy is refused with the draft kept; it lists only the
+messages it queued itself. Line mode reads
 no line while the turn runs. Stop (**Stop**, Ctrl+C) discards the queue
 along with the turn. A model chosen while the turn ran is applied before
 a queued message runs, so the model you chose answers it. Nothing is

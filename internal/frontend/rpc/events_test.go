@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -437,5 +438,56 @@ func TestHalfCloseStillReceivesQueuedReplies(t *testing.T) {
 	var extra any
 	if err := c.dec.Decode(&extra); err == nil {
 		t.Fatal("connection did not end")
+	}
+}
+
+// queueNotice reads c's notifications up to the next queue event and
+// returns what it says.
+func queueNotice(t *testing.T, c *client) event.QueueInfo {
+	t.Helper()
+	evs := c.until(event.Queue)
+	raw, err := json.Marshal(evs[len(evs)-1].Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var q event.QueueInfo
+	if err := json.Unmarshal(raw, &q); err != nil {
+		t.Fatal(err)
+	}
+	return q
+}
+
+// The queue is the daemon's, and every client sees it: a client that
+// subscribes is told what another client queued, and hears of each change
+// until the last queued message starts. Only the client that queued a
+// message showed it before, so a phone never saw what the computer queued.
+func TestEveryClientSeesTheQueue(t *testing.T) {
+	o := options(t)
+	model := &heldProvider{started: make(chan struct{}), release: make(chan struct{})}
+	o.Provider = model
+	path, _ := start(t, o)
+	computer := connect(t, path)
+	computer.hello()
+	id := opened(t, computer, t.TempDir())
+	computer.ok("session.send", map[string]any{"id": id, "text": "a"})
+	waitStarted(t, model)
+	computer.ok("session.send", map[string]any{"id": id, "text": "b", "mode": "queue"})
+
+	phone := connect(t, path)
+	phone.hello()
+	sub := subscribed(t, phone, id, 0, 100)
+	if !slices.Equal(sub.Queue.Messages, []string{"b"}) || sub.Queue.Revision == 0 {
+		t.Fatalf("the phone subscribed to a queue of %+v, want b", sub.Queue)
+	}
+	computer.ok("session.send", map[string]any{"id": id, "text": "c", "mode": "queue"})
+	q := queueNotice(t, phone)
+	if !slices.Equal(q.Messages, []string{"b", "c"}) || q.Revision <= sub.Queue.Revision {
+		t.Fatalf("the phone heard %+v after the second message was queued, want b, c after revision %d", q, sub.Queue.Revision)
+	}
+	close(model.release)
+	for _, want := range [][]string{{"c"}, {}} {
+		if q = queueNotice(t, phone); !slices.Equal(q.Messages, want) {
+			t.Fatalf("as the queue ran the phone heard %v, want %v", q.Messages, want)
+		}
 	}
 }

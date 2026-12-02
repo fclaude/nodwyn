@@ -183,7 +183,7 @@ func WireSchema() ([]byte, error) {
 		event.StreamText:       event.Text{}, event.StreamThinking: event.Text{}, event.Output: event.Text{},
 		event.Status: event.StatusInfo{}, event.Error: event.ErrorInfo{}, event.PromptConfirm: event.Confirm{},
 		event.PromptCheckpoint: event.Checkpoint{}, event.PromptSecret: event.SecretPrompt{}, event.PromptClosed: event.Closed{},
-		event.PromptChoice: event.Choice{}, string(log.KindSettingChange): log.SettingChange{},
+		event.PromptChoice: event.Choice{}, event.Queue: event.QueueInfo{}, string(log.KindSettingChange): log.SettingChange{},
 		string(log.KindSessionStart): log.SessionStart{}, string(log.KindSessionResume): log.SessionStart{}, string(log.KindSessionEnd): log.SessionEnd{},
 		string(log.KindEvalReq): log.EvalRequest{}, string(log.KindEvalResult): log.EvalResult{},
 		string(log.KindUserMsg): log.UserMsg{}, string(log.KindHarnessMsg): log.HarnessMsg{},

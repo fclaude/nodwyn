@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/chat"
 )
@@ -247,5 +248,69 @@ func TestQueuedMessageRunsOnQueuedModel(t *testing.T) {
 	}
 	if got := s.Model(); got.Queued != nil || got.Notice != "" {
 		t.Fatalf("after the turns: %+v", got)
+	}
+}
+
+// queues are the queue announcements among evs, in order.
+func queues(t *testing.T, evs []event.Event) []event.QueueInfo {
+	t.Helper()
+	var out []event.QueueInfo
+	for _, ev := range evs {
+		if ev.Kind == event.Queue {
+			out = append(out, ev.Payload.(event.QueueInfo))
+		}
+	}
+	return out
+}
+
+// The queue is announced whenever it changes, whoever changed it, so every
+// client shows the same messages waiting: as each is queued, as each starts,
+// and when Stop discards them, with a revision that grows with each change.
+// A session that only kept the queue to itself left another client's
+// messages unseen until they ran.
+func TestTheQueueIsAnnouncedAsItChanges(t *testing.T) {
+	t.Parallel()
+	srv, s := chatSession(t)
+	srv.Hold()
+	if err := s.Send("a"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the first request to be held", func() bool { return srv.Waiting() == 1 })
+	for _, text := range []string{"b", "c"} {
+		if err := s.Queue(text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := s.Queued(); !reflect.DeepEqual(got.Messages, []string{"b", "c"}) || got.Revision != 2 {
+		t.Fatalf("the queue reads %+v, want b, c at revision 2", got)
+	}
+	srv.Release()
+	var got [][]string
+	var revisions []uint64
+	for _, q := range queues(t, (&rig{t: t, s: s}).drain("n")) {
+		got = append(got, q.Messages)
+		revisions = append(revisions, q.Revision)
+	}
+	want := [][]string{{"b"}, {"b", "c"}, {"c"}, {}}
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(revisions, []uint64{1, 2, 3, 4}) {
+		t.Fatalf("announced %v at revisions %v, want %v at 1, 2, 3, 4", got, revisions, want)
+	}
+
+	srv.Hold()
+	if err := s.Send("d"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the next request to be held", func() bool { return srv.Waiting() == 1 })
+	if err := s.Queue("e"); err != nil {
+		t.Fatal(err)
+	}
+	s.Abort()
+	srv.Release()
+	got = nil
+	for _, q := range queues(t, (&rig{t: t, s: s}).drain("n")) {
+		got = append(got, q.Messages)
+	}
+	if !reflect.DeepEqual(got, [][]string{{"e"}, {}}) {
+		t.Fatalf("around Stop the queue was announced as %v, want e, then empty", got)
 	}
 }

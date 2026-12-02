@@ -22,7 +22,10 @@ final class TaskModel {
     private(set) var totals: JSON = .null
     private(set) var plan: (steps: [String], marks: [Int: JSON])?
     private(set) var earlier = false
+    // held is the daemon's queue: the messages waiting behind the running
+    // turn, the next first, whichever client queued them (takeQueue).
     private(set) var held: [String] = []
+    @ObservationIgnored private var queueRevision: Double = 0
     private(set) var context: (est: Double, high: Double) = (0, 0)
     var acting = false
     var notice: String?
@@ -85,6 +88,8 @@ final class TaskModel {
         prompts = []
         plan = nil
         streams = []
+        held = []
+        queueRevision = 0
         gaugeFrames = []
         gaugeConversation = (0, 0)
         gaugeFollowed = nil
@@ -111,6 +116,9 @@ final class TaskModel {
                 page = snapshot["page"]
                 pending = snapshot["pending"].array
                 busy = snapshot["busy"].bool
+                // An older daemon has no queue to say: the list is then this
+                // app's own.
+                if !snapshot["queue"].isNull { takeQueue(snapshot["queue"]) }
             } else {
                 page = try await conn.call("log.read", ["id": .string(id), "after": 0, "limit": 500, "latest_run": latest])
             }
@@ -292,6 +300,8 @@ final class TaskModel {
             transcript.draw(event)
         case "prompt.closed":
             resolve(p["ID"].str)
+        case "queue":
+            takeQueue(p)
         case "gate.plan":
             let steps = planSteps(p["plan"].str)
             var marks: [Int: JSON] = [:]
@@ -334,6 +344,15 @@ final class TaskModel {
         }
         let est = (gaugeFrames.last?.est ?? 0) > 0 ? gaugeFrames.last!.est : gaugeConversation.est
         context.est = est
+    }
+
+    // takeQueue shows the daemon's queue. A snapshot and an event can arrive
+    // in either order, so the highest revision wins.
+    private func takeQueue(_ queue: JSON) {
+        let revision = queue["revision"].double ?? 0
+        guard revision >= queueRevision else { return }
+        queueRevision = revision
+        held = queue["messages"].array.compactMap(\.string)
     }
 
     private func resolve(_ pid: String) {

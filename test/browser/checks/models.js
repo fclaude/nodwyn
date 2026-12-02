@@ -727,6 +727,37 @@ check(async () => {
   await until("the Enter message to finish", async () => (await userTexts()).includes("steer with Enter") && (await page.$eval(".task-head .pill", (p) => p.textContent)) === "Idle");
   step("Queue waits; Send and Enter steer a running response");
 
+  // ---------- a message another client queued is listed here too ----------
+  // The queue is the daemon's: what a phone queues shows in this page's list,
+  // live and after a reload, until it runs. The other client is a second
+  // socket, signed in as this page is.
+  await fetch(`${chatBase}/_fake/hold`, { method: "POST" });
+  await page.fill("#reply", "Hold for the phone");
+  await page.press("#reply", "Enter");
+  await until("the third request to be held", async () => (await waiting()) === 1);
+  const queuedElsewhere = await page.evaluate(async (taskId) => {
+    const socket = new WebSocket(`ws://${location.host}/socket`, ["nodwyn", `nodwyn.session.${localStorage.getItem("nodwyn.session")}`]);
+    await new Promise((resolve) => (socket.onopen = resolve));
+    const ask = (id, method, params) => new Promise((resolve) => {
+      socket.onmessage = (m) => { const f = JSON.parse(m.data); if (f.id === id) resolve(f); };
+      socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+    });
+    await ask(1, "hello", { protocol: 1 });
+    const reply = await ask(2, "session.send", { id: taskId, text: "from the phone", mode: "queue" });
+    socket.close();
+    return reply.error?.message || "";
+  }, id);
+  assert.strictEqual(queuedElsewhere, "", "the other client could not queue: " + queuedElsewhere);
+  await until("the other client's message to be listed", async () => (await queuedTexts()).includes("from the phone"));
+  assert.deepStrictEqual(await queuedTexts(), ["from the phone"], "the list does not show what the other client queued");
+  await page.reload();
+  await page.waitForSelector(".task[data-loaded]", { timeout: 20000 });
+  await until("the reloaded page to list the queue", async () => (await queuedTexts()).includes("from the phone"));
+  await fetch(`${chatBase}/_fake/release`, { method: "POST" });
+  await until("the other client's message to run", async () => (await userTexts()).includes("from the phone") && (await page.$eval(".task-head .pill", (p) => p.textContent)) === "Idle");
+  assert.deepStrictEqual(await queuedTexts(), [], "a message that ran is still listed as queued");
+  step("a message another client queued is listed here, live and after a reload, until it runs");
+
   // Reloaded, the conversation shows what it has, from the daemon and its log.
   await page.reload();
   await page.waitForSelector(".task[data-loaded]", { timeout: 20000 });

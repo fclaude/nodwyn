@@ -50,8 +50,12 @@ type Session struct {
 	turnCancel context.CancelFunc
 	// sends are the messages queued behind the running turn (Queue, Steer),
 	// the next one first. endTurn starts the first when the turn ends and
-	// Abort discards them.
-	sends []string
+	// Abort discards them. queueRev counts their changes (Queued), and
+	// queueMu keeps the announcements of the queue in the order of its
+	// changes (announceQueue).
+	sends    []string
+	queueRev uint64
+	queueMu  sync.Mutex
 	// attaching: an attachment is being added, perhaps waiting for an
 	// image's confirm (attach.go); no turn starts meanwhile.
 	attaching    bool
@@ -300,8 +304,10 @@ func (s *Session) sendWhenBusy(text string, steer bool) error {
 		} else {
 			s.sends = append(s.sends, text)
 		}
+		s.queueRev++
 		cancel := s.turnCancel
 		s.mu.Unlock()
+		s.announceQueue()
 		if steer {
 			cancel()
 		}
@@ -508,7 +514,9 @@ func (s *Session) endTurn() (continued bool) {
 		}
 		text := s.sends[0]
 		s.sends = s.sends[1:]
+		s.queueRev++
 		s.launchLocked(s.sendWork(text, false), nil)
+		s.announceQueue()
 		return true
 	}
 }
@@ -557,6 +565,26 @@ func (s *Session) holdSwitching() (done func()) {
 	}
 }
 
+// Queued is the messages queued behind the running turn now, the next
+// first, with the revision of the queue they are.
+func (s *Session) Queued() event.QueueInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return event.QueueInfo{Revision: s.queueRev, Messages: append([]string{}, s.sends...)}
+}
+
+// announceQueue tells every client what the queue holds after a change,
+// whichever client made it: the queue is the daemon's, and a client that
+// showed only what it queued itself showed another's messages nowhere until
+// they started. Announcements are made one at a time, each of the queue as
+// it is when it is made, so they reach clients in the order of the changes.
+// s.mu is not held.
+func (s *Session) announceQueue() {
+	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	s.Emit(event.Event{Kind: event.Queue, Payload: s.Queued()})
+}
+
 // Busy reports whether a turn is running.
 func (s *Session) Busy() bool {
 	s.mu.Lock()
@@ -570,9 +598,16 @@ func (s *Session) Busy() bool {
 // are discarded: Stop stops everything the person had waiting.
 func (s *Session) Abort() {
 	s.mu.Lock()
-	s.sends = nil
+	discarded := len(s.sends) > 0
+	if discarded {
+		s.sends = nil
+		s.queueRev++
+	}
 	cancel, attach := s.turnCancel, s.attachCancel
 	s.mu.Unlock()
+	if discarded {
+		s.announceQueue()
+	}
 	if cancel != nil {
 		cancel()
 	}

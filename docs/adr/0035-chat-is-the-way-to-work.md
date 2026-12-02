@@ -333,3 +333,22 @@ before), `TestChoosingTheJudgeAgainAsksIt`, `TestCommandsAnswerSecurityConfirms`
 check picks *Allow all* on Home and in a task, sees no Judge select beside
 it, picks *Judge only* and sees the judge come back, and with no default
 judge sees one chosen and its locked key said.
+
+## Amendment 2026-12-01: every client sees the queue
+
+The amendment of 2026-10-27 kept the queue in the session but told no client
+what it held: each listed only the messages it had queued itself, so a
+message queued in the console on the computer showed on the phone (ADR 64)
+only once it started. The person asked whether the queue was the client's.
+It is the session's, and now every client is told of it: the session
+announces the queue, the next message first, as an ephemeral `queue` event
+at each change (a message queued, a steering one put first, the next one
+starting, Stop discarding them), and `session.subscribe` returns it as
+`queue`, so a client that opens the task sees it too. A `revision` that grows
+with each change lets a client keep the newest when a snapshot and an event
+arrive in either order. The console and the iPhone app list the daemon's
+queue; the TUI still lists only its own (docs/clients.md). Who queued a
+message is not recorded. Tests: `TestTheQueueIsAnnouncedAsItChanges`,
+`TestEveryClientSeesTheQueue`, and the `models` browser check, where a second
+socket queues a message the page lists, live and after a reload, until it
+runs.
