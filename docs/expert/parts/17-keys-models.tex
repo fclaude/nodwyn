@@ -18,7 +18,10 @@ nodwyn keychain passphrase    # change it later; --remove leaves none
 When the app starts with a locked keychain, Home opens the unlock form and
 focuses its masked password field. Startup refreshes preserve that field and
 what is being typed, rather than moving typing into chat. A failed unlock
-returns focus to the password for another attempt.
+returns focus to the password for another attempt. The form is this
+computer's keys, whatever Runs on names, since a link's token is one of them
+(ADR 54); a linked host whose own keys are locked is offered its form once
+these are open.
 
 \code{nodwyn keychain init -{}-no-passphrase} (or ``Don't protect it with a
 passphrase'' in Settings) makes a keychain that opens by itself, even in an

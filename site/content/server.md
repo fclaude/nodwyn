@@ -90,7 +90,7 @@ On the server, make the invitation with `nodwyn devices invite`, or with **Invit
 
 ![Home, with a task asking for an answer](shot:home)
 
-From then on the sidebar groups tasks by host, **Runs on** on Home picks the host a new task starts on, with that host's folders and models, and you answer the server's tasks from the laptop. The server decides what the laptop may do. To refuse the settings a linked laptop could otherwise change, start the server's console with `--no-link-settings`.
+From then on the sidebar groups tasks by host, **Runs on** on Home picks the host a new task starts on, with that host's folders and models, and you answer the server's tasks from the laptop. The server decides what the laptop may do. To refuse the settings a linked laptop could otherwise change, start the server's console with `--no-link-settings`. If the laptop's keychain has a passphrase, Home asks for it whatever **Runs on** names, because the link's token is one of those keys; unlocking it there brings the server back.
 
 An existing **Tasks only** link can gain owner access without linking again. Choose **Authorise on SERVER** in its Settings, then **Authorise owner access** beside the computer in the server’s Settings > Keys & devices. Confirm with your passkey when asked. Or run `nodwyn devices authorise NAME` in the server’s terminal, using the **Linked as** name. The link reconnects automatically with its token kept. Sensitive changes, including credentials, providers and security policy, still require confirmation in the server’s own console.
 

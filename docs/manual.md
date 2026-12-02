@@ -1559,7 +1559,11 @@ mode whose input is a script asks on the terminal only with
 `--keychain-tty`). On Home, a locked keychain
 opens its unlock form and focuses the masked password field. Startup refreshes
 keep that field and anything already typed in it, rather than moving typing
-into chat; a failed unlock returns focus there for another attempt.
+into chat; a failed unlock returns focus there for another attempt. That form
+is this computer's whatever Runs on names, since a link's token is one of
+these keys and a locked keychain here is why a linked host cannot be reached
+at all (ADR 54); a linked host whose own keys are locked is offered its form
+once this computer's are open.
 A keychain **without a
 passphrase** opens by itself everywhere, including where nobody can type one
 (an unattended run, a daemon a service manager starts). That is all it buys:

@@ -439,7 +439,26 @@ export function renderHome(root, ctx, openTimetable = false) {
   // while the old top stays would steal both out of the live form, leaving
   // an attachment on the page that cannot be seen or removed.
   const main = root.querySelector(":scope > main.home");
-  const locked = desk.keychain?.exists && !desk.keychain.unlocked && conn.has("keychain.unlock");
+  // Which keychain Home's block unlocks. This computer's comes first, and is
+  // said whatever Runs on names: a link's token is one of these keys (ADR 54
+  // §2), so a locked keychain here is why a linked host cannot be reached at
+  // all, and a block for that host's keys would ask for a passphrase that
+  // changes nothing. The host a task starts on is offered its own once these
+  // are open, since a task there needs that host's keys.
+  const keysFor = (connection, d) => !!(d.keychain?.exists && !d.keychain.unlocked && connection.has("keychain.unlock"));
+  const keys = keysFor(ctx.conn, ctx.desk)
+    ? { c: ctx, d: ctx.desk, host: "" }
+    : keysFor(conn, desk)
+      ? { c: tctx, d: desk, host: target.name }
+      : null;
+  const locked = !!keys;
+  // The block says whose keys it unlocks and what the locked ones hold back.
+  const keysWords = () => {
+    if (keys.host) return keys.d.keysLocked ? `Unlock ${keys.host}'s keys to start a task there: its model needs one.` : `${keys.host}'s keys are locked. Unlock them to use them in tasks there.`;
+    if (ctx.desk.keysLocked) return "Unlock your keys to start a task: the model needs one.";
+    if (target.name) return "This computer's keys are locked. Unlock them to start tasks here and reach the hosts linked to it.";
+    return "Your saved keys are locked. Unlock them to use them in new tasks.";
+  };
   // Startup finishes with a full redraw, but a passphrase already being
   // typed must stay in its masked field rather than move into the chat.
   const unlocking = locked && main?.querySelector("#keychain-pass")?.closest("form")?.contains(document.activeElement);
@@ -887,10 +906,10 @@ export function renderHome(root, ctx, openTimetable = false) {
         "div",
         { class: "home-col" },
         h("h1", {}, "What should we get done?"),
-        locked ? h("details", { class: "callout", open: true }, h("summary", {}, desk.keysLocked ? "Unlock your keys to start a task: the model needs one." : "Your saved keys are locked. Unlock them to use them in new tasks."), keychainForm(tctx, { onDone: async () => {
+        locked ? h("details", { class: "callout", open: true }, h("summary", {}, keysWords()), keychainForm(keys.c, { onDone: async () => {
           // The daemon said of each schedule whether locked keys hold back
           // its next run; unlocked, the list read before is out of date.
-          await desk.reload();
+          await keys.d.reload();
           renderHome(root, { ...ctx, keepTop: false });
         } })) : null,
         canStart ? form : h("div", { class: "callout plain" }, "This view can't start tasks. Use an interactive view or the terminal."),

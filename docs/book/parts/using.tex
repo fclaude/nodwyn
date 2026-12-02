@@ -645,7 +645,11 @@ OAuth2 accounts. A key can also be registered as above.
 When the app starts with a locked keychain, Home opens the unlock form and
 focuses its masked password field. Startup refreshes keep the field and the
 passphrase being typed there, rather than moving typing into chat; a failed
-unlock returns focus to the password for another attempt.
+unlock returns focus to the password for another attempt. That form is this
+computer's keys, whatever Runs on names: a link's token is one of them, so a
+locked keychain here is why a linked host cannot be reached at all (ADR 54);
+a linked host whose own keys are locked is offered its form once these are
+open.
 \code{nodwyn keychain init -{}-no-passphrase} makes a keychain that opens
 without asking, which is as safe as its file permissions and no safer. A key is
 stored under a class you name, and it goes nowhere until a row in

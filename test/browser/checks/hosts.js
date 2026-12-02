@@ -670,4 +670,50 @@ check(async () => {
   assert.strictEqual(of(sent.workshop, "settings.write").length, 2, "a refused link sent workshop a setting");
   await page.screenshot({ path: `${out}/workshop-settings-refused.png` });
   step("workshop started with --no-link-settings refuses the link its settings, and Settings say so");
+
+  // ---------- this computer's locked keys are said whatever Runs on names ----------
+  // A link's token is one of this computer's keys (ADR 54 §2), so a locked
+  // keychain is why a linked host cannot be reached at all. Home hiding its
+  // unlock form because Runs on names that host leaves no way back.
+  await page.evaluate(() => (location.hash = "#/"));
+  await page.waitForSelector("#runs-on");
+  await page.selectOption("#runs-on", "workshop");
+  await page.waitForSelector(".work-in-host:has-text('Folders on workshop')");
+  await page.evaluate(() => (location.hash = "#/settings/keys"));
+  await page.waitForSelector("#section-keys");
+  await page.fill("#keychain-new", "laptop passphrase");
+  await page.fill("#keychain-new-again", "laptop passphrase");
+  await page.click("button:has-text('Set the passphrase')");
+  await until("the laptop's keychain has a passphrase", () => of(sent.local, "keychain.passphrase").length === 1);
+  // Started again, the daemon's keychain is locked, as it is when the app
+  // starts, and Runs on is still workshop.
+  laptopDaemon.kill("SIGTERM");
+  await laptopDaemon.exited;
+  const daemonAgain = start(process.env.NODWYN, ["daemon"], { env: laptop.env });
+  await line(daemonAgain, /(listening)/, "stderr");
+  await page.evaluate(() => (location.hash = "#/"));
+  await page.waitForSelector("#runs-on", { timeout: 30000 });
+  await until("Runs on kept workshop across the restart", async () => (await page.$eval("#runs-on", (s) => s.value)) === "workshop", 30000);
+  // The passphrase block is still there, and it is this computer's keys it
+  // unlocks: the linked host cannot be reached until they are open.
+  await page.waitForSelector("#keychain-pass", { timeout: 15000 });
+  await shows(page, ".home-col .callout summary", "This computer's keys are locked");
+  await page.screenshot({ path: `${out}/hosts-locked-keys-on-remote-host.png` });
+  await until("Runs on says the keychain holds workshop back", async () => {
+    const o = await page.$eval("#runs-on option[value='workshop']", (e) => ({ text: e.textContent, title: e.title }));
+    return /keys locked|not reachable/.test(o.text) && /the keychain is locked/.test(o.title) ? o : null;
+  }, 30000, async () => page.$eval("#runs-on option[value='workshop']", (e) => [e.textContent, e.title]));
+  step("Home says this computer's keys are locked with Runs on on the linked host, and Runs on says why that host is out of reach");
+  // Unlocking them from there brings workshop back, with Runs on untouched.
+  await page.fill("#keychain-pass", "laptop passphrase");
+  await page.click(".home-col .callout button[type=submit]");
+  await until("the unlock request", () => of(sent.local, "keychain.unlock").length === 1);
+  assert.deepStrictEqual(of(sent.local, "keychain.unlock"), [{ passphrase: "laptop passphrase" }], "the unlock went to another computer");
+  await until("workshop is reachable again", async () => !/keys locked|not reachable/.test(await page.$eval("#runs-on option[value='workshop']", (o) => o.textContent)), 30000, async () => page.$eval("#runs-on option[value='workshop']", (o) => o.textContent));
+  await page.waitForSelector("#keychain-pass", { state: "detached" });
+  // Runs on was never touched: workshop's folders are offered again on their own.
+  await page.waitForSelector(".work-in-host:has-text('Folders on workshop')", { timeout: 30000 });
+  await page.waitForSelector("#work-in button.chip:has-text('work')", { timeout: 30000 });
+  await page.screenshot({ path: `${out}/hosts-unlocked-remote-host.png` });
+  step("unlocking this computer's keys from Home brings workshop back without touching Runs on");
 });

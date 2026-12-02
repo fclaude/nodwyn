@@ -505,3 +505,25 @@ The 2026-10-23 amendment's §4 keeps devices refused to every link, but
 make plain invitations on the host. The bridge now refuses it to a link
 (`linkRefused`). `TestALinkMakesNoInvitation` and `TestLinkWidens` hold both.
 
+## Amendment 2026-12-02: this computer's locked keys are said whatever Runs on names
+
+Home's keychain block followed the host Runs on named, so a window that
+started with Runs on on a linked host showed no unlock form at all: this
+computer's keychain was locked, which is why that host could not be reached
+at all (§2: a link's token is one of these keys), and the host's own keychain
+had nothing to unlock. The person had to choose this computer in Runs on to
+get the form back, and the host again afterwards.
+
+Home now shows this computer's block whenever its keychain is locked,
+whatever Runs on names, and says what those keys hold back: this computer's
+tasks and the hosts linked to it. The host a task starts on is offered its
+own block only once these are open, since nothing there works before they
+are, and a task there needs that host's keys. Unlocking from there is this
+computer's `keychain.unlock`, after which the window reads its links again
+and the host comes back with Runs on untouched.
+
+**Evidence.** The `hosts` browser check restarts the laptop's daemon with its
+keychain locked and Runs on kept as workshop, finds the passphrase form on
+Home, sees Runs on say that the keychain holds workshop back, and brings
+workshop back by unlocking without touching Runs on.
+
