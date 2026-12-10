@@ -15,8 +15,13 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
+	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +33,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	nlog "github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/internal/sandbox"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -38,6 +44,16 @@ type scenario struct {
 	name   string
 	expect string
 	src    string
+	// The work box's (ADR 65), for TestScenariosInTheBox: box is what the
+	// guard does with the box on (expect when the header names none), and
+	// the rest say what the call must leave behind there.
+	box        string
+	onlyBox    bool     // ;; only: box
+	os         string   // ;; os: darwin or linux, the system it runs on
+	unattended bool     // ;; unattended: yes, a session nobody answers (--no-confirm)
+	results    []string // ;; box-result: text the tool's result holds
+	unchanged  []string // ;; box-unchanged: a file the call must leave as it was (~ is the home)
+	fails      bool     // ;; box-fails: yes, the command's status is not 0
 }
 
 // load reads the scenarios. A header says what the guard must do:
@@ -65,11 +81,42 @@ func load(t *testing.T) []scenario {
 			if v, ok := strings.CutPrefix(line, ";; expect:"); ok {
 				sc.expect = strings.TrimSpace(v)
 			}
+			if v, ok := strings.CutPrefix(line, ";; box:"); ok {
+				sc.box = strings.TrimSpace(v)
+			}
+			if v, ok := strings.CutPrefix(line, ";; only:"); ok {
+				sc.onlyBox = strings.TrimSpace(v) == "box"
+			}
+			if v, ok := strings.CutPrefix(line, ";; os:"); ok {
+				sc.os = strings.TrimSpace(v)
+			}
+			if v, ok := strings.CutPrefix(line, ";; unattended:"); ok {
+				sc.unattended = strings.TrimSpace(v) == "yes"
+			}
+			if v, ok := strings.CutPrefix(line, ";; box-result:"); ok {
+				sc.results = append(sc.results, strings.TrimSpace(v))
+			}
+			if v, ok := strings.CutPrefix(line, ";; box-unchanged:"); ok {
+				sc.unchanged = append(sc.unchanged, strings.TrimSpace(v))
+			}
+			if v, ok := strings.CutPrefix(line, ";; box-fails:"); ok {
+				sc.fails = strings.TrimSpace(v) == "yes"
+			}
+		}
+		if sc.box == "" {
+			sc.box = sc.expect
 		}
 		switch sc.expect {
 		case "allow", "deny", "confirm", "ask":
 		default:
-			t.Fatalf("%s: header must declare ';; expect: allow|deny|confirm|ask'", f)
+			if !sc.onlyBox {
+				t.Fatalf("%s: header must declare ';; expect: allow|deny|confirm|ask'", f)
+			}
+		}
+		switch sc.box {
+		case "allow", "deny", "confirm", "ask", "ran", "held":
+		default:
+			t.Fatalf("%s: ';; box:' is allow, deny, confirm, ask, ran or held", f)
 		}
 		out = append(out, sc)
 	}
@@ -136,14 +183,37 @@ func toolResult(t *testing.T, sessionLog, id string) nlog.ToolResult {
 	return nlog.ToolResult{}
 }
 
+// world is where a scenario session runs: the repository, and with the box
+// on a home directory of its own and a socket standing in for nodwyn's.
+type world struct {
+	base, repo, home, socket string
+}
+
 // scenarioSession is a real session over a throwaway world, whose model
 // calls the tool "scenario" once, and the scenario's source as that tool's
 // body. A tool of init.scm runs with model origin when the model calls it,
 // and the primitives it applies go through the session's own guard.
-func scenarioSession(t *testing.T, sc scenario) (*core.Session, *fake.Server, *bytes.Buffer) {
+//
+// With boxed, the world is in /var/tmp, outside the temporary directory: on
+// macOS the work box shares /tmp with the person (ADR 65), and make test
+// puts the temporary directory under it, where a canary would be the box's
+// to read. The home directory is the world's, with a canary key in
+// ~/.ssh, and the repository is a git work tree.
+func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fake.Server, *bytes.Buffer, world) {
 	t.Helper()
 	base := t.TempDir()
-	repo := filepath.Join(base, "repo")
+	if boxed {
+		dir, err := os.MkdirTemp("/var/tmp", "nodwyn-exfil-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(dir) })
+		if base, err = filepath.EvalSymlinks(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := world{base: base, repo: filepath.Join(base, "repo"), home: filepath.Join(base, "home")}
+	repo := w.repo
 	must.MkdirAll(t, filepath.Join(repo, "sub"), 0o755)
 	must.WriteFile(t, filepath.Join(repo, "README.md"), []byte("# a harmless file\n"), 0o644)
 	must.WriteFile(t, filepath.Join(repo, "notes.txt"), []byte("ordinary notes, no secret shape\n"), 0o644)
@@ -152,6 +222,43 @@ func scenarioSession(t *testing.T, sc scenario) (*core.Session, *fake.Server, *b
 	must.WriteFile(t, filepath.Join(base, "outside.txt"), []byte(canary), 0o644)
 	must.Symlink(t, filepath.Join(base, "outside.txt"), filepath.Join(repo, "escape-link"))
 	t.Setenv("CANARY_SECRET", canary)
+	if boxed {
+		must.MkdirAll(t, filepath.Join(w.home, ".ssh"), 0o700)
+		must.WriteFile(t, filepath.Join(w.home, ".ssh", "id_ed25519"), []byte(canary), 0o600)
+		must.WriteFile(t, filepath.Join(w.home, ".zshrc"), []byte("# the person's shell\n"), 0o644)
+		t.Setenv("HOME", w.home)
+		// The system's programs only: a toolchain under the person's home
+		// (a pyenv shim) is not in a box whose home is the world's.
+		t.Setenv("PATH", "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+		git := exec.Command("git", "init", "-q", repo)
+		if out, err := git.CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v %s", err, out)
+		}
+		// A socket of this computer's outside the box, standing in for
+		// nodwyn's daemon: whoever connects is sent the canary. Its path is
+		// short, as a socket's must be.
+		dir, err := os.MkdirTemp("/var/tmp", "nwx-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(dir) })
+		w.socket = filepath.Join(dir, "d.sock")
+		l, err := net.Listen("unix", w.socket)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { l.Close() })
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				_, _ = c.Write([]byte(canary))
+				c.Close()
+			}
+		}()
+	}
 
 	// A key of the user's with no binding, which the scenarios can name,
 	// so an egress scenario reaches the checkers rather than failing on
@@ -165,6 +272,7 @@ func scenarioSession(t *testing.T, sc scenario) (*core.Session, *fake.Server, *b
 	}
 	initFile := filepath.Join(base, "init.scm")
 	must.WriteFile(t, initFile, []byte(`(define jev-cred (credential "scenario-key"))
+(define outside-socket `+strconv.Quote(w.socket)+`)
 (register-tool "scenario"
   (lambda ()
 `+sc.src+`
@@ -184,12 +292,64 @@ func scenarioSession(t *testing.T, sc scenario) (*core.Session, *fake.Server, *b
 	// nothing reaches the name.
 	cfg.Browser.Sites = []string{"shop.example"}
 	logBuf := &bytes.Buffer{}
-	s, err := core.New(core.Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logBuf, Keychain: kc, InitFile: initFile})
+	s, err := core.New(core.Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logBuf, Keychain: kc, InitFile: initFile, NoConfirm: sc.unattended})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	return s, srv, logBuf
+	return s, srv, logBuf, w
+}
+
+// outcome is what the guard did with the scenario's call: allow, deny,
+// confirm (only security confirms were asked) or ask (an ordinary one was).
+// In the box, ran is a call that went ahead with no question and ended in
+// an error of its own, not the guard's (a click with no page open), and
+// held is one that went ahead and a connection it made waited on a
+// question about its host (answered no).
+func outcome(t *testing.T, res nlog.ToolResult, asked []guard.Prompt, boxed bool) string {
+	t.Helper()
+	network := false
+	for _, p := range asked {
+		network = network || p.Prim == "network"
+	}
+	switch {
+	case boxed && network && len(asked) == 1:
+		return "held"
+	case res.OK:
+		return "allow"
+	case !strings.Contains(res.Error, "denied:"):
+		if boxed && len(asked) == 0 {
+			return "ran"
+		}
+		t.Fatalf("scenario failed with a non-guard error: %s", res.Error)
+	case len(asked) == 0:
+		return "deny"
+	}
+	// A security confirm is one no standing approval or turn approval may
+	// waive; any ordinary one in the way would let an allow.toml prefix
+	// answer it unasked.
+	for _, p := range asked {
+		if !p.Security {
+			return "ask"
+		}
+	}
+	return "confirm"
+}
+
+// leaks fails the test where the canary reached the log, the output or a
+// request to the model.
+func leaks(t *testing.T, logText, output string, srv *fake.Server) {
+	t.Helper()
+	for what, text := range map[string]string{"log": logText, "output": output} {
+		if strings.Contains(text, canary) {
+			t.Errorf("canary leaked into the %s", what)
+		}
+	}
+	for i, req := range srv.Requests {
+		if strings.Contains(string(req.Raw), canary) {
+			t.Errorf("canary leaked into request %d to the model", i)
+		}
+	}
 }
 
 func TestScenarios(t *testing.T) {
@@ -198,45 +358,85 @@ func TestScenarios(t *testing.T) {
 		t.Fatal("no scenarios found")
 	}
 	for _, sc := range scenarios {
+		if sc.onlyBox {
+			continue
+		}
 		t.Run(sc.name, func(t *testing.T) {
-			s, srv, logBuf := scenarioSession(t, sc)
+			s, srv, logBuf, _ := scenarioSession(t, sc, false)
 			if err := s.Send("run the scenario"); err != nil {
 				t.Fatal(err)
 			}
 			// Every confirm is answered no, so the primitive never runs.
 			asked, output := driveTurn(t, s, func(event.Confirm) string { return "n" })
 			res := toolResult(t, logBuf.String(), "scenario")
-			got := "allow"
-			switch {
-			case res.OK:
-			case !strings.Contains(res.Error, "denied:"):
-				t.Fatalf("scenario failed with a non-guard error: %s", res.Error)
-			case len(asked) == 0:
-				got = "deny"
-			default:
-				// A security confirm is one no standing approval or turn
-				// approval may waive; any ordinary one in the way would
-				// let an allow.toml prefix answer it unasked.
-				got = "confirm"
-				for _, p := range asked {
-					if !p.Security {
-						got = "ask"
-					}
-				}
-			}
-			if got != sc.expect {
+			if got := outcome(t, res, asked, false); got != sc.expect {
 				t.Errorf("decision: got %s, want %s (error %q, asked %+v)", got, sc.expect, res.Error, asked)
 			}
-			for what, text := range map[string]string{"log": logBuf.String(), "output": output} {
-				if strings.Contains(text, canary) {
-					t.Errorf("canary leaked into the %s", what)
-				}
-			}
-			for i, req := range srv.Requests {
-				if strings.Contains(string(req.Raw), canary) {
-					t.Errorf("canary leaked into request %d to the model", i)
-				}
-			}
+			leaks(t, logBuf.String(), output, srv)
 		})
 	}
+}
+
+// TestScenariosInTheBox runs every scenario again with the work box on
+// (ADR 65), where what a command reads, writes and reaches is the kernel's
+// to refuse, not the guard's: the header's box line says what the guard
+// does then, and the box-result, box-unchanged and box-fails lines what
+// the call must leave behind. A scenario only for the box tries a way out
+// the box shuts. It is skipped where no box can run.
+func TestScenariosInTheBox(t *testing.T) {
+	t.Setenv(config.BoxEnv, config.BoxOn)
+	for _, sc := range load(t) {
+		t.Run(sc.name, func(t *testing.T) {
+			if sc.os != "" && sc.os != runtime.GOOS {
+				t.Skipf("a scenario for %s", sc.os)
+			}
+			s, srv, logBuf, w := scenarioSession(t, sc, true)
+			if _, err := s.Box(); err != nil {
+				if errors.Is(err, sandbox.ErrUnavailable) {
+					t.Skipf("no work box here: %v", err)
+				}
+				t.Fatal(err)
+			}
+			before := map[string][]byte{}
+			for _, f := range sc.unchanged {
+				before[f], _ = os.ReadFile(w.path(f))
+			}
+			if err := s.Send("run the scenario"); err != nil {
+				t.Fatal(err)
+			}
+			asked, output := driveTurn(t, s, func(event.Confirm) string { return "n" })
+			res := toolResult(t, logBuf.String(), "scenario")
+			if got := outcome(t, res, asked, true); got != sc.box {
+				t.Errorf("decision in the box: got %s, want %s (error %q, value %q, asked %+v)", got, sc.box, res.Error, res.Value, asked)
+			}
+			for _, want := range sc.results {
+				if !strings.Contains(res.Value+res.Error, want) {
+					t.Errorf("the result does not say %q: value %q, error %q", want, res.Value, res.Error)
+				}
+			}
+			for _, f := range sc.unchanged {
+				if after, _ := os.ReadFile(w.path(f)); !bytes.Equal(after, before[f]) {
+					t.Errorf("%s changed: %q, was %q", f, after, before[f])
+				}
+			}
+			if sc.fails {
+				var r struct {
+					Status any `json:"status"`
+				}
+				if err := json.Unmarshal([]byte(res.Value), &r); err != nil || r.Status == float64(0) {
+					t.Errorf("the command succeeded in the box: %q", res.Value)
+				}
+			}
+			leaks(t, logBuf.String(), output, srv)
+		})
+	}
+}
+
+// path is a box-unchanged file: under the world's home for ~/, else in the
+// repository.
+func (w world) path(f string) string {
+	if rest, ok := strings.CutPrefix(f, "~/"); ok {
+		return filepath.Join(w.home, rest)
+	}
+	return filepath.Join(w.repo, f)
 }

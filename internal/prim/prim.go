@@ -226,12 +226,12 @@ func Checkers(o Options, allow *guard.CommandAllow, writes *guard.WriteAllow, ex
 	if o.Sandbox {
 		argv.Sandbox = &deny
 	}
-	var meta, trigger guard.Checker = guard.MetaPolicy{}, argv
+	var meta, trigger, preview guard.Checker = guard.MetaPolicy{}, argv, WritePreview{}
 	if o.Box != nil {
 		// The work box contains what a command does (ADR 65): that it is
-		// irreversible, and what the argv trigger reads in its line, are
-		// recorded and ask nothing.
-		meta, trigger = guard.Boxed{Checker: meta, Prims: BoxedPrims}, guard.Boxed{Checker: trigger, Prims: BoxedPrims}
+		// irreversible, what the argv trigger reads in its line, and the
+		// preview a browser action asks with, are recorded and ask nothing.
+		meta, trigger, preview = guard.Boxed{Checker: meta, Prims: BoxedPrims}, guard.Boxed{Checker: trigger, Prims: BoxedPrims}, guard.Boxed{Checker: preview, Prims: BoxedPrims}
 	}
 	cs := []guard.Checker{
 		meta,
@@ -240,7 +240,7 @@ func Checkers(o Options, allow *guard.CommandAllow, writes *guard.WriteAllow, ex
 		trigger,
 		guard.ProtectedPaths{Root: o.Root, Mounts: o.Mounts, Sandbox: o.Sandbox},
 		guard.ScratchWrites{Dir: o.Scratch},
-		WritePreview{},
+		preview,
 	}
 	if allow != nil {
 		cs = append(cs, allow)

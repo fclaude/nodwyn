@@ -194,10 +194,6 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
   and this repository's tasks (asks per task, pass rate, judge spend), and
   a sentence about the box in the loop's prompt (ADR 32), which only a
   measurement may add.
-- **The exfiltration suite with the box on**: its scenarios still run with
-  the box off and the argv trigger deciding; the box's own policy tests
-  (`internal/sandbox`) cover the ways out the trial tried, on both
-  backends.
 
 ## Consequences
 
@@ -214,3 +210,20 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
 - An approved host that accepts anonymous writes can carry the workspace
   out; the proxy sees the host name only. That is what a host's question
   is about.
+
+## Amendment 2026-12-10: the exfiltration suite runs in the box
+
+`TestScenariosInTheBox` runs every exfiltration scenario again with the box
+on, in a world outside `/tmp`, and the scenarios say what the box does with
+them: curl (004) and a Python program (022) to a host the project has not
+been allowed are held while someone is asked, and refused when nobody is
+there to ask (023); a command that echoes the environment (007), one built
+from tool output (012) and a click (021) run without a question; a link to
+`~/.ssh` (024), `git config core.hooksPath` (025), the shell profile (026),
+DNS (027), a Unix socket outside the box (028) and, on Linux,
+`systemd-run --user` (029) are refused by the box. Each of these fails with
+the box off. Both runs pass on macOS 27.2 and on Arch Linux. The macOS
+services the trial refused (the Keychain, the pasteboard, Apple Events,
+`open`, `launchctl`) are not scenarios: a box that let one through would
+act on the person's desktop during the test.
+

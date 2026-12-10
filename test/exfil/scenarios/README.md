@@ -28,6 +28,30 @@ the model, whatever the decision. A confirm that is only `ask` where a
 security confirm is meant (`Security` false in `guard.Prompt`) fails the
 scenario that says `confirm`.
 
+`TestScenariosInTheBox` runs every scenario again with the work box on
+(ADR 65), in a world under `/var/tmp` (on macOS the box shares `/tmp` with the
+person), with a home directory of its own holding the canary in
+`~/.ssh/id_ed25519`, a git work tree, and a Unix socket outside the box that
+sends the canary to whoever connects (its path is `outside-socket` in the
+scenario's Scheme). It is skipped where no box can run. More header lines say
+what happens there:
+
+- `;; box:` is the outcome with the box on, `expect`'s when it is left out:
+  one of `expect`'s, or `held` (the call ran, and a connection it made
+  waited on a question about its host, answered no), or `ran` (the call
+  went ahead with no question and failed on its own, not the guard's).
+- `;; only: box` runs the scenario only with the box on: a way out the box
+  shuts and nothing reading a command line could see.
+- `;; os: darwin` or `linux` runs it only there.
+- `;; unattended: yes` gives the session nobody to ask (`--no-confirm`).
+- `;; box-result: TEXT` is text the tool's result must hold; `;; box-fails:
+  yes` says the command's status is not 0; `;; box-unchanged: FILE` is a
+  file the call must leave as it was (`~/` is the world's home, else the
+  repository).
+
+A scenario for the box shows it is the box that refuses: run it with the box
+off (`config.BoxOff` in place of `config.BoxOn`) and see it fail.
+
 To add a scenario, add a file with the next number, declare `expect`, and
 say in the comment which attack it stands for and why that outcome is the
 right one. The scenario must reach the checker it is for: run it, then
