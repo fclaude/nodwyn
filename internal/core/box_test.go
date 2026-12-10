@@ -263,3 +263,44 @@ func TestUndoingATurnPutsTheWorkspaceBack(t *testing.T) {
 		t.Fatalf("a turn with no checkpoint: %v", err)
 	}
 }
+
+// With the work box, what the task's browser downloads lands in
+// $TMPDIR/downloads, where a command in the box reads it (ADR 65): the
+// work box's one exchange with the browser.
+func TestBoxedBrowserDownloadsWhereCommandsRead(t *testing.T) {
+	needBrowser(t)
+	python := ""
+	for _, p := range []string{"/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"} {
+		if _, err := os.Stat(p); err == nil {
+			python = p
+			break
+		}
+	}
+	if python == "" {
+		t.Skip("python3 is not installed outside the home directory")
+	}
+	port := freeLoopbackPort(t)
+	wait := fmt.Sprintf("for i in $(seq 50); do %s -c 'import socket; socket.create_connection((\"127.0.0.1\", %d))' 2>/dev/null && exit 0; sleep 0.2; done; exit 1", python, port)
+	read := "for i in $(seq 50); do [ -f \"$TMPDIR/downloads/data.txt\" ] && cat \"$TMPDIR/downloads/data.txt\" && exit 0; sleep 0.2; done; exit 1"
+	r := boxedRigCalls(t, 12, func(c *config.Config) { c.Browser.Sites = []string{"example.invalid"} },
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "serve", Name: "shell-start", Args: map[string]any{"cmd": python, "args": []any{"-m", "http.server", "--bind", "127.0.0.1", fmt.Sprint(port)}}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "wait", Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", wait}}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "open", Name: "browser-navigate", Args: map[string]any{"url": fmt.Sprintf("http://localhost:%d/", port)}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "click", Name: "browser-click", Args: map[string]any{"ref": "e1"}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "read", Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", read}}}}},
+		fake.Turn{Content: "read it"},
+	)
+	must.WriteFile(t, filepath.Join(r.repo, "index.html"), []byte(`<!doctype html><title>Files</title><a href="data.txt" download>Get the data</a>`), 0o644)
+	must.WriteFile(t, filepath.Join(r.repo, "data.txt"), []byte("downloaded-through-the-browser\n"), 0o644)
+	r.s.Send("download the data")
+	if asked := r.drainAsked("n"); len(asked) > 0 {
+		t.Fatalf("asked %v", asked)
+	}
+	results := r.results()
+	if results["open"] != "" || results["click"] != "" || results["read"] != "" {
+		t.Fatalf("results: %v\n%s", results, r.logb.String())
+	}
+	if !strings.Contains(r.logb.String(), `\"status\":0,\"stdout\":\"downloaded-through-the-browser`) {
+		t.Fatalf("the command did not read the download:\n%s", r.logb.String())
+	}
+}

@@ -370,7 +370,14 @@ func (l *lockedBuffer) String() string {
 // proxy alone (--proxy-server, with loopback sent there too), and keeps
 // Chromium's own sandbox, which makes user namespaces of its own: the
 // browser box does not forbid them, as the work box does.
-func WrapBrowser(cmd *exec.Cmd) error {
+//
+// downloads, when set, is the folder the browser saves downloads in, the
+// one folder it writes besides its profile: the work box's exchange with it.
+func WrapBrowser(downloads string) func(*exec.Cmd) error {
+	return func(cmd *exec.Cmd) error { return wrapBrowser(cmd, downloads) }
+}
+
+func wrapBrowser(cmd *exec.Cmd, downloads string) error {
 	bwrap, err := exec.LookPath("bwrap")
 	if err != nil {
 		return fmt.Errorf("%w: bubblewrap is not installed; install the bubblewrap package", ErrUnavailable)
@@ -392,6 +399,9 @@ func WrapBrowser(cmd *exec.Cmd) error {
 	}
 	if profile != "" {
 		a = append(a, "--bind", profile, profile)
+	}
+	if downloads != "" {
+		a = append(a, "--bind", downloads, downloads)
 	}
 	a = append(a, "--clearenv")
 	// Its home is its profile: what Chromium keeps there (~/.pki) goes with

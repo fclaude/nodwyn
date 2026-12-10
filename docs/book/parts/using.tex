@@ -459,6 +459,39 @@ unknown'' so the next turn can look before it retries.
 
 \chapter{Confirms}
 
+\section{The work box}
+
+Every program the model's work starts runs in the task's \emph{work box}
+(\adr{65}): \code{shell-exec}, \code{shell-start}, a terminal and what is
+typed into it, \code{check-without} and \code{test-before}. On macOS it is a
+Seatbelt profile, on Linux a bubblewrap box (the \code{bubblewrap}
+package). It reads the system, the folder, its scratch directory and the
+toolchains under your home directory; it does not read the rest of your
+home directory, the keychains or \nodwyn's own files. On macOS
+\file{/tmp} is shared with your own programs. It writes the folder but not
+\file{.git/config}, \file{.git/hooks/}, \file{.nodwyn/}, CI, \file{scripts/}
+or the \file{Makefile}; it keeps caches of its own for each project; and it
+reaches the network only through the task's proxy, with no DNS and no socket
+of this computer's but its own. Inside it nothing asks you: the checks that
+read a command line are recorded with each call and decide nothing.
+
+What it asks about is a host. A command reaches the package registries,
+\code{[box] hosts} and the project's own hosts without asking; a connection
+to another waits while \code{approval.network} is asked: you
+(\code{"ask"}, the default), whose yes adds the host to the project's list
+for later tasks too, or the judge first (\code{"judge"}), whose yes lasts
+for the task. A task nobody watches is refused a new host. The console's
+Workspaces page, the TUI's \code{:hosts} and \code{nodwyn hosts} list a
+project's hosts and remove one. Each turn in a git work tree starts by
+keeping the folder in git under \file{refs/nodwyn/turns/}, and \textbf{Undo
+this turn} (the TUI's \code{:undo}) puts it back, which is why nothing asks
+before a command deletes a file. \code{shell-ps} lists the box's processes.
+Where no box can run, commands refuse with the reason;
+\code{[box] mode = "off"} or \code{NODWYN\_BOX=off} runs them as before,
+asked about as the rest of this chapter says.
+
+\section{What still asks}
+
 A tool call the guard neither allows nor denies outright is a
 \emph{confirm}. In a session you answer\,---\,the console's, the
 full-screen client's and line mode's\,---\,\code{[approval]} in
@@ -472,7 +505,8 @@ Approvals, decides which of them go ahead without you (\adr{35}):
   in the transcript, and its previous content is kept
   (Chapter~\ref{ch:undo}). \code{"ask"} makes every write stop for you,
   with its diff.
-\item[\code{commands = "judge"}] the default. A command no standing
+\item[\code{commands = "judge"}] the default, for what the work box does
+  not contain or a session with the box off. A command no standing
   approval covers, input to a running program, or an MCP tool that acts is
   put to the judge first, which is told you are at hand and that a command
   that only looks (a listing, a version, \code{git diff}) is ordinary work.
@@ -828,7 +862,12 @@ The model gets \code{browser-navigate}, \code{browser-snapshot},
 headless Chromium-based one found on this computer, with a fresh profile
 each task and downloads refused. Reading a page asks nothing; a click,
 typing, a key press or a choice in a list asks every time, naming the page
-and the element, and \code{approval.commands} decides who answers. Every
+and the element, and \code{approval.commands} decides who answers. With the
+work box on, an action asks nothing (the profile holds no login),
+\code{localhost} is the work box's own servers, a page on a host the
+project was not allowed waits while someone is asked, and downloads land in
+\file{\$TMPDIR/downloads}; the browser is driven over its DevTools pipe,
+in a box of its own on Linux. Every
 request a page makes is checked, and the browser's only way out is a proxy
 inside \nodwyn{} that lets through the listed hosts alone; each refused
 request is a line in the task, and the session log records them as

@@ -555,9 +555,12 @@ func (s *seatbelt) close() {
 // environment of its own: Chromium's own sandbox cannot start inside a
 // Seatbelt profile (the trial of 2026-12-10), and it is the stronger box
 // for hostile pages. It is driven over its DevTools pipe, which no other
-// program holds, and reaches the network through its proxy alone.
-func WrapBrowser(cmd *exec.Cmd) error {
-	home, _ := os.UserHomeDir()
-	cmd.Env = browserEnv(home)
-	return nil
+// program holds, and reaches the network through its proxy alone. It
+// writes downloads where it is told to (Raulí's DownloadDir).
+func WrapBrowser(string) func(*exec.Cmd) error {
+	return func(cmd *exec.Cmd) error {
+		home, _ := os.UserHomeDir()
+		cmd.Env = browserEnv(home)
+		return nil
+	}
 }

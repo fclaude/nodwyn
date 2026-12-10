@@ -2025,7 +2025,8 @@ Chromium-based browser it finds on this computer (`$RAULI_CHROME`, then
 `google-chrome-stable`, `google-chrome`, `chromium`, `chromium-browser` or
 `chrome` on `PATH`, then one Playwright downloaded, then Google Chrome or
 Chromium in `/Applications` on macOS), with a profile that is
-new for each task and deleted after it, and downloads refused.
+new for each task and deleted after it, and downloads refused but with the
+work box on (below).
 
 ```toml
 # ~/.config/nodwyn/config.toml
@@ -2075,6 +2076,8 @@ change (ADR 62, amended 2026-12-10):
 - **Opening another host waits while someone is asked**, as a command's
   connection does, and its yes adds it to the project's hosts; what a page
   loads from a host not allowed is refused without a question.
+- **Downloads are kept** in `$TMPDIR/downloads`, the task's scratch, where
+  its commands read them; they go when the task does.
 
 The browser is driven over its DevTools pipe, never a port another program
 could connect to. On Linux it runs in a box of its own (it reads no folder

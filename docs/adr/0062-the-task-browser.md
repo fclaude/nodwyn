@@ -155,5 +155,6 @@ With the work box (ADR 65):
 - clicking, typing, pressing and choosing no longer ask: the profile holds
   no login. What is typed is still an egress payload.
 
-Downloads and uploads through an exchange folder, and folding `[browser]
-sites` into the project's hosts, are not built.
+Downloads land in `$TMPDIR/downloads`, where the work box reads them (ADR
+65, amended the same day). Uploads through an exchange folder, and folding
+`[browser] sites` into the project's hosts, are not built.

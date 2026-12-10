@@ -183,9 +183,10 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
   what exists, and binding a placeholder would create it in the person's
   workspace. On macOS the rule covers it either way.
 - **The container backend** for servers and untrusted clones.
-- **Downloads and uploads through an exchange folder** for the browser, and
-  its sites folded into the project's hosts: `[browser] sites` still offers
-  the browser and lists the sites every task may reach.
+- **Uploads through an exchange folder** for the browser, and its sites
+  folded into the project's hosts: `[browser] sites` still offers the
+  browser and lists the sites every task may reach. (Downloads: amended
+  below.)
 - **Measuring the box against the judge** on the Terminal-Bench set (ADR 55)
   and this repository's tasks (asks per task, pass rate, judge spend), and
   a sentence about the box in the loop's prompt (ADR 32), which only a
@@ -255,4 +256,14 @@ than two weeks (`prim.PruneCheckpoints`, by their commit's date), whichever
 session made them, so the objects only they held do not pile up in `.git`;
 git's own garbage collection frees them. The TUI gains `:hosts`, `:hosts
 remove HOST` and `:undo` (the task's latest kept turn).
+
+## Amendment 2026-12-10: the browser's downloads
+
+With the box on, what the task's browser downloads lands in
+`$TMPDIR/downloads` (Raulí's `DownloadDir`), the session's scratch, which
+commands in the work box read: the one folder the browser writes besides
+its profile, bound into its box on Linux. ADR 62 refused downloads because a
+page can start one unasked; in the box a download is a file a command may
+read, like any other the web serves through the proxy, and the browser's
+tools say where it goes.
 
