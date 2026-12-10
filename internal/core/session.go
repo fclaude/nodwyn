@@ -23,6 +23,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/loop"
 	"github.com/fclaude/nodwyn/internal/mcp"
 	"github.com/fclaude/nodwyn/internal/prim"
+	"github.com/fclaude/nodwyn/internal/sandbox"
 )
 
 // Session is one conversation with one log.
@@ -180,6 +181,12 @@ type Session struct {
 	// browser is the task's web browser (ADR 62, browser.go); nil unless
 	// config.toml's [browser] lists sites.
 	browser *taskBrowser
+	// box is the work box the model's commands run in (ADR 65, box.go);
+	// nil when it is off, or when it could not open, and then boxErr says
+	// why and every command refuses. hosts decides its proxy's connections.
+	box    *sandbox.Box
+	boxErr error
+	hosts  *hostAsker
 	// workspace is the folders outside the root the session may use, as
 	// the workspace list named them at construction (ADR 22).
 	workspace config.Workspace
@@ -645,9 +652,11 @@ func (s *Session) Close() error {
 			s.terms.Close()
 		}
 		// The browser and contained MCP servers stop before session.end,
-		// so their last proxy reports are recorded.
+		// so their last proxy reports are recorded; so does the work box,
+		// with what is left running in it.
 		s.closeBrowser()
 		s.closeMCP()
+		s.closeBox()
 		// Nothing runs in the worktree any more: it can go if that loses
 		// nothing.
 		s.closeWorktree()

@@ -406,18 +406,17 @@ func execCheck(parent context.Context, o Options, name string, args []string, de
 	}
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, pipefail(name, args)...)
-	cmd.Dir = o.Root
-	cmd.Env = scrubEnv(o.EnvAllow)
-	if o.Scratch != "" {
-		cmd.Env = append(cmd.Env, "TMPDIR="+o.Scratch)
+	cmd, err := command(o, ctx, name, pipefail(name, args), childEnv(o))
+	if err != nil {
+		return 0, err
 	}
+	cmd.Dir = o.Root
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
 	// The harness's own re-run of a check stops what it left, sandbox or not:
 	// the model did not start it.
-	err := runStopping(cmd, stdout, stderr, false)
+	err = runStopping(cmd, stdout, stderr, false, o.Box)
 	if parent.Err() != nil {
 		return 0, parent.Err()
 	}

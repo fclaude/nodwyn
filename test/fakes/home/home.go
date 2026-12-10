@@ -20,7 +20,8 @@ import (
 // finish review, the whole catalogue of tools) and not the lean one that is
 // the binary's default for an unattended session (ADR 32, amended
 // 2026-10-17). A test of the lean profile sets the variable itself
-// (t.Setenv). Call it in TestMain before m.Run; the function it returns
+// (t.Setenv). It sets NODWYN_BOX=off too, for the same reason: the tests
+// predate the work box (ADR 65). Call it in TestMain before m.Run; the function it returns
 // removes the directory.
 func Isolate() func() {
 	dir, err := os.MkdirTemp("", "nodwyn-test-home-")
@@ -33,6 +34,10 @@ func Isolate() func() {
 	}
 	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	os.Setenv("NODWYN_PROFILE", "full")
+	// The tests were written for commands that run as nodwyn's children; a
+	// test of the work box (ADR 65) sets NODWYN_BOX=on itself (t.Setenv),
+	// and is skipped where no box can run.
+	os.Setenv("NODWYN_BOX", "off")
 	for k, v := range map[string]string{"GIT_AUTHOR_NAME": "nodwyn test", "GIT_AUTHOR_EMAIL": "test@nodwyn.invalid", "GIT_COMMITTER_NAME": "nodwyn test", "GIT_COMMITTER_EMAIL": "test@nodwyn.invalid"} {
 		if os.Getenv(k) == "" {
 			os.Setenv(k, v)

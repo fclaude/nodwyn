@@ -18,6 +18,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/guard"
 	nlog "github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/redact"
+	"github.com/fclaude/nodwyn/internal/sandbox"
 )
 
 // Options configure the host primitives.
@@ -82,6 +83,15 @@ type Options struct {
 	// refused outright (ADR 32, amended 2026-10-17); "" for none. The core
 	// sets it.
 	Temp string
+	// Box is the session's work box (ADR 65): every program the model's
+	// work starts (shell-exec, shell-start, term-open, check-without,
+	// test-before) runs in it, and none of them asks. nil runs them as
+	// nodwyn's own children, which only a session with the box turned off
+	// does (sandbox mode, [box] mode = "off", nodwyn repl, tests). NoBox,
+	// when set, says why a session that should have a box has none, and
+	// every such program refuses with it: no box, no commands.
+	Box   *sandbox.Box
+	NoBox error
 	// Sandbox is sandbox mode (ADR 55), which only a run started with
 	// --sandbox container is in: the machine is the session's disposable
 	// sandbox. The pin then allows any path, the argv trigger refuses only
@@ -164,6 +174,9 @@ func Register(in *scheme.Interp, o Options) error {
 	if o.Terms != nil {
 		prims = append(prims, termPrims(o, o.Terms)...)
 	}
+	if o.Box != nil {
+		prims = append(prims, shellPS(o))
+	}
 	for _, p := range prims {
 		if err := in.Register(p); err != nil {
 			return err
@@ -213,11 +226,18 @@ func Checkers(o Options, allow *guard.CommandAllow, writes *guard.WriteAllow, ex
 	if o.Sandbox {
 		argv.Sandbox = &deny
 	}
+	var meta, trigger guard.Checker = guard.MetaPolicy{}, argv
+	if o.Box != nil {
+		// The work box contains what a command does (ADR 65): that it is
+		// irreversible, and what the argv trigger reads in its line, are
+		// recorded and ask nothing.
+		meta, trigger = guard.Boxed{Checker: meta, Prims: BoxedPrims}, guard.Boxed{Checker: trigger, Prims: BoxedPrims}
+	}
 	cs := []guard.Checker{
-		guard.MetaPolicy{},
+		meta,
 		guard.RepoPin{Root: o.Root, Scratch: o.Scratch, Mounts: o.Mounts, Temp: o.Temp, Sandbox: o.Sandbox},
 		deny,
-		argv,
+		trigger,
 		guard.ProtectedPaths{Root: o.Root, Mounts: o.Mounts, Sandbox: o.Sandbox},
 		guard.ScratchWrites{Dir: o.Scratch},
 		WritePreview{},
@@ -230,6 +250,19 @@ func Checkers(o Options, allow *guard.CommandAllow, writes *guard.WriteAllow, ex
 	}
 	cs = append(cs, extra...)
 	return cs
+}
+
+// BoxedPrims are the primitives the session's work box contains (ADR 65):
+// a program in it, started, typed into, read or stopped, and the task's
+// browser acting on a page. In a session with a box, what the guard would
+// ask about them is recorded and not asked.
+var BoxedPrims = map[string]bool{
+	"shell-exec": true, "shell-start": true, "shell-send": true, "shell-read": true, "shell-stop": true, "shell-ps": true,
+	"term-open": true, "term-type": true, "term-keys": true, "term-screen": true, "term-wait": true, "term-close": true,
+	"check-without": true, "test-before": true,
+	// The task's browser's actions (ADR 62): its profile holds no login, and
+	// the box's proxy keeps it to the hosts allowed.
+	"browser-click": true, "browser-type": true, "browser-press": true, "browser-select": true,
 }
 
 // denylist is the credential denylist for a session in o.Root. It adds

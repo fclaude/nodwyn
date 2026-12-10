@@ -465,14 +465,18 @@ comes back as text with each row numbered, and the cursor's row and column
 in the header. A session with it on starts with a note saying it is
 experimental.
 
-Opening a terminal asks once, like `shell-start`, and the prompt says it is
+With the work box on (the default, "The work box" below), the terminal's
+program runs in it, and opening one asks nothing: what the model types is
+contained as any command is, tmux's server is the box's own and cannot reach
+yours, and its network goes through the task's proxy. With the box off,
+opening a terminal asks once, like `shell-start`, and the prompt says it is
 experimental. At most three are open at once, and all are hung up on when
 the session closes. tmux the model starts uses a directory of the session's
 own, never your tmux sessions; the server it leaves running is stopped when
 the session ends.
 
 **What it does not do.** Nothing the model types in a terminal is checked.
-After the one question, it is a shell with your privileges: the credential
+With the box off, after the one question, it is a shell with your privileges: the credential
 denylist and the folder pin apply to nodwyn's file tools and not to what a
 program in the terminal opens (the model can read any file you can, with
 neovim or `cat`); files it changes are not versioned or shown with a diff,
@@ -730,6 +734,65 @@ to a file on the credential denylist reads as no file. A project that
 wants it left out redefines `(project-instructions-section)` in
 `.nodwyn/init.scm`.
 
+### The work box
+
+Every program the model's work starts runs in the task's **work box**, an
+operating-system sandbox (ADR 65): `shell-exec`, `shell-start`, a terminal and
+what is typed into it, `check-without` and `test-before`. On macOS the box is
+a Seatbelt profile; on Linux a bubblewrap box (install the `bubblewrap`
+package). Inside it nothing asks you:
+
+- it reads the system, the folder, its temporary directory and the
+  toolchains in your home directory (pyenv, nvm, rustup, cargo, Go's
+  modules and the like), but not the rest of your home directory, your
+  keychains, other temporary directories or nodwyn's own files. On macOS
+  `/tmp` is shared: a command reads and writes it as your own programs do,
+  so keep nothing there it should not see;
+- it writes the folder, but not `.git/config`, `.git/hooks/`, `.nodwyn/`,
+  `.github/`, `.gitea/`, `scripts/` or the `Makefile`, which the file tools
+  write and ask about. On Linux one of these that does not exist when the
+  task starts can be created;
+- it keeps caches of its own for each project (Go's, npm's, pip's, cargo's),
+  in `nodwyn/box/` in your cache directory, and reads your own as a seed, so
+  nothing in a box changes what your own builds use;
+- it reaches the network only through the task's proxy, with no DNS, and no
+  socket of your computer's but its own: not nodwyn's, not your tmux, ssh
+  agent, docker or desktop;
+- what it leaves running stops when the task ends.
+
+**Hosts.** A command reaches the package registries (Go's, npm, PyPI, crates,
+RubyGems, Maven Central), the hosts in `[box] hosts` and the project's own
+hosts without asking. A connection to another waits while someone is asked,
+as `[approval] network` says: you (the default), whose yes adds the host to
+the project's list for its later tasks too, or the judge first (`network =
+"judge"`), whose yes lasts for the task. `github.com` is a project's host
+like any other. A task nobody watches is refused a host at once, and the
+model reads why. Each refused host, and the first connection to each host
+reached, is a line in the transcript (`box.egress`).
+
+```toml
+[box]
+mode = "on"                   # the default; "off" runs commands as before, asked about
+hosts = ["git.example.com"]   # reached by every project's commands without asking
+
+[approval]
+network = "ask"               # the default: you; "judge": the judge first
+```
+
+`nodwyn hosts --repo PATH` lists the hosts you allowed a project, and
+`nodwyn hosts --repo PATH --remove HOST` takes one off.
+
+**No box, no commands.** Where no box can run (Linux without bubblewrap, a
+container without user namespaces, nodwyn itself in a sandbox), the task
+says why when it starts and every command refuses with the reason. Set
+`[box] mode = "off"`, or `NODWYN_BOX=off` in nodwyn's environment, to run
+commands as nodwyn's children, asked about as "Confirms" below says.
+
+**Processes.** `ps` sees nothing of the box on macOS; the model has
+`shell-ps`, which lists the box's processes, and `shell-stop` stops one by
+its id. On macOS a process that removes nodwyn's marker from its own
+environment and leaves its parent at once may outlive the task.
+
 ### Confirms
 
 What asks you is `[approval]` in `config.toml`, which Settings › General › Approvals
@@ -739,6 +802,7 @@ changes (ADR 35):
 [approval]
 writes = "allow"    # the default: writes in the folder go ahead; or "ask"
 commands = "judge"  # the default: the judge, then you; "judge-auto": the judge alone; "ask": you; "allow": nobody asks
+network = "ask"     # the default: a host a command in the work box reaches for the first time asks you; "judge": the judge first
 dont_ask = false    # the default: no task offers "Don't ask" ("Standing approvals" below)
 ```
 
@@ -746,8 +810,9 @@ dont_ask = false    # the default: no task offers "Don't ask" ("Standing approva
   is logged with its diff and shown in the transcript, and the file's
   previous content is kept first (git keeps what it has committed and
   unchanged), so `nodwyn undo` or the console's Restore takes it back.
-- **Commands**, and other calls that act such as an MCP tool, that no
-  standing approval covers go to the judge first when one is set up
+- **Commands** run in the work box (above) and ask nothing. With the box
+  off (`[box] mode = "off"`), commands, and other calls that act such as an
+  MCP tool, that no standing approval covers go to the judge first when one is set up
   ("The judge" below): if it allows the call, it runs; if it refuses,
   or there is no judge, you are asked, and the prompt says what it answered.
 - **Always you**, whatever `[approval]` says: a write to a protected path,
@@ -1985,6 +2050,24 @@ browser starts at the first call and closes with the task.
 - **Pages are data.** What a page says comes back tagged `external:web`; it
   never grants anything. A key typed into a page is refused unless a binding
   names every listed site for it.
+
+With the work box on (the default, "The work box" above), three things
+change (ADR 62, amended 2026-12-10):
+
+- **Acting asks nothing**: the browser's profile is new each task and holds
+  no login, so a click is an anonymous visitor's on a site you listed or
+  allowed. What is typed is still checked for keys.
+- **`localhost` is the work box's**: `browser-navigate
+  http://localhost:5173` reaches the server `npm run dev` started in the box,
+  without listing it, and no port of this computer's outside the box.
+- **Opening another host waits while someone is asked**, as a command's
+  connection does, and its yes adds it to the project's hosts; what a page
+  loads from a host not allowed is refused without a question.
+
+The browser is driven over its DevTools pipe, never a port another program
+could connect to. On Linux it runs in a box of its own (it reads no folder
+of yours, and nothing in the work box reads its profile); on macOS beside the
+work box, in Chromium's own sandbox.
 
 Each refused request, and each connection through the proxy, is recorded in
 the session log as `browser.egress` (method, host and port, never a path);

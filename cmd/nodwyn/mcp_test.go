@@ -16,6 +16,10 @@ var desktopTestMain func()
 
 func TestMain(m *testing.M) {
 	fakecontainer.Main()
+	// These tests predate the work box (ADR 65), as those home.Isolate
+	// serves do, and the Linux runner's container has no user namespaces
+	// for one.
+	os.Setenv("NODWYN_BOX", "off")
 	if desktopTestMain != nil && os.Getenv("NODWYN_TEST_DESKTOP_HELPER") == "1" {
 		desktopTestMain()
 		return

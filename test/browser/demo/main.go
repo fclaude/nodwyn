@@ -82,6 +82,11 @@ func main() {
 	locked := flag.Bool("locked", false, "a keychain with a passphrase (demo-passphrase), left locked, holding the key the model needs, and a task scheduled for 2099")
 	flag.DurationVar(&pace, "pace", 400*time.Millisecond, "how long the scripted model waits before each reply")
 	flag.Parse()
+	// The demo's seeded tasks wait on a command's confirm, which a command
+	// in the work box (ADR 65) never asks, and the console's checks read
+	// those questions: its tasks run with the box off, as the Go tests do
+	// (test/fakes/home).
+	os.Setenv("NODWYN_BOX", "off")
 	if *oauthOnly {
 		provider := fakeoauth.New("demo-client")
 		fmt.Printf("OAUTH %s %s %s\n", provider.AuthURL(), provider.TokenURL(), provider.RevokeURL())

@@ -45,6 +45,7 @@ var payloads = map[string]func(json.RawMessage) (any, error){
 	string(log.KindJevReq):         as[log.JevReq],
 	string(log.KindMCPEgress):      as[log.MCPEgress],
 	string(log.KindBrowserEgress):  as[log.BrowserEgress],
+	string(log.KindBoxEgress):      as[log.BrowserEgress],
 }
 
 func as[T any](raw json.RawMessage) (any, error) {

@@ -135,3 +135,25 @@ to another: the unlisted host got no request and the WebSocket's no
 connection, and both were recorded as refused. Without
 `--proxy-bypass-list=<-loopback>` the WebSocket's refusal is not recorded
 and the test fails; with `CheckURL` allowing everything it fails too.
+
+## Amendment 2026-12-10: the pipe, the browser's box, localhost and actions
+
+With the work box (ADR 65):
+- the browser is driven over the DevTools pipe (Raulí's `Pipe`, pinned at
+  its commit of 2026-12-10), so no port on loopback can drive it, whichever
+  process connects; this holds with the box off too;
+- on Linux Chromium runs in a box of its own (`sandbox.WrapBrowser`): the
+  system read-only, its profile and nothing else of the home directory, its
+  own `/tmp` and PID namespace, Chromium's own sandbox inside; on macOS it
+  runs outside the work box with its own sandbox and an environment of its
+  own, since Chromium's sandbox cannot start inside a Seatbelt profile;
+- `localhost` is the work box's, and nothing else on this computer: the
+  server the task is building is reached without listing it;
+- a host the project was allowed is reached; a navigation to another waits
+  while someone is asked (ADR 65 Decision 5); what a page loads from an
+  unlisted host is refused without a question;
+- clicking, typing, pressing and choosing no longer ask: the profile holds
+  no login. What is typed is still an egress payload.
+
+Downloads and uploads through an exchange folder, and folding `[browser]
+sites` into the project's hosts, are not built.

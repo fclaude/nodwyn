@@ -352,3 +352,14 @@ message is not recorded. Tests: `TestTheQueueIsAnnouncedAsItChanges`,
 `TestEveryClientSeesTheQueue`, and the `models` browser check, where a second
 socket queues a message the page lists, live and after a reload, until it
 runs.
+
+## Amendment 2026-12-10: approval.network
+
+In a session with a work box (ADR 65) no command asks, so `approval.commands`
+answers only what is left of it: input to an MCP tool that acts, and a
+command in a session whose box is off. A connection from the box to a host
+the project has not been allowed is answered by `approval.network`: `"ask"`
+(the default: the person, whose yes adds the host to the project's list) or
+`"judge"` (the judge first, whose yes lasts for the task; the person when it
+refuses). `approval.commands` and `judge-auto` go once the box has been the
+default for a release.

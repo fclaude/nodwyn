@@ -4,11 +4,17 @@ When a tool call needs permission, the task stops and asks. This page explains w
 
 ## What asks, and what doesn't
 
+Every command the model runs, a server it leaves running and a terminal it types into run in the task's **work box**: a sandbox of the operating system's that reads your folder and the system, writes your folder, and can't see the rest of your home directory, your keychains or nodwyn's own files. Nothing in the box asks you. On Linux the box needs bubblewrap (the `bubblewrap` package); where no box can run, commands refuse and the task says why.
+
+What the box asks about is a host. A command reaches the package registries (Go's, npm, PyPI, crates and the like) without asking; the first time it connects anywhere else, the connection waits while you're asked. Allow it, and the host is on the project's list for its later tasks too (`nodwyn hosts --repo PATH` lists them, and `--remove HOST` takes one off). With `[approval] network = "judge"` in `config.toml`, the judge answers first, for this task only. A task nobody watches is refused a new host.
+
+The rest of this page is about what still asks: writes, and, if you turn the box off (`[box] mode = "off"`), commands.
+
 By default a write inside the task's folder goes ahead. The diff is logged and shown in the conversation, and the file's old contents are kept first, so Restore or `nodwyn undo` puts it back. A command without approval goes to the judge first, if you've set one up. If the judge refuses, or there isn't one, nodwyn asks you.
 
 Some things always ask you, whatever the settings say: a write to a protected path (git hooks, CI configuration, the Makefile, `scripts/`, `.nodwyn/`), content that looks like a credential, a request that carries a credential, and an upload. Nothing outside the task's folder gets written at all.
 
-That promise covers the model's file tools, where nodwyn sees the path. A shell command is judged as a command: if you approve it, or a rule, the judge or **Don't ask** does, it can change a protected file without a separate question. `git config core.hooksPath …` and `sed -i … Makefile` are examples. Read a command before approving it.
+That promise covers the model's file tools, where nodwyn sees the path. In the work box, a command can't write those paths at all. With the box off, a shell command is judged as a command: if you approve it, or a rule, the judge or **Don't ask** does, it can change a protected file without a separate question. `git config core.hooksPath …` and `sed -i … Makefile` are examples. Read a command before approving it.
 
 ![Settings, General: what a task may do without asking](shot:settings-general)
 

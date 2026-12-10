@@ -86,6 +86,8 @@ type Config struct {
 	MCP     MCP    `toml:"mcp"`
 	// Browser is the web browser a task may drive (ADR 62).
 	Browser Browser `toml:"browser"`
+	// Box is the work box every command runs in (ADR 65).
+	Box Box `toml:"box"`
 	// Approval is what a session a person can answer does without asking
 	// (ADR 35).
 	Approval Approval `toml:"approval"`
@@ -130,6 +132,59 @@ type Browser struct {
 	Sites []string `toml:"sites"`
 }
 
+// Box is the work box the model's commands run in (ADR 65): an
+// operating-system sandbox that reads the system and the workspace,
+// writes the workspace, and reaches the network only through the
+// session's proxy, which asks about a host the project has not been
+// allowed. It is the person's, in config.toml, never a repository's.
+type Box struct {
+	// Mode is "on" (the default: every command runs in the box, and a
+	// computer where no box can run refuses commands, saying why) or
+	// "off" (commands run as nodwyn's own children, asked about as they
+	// were before ADR 65). NODWYN_BOX=on or off in nodwyn's environment
+	// overrides it.
+	Mode string `toml:"mode"`
+	// Hosts are hosts every project's commands may reach without asking,
+	// besides the package registries nodwyn allows (a host, or host:port;
+	// no wildcard). A project's own hosts are kept in nodwyn's data
+	// directory, written when a person allows one.
+	Hosts []string `toml:"hosts"`
+}
+
+// The box's modes, and the variable that overrides box.mode.
+const (
+	BoxOn  = "on"
+	BoxOff = "off"
+	BoxEnv = "NODWYN_BOX"
+)
+
+// BoxMode is the box's mode: env's value when it names one, else Mode's,
+// else on.
+func (b Box) BoxMode(env string) string {
+	switch env {
+	case BoxOn, BoxOff:
+		return env
+	}
+	if b.Mode == BoxOff {
+		return BoxOff
+	}
+	return BoxOn
+}
+
+func (b Box) validate() error {
+	switch b.Mode {
+	case "", BoxOn, BoxOff:
+	default:
+		return fmt.Errorf("box.mode must be %q or %q, got %q", BoxOn, BoxOff, b.Mode)
+	}
+	for _, h := range b.Hosts {
+		if strings.ContainsAny(h, "*/ ") || h == "" {
+			return fmt.Errorf("box.hosts: %q is not a host or host:port", h)
+		}
+	}
+	return nil
+}
+
 // Notify is whether the daemon shows a desktop notification on this computer
 // when a task needs an answer and no nodwyn window here is watching, and when
 // a locked keychain stops a scheduled run. Off unless a person turns it on, as
@@ -166,6 +221,13 @@ type Approval struct {
 	// the person is never asked about a command, as in a judged run),
 	// "ask" (the person) or "allow" (yes, as --yolo answers).
 	Commands string `toml:"commands"`
+	// Network is who answers when a command in the work box (ADR 65)
+	// connects to a host the project has not been allowed: "ask" (the
+	// default: the person, whose yes adds the host to the project's list)
+	// or "judge" (the judge first, whose yes lasts for the task; the
+	// person when it refuses). The connection waits for the answer. With
+	// nobody to ask, the host is refused.
+	Network string `toml:"network"`
 	// DontAsk offers each task the "Don't ask" switch, which answers every
 	// ordinary write and command yes until it is turned off. Off by
 	// default, and nothing but a person in Settings turns it on: in the
@@ -205,6 +267,11 @@ func (a Approval) validate() error {
 	}
 	if err := CheckCommands(a.Commands); err != nil {
 		return fmt.Errorf("approval.commands %w", err)
+	}
+	switch a.Network {
+	case "", ApproveAsk, ApproveJudge:
+	default:
+		return fmt.Errorf("approval.network must be %q or %q, got %q", ApproveAsk, ApproveJudge, a.Network)
 	}
 	return nil
 }
@@ -714,7 +781,8 @@ func Default() Config {
 		// plan gate sees the ask and the plan once one does (ADR 19).
 		Judge:    Judge{Timeout: "10s", Content: JudgeContentPlan, ApproveThreshold: 0.8},
 		Docs:     Docs{GoogleCredential: "google", GoogleUploadURL: GoogleUploadURL},
-		Approval: Approval{Writes: ApproveAllow, Commands: ApproveJudge},
+		Approval: Approval{Writes: ApproveAllow, Commands: ApproveJudge, Network: ApproveAsk},
+		Box:      Box{Mode: BoxOn},
 	}
 }
 
@@ -878,6 +946,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := c.Approval.validate(); err != nil {
+		return err
+	}
+	if err := c.Box.validate(); err != nil {
 		return err
 	}
 	switch c.MCP.Runtime {

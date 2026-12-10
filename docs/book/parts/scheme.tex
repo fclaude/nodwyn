@@ -648,6 +648,7 @@ Primitive & What it does \\
 \code{(shell-exec cmd args)} & run a program and wait for it; irreversible \\
 \code{(shell-start cmd args)} & start a program that keeps running, in the background; irreversible \\
 \code{(shell-read id [wait])}, \code{(shell-stop id)} & its new output and state; stop it \\
+\code{(shell-ps)} & the processes in the work box (ADR 65); \code{shell-stop} takes one's id \\
 \code{(shell-send id text)} & type into it; a confirm on every call \\
 \code{(term-open cmd args [cols rows])}, \code{(term-type id text)}, \code{(term-keys id keys)} & \emph{experimental, temporary, off unless \code{[experimental] terminal} is set (\adr{48})}: run a program on a pseudo-terminal; type text into it; press keys (\code{Enter}, \code{Escape}, \code{C-w}, \dots). \code{term-open} asks once; nothing typed afterwards is checked \\
 \code{(term-screen id [offset])}, \code{(term-wait id [seconds [until]])}, \code{(term-close id)} & the terminal's screen as numbered text, scrolled back by \code{offset} lines; wait for a pattern on it, for quiet or an exit; hang up \\
@@ -1215,7 +1216,7 @@ A session adds these:
 Files        fs-read fs-write fs-edit fs-list fs-find index-grep
 Retrieval    index-search index-update recall
 Git          git-status git-diff                   (in a git work tree)
-Processes    shell-exec shell-start shell-read shell-send shell-stop
+Processes    shell-exec shell-start shell-read shell-send shell-stop shell-ps
 Documents    doc-export; google-doc-upload             (with a google credential)
 Session      scratch-dir repository workspace project-notes project-notes-save
              project-instructions name-task

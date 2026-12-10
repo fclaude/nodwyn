@@ -19,7 +19,9 @@ check(async () => {
   fs.writeFileSync(`${root}/work/app.js`, original);
   const model = start(process.env.DEMO, ["-model-only", "-pace=0"]);
   const [modelURL] = await line(model, /MODEL (\S+)/);
-  const app = start(process.env.NODWYN, ["app", "--no-open"], { env: { ...process.env, XDG_CONFIG_HOME: `${root}/config`, XDG_DATA_HOME: `${root}/data`, XDG_RUNTIME_DIR: runtimeDir() } });
+  // The check reads a command's question, which a command in the work box
+  // (ADR 65) never asks: the app runs with the box off, as the demo does.
+  const app = start(process.env.NODWYN, ["app", "--no-open"], { env: { ...process.env, XDG_CONFIG_HOME: `${root}/config`, XDG_DATA_HOME: `${root}/data`, XDG_RUNTIME_DIR: runtimeDir(), NODWYN_BOX: "off" } });
   const [url] = await line(app, /app: open (\S+)/, "stderr");
   const browser = await launch();
   const page = watch(await browser.newPage({ viewport: { width: 1280, height: 860 } }));

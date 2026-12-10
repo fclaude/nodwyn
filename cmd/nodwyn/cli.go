@@ -54,6 +54,7 @@ var commands = map[string]func(*cli) error{
 	"mcp":        (*cli).mcp,
 	"paths":      (*cli).showPaths,
 	"trust":      (*cli).trust,
+	"hosts":      (*cli).hosts,
 	"startup":    (*cli).startup,
 	"workflows":  (*cli).workflows,
 	"outbox":     (*cli).outbox,

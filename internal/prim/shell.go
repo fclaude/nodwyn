@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/fclaude/brote/scheme"
+	"github.com/fclaude/nodwyn/internal/sandbox"
 )
 
 func shellExec(o Options) *scheme.Prim {
@@ -65,14 +66,18 @@ func shellExec(o Options) *scheme.Prim {
 			held := o.Lean && o.Scratch != "" && o.Procs != nil && directCall(c.Ctx)
 			var cmd *exec.Cmd
 			if held {
-				cmd = exec.Command(cmdName, pipefail(cmdName, args)...)
+				cmd, err = command(o, nil, cmdName, pipefail(cmdName, args), childEnv(o))
 			} else {
-				cmd = exec.CommandContext(ctx, cmdName, pipefail(cmdName, args)...)
+				cmd, err = command(o, ctx, cmdName, pipefail(cmdName, args), childEnv(o))
+			}
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			if !held {
 				cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 				cmd.WaitDelay = 5 * time.Second
 			}
 			cmd.Dir = o.Root
-			cmd.Env = childEnv(o)
 			cmd.Stdin = nil
 			// Children get their own process group so cancellation kills the
 			// whole tree, not just the parent.
@@ -96,13 +101,13 @@ func shellExec(o Options) *scheme.Prim {
 			var runErr error
 			timedOut := false
 			if held {
-				outcome, err := runHolding(c.Ctx, cmd, o.ShellTimeout, o.Procs, outTap, errTap, o.Sandbox)
+				outcome, err := runHolding(c.Ctx, cmd, o.ShellTimeout, o.Procs, outTap, errTap, o.Sandbox, o.Box)
 				if outcome.left {
 					return heldResult(o.ShellTimeout, outcome), nil
 				}
 				runErr, timedOut = err, outcome.stopped
 			} else {
-				runErr = runStopping(cmd, outW, errW, o.Sandbox)
+				runErr = runStopping(cmd, outW, errW, o.Sandbox, o.Box)
 			}
 			out.finish()
 			errOut.finish()
@@ -181,8 +186,8 @@ func shellExec(o Options) *scheme.Prim {
 // With leave, in sandbox mode (ADR 55), what the command left running is
 // not stopped: on a Terminal-Bench task the server the agent starts with
 // `nohup server &` is what the task's tests talk to after the agent is done.
-func runStopping(cmd *exec.Cmd, stdout, stderr io.Writer, leave bool) error {
-	run, err := startPiped(cmd, stdout, stderr, leave)
+func runStopping(cmd *exec.Cmd, stdout, stderr io.Writer, leave bool, box *sandbox.Box) error {
+	run, err := startPiped(cmd, stdout, stderr, leave, box)
 	if err != nil {
 		return err
 	}
@@ -230,7 +235,7 @@ func (d *dropping) drop() {
 	d.mu.Unlock()
 }
 
-func startPiped(cmd *exec.Cmd, stdout, stderr io.Writer, leave bool) (*piped, error) {
+func startPiped(cmd *exec.Cmd, stdout, stderr io.Writer, leave bool, box *sandbox.Box) (*piped, error) {
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -243,6 +248,9 @@ func startPiped(cmd *exec.Cmd, stdout, stderr io.Writer, leave bool) (*piped, er
 	}
 	cmd.Stdout, cmd.Stderr = outW, errW
 	err = cmd.Start()
+	if err == nil && box != nil {
+		box.Started(cmd)
+	}
 	outW.Close()
 	errW.Close()
 	if err != nil {
@@ -334,8 +342,8 @@ type holdOutcome struct {
 // as N.exit. A command that cannot be left (the session is closing, a file
 // cannot be made) is stopped at the limit, as every command used to be. An
 // abort stops it at once.
-func runHolding(ctx context.Context, cmd *exec.Cmd, limit time.Duration, ps *Procs, outTap, errTap *outputTap, leave bool) (holdOutcome, error) {
-	run, err := startPiped(cmd, outTap, errTap, leave)
+func runHolding(ctx context.Context, cmd *exec.Cmd, limit time.Duration, ps *Procs, outTap, errTap *outputTap, leave bool, box *sandbox.Box) (holdOutcome, error) {
+	run, err := startPiped(cmd, outTap, errTap, leave, box)
 	if err != nil {
 		return holdOutcome{}, err
 	}
@@ -481,6 +489,35 @@ func scrubEnv(allow []string) []string {
 // outside a primitive (git making a session's worktree, ADR 34), built as
 // a primitive's is.
 func ScrubEnv(allow []string) []string { return scrubEnv(allow) }
+
+// command makes the command a primitive runs for the model: in the
+// session's work box when it has one (ADR 65), refused when the box should
+// be there and is not (no box, no commands), and as nodwyn's own child
+// otherwise (the box turned off, sandbox mode, nodwyn repl). ctx may be nil.
+// The caller sets the rest, and tells the box when it started (Started).
+func command(o Options, ctx context.Context, name string, args, env []string) (*exec.Cmd, error) {
+	if o.NoBox != nil {
+		return nil, fmt.Errorf("commands run only in the session's work box, which is not available: %w", o.NoBox)
+	}
+	if o.Box != nil {
+		return o.Box.Command(ctx, name, args, env)
+	}
+	var cmd *exec.Cmd
+	if ctx != nil {
+		cmd = exec.CommandContext(ctx, name, args...)
+	} else {
+		cmd = exec.Command(name, args...)
+	}
+	cmd.Env = env
+	return cmd, nil
+}
+
+// started tells the session's box, if it has one, that cmd started.
+func started(o Options, cmd *exec.Cmd) {
+	if o.Box != nil {
+		o.Box.Started(cmd)
+	}
+}
 
 // childEnv is the environment of a program a primitive starts for the
 // model: the scrubbed one, with temporary files going to the session's

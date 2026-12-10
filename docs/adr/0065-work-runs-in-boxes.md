@@ -1,0 +1,216 @@
+# ADR 0065: The model's work runs in a box, and only what crosses its edge is asked
+
+- Status: accepted; implemented 2026-12-10 but for the parts "Not built" lists
+- Date: 2026-12-10
+- Amends: ADR 17 and ADR 35 (commands are no longer asked about), ADR 48
+  (the terminal runs in the box), ADR 55 (sandbox mode is the box that is
+  the whole machine), ADR 62 (the browser's pipe, its box, localhost and its
+  actions, and Raulí's pin), ADR 2 (`box.egress`)
+
+## Context
+
+Every command the model ran was decided by predicting what it would do.
+The argv trigger reads a shell line word by word, in about 1,500 lines that
+took 33 commits and a dozen ADR 17 amendments, and whatever it let through
+as ordinary went to the judge (`approval.commands = "judge"`, the default)
+and from the judge to the person. ADR 17 (2026-11-22) and ADR 55 already
+name what no reading of a command line can see: `python3 -c 'urllib…'`, a
+link made in the shell (`ln -s ~/.ssh k && cat k/id_rsa`), `git config
+core.hooksPath`. The terminal of ADR 48 checked nothing at all once it was
+open, and its Decision 6 said what would make that defensible: running it
+in a contained runtime.
+
+The person sees the cost as questions: a session asked about `go test`,
+`ls` in the module cache, `npm install`. The judge answered most of them,
+at a price, and a refusal still came to the person.
+
+A trial on 2026-12-10, on this Mac (macOS 27.2, Seatbelt) and on a Linux
+computer (Arch, kernel 7.3, bubblewrap 0.13), ran nodwyn's own Go tests,
+npm, pip, cargo, git in a worktree, tmux with neovim and a dev server
+inside an operating-system sandbox, and tried each way out: the home
+directory and a link to it, nodwyn's directories, the Keychain, the
+clipboard, Apple Events, launchd, D-Bus, the ssh agent, another tmux
+server, nodwyn's own socket, docker, X11, DNS, a direct connection and an
+unlisted host. Every one was refused, but for one: on macOS a box reaches a
+TCP port that a process outside it listens on, since Seatbelt filters
+loopback by port and not by owner. Chromium's own sandbox does not start
+inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
+
+## Decision
+
+1. **Every program the model's work starts runs in the session's work
+   box** (`internal/sandbox`): `shell-exec`, `shell-start`, `term-open` and
+   what is typed into it, `check-without` and `test-before`. Inside it
+   nothing is asked. The box:
+   - reads the system, the workspace, its temporary directory (the
+     session's scratch), its caches, and the toolchains under the home
+     directory (`~/.pyenv`, `~/.nvm`, `~/.rustup`, `~/.cargo/bin`, `~/go/pkg/mod`
+     and the others `homeSeeds` lists), read-only;
+   - does not read the rest of the home directory, other temporary
+     directories, the keychains, or nodwyn's configuration and data
+     wherever they are. On macOS `/tmp` is the exception: it is read and
+     written, shared with the person's own processes, since tools and
+     nodwyn's own tests (its RAM workspace is under `/tmp`) rely on it;
+     its sockets stay out of reach. On Linux the box's `/tmp` is its own;
+   - writes the workspace, its git directory and, for a worktree, the
+     repository's common git directory, but not git's `config`, `hooks/`
+     and `info/`, nor `.nodwyn/`, `.github/`, `.gitea/`, `scripts/` and the
+     `Makefile` (the protected paths of ADR 17): what makes git or the person
+     run code later stays the file tools', which ask;
+   - writes caches of its own, one per project, in the person's cache
+     directory (`nodwyn/box/<project>`): Go's, npm's, pip's, cargo's. The
+     person's own caches are read-only seeds (Go reads the person's module
+     downloads as a `file://` proxy first), so nothing in a box can change
+     what a build outside it uses;
+   - reaches the network through the session's proxy alone
+     (`HTTP_PROXY`, `HTTPS_PROXY`), with no DNS;
+   - connects to Unix sockets in its own directories only, which shuts out
+     nodwyn's socket, the person's tmux and screen servers, the ssh and gpg
+     agents, docker and podman, X11 and the D-Bus session bus.
+2. **Two backends.** On macOS, Seatbelt (`sandbox-exec`), applied to each
+   program and inherited by everything it starts; the system's own
+   services stay refused (the Keychain, the pasteboard, Apple Events,
+   LaunchServices, launchd). On Linux, one bubblewrap box per session, in
+   user, mount, network, PID, IPC and UTS namespaces of its own and, where
+   bubblewrap has it (0.8 and later), with nested user namespaces refused
+   (`--disable-userns`), holding a small
+   init, nodwyn's own binary run again: a client process on the host hands
+   it a program's standard input and output (SCM_RIGHTS), relays signals,
+   and exits as the program does, so what calls it sees a child as before.
+   A terminal's program gets a PTY of the box's own, which the client
+   relays to the host's.
+3. **No box, no commands.** Where neither backend works (no bubblewrap, or
+   user namespaces refused, or nodwyn itself in a sandbox), every command
+   refuses with the reason and the fix, and the session says so when it
+   starts. There is no fallback to asking or to the judge.
+   `[box] mode = "off"` in config.toml, or `NODWYN_BOX=off` in nodwyn's
+   environment, runs commands as nodwyn's children, asked about as before:
+   the person's choice, in files a repository cannot write. Sandbox mode
+   (ADR 55) has no box: the machine is the box.
+4. **What the guard read in a command line is advisory in a box.** The
+   metadata policy (a command is irreversible), the argv trigger and
+   Taint's confirm of a command line built from tool output are recorded
+   with each allowed call (`guard.Boxed`, "contained by the work box;
+   advisory: …") and ask nothing. They are deleted after a release of
+   these records, with `approval.commands`, `judge-auto`, `allow.toml`'s
+   `commands` and `policy.allow_commands`. The file tools' pin, the
+   denylist, protected paths for the file tools, L1 on what a command line
+   carries, bindings, ingress redaction and the confirms of outward acts
+   (land, publish, upload, an MCP tool that acts) stay as they were.
+5. **A connection to a host the project has not been allowed waits while
+   someone is asked** (`egress.Proxy.Ask`). Every project reaches the
+   package registries (Go's proxy and checksum database, npm, PyPI, crates,
+   RubyGems, Maven Central) and config.toml's `[box] hosts`. Others are the
+   project's, in `hosts.json` in its folder of nodwyn's data directory,
+   never the repository's, which could otherwise list its own way out;
+   `github.com` is one of them. One question per host at a time; the
+   connections to it wait on the same answer. `approval.network` says who
+   answers:
+   - `"ask"`, the default: the person, whose yes adds the host to the
+     project's list, for its later tasks too;
+   - `"judge"`: the judge first, shown the task, its plan and the host,
+     whose yes lasts for this task and is recorded as the judge's: only a
+     person widens a project for good, or a prompt-injected task could get
+     the judge to. When it refuses, the person is asked.
+   With nobody to ask (an unattended run, `--no-confirm`), the host is
+   refused at once with a reason the model reads. A refusal holds for the
+   rest of the session. `nodwyn hosts --repo PATH` lists a project's hosts
+   and `--remove HOST` takes one off.
+6. **`box.egress` records what left the box**: a host it was refused and
+   the first connection to each host it reached, up to 200 a session (an
+   install connects to its registry hundreds of times). The console's
+   transcript, the TUI and line mode show each as a line.
+7. **`shell-ps` lists the box's processes**, and `shell-stop` stops one by
+   the process id it lists. On macOS the system's `ps` needs a service
+   that would show every process on the computer and its arguments, which
+   the box refuses; and a command cannot signal a process another command
+   started there, since each runs in a sandbox of its own. On macOS the
+   box's processes are those it started, their descendants, watched five
+   times a second while any runs, and any whose environment carries the
+   box's marker (`NODWYN_BOX_ID`); the system hides the environment of its
+   own programs (`sh`, `sleep`) from other processes, so the marker alone
+   does not find them. On Linux they are the box's PID namespace.
+8. **When the session ends, so does everything in its box**: on Linux the
+   PID namespace ends with bubblewrap; on macOS the box's processes, as
+   above, are stopped (SIGTERM, then SIGKILL).
+9. **Loopback on macOS.** Each program starts with a rule refusing the
+   ports that processes outside the box listen on (lsof, at most once a
+   second), the console's and nodwyn's included, and the proxy's port
+   allowed. A shell started earlier keeps the ports it started with.
+10. **The task's browser (ADR 62)** is driven over the DevTools pipe
+    (`--remote-debugging-pipe`, Raulí's `Pipe`), never a port on loopback
+    that any program, a command in the box included, could connect to and
+    drive the browser through. With the box on:
+    - on Linux Chromium runs in a box of its own (`sandbox.WrapBrowser`,
+      Raulí's `Wrap`): the system read-only, its profile and nothing else of
+      the home directory, its own `/tmp` and PID namespace, with Chromium's
+      own sandbox inside it; on macOS it runs outside the work box with its
+      own sandbox and an environment of its own, since its sandbox cannot
+      start inside ours, which for hostile pages is the stronger box;
+    - `localhost` in the browser is the work box's: the proxy connects to a
+      port the box listens on (on Linux inside the box's network namespace,
+      through its init; on macOS only when the listener is one of the box's
+      processes) and to nothing else on this computer's loopback, so
+      `npm run dev` in the box and `browser-navigate http://localhost:5173`
+      work without listing it;
+    - a host the project was allowed is reached; a navigation to another
+      waits while someone is asked, as a command's connection does; what a
+      page loads from another host is refused without a question, since a
+      page asks for a dozen;
+    - clicking, typing, pressing and choosing do not ask: the profile is new
+      and holds no login, so an action is an anonymous visitor's on a site
+      the person listed or allowed. What is typed is still an egress
+      payload (bindings, L1).
+11. **The terminal emulator is part of the box's edge**: it runs in the
+    daemon and parses what a program in the box prints. It answers only its
+    fixed reports and carries nothing a program chose back as input or to
+    the person's clipboard (OSC 52 is not handled);
+    `TestProgramOutputReachesOnlyTheScreen` holds it to that.
+12. **One place programs start.** `prim.command` is how every primitive
+    starts a program the model's work runs; `TestProgramsStartInTheBox`
+    fails on an `exec.Command` in `internal/prim` or `internal/core` that is
+    neither that nor a program the host runs itself with arguments nodwyn
+    chose (git, pandoc, the outline's script), listed with its reason.
+
+## Not built
+
+- **nodwyn's own namespaces instead of bubblewrap** on Linux, and Landlock
+  and seccomp on top: bubblewrap is a dependency (packaged everywhere;
+  Ubuntu 24.04 ships an AppArmor profile for it, which its restriction on
+  user namespaces needs).
+- **On Linux a protected path that does not exist when the box opens**
+  (a `Makefile`, `scripts/`) can be created by a command: bubblewrap binds
+  what exists, and binding a placeholder would create it in the person's
+  workspace. On macOS the rule covers it either way.
+- **Undo of a turn** (a checkpoint of the workspace in git under a nodwyn
+  ref before each turn, replacing the questions about `rm -rf`), and the
+  container backend for servers and untrusted clones.
+- **The project's hosts in Settings**: `nodwyn hosts` lists and removes
+  them; the console has no page for them yet.
+- **Downloads and uploads through an exchange folder** for the browser, and
+  its sites folded into the project's hosts: `[browser] sites` still offers
+  the browser and lists the sites every task may reach.
+- **Measuring the box against the judge** on the Terminal-Bench set (ADR 55)
+  and this repository's tasks (asks per task, pass rate, judge spend), and
+  a sentence about the box in the loop's prompt (ADR 32), which only a
+  measurement may add.
+- **The exfiltration suite with the box on**: its scenarios still run with
+  the box off and the argv trigger deciding; the box's own policy tests
+  (`internal/sandbox`) cover the ways out the trial tried, on both
+  backends.
+
+## Consequences
+
+- A command, a background process, a terminal and what is typed into it,
+  reading a page and acting on it without a login are not asked about. The
+  questions left are hosts and outward acts.
+- A Linux computer without bubblewrap, or a container without user
+  namespaces, runs no commands until bubblewrap is installed or the box is
+  turned off. The Linux CI runner's tests run with the box off
+  (`test/fakes/home`), and the box's tests skip there.
+- A tool under the home directory that is not among the seeds is not in
+  the box, and a cache a project's build wrote outside the box is not
+  either: the first build in a box fetches through the proxy.
+- An approved host that accepts anonymous writes can carry the workspace
+  out; the proxy sees the host name only. That is what a host's question
+  is about.

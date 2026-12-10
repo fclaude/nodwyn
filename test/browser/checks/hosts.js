@@ -16,7 +16,9 @@ check(async () => {
   const world = async (name) => {
     const root = fs.realpathSync(tempDir(`nodwyn-${name}-`));
     for (const d of ["config/nodwyn", "data", "work"]) fs.mkdirSync(`${root}/${d}`, { recursive: true, mode: 0o700 });
-    const env = { ...process.env, XDG_CONFIG_HOME: `${root}/config`, XDG_DATA_HOME: `${root}/data`, XDG_RUNTIME_DIR: runtimeDir() };
+    // The check reads a command's question, which a command in the work box
+    // (ADR 65) never asks: its daemons run with the box off, as the demo does.
+    const env = { ...process.env, XDG_CONFIG_HOME: `${root}/config`, XDG_DATA_HOME: `${root}/data`, XDG_RUNTIME_DIR: runtimeDir(), NODWYN_BOX: "off" };
     const model = start(process.env.DEMO, ["-model-only", "-pace=0"]);
     const [modelURL] = await line(model, /MODEL (\S+)/);
     fs.writeFileSync(`${root}/config/nodwyn/config.toml`, `[control]\nurl = "${modelURL}"\nmodel = "demo"\n`);

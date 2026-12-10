@@ -14,7 +14,7 @@ require (
 	github.com/coder/websocket v1.8.15
 	github.com/creack/pty v1.1.24
 	github.com/fclaude/brote v0.9.1
-	github.com/fclaude/rauli v0.2.0
+	github.com/fclaude/rauli v0.2.1-0.20261210175004-2600a09b21c2
 	github.com/wailsapp/wails/v3 v3.0.0-beta.28
 	golang.org/x/crypto v0.58.0
 	golang.org/x/sys v0.49.0

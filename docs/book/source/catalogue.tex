@@ -4,7 +4,7 @@
 
 \chapter{Coverage and reading conventions}
 
-This inventory includes 296 of 675 tracked Go files: every non-test Go file, 78,378 of 156,224 Go source lines (50.2\% by lines). It also includes all 38 tracked Scheme files (6,588 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
+This inventory includes 305 of 688 tracked Go files: every non-test Go file, 81,306 of 159,976 Go source lines (50.8\% by lines). It also includes all 38 tracked Scheme files (6,588 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
 
 Each file is printed in full from the checkout at build time, including build constraints, imports and comments. The navigation map in Part~\ref{part:source-map} supplies routes through these listings. Some Unicode symbols are rendered with equivalent typesetting glyphs; consult the source file for exact bytes.
 
@@ -120,6 +120,8 @@ Begin with \src{cmd/nodwyn/main.go} and its command dispatch. The mode files ass
 
 \sourcefile{cmd/nodwyn/daemon.go}{Go}
 
+\sourcefile{cmd/nodwyn/hosts.go}{Go}
+
 \sourcefile{cmd/nodwyn/keychain.go}{Go}
 
 \sourcefile{cmd/nodwyn/limits.go}{Go}
@@ -187,6 +189,8 @@ Start with \src{internal/core/session.go} and \src{internal/core/construct.go}; 
 \sourcefile{internal/core/attach.go}{Go}
 
 \sourcefile{internal/core/bindings.go}{Go}
+
+\sourcefile{internal/core/box.go}{Go}
 
 \sourcefile{internal/core/browser.go}{Go}
 
@@ -311,6 +315,8 @@ Read \src{internal/loop/loop.go} for installation, freezing and turn entry; \src
 \chapter{Operations on the host}
 
 Read registration and checker assembly in \src{internal/prim/prim.go}, then choose one operation. A primitive's declaration and handler belong together: changing its arguments without changing their roles can alter what the guard sees. Filesystem reads and edits live in fs; subprocess lifetime spans shell and procs; policy and versions have their own persistence rules. The package's tests and \file{test/exfil/} cover different levels of the same boundary.
+
+\sourcefile{internal/prim/box.go}{Go}
 
 \sourcefile{internal/prim/claims.go}{Go}
 
@@ -731,6 +737,22 @@ Read runtime discovery and process construction before server setup. The session
 Read the interface and the registry together. This package exists because the core may not import the Charm library that parses a program's output (ADR 10): \src{internal/prim/term.go} uses only this interface, the adapter in \src{internal/frontend/termvt/termvt.go} registers the real emulator, and the binary links it in. The terminal primitives are experimental (ADR 48); expect this package to change or go with them.
 
 \sourcefile{internal/termemu/termemu.go}{Go}
+
+\chapter{The work box}
+
+Read the policy and the box in \src{internal/sandbox/sandbox.go} first, then one backend: Seatbelt in \src{internal/sandbox/darwin.go}, or bubblewrap in \src{internal/sandbox/linux.go} with its init and client in \src{internal/sandbox/init_linux.go}, which this same binary becomes when it is run again with their flag. Every program the model's work starts goes through \src{internal/prim/shell.go}'s command into a box; \src{internal/core/box.go} opens it and decides the hosts its proxy is asked about (ADR 65). The policy tests try each way out on the computer's own backend and skip where none runs, so a pass on a machine without one shows nothing.
+
+\sourcefile{internal/sandbox/browser.go}{Go}
+
+\sourcefile{internal/sandbox/darwin.go}{Go}
+
+\sourcefile{internal/sandbox/init_linux.go}{Go}
+
+\sourcefile{internal/sandbox/linux.go}{Go}
+
+\sourcefile{internal/sandbox/other.go}{Go}
+
+\sourcefile{internal/sandbox/sandbox.go}{Go}
 
 \chapter{The contained server's network boundary}
 

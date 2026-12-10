@@ -539,6 +539,15 @@ check(async () => {
       t.render({ kind: "browser.egress", payload: { dropped: 7, allowed: false } });
       out.browserEgress = [...root.querySelectorAll(".audit")].map((n) => `${n.className} | ${n.querySelector("summary").textContent} | ${n.querySelector("pre")?.textContent || ""}`);
     }
+    // The work box (ADR 65): a host a command was refused, and the first
+    // connection to a host it reached, are lines in the transcript.
+    {
+      const { root, t } = fresh();
+      t.render({ kind: "box.egress", payload: { method: "CONNECT", host: "proxy.golang.org", port: 443, allowed: true, proxy: true } });
+      t.render({ kind: "box.egress", payload: { method: "CONNECT", host: "paste.example.net", port: 443, allowed: false, proxy: true, reason: "paste.example.net was refused by the person for this task" } });
+      t.render({ kind: "box.egress", payload: { dropped: 3, allowed: false } });
+      out.boxEgress = [...root.querySelectorAll(".audit")].map((n) => `${n.className} | ${n.querySelector("summary").textContent} | ${n.querySelector("pre")?.textContent || ""}`);
+    }
     // A transcript taken off the page while a command runs (the person left
     // the task) stops its clock at the next tick.
     {
@@ -1306,6 +1315,8 @@ check(async () => {
   want(replay.empty.loaded && !replay.empty.failed && replay.empty.empty === "Nothing has run yet." && Object.keys(replay.empty.rows).length === 0, `newerSessionReplayLoadsHistoryAndStatistics: genuinely empty history stays empty: ${JSON.stringify(replay.empty)}`);
   const browserLines = results.browserEgress;
   want(browserLines.length === 2 && browserLines[0] === "audit bad | The browser was refused tracker.example.net:443 | tracker.example.net:443 is not on the sites the browser may reach" && browserLines[1].startsWith("audit bad | The browser: 7 more requests and connections were not recorded"), `the browser's refused page request and the count left out are lines, its proxy's connections are not: ${JSON.stringify(browserLines)}`);
+  const boxLines = results.boxEgress;
+  want(boxLines.length === 3 && boxLines[0].startsWith("audit  | The work box reached proxy.golang.org:443") && boxLines[1] === "audit bad | The work box was refused paste.example.net:443 | paste.example.net was refused by the person for this task" && boxLines[2].startsWith("audit bad | The work box: 3 more connections were not recorded"), `the work box's first connection to a host, a refused host and the count left out are lines: ${JSON.stringify(boxLines)}`);
   const build = results.indexBuild;
   want(build.args === "“binding check” in the repository" && build.decision === "" && build.line === "Index updated: read 2 files · left out by the guard: key.txt, vault.txt · holds 2 files · 1.2 s" && build.what === "searched once", `an index build's reads do not mark the search, and its line is under it: ${JSON.stringify(build)}`);
   const batch = results.concurrentReads;

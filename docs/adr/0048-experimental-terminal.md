@@ -170,3 +170,18 @@ asks of a fake `tmux` on `PATH`, so it fails on the old code without a real
 server in reach. To run the term tests where a real tmux could be hit, hide
 its socket directory first: `unshare -Urm sh -c 'mount -t tmpfs tmpfs
 /tmp/tmux-$(id -u) && go test ./internal/prim -run TestTerm'`.
+
+## Amendment 2026-12-10: the terminal runs in the work box
+
+Decision 6 said a contained runtime would make unchecked keystrokes
+defensible. The terminal's program now starts in the session's work box
+(ADR 65): on macOS under its Seatbelt profile, on Linux through the box's
+init, which gives it a PTY of the box's own and relays it to the one the
+emulator reads. What is typed is contained by the kernel: `term-open` no
+longer asks, and tmux's server is the box's (on Linux in its own `/tmp`, on
+macOS in a directory of the box's, the only place it may make or reach a
+socket), so `tmux -S /tmp/tmux-UID/default` cannot reach the person's.
+The emulator, which runs in the daemon, is part of the box's edge, and
+answers only its fixed reports (`TestProgramOutputReachesOnlyTheScreen`).
+Whether the terminal is offered by default is still Decision 7's
+measurement, not a question of safety.

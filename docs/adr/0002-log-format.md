@@ -326,3 +326,11 @@ including a reported zero. An omitted or null count remains unknown and
 may use the timing estimate. The estimate's baseline belongs to the server,
 host and model together: the same model ID on a faster server must not
 look cached against a slower server's cold reply. No wire field changes.
+
+## Amendment 2026-12-10: `box.egress`
+
+`box.egress` records a connection from the work box (ADR 65) through the
+session's proxy: one that was refused, with its reason, and the first one to
+each host and port that was made. Its payload is `browser.egress`'s
+(`method`, `host`, `port`, `allowed`, `proxy`, `reason`, `dropped`), never a
+path. A session records at most 200, then how many more there were.

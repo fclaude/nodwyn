@@ -119,6 +119,12 @@ type Proxy struct {
 	// list, unless the proxy serves someone else (the task's browser,
 	// ADR 62).
 	List string
+	// Ask, when set, is asked about a host and port that are not on the
+	// list, and the connection waits for its answer: a session's work box
+	// holds a connection to a host the project has not been allowed while
+	// someone is asked (ADR 65). Its reason is what a refusal says. It must
+	// be safe to call concurrently.
+	Ask func(ctx context.Context, host string, port int) (allowed bool, reason string)
 }
 
 // New makes a proxy for the allowlist entries. report receives every
@@ -155,6 +161,35 @@ func (p *Proxy) allowed(host string, port int) bool {
 	return p.allow[net.JoinHostPort(host, strconv.Itoa(port))]
 }
 
+// decide reports whether a connection to host:port goes ahead: on the
+// list, or allowed by Ask. The reason is what a refusal says.
+func (p *Proxy) decide(ctx context.Context, host string, port int) (bool, string) {
+	if p.allowed(host, port) {
+		return true, ""
+	}
+	if p.Ask != nil && hostOrAddr(host) {
+		return p.Ask(ctx, strings.ToLower(strings.TrimSuffix(host, ".")), port)
+	}
+	return false, "not on " + p.List
+}
+
+// refusal is what a refused client reads.
+func (p *Proxy) refusal(host, why string) string {
+	if p.Ask == nil {
+		return "nodwyn-egress: " + host + " is not on " + p.List
+	}
+	return "nodwyn-egress: " + host + ": " + why
+}
+
+// hostOrAddr is whether s can be asked about: a DNS name or an address.
+func hostOrAddr(s string) bool {
+	s = strings.ToLower(strings.TrimSuffix(s, "."))
+	if _, err := netip.ParseAddr(s); err == nil {
+		return true
+	}
+	return hostname(s)
+}
+
 func (p *Proxy) emit(r Report) {
 	if p.report != nil {
 		p.report(r)
@@ -184,9 +219,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		port = n
 	}
-	if !p.allowed(host, port) {
-		p.emit(Report{Method: r.Method, Host: strings.ToLower(host), Port: port, Allowed: false, Reason: "not on " + p.List})
-		http.Error(w, "nodwyn-egress: "+host+" is not on "+p.List, http.StatusForbidden)
+	if ok, why := p.decide(r.Context(), host, port); !ok {
+		p.emit(Report{Method: r.Method, Host: strings.ToLower(host), Port: port, Allowed: false, Reason: why})
+		http.Error(w, p.refusal(host, why), http.StatusForbidden)
 		return
 	}
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
@@ -244,9 +279,9 @@ func (p *Proxy) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	if !p.allowed(host, port) {
-		p.emit(Report{Method: "CONNECT", Host: host, Port: port, Allowed: false, Reason: "not on " + p.List})
-		http.Error(w, "nodwyn-egress: "+host+" is not on "+p.List, http.StatusForbidden)
+	if ok, why := p.decide(r.Context(), host, port); !ok {
+		p.emit(Report{Method: "CONNECT", Host: host, Port: port, Allowed: false, Reason: why})
+		http.Error(w, p.refusal(host, why), http.StatusForbidden)
 		return
 	}
 	upstream, err := p.Dial(r.Context(), "tcp", net.JoinHostPort(host, strconv.Itoa(port)))

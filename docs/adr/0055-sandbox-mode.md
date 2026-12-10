@@ -227,3 +227,9 @@ every other session is as it was.
 `TestASandboxRunIsWarnedOfARepeatedCallAndGoesOn` and
 `TestProgressRepeatsWarnInSandboxMode` show both, with and without sandbox
 mode. Not measured yet.
+
+## Amendment 2026-12-10: the machine is the box
+
+A session in sandbox mode has no work box (ADR 65): the machine is the box,
+as Decision 1 says, and its commands run as before. The argv trigger's
+denylist goes with the trigger once ADR 65's advisory release is over.

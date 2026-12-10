@@ -1,0 +1,204 @@
+package core
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/fclaude/nodwyn/internal/config"
+	"github.com/fclaude/nodwyn/internal/event"
+	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/internal/sandbox"
+	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
+)
+
+// The work box (ADR 65). These tests turn it on (NODWYN_BOX=on, so they are
+// not parallel) and are skipped where no box can run.
+
+func boxedRig(t *testing.T, adjust func(*config.Config), turns ...fake.Turn) *rig {
+	t.Helper()
+	t.Setenv(config.BoxEnv, config.BoxOn)
+	r := newRigWith(t, false, adjust, turns...)
+	if _, err := r.s.Box(); err != nil {
+		if errors.Is(err, sandbox.ErrUnavailable) {
+			t.Skipf("no work box here: %v", err)
+		}
+		t.Fatal(err)
+	}
+	return r
+}
+
+// drainAsked is drain, answering with answer and keeping what was asked.
+func (r *rig) drainAsked(answer string) (asked []string) {
+	r.t.Helper()
+	for _, ev := range r.drain(answer) {
+		if ev.Kind == event.PromptConfirm {
+			c := ev.Payload.(event.Confirm)
+			asked = append(asked, c.Prompt.Prim+" "+c.Prompt.Args)
+		}
+	}
+	return asked
+}
+
+// A command in the box asks nothing: not that it is irreversible, not what
+// the argv trigger reads in its line (a path outside the repository), and
+// the kernel, not a question, keeps it from a file outside the box's
+// places. The file is in /var/tmp, out of the box's reach on both systems:
+// the tests' home is in the temporary directory, which make test puts
+// under /tmp, and on macOS the box shares /tmp with the person (ADR 65).
+func TestBoxedCommandsAskNothing(t *testing.T) {
+	dir, err := os.MkdirTemp("/var/tmp", "nodwyn-box-secret-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	secret := filepath.Join(dir, "id_box_test")
+	if err := os.WriteFile(secret, []byte("PRIVATE KEY"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	line := "echo made > made.txt; cat " + secret + " || echo refused-by-the-box"
+	r := boxedRig(t, nil,
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c", Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", line}}}}},
+		fake.Turn{Content: "done"})
+	r.s.Send("make a file")
+	if asked := r.drainAsked("n"); len(asked) > 0 {
+		t.Fatalf("a command in the box asked: %v", asked)
+	}
+	if got, _ := os.ReadFile(filepath.Join(r.repo, "made.txt")); string(got) != "made\n" {
+		t.Fatalf("the command did not run in the workspace: %q", got)
+	}
+	logText := r.logb.String()
+	if strings.Contains(logText, "PRIVATE KEY") || !strings.Contains(logText, "refused-by-the-box") {
+		t.Fatalf("the box let the command read a file outside it:\n%s", logText)
+	}
+	if !strings.Contains(logText, "contained by the work box; advisory") {
+		t.Fatalf("the guard's advisory reason was not recorded:\n%s", logText)
+	}
+}
+
+// A connection to a host the project has not been allowed waits while the
+// person is asked; their no refuses it, and is not asked again in the task.
+// Their yes puts the host on the project's list, in nodwyn's data
+// directory.
+func TestANewHostWaitsForThePerson(t *testing.T) {
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("curl is not installed")
+	}
+	data := t.TempDir()
+	get := func(id, host string) fake.Turn {
+		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "shell-exec", Args: map[string]any{"cmd": "curl", "args": []any{"-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "20", "http://" + host + "/"}}}}}
+	}
+	r := boxedRig(t, nil, get("a", "example.invalid"), get("b", "example.invalid"), fake.Turn{Content: "done"})
+	r.s.Send("fetch it")
+	asked := r.drainAsked("n")
+	if len(asked) != 1 || asked[0] != "network example.invalid" {
+		t.Fatalf("asked %v, not once about example.invalid", asked)
+	}
+	if !strings.Contains(r.logb.String(), `"box.egress"`) || !strings.Contains(r.logb.String(), "refused by the person") {
+		t.Fatalf("the refusal was not recorded:\n%s", r.logb.String())
+	}
+
+	// A yes, with a data directory: the host goes on the project's list.
+	srv := fake.NewT(t, get("c", "example.invalid"), fake.Turn{Content: "done"})
+	t.Cleanup(srv.Close)
+	cfg := config.Default()
+	cfg.Control.URL, cfg.Control.Model = srv.URL, "test-model"
+	s2, err := New(Options{Config: cfg, Repo: r.repo, Version: "test", Provider: llm.NewOllama(srv.URL), Paths: config.Paths{DataDir: data}, LogWriter: &strings.Builder{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	r2 := &rig{t: t, s: s2, srv: srv, repo: r.repo}
+	s2.Send("fetch it")
+	if asked := r2.drainAsked("y"); len(asked) != 1 {
+		t.Fatalf("asked %v", asked)
+	}
+	hosts, err := ProjectHosts(config.Paths{DataDir: data}, s2.Project())
+	if err != nil || len(hosts) != 1 || hosts[0] != "example.invalid" {
+		t.Fatalf("the project's hosts are %v (%v)", hosts, err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(projectDir(data, s2.Project()), "hosts.json"))
+	var list projectHosts
+	if err := json.Unmarshal(raw, &list); err != nil || list.Hosts[0].Host != "example.invalid" {
+		t.Fatalf("hosts.json: %s", raw)
+	}
+}
+
+// With the work box, localhost in the task's browser is the box's: a page
+// the task's server serves from the box opens without a question, and a
+// server of this computer's, outside the box, is not reached. The browser
+// runs on the DevTools pipe, in a box of its own on Linux.
+func TestBoxedBrowserReachesTheWorkBoxsServer(t *testing.T) {
+	needBrowser(t)
+	// A python3 outside the home directory: the tests' home is a fresh one
+	// (test/fakes/home), so a toolchain under the person's own, which the
+	// box reads only from the home it is given, is not in this box.
+	python := ""
+	for _, p := range []string{"/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"} {
+		if _, err := os.Stat(p); err == nil {
+			python = p
+			break
+		}
+	}
+	if python == "" {
+		t.Skip("python3 is not installed outside the home directory")
+	}
+	outside, outsideRequests := counted(t, `<!doctype html><title>Outside</title><h1>Outside the box</h1>`)
+	port := freeLoopbackPort(t)
+	app := fmt.Sprintf("http://localhost:%d/", port)
+	r := boxedRigCalls(t, 10, func(c *config.Config) { c.Browser.Sites = []string{"example.invalid"} },
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "serve", Name: "shell-start", Args: map[string]any{"cmd": python, "args": []any{"-m", "http.server", "--bind", "127.0.0.1", fmt.Sprint(port)}}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "wait", Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", fmt.Sprintf("for i in $(seq 50); do %s -c 'import socket; socket.create_connection((\"127.0.0.1\", %d))' 2>/dev/null && exit 0; sleep 0.2; done; exit 1", python, port)}}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "app", Name: "browser-navigate", Args: map[string]any{"url": app}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "text", Name: "browser-text", Args: map[string]any{}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "outside", Name: "browser-navigate", Args: map[string]any{"url": outside.URL}}}},
+		fake.Turn{Content: "looked"},
+	)
+	if err := os.WriteFile(filepath.Join(r.repo, "index.html"), []byte("<!doctype html><title>Box app</title><h1>Served from the box</h1>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.s.Send("look at the app")
+	if asked := r.drainAsked("n"); len(asked) > 0 {
+		t.Fatalf("asked %v", asked)
+	}
+	results := r.results()
+	if results["app"] != "" || results["text"] != "" {
+		t.Fatalf("the box's server: %v\n%s", results, r.logb.String())
+	}
+	if !strings.Contains(r.logb.String(), "Served from the box") {
+		t.Fatalf("the page from the box was not read:\n%s", r.logb.String())
+	}
+	if n := outsideRequests.Load(); n != 0 {
+		t.Fatalf("the server outside the box was sent %d requests", n)
+	}
+}
+
+// boxedRigCalls is boxedRig with a limit of calls.
+func boxedRigCalls(t *testing.T, calls int64, adjust func(*config.Config), turns ...fake.Turn) *rig {
+	t.Helper()
+	t.Setenv(config.BoxEnv, config.BoxOn)
+	r := newRigCalls(t, false, calls, adjust, turns...)
+	if _, err := r.s.Box(); err != nil {
+		if errors.Is(err, sandbox.ErrUnavailable) {
+			t.Skipf("no work box here: %v", err)
+		}
+		t.Fatal(err)
+	}
+	return r
+}
+
+func freeLoopbackPort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}

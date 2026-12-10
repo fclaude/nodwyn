@@ -360,6 +360,12 @@ func (m *model) consume(e rpc.ClientEvent) {
 		if line, ok := plain.BrowserLine(p); ok && err == nil {
 			m.append(line)
 		}
+	case string(log.KindBoxEgress):
+		var p log.BrowserEgress
+		p, err = decode[log.BrowserEgress](e.Payload)
+		if line, ok := plain.BoxLine(p); ok && err == nil {
+			m.append(line)
+		}
 	case event.PromptConfirm, event.PromptSecret, event.PromptCheckpoint, event.PromptChoice:
 		err = m.setPrompt(e)
 	case event.PromptClosed:

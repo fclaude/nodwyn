@@ -564,3 +564,14 @@ the person reading a command before approving it. Asking about every
 command that names a protected path, and about `git config` writes and
 `git -c`, would catch the common cases and not a path the shell builds; it
 is not built.
+
+## Amendment 2026-12-10: commands are contained, not approved
+
+With the work box (ADR 65) a command is not asked about, so a standing
+approval of a command prefix no longer answers anything in a session with a
+box: the argv trigger and the metadata policy run advisory for the
+primitives the box contains, recorded with each call, and `allow.toml`'s
+`commands` and `policy.allow_commands` go once a release of those records
+has shown nothing depends on them. Write approvals and the protected paths
+stay: the box makes the protected paths read-only to commands, and the file
+tools still ask before writing them.

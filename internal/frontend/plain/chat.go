@@ -412,6 +412,11 @@ func (c *Chat) show(ev event.Event) {
 			endStream()
 			fmt.Fprintln(c.Out, line)
 		}
+	case string(log.KindBoxEgress):
+		if line, ok := BoxLine(ev.Payload.(log.BrowserEgress)); ok {
+			endStream()
+			fmt.Fprintln(c.Out, line)
+		}
 	}
 }
 
@@ -471,6 +476,19 @@ func BrowserLine(p log.BrowserEgress) (string, bool) {
 		return fmt.Sprintf("⚑ the browser was refused %s:%d: %s", p.Host, p.Port, p.Reason), true
 	}
 	return "", false
+}
+
+// BoxLine is the line a transcript shows for a box.egress record (ADR 65):
+// a host a command in the work box was refused, and the first connection
+// to each host it reached, which says what left the box.
+func BoxLine(p log.BrowserEgress) (string, bool) {
+	switch {
+	case p.Dropped > 0:
+		return fmt.Sprintf("⚑ the work box: %d more connections were not recorded", p.Dropped), true
+	case !p.Allowed:
+		return fmt.Sprintf("⚑ the work box was refused %s:%d: %s", p.Host, p.Port, p.Reason), true
+	}
+	return fmt.Sprintf("· the work box reached %s:%d", p.Host, p.Port), true
 }
 
 // AttachSummary is the one line a transcript shows for an attached file.
@@ -868,6 +886,12 @@ func Replay(events []log.Event, w io.Writer, showThinking bool) {
 			var p log.BrowserEgress
 			_ = ev.Decode(&p)
 			if line, ok := BrowserLine(p); ok {
+				fmt.Fprintln(w, line)
+			}
+		case log.KindBoxEgress:
+			var p log.BrowserEgress
+			_ = ev.Decode(&p)
+			if line, ok := BoxLine(p); ok {
 				fmt.Fprintln(w, line)
 			}
 		case log.KindTurnCheckpoint:

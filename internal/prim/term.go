@@ -107,13 +107,20 @@ func (t *term) exited() bool {
 // has it, with the terminal type this emulator speaks, a UTF-8 locale when
 // there is none (tmux draws its borders with line characters only under
 // one) and a tmux directory of the session's own.
+//
+// In the work box (ADR 65) the directory is the box's: on Linux its own
+// /tmp, which ends with it and its tmux servers, so Close has none to stop;
+// on macOS a short one the box may make sockets in, and no other.
 func (ts *Terms) environment(o Options) ([]string, error) {
-	if ts.tmuxDir == "" {
+	tmux := ts.tmuxDir
+	if o.Box != nil {
+		tmux, ts.tmuxDir = o.Box.TmuxDir()
+	} else if ts.tmuxDir == "" {
 		dir, err := os.MkdirTemp("/tmp", "nodwyn-tmux-")
 		if err != nil {
 			return nil, fmt.Errorf("a terminal needs a private directory for tmux: %w", err)
 		}
-		ts.tmuxDir = dir
+		ts.tmuxDir, tmux = dir, dir
 	}
 	var env []string
 	locale := false
@@ -126,7 +133,7 @@ func (ts *Terms) environment(o Options) ([]string, error) {
 		}
 		env = append(env, kv)
 	}
-	env = append(env, "TERM=xterm-256color", "TMUX_TMPDIR="+ts.tmuxDir)
+	env = append(env, "TERM=xterm-256color", "TMUX_TMPDIR="+tmux)
 	if !locale {
 		lang := "C.UTF-8"
 		if runtime.GOOS == "darwin" {
@@ -177,15 +184,18 @@ func (ts *Terms) start(o Options, name string, args []string, cols, rows int) (*
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(name, pipefail(name, args)...)
+	cmd, err := command(o, nil, name, pipefail(name, args), env)
+	if err != nil {
+		return nil, err
+	}
 	cmd.Dir = o.Root
-	cmd.Env = env
 	// pty.StartWithSize puts the program in a session of its own with the
 	// terminal as its controlling one, so its process group is its pid.
 	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: uint16(rows), Cols: uint16(cols)})
 	if err != nil {
 		return nil, err
 	}
+	started(o, cmd)
 	ts.next++
 	t := &term{
 		id: fmt.Sprintf("t%d", ts.next), line: strings.Join(append([]string{name}, args...), " "),

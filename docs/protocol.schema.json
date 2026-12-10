@@ -3557,6 +3557,9 @@
     "payload.binding.change": {
       "$ref": "#/$defs/log.BindingChange"
     },
+    "payload.box.egress": {
+      "$ref": "#/$defs/log.BrowserEgress"
+    },
     "payload.browser.egress": {
       "$ref": "#/$defs/log.BrowserEgress"
     },
@@ -11674,6 +11677,30 @@
             },
             "payload": {
               "$ref": "#/$defs/log.BindingChange"
+            },
+            "seq": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "seq",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "box.egress"
+            },
+            "payload": {
+              "$ref": "#/$defs/log.BrowserEgress"
             },
             "seq": {
               "minimum": 0,

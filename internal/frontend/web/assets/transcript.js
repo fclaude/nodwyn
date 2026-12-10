@@ -741,6 +741,14 @@ export class Transcript {
         if (p.dropped) this.audit(`The browser: ${p.dropped} more requests and connections were not recorded`, p, "bad");
         else if (!p.allowed && !p.proxy) this.audit(`The browser was refused ${p.host}${p.port ? `:${p.port}` : ""}`, p.reason || p, "bad");
         break;
+      case "box.egress":
+        // The work box (ADR 65): a host a command was refused, and the
+        // first connection to each host it reached, which is what left the
+        // box.
+        if (p.dropped) this.audit(`The work box: ${p.dropped} more connections were not recorded`, p, "bad");
+        else if (!p.allowed) this.audit(`The work box was refused ${p.host}${p.port ? `:${p.port}` : ""}`, p.reason || p, "bad");
+        else this.audit(`The work box reached ${p.host}${p.port ? `:${p.port}` : ""}`, p);
+        break;
       case "cred.refresh":
         // A refresh is routine; one that failed is why a call was refused.
         if (p.ok) this.audit(`Refreshed ${p.class} at ${p.endpoint}`, p);

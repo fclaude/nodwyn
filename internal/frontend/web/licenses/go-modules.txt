@@ -477,7 +477,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-Go library: github.com/fclaude/rauli v0.2.0
+Go library: github.com/fclaude/rauli v0.2.1-0.20261210175004-2600a09b21c2
 
 MIT License
 

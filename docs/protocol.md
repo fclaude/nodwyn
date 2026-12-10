@@ -646,6 +646,14 @@ the browser's own traffic. After 1000 in a task, a last one carries the count
 left out as `dropped`. A client shows the refused page requests and the
 count; the proxy's connections are routine.
 
+A `box.egress` event records a connection from the task's work box through
+its proxy (ADR 65), with `browser.egress`'s fields: one that was refused, and
+the first one made to each host and port. After 200 in a task, a last one
+carries the count left out as `dropped`. A client shows each. A connection to
+a host the project has not been allowed waits for a `prompt.confirm` whose
+`Prompt.Prim` is `network` and `Prompt.Args` the host (or `host:port`); a
+yes adds it to the project's hosts.
+
 A `prompt.secret` contains only its ID and credential class. Send the value
 through `session.secret`, never Scheme source. The core copies secret bytes
 into its typed reply channel and registers them in the shared encrypted

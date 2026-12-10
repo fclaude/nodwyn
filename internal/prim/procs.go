@@ -267,9 +267,11 @@ func (ps *Procs) start(o Options, name string, args []string) (*proc, error) {
 	ps.next++
 	p := &proc{id: fmt.Sprintf("p%d", ps.next), line: strings.Join(append([]string{name}, args...), " "), started: time.Now(), changed: make(chan struct{})}
 	// A bash -c line reports its pipeline's failure, as shell-exec's does.
-	cmd := exec.Command(name, pipefail(name, args)...)
+	cmd, err := command(o, nil, name, pipefail(name, args), childEnv(o))
+	if err != nil {
+		return nil, err
+	}
 	cmd.Dir = o.Root
-	cmd.Env = childEnv(o)
 	cmd.Stdout, cmd.Stderr = p, p
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// The process has ended when its program has, though something it
@@ -286,6 +288,7 @@ func (ps *Procs) start(o Options, name string, args []string) (*proc, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	started(o, cmd)
 	p.cmd, p.stdin = cmd, stdin
 	ps.procs[p.id] = p
 	go func() {
@@ -331,6 +334,16 @@ func (ps *Procs) Close() {
 		}(h)
 	}
 	wg.Wait()
+}
+
+// stopDoc is shell-stop's description: in a session with a work box it
+// also stops a process shell-ps listed.
+func stopDoc(o Options) string {
+	doc := "Stop a background process (SIGTERM, then SIGKILL after 2 seconds) and return its last output and how it exited."
+	if o.Box != nil {
+		doc += " Given a process id that shell-ps listed instead, it stops that process in the work box."
+	}
+	return doc
 }
 
 func procPrims(o Options, ps *Procs) []*scheme.Prim {
@@ -451,14 +464,20 @@ func procPrims(o Options, ps *Procs) []*scheme.Prim {
 		{
 			Name: "shell-stop",
 			Meta: scheme.Meta{
-				Doc:    "Stop a background process (SIGTERM, then SIGKILL after 2 seconds) and return its last output and how it exited.",
-				Params: []scheme.Param{{Name: "id", Type: "string", Doc: "the id shell-start returned"}},
+				Doc:    stopDoc(o),
+				Params: []scheme.Param{{Name: "id", Type: "string", Doc: "the id shell-start returned" + map[bool]string{true: ", or a process id shell-ps listed", false: ""}[o.Box != nil]}},
 				Host:   true, TaintSource: scheme.TagShell,
 			},
 			Handler: func(c *scheme.Call) (scheme.Value, error) {
 				id, err := c.String(0)
 				if err != nil {
 					return scheme.Value{}, err
+				}
+				if pid, ok := boxPID(o, id); ok {
+					if err := o.Box.Stop(c.Ctx, pid); err != nil {
+						return scheme.Value{}, err
+					}
+					return scheme.Str(fmt.Sprintf("process %d in the work box was stopped", pid)), nil
 				}
 				p, err := ps.get(id)
 				if err != nil {

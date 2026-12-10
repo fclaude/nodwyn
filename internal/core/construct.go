@@ -333,6 +333,7 @@ func (s *Session) primitiveOptions() prim.Options {
 	}
 	po.Scratch = s.scratch
 	po.Sandbox = o.Sandbox
+	po.Box, po.NoBox = s.box, s.boxErr
 	po.Private = privateDirs(o.Paths)
 	po.Procs = s.procs
 	po.Terms = s.terms
@@ -438,7 +439,13 @@ func (s *Session) newGuard(po prim.Options) (*guard.Guard, error) {
 	}
 	// P6 L2: provenance. The checker runs before L1 (and later L3): when
 	// L2 knows, the learned layer is not paid for (SPEC ladder principle).
-	egressCheckers := []guard.Checker{guard.Taint{Table: s.bindings, Policy: o.Config.Policy.Unbound}}
+	var taint guard.Checker = guard.Taint{Table: s.bindings, Policy: o.Config.Policy.Unbound}
+	if s.box != nil {
+		// A command line built from tool output is contained like any
+		// other (ADR 65): recorded, not asked.
+		taint = guard.Boxed{Checker: taint, Prims: prim.BoxedPrims}
+	}
+	egressCheckers := []guard.Checker{taint}
 	if s.keychain != nil {
 		egressCheckers = append(egressCheckers, guard.Egress{Table: s.bindings, Policy: o.Config.Policy.Unbound, Recorder: s, Scopes: s.credentialScopes})
 	}
@@ -522,6 +529,7 @@ func (s *Session) initialize() (err error) {
 	defer func() {
 		if err != nil {
 			s.closeMCP()
+			s.closeBox()
 			removeScratch(s.scratch)
 		}
 	}()
@@ -548,6 +556,8 @@ func (s *Session) initialize() (err error) {
 	if s.model, s.effort, err = resolveChoice(o.Config, o.Model); err != nil {
 		return err
 	}
+	// The work box (ADR 65), before the primitives, which run in it.
+	s.openBox()
 	// Interpreter: output becomes an event, never stdout.
 	s.interp = scheme.New(scheme.WithOutput(outputWriter{s}), scheme.WithBaseDir(o.Repo))
 	po := s.primitiveOptions()

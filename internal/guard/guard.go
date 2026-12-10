@@ -57,6 +57,29 @@ type Decision struct {
 	// Security marks a Confirm that a standing approval must not waive: the
 	// user has to see it every time (an L1 finding in a write, for example).
 	Security bool
+	// Advisory, on an Allow, is what a checker would have asked or refused
+	// about a call the session's work box contains (Boxed, ADR 65): it is
+	// recorded with the decision and decides nothing.
+	Advisory string
+}
+
+// Boxed runs a checker advisory for the primitives the session's work box
+// contains (ADR 65): what it would ask or refuse about one of them is
+// allowed, and recorded. The box, not a reading of the command line,
+// decides what a command can reach; the checkers that read command lines
+// run like this for a release, so their records show what the box made
+// unnecessary, before they are removed.
+type Boxed struct {
+	Checker
+	Prims map[string]bool
+}
+
+func (b Boxed) Check(ctx context.Context, p *scheme.Prim, args []scheme.Value) Decision {
+	d := b.Checker.Check(ctx, p, args)
+	if d.Verdict == Allow || !b.Prims[p.Name] {
+		return d
+	}
+	return Decision{Verdict: Allow, Advisory: b.Checker.Name() + " would have " + map[Verdict]string{Confirm: "asked", Deny: "refused"}[d.Verdict] + ": " + d.Reason}
 }
 
 // Checker inspects one primitive application.
@@ -237,6 +260,7 @@ type checkResult struct {
 	standing string
 	security bool
 	binding  *binding.Binding
+	advisory []string
 }
 
 // evaluate runs in registration order and stops at the first denial.
@@ -246,6 +270,9 @@ func (g *Guard) evaluate(ctx context.Context, p *scheme.Prim, args []scheme.Valu
 	for _, c := range g.checkers {
 		d := c.Check(ctx, p, args)
 		if d.Verdict == Allow {
+			if d.Advisory != "" {
+				r.advisory = append(r.advisory, d.Advisory)
+			}
 			if d.Standing && r.standing == "" {
 				r.standing = d.Reason
 			}
@@ -303,6 +330,9 @@ func (g *Guard) Before(ctx context.Context, p *scheme.Prim, args []scheme.Value)
 	}
 	switch final.Verdict {
 	case Allow:
+		if len(result.advisory) > 0 && rec.Reason == "" {
+			rec.Reason = "contained by the work box; advisory: " + strings.Join(result.advisory, "; ")
+		}
 		// Pure builtins (car, +, string-append ...) are allowed silently; a
 		// log line per arithmetic op would bury the decisions that matter.
 		// Anything that reaches the host, and every non-allow, is recorded.
