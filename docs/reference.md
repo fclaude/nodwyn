@@ -134,17 +134,14 @@ what to add. Model requests honor
 `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, so a sandbox whose only egress is
 an allowlist proxy can still reach the model. What asks you is
 `[approval]` (ADR 35). By default a write inside the repository goes ahead,
-its diff logged and its previous content kept for undo, and a command no
-standing approval covers (command prefixes in trusted `.nodwyn/allow.toml`, ADR 17)
-goes to the judge first, then to you when it refuses or there is no judge.
-Standing approvals also check arguments: flags that select programs, output
-files or another working directory, make variable assignments, unknown flags,
-and absolute or repository-escaping paths cannot inherit one. When a prefix
-would otherwise cover such a command, a security confirm asks you. Approved
-builds and tests still execute project code, write files and may use the network;
-these checks do not sandbox the process. See [executable approvals](security.md#executable-approvals).
-A protected path, content that looks like a credential and a command built
-from tool output always ask. Writes to the session's scratch directory,
+its diff logged and its previous content kept for undo, and a command runs
+in the task's work box (ADR 65) without asking: a sandbox that reads the
+system and the repository, writes the repository but not what runs code
+later, and reaches the network through a proxy that asks you about a new
+host. With the box off, a command goes to the judge first, then to you when
+it refuses or there is no judge. See [commands run in the work
+box](security.md#commands-run-in-the-work-box). A protected path and content
+that looks like a credential always ask. Writes to the session's scratch directory,
 outside the repository, ask only when they need a security confirm (ADR 28).
 Session logs live in `~/.local/share/nodwyn/sessions/`.
 Resume restores the conversation and appends to that same log. It reloads current

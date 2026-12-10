@@ -85,7 +85,7 @@ func openPlatform(b *Box) (platform, string, error) {
 	// nodwyn's own namespaces first; bubblewrap where they are refused (an
 	// AppArmor profile lets bubblewrap make user namespaces where Ubuntu
 	// 24.04 refuses them to other programs).
-	nsErr := errors.New("nodwyn's own namespaces were not tried")
+	nsErr := fmt.Errorf("%w: nodwyn's own namespaces were not tried", ErrUnavailable)
 	if !forceBubblewrap {
 		nsErr = s.start(s.namespaces())
 	}
@@ -95,15 +95,15 @@ func openPlatform(b *Box) (platform, string, error) {
 	}
 	bwrap, err := exec.LookPath("bwrap")
 	if err != nil {
-		return nil, "", fmt.Errorf("%v; bubblewrap is not installed either (the bubblewrap package)", nsErr)
+		return nil, "", fmt.Errorf("%w; bubblewrap is not installed either (the bubblewrap package)", nsErr)
 	}
 	if err := s.start(s.bubblewrap(bwrap, true)); err != nil {
 		// bubblewrap before 0.8 has no --disable-userns: try once without.
 		if !strings.Contains(s.stderr.String(), "disable-userns") {
-			return nil, "", fmt.Errorf("%v; and with bubblewrap: %v", nsErr, err)
+			return nil, "", fmt.Errorf("%w; and with bubblewrap: %v", nsErr, err)
 		}
 		if err := s.start(s.bubblewrap(bwrap, false)); err != nil {
-			return nil, "", fmt.Errorf("%v; and with bubblewrap: %v", nsErr, err)
+			return nil, "", fmt.Errorf("%w; and with bubblewrap: %v", nsErr, err)
 		}
 	}
 	ok = true

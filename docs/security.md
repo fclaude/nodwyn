@@ -41,79 +41,22 @@ Revocation affects future startup, resume and reload. Close and restart existing
 tasks to discard code and grants they already loaded. Trust does not revoke an
 already-running process or make arbitrary approved shell commands safe.
 
-## Executable approvals
+## Commands run in the work box
 
-`git status` approves the resolved executable selected for `git` and that argv
-prefix, subject to argument checks. `tools/git status` is a separate command
-even when its basename is `git`; an explicit repository-relative executable can
-be approved separately. Resolved identities are captured when approvals are
-installed, so retargeting a symlink does not transfer an existing approval.
-Shell wrappers and pipeline filters must also resolve to host tools. A bare PATH
-name inside the repository cannot inherit a system-tool approval.
-
-A standing approval covers only flags in the tool's allowlist in
-`internal/guard/command_arguments.go`. Unknown flags need review. Flags that
-select another program, an output file, a makefile or a working directory are
-excluded, as are git's `--no-index`, `--ext-diff` and `--textconv`, make variable
-assignments and additional make targets. Every argument is checked for absolute
-and repository-escaping paths, including values inside `--flag=VALUE`, nested
-flag values and symlinks. Parent-directory components (`..`) conservatively need
-review because resolving a symlink before `..` can escape a cleaned path.
-This also excludes an absolute path to the approved
-executable: use its approved name or a repository-relative path.
-
-When a prefix would otherwise cover unsafe arguments, the command needs a
-**security confirm from a person**. Neither a standing approval, the judge nor
-an unattended approval setting answers it. A statically parsed shell command
-gets the same checks. Shell scripts with variables or substitutions cannot
-inherit standing approval and retain their ordinary confirmation and hard
-triggers. `ArgvTrigger` independently asks a person about explicit outside paths,
-including flag values; the session's scratch directory retains its exception.
-The home directory as the shell spells it (`~`, `~/…`, `$HOME`, `${HOME}`,
-`~name`) counts as outside, and `$TMPDIR` as the scratch directory; any other
-variable is read as written.
-Paths the shell builds are judged as it builds them: each word a brace
-expansion makes (`{,/}etc/shadow` is also `/etc/shadow`; one that makes more
-than 256 words is asked about whole), a relative name after a `cd` or
-`pushd` in the line (a bare `cd` goes to the home directory, and `CDPATH` is
-followed) both in the repository and where the `cd` may have gone, `env -S`'s
-string as the command line it is, and the file `du`, `wc` and `find` read
-their list of files from (`--files0-from`) as a file they read.
-It reads a shell's `-c` line word by word, variables, substitutions, subshells
-and redirection targets included, so a path anywhere in the line is seen; a
-line it cannot split is read as one word. A program in a Python environment's
-`bin` folder (conda or virtualenv) that only root or the person can change
-runs without the question, as a program on `PATH` does, and sed, awk, grep and
-rg scripts or patterns and `git log -L` ranges are not read as paths (ADR 17,
-amended 2026-10-10). What the command does with a path decides the rest: a
-program that only lists names and metadata (`ls`, `find` without actions,
-`stat`, `which`) may name any path, except inside a substitution or in a line
-that reads its input for arguments (`xargs`, `parallel`, `read`); one that only
-reads (`cat`, `grep`, `head`) and `source` may use paths in such an
-environment; what `echo` and `printf` print is no file access, unless it is in
-a substitution (quoted or not), goes into a pipe or the line has such a reader;
-a `for` list may name only a Python environment's paths and the system's
-binaries, since its body takes each word as a path; and an assignment's
-`:`-separated paths are judged one by one. `>&FILE` is a redirection to FILE,
-as `&>FILE` is; `>&2` and `2>&1` are descriptors. A command that writes or
-runs what it names outside, a read outside an environment and `cd` outside still
-ask. The model may therefore list any folder unasked, names but not contents
-(ADR 17, amended 2026-10-19). The network tools and the hard-trigger patterns
-are looked for in each command of a `-c` line as well as in the argv, so
-`bash -c "curl …"` and `git  push` ask as `curl` and `git push` do. The string
-a shell is given with `-c`, wherever the shell is in a command (behind `env`,
-`sudo`, `xargs` or `find -exec` too), and what `eval` joins are command lines of
-their own, read as the top-level one is, nested ones included
-(ADR 17, amended 2026-10-19, nested shells).
-
-The trigger reads words, not code. A path inside an interpreter's program
-(`python3 -c`), in a here-document or here-string handed to `xargs`, or in a
-file a command wrote earlier and another reads, is not seen.
-
-These checks inspect argv and executable paths, not binary signatures or the
-behaviour of an approved process. Builds and tests execute project code with the
-user's operating-system privileges, can write files and can use the network.
-The file-tool denylist does not mediate those processes' file access.
+A command, a background process and a terminal run in the task's work box
+(ADR 65): an operating-system sandbox (Seatbelt on macOS; on Linux user,
+mount, PID, network, IPC and UTS namespaces nodwyn makes itself, or
+bubblewrap's; or a container of an image the person chose) that reads the
+system and the workspace, writes the workspace but not what runs code later
+(git's configuration, hooks and info, `.nodwyn/`, CI, `scripts/`, the
+`Makefile`), keeps the rest of the home directory, the keychains and
+nodwyn's own files out of reach, and reaches the network only through the
+session's proxy, which asks about a host the project has not been allowed.
+Nothing reads a command line: there is no standing approval of a command,
+and with the box off every command is an ordinary confirm. Its stated
+limits (on macOS `/tmp` is shared with the person's programs; on Linux a
+protected path that does not exist when the box opens can be created) are
+in ADR 65.
 
 The denylist judges the file a path reaches, not only the name a call uses: a
 link is matched by its own name and by the name of the file it points at, so
@@ -126,14 +69,12 @@ file system opens `.env` for `.ENV`.
 `nodwyn run --sandbox container` (ADR 55) is the person's declaration that
 the machine is a disposable container whose every file is the run's. Only
 that flag turns it on: no configuration key, repository file, Scheme or
-model call can. It changes four checkers and nothing else. The repository
-pin allows every path. `ArgvTrigger` judges a command line's paths only
-against the denylist's directories (nodwyn's configuration and data, the
+model call can. It changes three checkers and nothing else, and there is no
+work box: the machine is the box. The repository pin allows every path but
+the denylist's directories (nodwyn's configuration and data, the
 credentials directory a service manager gives the daemon, `~/.ssh`,
-`~/.aws`, `~/.gnupg`, `~/.config/gcloud`, `~/.azure`, `~/.kube`), each as
-the system reaches it, links followed before `..`, and refuses a line that
-names one outright; network tools and the hard-trigger patterns still raise
-their ordinary confirms, which the run answers yes. Of the protected paths
+`~/.aws`, `~/.gnupg`, `~/.config/gcloud`, `~/.azure`, `~/.kube`), which no
+file tool may name; a command's line is not read. Of the protected paths
 only `.nodwyn/` and `.nibb/` still need a person, so a write there is
 refused. The denylist, its credential-file names, L1, taint, egress
 bindings, ingress redaction and the scrubbed child environment are what

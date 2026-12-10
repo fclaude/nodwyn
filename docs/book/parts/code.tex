@@ -672,8 +672,8 @@ if r.decision.Verdict == Confirm && r.standing != "" && !r.security {
 The pipeline is assembled in \file{internal/core/construct.go}
 (\code{newGuard}, around \code{prim.Checkers}), in this order:
 \code{BindingReload}, \code{MetaPolicy}, \code{RepoPin},
-\code{PathDenylist}, \code{ArgvTrigger}, \code{ProtectedPaths},
-\code{ScratchWrites}, \code{WritePreview}, \code{CommandAllow},
+\code{PathDenylist}, \code{ProtectedPaths},
+\code{ScratchWrites}, \code{WritePreview},
 \code{WriteAllow}, then \code{Taint} (L2), \code{Egress} (E3, when a
 keychain is open) and \code{TextSecret} (L1, on by default), then
 \code{FolderWrites} when \code{approval.writes} is \code{"allow"}, the
@@ -1844,10 +1844,9 @@ those calls on its own declaration.
   makes the call a write of that path; the \code{\$TMPDIR} rewrite covers
   it (\code{doc-export}'s document, the file \code{google-doc-upload}
   sends);
-\item \code{argv}: \code{ArgvTrigger}, standing command approvals, L1 (a
-  key shape on a command line is denied), L2 (a command line built from
-  tool output is a security confirm), and the \code{\$TMPDIR} rewrite
-  (\code{shell-exec}, \code{shell-start});
+\item \code{argv}: L1 (a key shape on a command line is denied) and the
+  \code{\$TMPDIR} rewrite (\code{shell-exec}, \code{shell-start}); what the
+  command reaches is the work box's to decide (\adr{65});
 \item \code{payload}: L1 and L2 (\code{fs-write}'s content,
   \code{fs-edit}'s replacement, \code{shell-send}, \code{http-request}'s
   headers and body, the judge's inputs, \code{project-notes-save},
@@ -1910,8 +1909,8 @@ approvals or \code{loadInit} evaluates its Scheme. \code{reload} checks again.
 initialisation walkthrough above; repository authors cannot grant their own
 startup authority. The CLI owns review, exact-revision acceptance and revocation.
 
-\file{internal/guard/allow.go} resolves the approved executable as well as its
-argv prefix, including shell wrappers and implicit filters.
+\file{internal/sandbox/sandbox.go} is the work box every command runs in
+(\adr{65}); nothing reads a command line.
 \file{internal/keychain/transport.go} is the final credential-injection transport
 check. Core and RPC pass only the user's \code{policy.allow\_insecure\_http}
 setting through the Go request context; no Scheme value sets it.
