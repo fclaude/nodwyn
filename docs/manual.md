@@ -785,6 +785,25 @@ The console's **Workspaces** page lists the hosts you allowed each folder,
 with **Remove** beside each; so do the TUI's `:hosts` and `nodwyn hosts --repo PATH`, and
 `nodwyn hosts --repo PATH --remove HOST` takes one off.
 
+**A container instead.** For a server, or a clone you do not trust with
+your toolchains, the box can be a container of an image you choose, pinned
+by its digest and already pulled:
+
+```toml
+[box]
+backend = "container"
+image = "docker.io/library/golang@sha256:…"   # podman pull or docker pull it first
+```
+
+It runs with `[mcp] runtime` (podman, else docker) as your uid, with the
+folder, the scratch directory and the caches at the paths your computer has
+them, and every command is an exec in it. Its network is the egress proxy
+contained MCP servers use (`[mcp] egress`), letting through the registries,
+`[box] hosts` and the project's hosts as they are when the task starts: it
+asks about no new host, and refuses it. The browser does not reach its
+servers, and a program a command left running stays until the task ends
+and the container is removed.
+
 **No box, no commands.** Where no box can run (Linux refusing user
 namespaces with no bubblewrap to fall back on, a container without them,
 nodwyn itself in a sandbox), the task

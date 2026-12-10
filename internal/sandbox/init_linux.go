@@ -447,13 +447,6 @@ func listProcesses() ([]Process, error) {
 	return out, nil
 }
 
-func cut(s string) string {
-	if len(s) > 300 {
-		return s[:300] + "…"
-	}
-	return s
-}
-
 // relayed are the signals a client passes on to its program.
 var relayed = []os.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, syscall.SIGQUIT, syscall.SIGUSR1, syscall.SIGUSR2, syscall.SIGCONT, syscall.SIGTSTP}
 

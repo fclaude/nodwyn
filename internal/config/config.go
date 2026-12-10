@@ -149,7 +149,19 @@ type Box struct {
 	// no wildcard). A project's own hosts are kept in nodwyn's data
 	// directory, written when a person allows one.
 	Hosts []string `toml:"hosts"`
+	// Backend is "" (the system's own sandbox: Seatbelt on macOS,
+	// namespaces on Linux) or "container": a container of Image, run with
+	// [mcp] runtime, for a server or a clone not trusted with the host's
+	// toolchain. A container box reaches the registries, Hosts and the
+	// project's hosts as they are when it starts, and asks about no other.
+	Backend string `toml:"backend"`
+	// Image is the container box's image, pinned by digest
+	// (name@sha256:…) and already on this computer.
+	Image string `toml:"image"`
 }
+
+// The box's backends.
+const BoxContainer = "container"
 
 // The box's modes, and the variable that overrides box.mode.
 const (
@@ -181,6 +193,15 @@ func (b Box) validate() error {
 		if strings.ContainsAny(h, "*/ ") || h == "" {
 			return fmt.Errorf("box.hosts: %q is not a host or host:port", h)
 		}
+	}
+	switch b.Backend {
+	case "":
+	case BoxContainer:
+		if !strings.Contains(b.Image, "@sha256:") {
+			return fmt.Errorf("box.image must name an image by its digest (name@sha256:…) for box.backend = %q, got %q", BoxContainer, b.Image)
+		}
+	default:
+		return fmt.Errorf("box.backend must be \"\" or %q, got %q", BoxContainer, b.Backend)
 	}
 	return nil
 }

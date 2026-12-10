@@ -86,6 +86,10 @@ type Policy struct {
 	// Proxy is the session's proxy, the box's only way out. nil leaves the
 	// box with no network at all.
 	Proxy http.Handler
+	// Container, when set, makes the box a container instead of the
+	// system's own sandbox (container.go); its proxy is the container's
+	// own, and Proxy is not used.
+	Container *ContainerOptions
 }
 
 // homeSeeds are the places under the home directory a box may read: the
@@ -188,7 +192,11 @@ func Open(p Policy) (*Box, error) {
 		p.Home = h
 	}
 	b := &Box{policy: p, gitDirs: gitDirs(p.Work)}
-	impl, backend, err := openPlatform(b)
+	open := openPlatform
+	if p.Container != nil {
+		open = openContainer
+	}
+	impl, backend, err := open(b)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +204,8 @@ func Open(p Policy) (*Box, error) {
 	return b, nil
 }
 
-// Backend names the backend the box runs on: "seatbelt" or "bubblewrap".
+// Backend names the backend the box runs on: "seatbelt", "namespaces",
+// "bubblewrap" or "container".
 func (b *Box) Backend() string { return b.backend }
 
 // ID is the box's id.
@@ -322,6 +331,20 @@ func (b *Box) readOnly() []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// cut shortens a command line to what a process list shows.
+func cut(s string) string {
+	if len(s) > 300 {
+		return s[:300] + "…"
+	}
+	return s
+}
+
+// exists reports whether path is there.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // seeds are the absolute paths under the home directory a box may read.

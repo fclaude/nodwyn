@@ -485,7 +485,10 @@ project's hosts and remove one. Each turn in a git work tree starts by
 keeping the folder in git under \file{refs/nodwyn/turns/}, and \textbf{Undo
 this turn} (the TUI's \code{:undo}) puts it back, which is why nothing asks
 before a command deletes a file. \code{shell-ps} lists the box's processes.
-Where no box can run, commands refuse with the reason;
+With \code{[box] backend = "container"} the box is instead a container of
+\code{[box] image} (pinned by digest, already pulled), reaching the hosts
+listed when the task starts and asking about no other. Where no box can run,
+commands refuse with the reason;
 \code{[box] mode = "off"} or \code{NODWYN\_BOX=off} runs them as before,
 asked about as the rest of this chapter says.
 

@@ -73,16 +73,58 @@ func (s *Session) openBox() {
 	for _, m := range s.workspace.Mounts {
 		mounts = append(mounts, sandbox.Mount{Path: m.Path, Write: m.Access == "write"})
 	}
-	box, err := sandbox.Open(sandbox.Policy{
+	policy := sandbox.Policy{
 		ID: s.id, Work: o.Repo, Mounts: mounts, Tmp: s.scratch, Cache: boxCache(s.project()),
 		Protected: guard.Protected, Hidden: privateDirs(o.Paths), Proxy: proxy,
-	})
+	}
+	if o.Config.Box.Backend == config.BoxContainer {
+		if policy.Container, err = s.containerBox(hosts); err != nil {
+			s.boxErr = err
+			s.note("Commands cannot run: " + err.Error() + ".")
+			return
+		}
+	}
+	box, err := sandbox.Open(policy)
 	if err != nil {
 		s.boxErr = err
 		s.note("Commands cannot run: " + err.Error() + ". Every command runs in the work box (ADR 65); to run them without it, set [box] mode = \"off\" in config.toml.")
 		return
 	}
 	s.box, s.hosts = box, hosts
+}
+
+// containerBox is what a container box needs (ADR 65, amended 2026-12-10):
+// the runtime contained MCP servers use, the box's image, the egress proxy
+// a container reaches the network through, and the hosts it may reach,
+// fixed now: the registries, box.hosts and the project's own.
+func (s *Session) containerBox(hosts *hostAsker) (*sandbox.ContainerOptions, error) {
+	rt, err := ContainerRuntime(s.opts)
+	if err != nil {
+		return nil, err
+	}
+	egressBin, err := EgressBinary(s.opts.Config.MCP)
+	if err != nil {
+		return nil, err
+	}
+	reach := slices.Clone(hosts.global)
+	list, err := readProjectHosts(hosts.file)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range list.Hosts {
+		reach = append(reach, e.Host)
+	}
+	// The proxy's binary is copied where the runtime may mount it: beside
+	// the contained servers' in nodwyn's data directory, or the scratch
+	// directory of a session with none.
+	egressDir := filepath.Join(s.scratch, "egress")
+	if s.opts.Paths.DataDir != "" {
+		egressDir = filepath.Join(s.opts.Paths.DataDir, "egress")
+	}
+	return &sandbox.ContainerOptions{
+		Runtime: rt, Image: s.opts.Config.Box.Image, Hosts: reach,
+		Egress: egressBin, EgressDir: egressDir, Report: hosts.report,
+	}, nil
 }
 
 // boxDial connects the box's proxy to a host. A name that resolves to this

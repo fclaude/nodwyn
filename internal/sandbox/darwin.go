@@ -485,13 +485,6 @@ func (s *seatbelt) processes(context.Context) ([]Process, error) {
 	return out, nil
 }
 
-func cut(s string) string {
-	if len(s) > 300 {
-		return s[:300] + "…"
-	}
-	return s
-}
-
 func (s *seatbelt) stop(_ context.Context, pid int) error {
 	if !slices.Contains(s.pids(), pid) {
 		return fmt.Errorf("no process %d in the work box", pid)

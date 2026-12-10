@@ -9,9 +9,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/fclaude/nodwyn/internal/config"
+	"github.com/fclaude/nodwyn/internal/container"
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
@@ -352,5 +354,75 @@ func TestBoxedBrowserUploadsAWorkspaceFile(t *testing.T) {
 	}
 	if !strings.Contains(results["env"], "denied") {
 		t.Fatalf("a file the denylist names: %q", results["env"])
+	}
+}
+
+// With box.backend = "container" the work box is a container of the
+// person's image (ADR 65, amended 2026-12-10): a command runs in it without
+// asking, writes the workspace as the person, sees the image's system and
+// not the host's home, and has no network but what is listed. Opt-in, as
+// the contained servers' test is: NODWYN_CONTAINER_TESTS=1, with podman or
+// NODWYN_CONTAINER_TEST_RUNTIME, and an image with a digest that is here.
+func TestContainerBox(t *testing.T) {
+	if os.Getenv("NODWYN_CONTAINER_TESTS") != "1" {
+		t.Skip("set NODWYN_CONTAINER_TESTS=1 to run the work box in a container")
+	}
+	kind := os.Getenv("NODWYN_CONTAINER_TEST_RUNTIME")
+	if kind == "" {
+		kind = "podman"
+	}
+	rt, err := container.Find(kind)
+	if err != nil {
+		t.Skip(err)
+	}
+	image := os.Getenv("NODWYN_CONTAINER_TEST_IMAGE")
+	if image == "" {
+		image = localImage(t, rt)
+	}
+	root := t.TempDir()
+	egressBin := filepath.Join(root, "nodwyn-egress")
+	buildStatic(t, "./cmd/nodwyn-egress", egressBin)
+	secret := filepath.Join(root, "outside-secret")
+	must.WriteFile(t, secret, []byte("PRIVATE KEY"), 0o600)
+	line := "echo made > made.txt && grep -h '^ID=' /etc/os-release; cat " + secret + " || echo refused-by-the-box; (wget -q -T 5 -O - http://example.com/ >/dev/null 2>&1 && echo reached-the-net) || echo no-net"
+	t.Setenv(config.BoxEnv, config.BoxOn)
+	r := newRigWith(t, false, func(c *config.Config) {
+		c.Box.Backend, c.Box.Image = config.BoxContainer, image
+		c.MCP.Runtime, c.MCP.Egress = kind, egressBin
+	},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c", Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", line}}}}},
+		fake.Turn{Content: "done"})
+	if backend, err := r.s.Box(); err != nil || backend != "container" {
+		t.Fatalf("the box: %q, %v", backend, err)
+	}
+	r.s.Send("make a file")
+	if asked := r.drainAsked("n"); len(asked) > 0 {
+		t.Fatalf("a command in the container asked: %v", asked)
+	}
+	info, err := os.Stat(filepath.Join(r.repo, "made.txt"))
+	if err != nil {
+		t.Fatalf("the command did not write the workspace:\n%s", r.logb.String())
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok && int(st.Uid) != os.Getuid() {
+		t.Fatalf("made.txt is uid %d's, not the person's %d", st.Uid, os.Getuid())
+	}
+	logText := r.logb.String()
+	if strings.Contains(logText, "PRIVATE KEY") || !strings.Contains(logText, "refused-by-the-box") || !strings.Contains(logText, "no-net") {
+		t.Fatalf("the container reached what it should not:\n%s", logText)
+	}
+	// The system it ran on is the image's: its os-release is not the host's.
+	if host, err := os.ReadFile("/etc/os-release"); err == nil {
+		for _, l := range strings.Split(string(host), "\n") {
+			if strings.HasPrefix(l, "ID=") && strings.Contains(logText, l+`\\n`) {
+				t.Fatalf("the command ran on the host's system (%s):\n%s", l, logText)
+			}
+		}
+	}
+	if !strings.Contains(logText, "ID=") {
+		t.Fatalf("the command printed no system:\n%s", logText)
+	}
+	r.s.Close()
+	if out, _ := exec.Command(rt.Path, "ps", "-a", "--filter=label=nodwyn.box", "--format={{.Names}}").Output(); strings.TrimSpace(string(out)) != "" {
+		t.Fatalf("the box's container outlived its session: %s", out)
 	}
 }

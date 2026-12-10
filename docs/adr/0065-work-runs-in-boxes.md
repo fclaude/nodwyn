@@ -180,7 +180,6 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
   (a `Makefile`, `scripts/`) can be created by a command: bubblewrap binds
   what exists, and binding a placeholder would create it in the person's
   workspace. On macOS the rule covers it either way.
-- **The container backend** for servers and untrusted clones.
 - **The browser's sites folded into the project's hosts**: `[browser]
   sites` still offers the browser and lists the sites every task may reach.
   (Downloads and uploads: amended below and in ADR 62.)
@@ -307,4 +306,26 @@ is made the same way, without a network namespace and with user namespaces
 allowed for Chromium's own sandbox, by nodwyn when an empty box can be
 made and by bubblewrap otherwise. `TestBothLinuxBackends` runs the policy
 tests on both.
+
+## Amendment 2026-12-10: the container backend
+
+`[box] backend = "container"` makes the box a container of `[box] image`,
+pinned by digest and already here, run with `[mcp] runtime`
+(`container.StartBox`): detached, removed with the session, no capability
+and `no-new-privileges`, the person's uid in it (`--userns=keep-id` for
+podman, `--user` for docker), the workspace, its git directories, the
+scratch directory and the caches mounted at the host's paths, what runs
+code later mounted read-only, and `sleep infinity` as what it runs. Each
+program is the runtime's exec, through the host's `sh`, which passes `-t`
+when the caller gave it a terminal. Its network is ADR 23's: an internal
+network whose only way out is the nodwyn-egress proxy container, letting
+through the registries, `[box] hosts` and the project's hosts as they are
+when the session starts. Not built for it: asking about a new host (the
+proxy container has nobody to ask), the browser reaching its servers, and
+ending what a killed exec left running (the runtime's exec does not; the
+container's removal does). `shell-ps` needs a `ps` that takes `-eo` in the
+image. `TestContainerBox` (opt-in with `NODWYN_CONTAINER_TESTS=1`) runs a
+command in a podman box on Arch Linux: it writes the workspace as the
+person, sees the image's system, does not read a file outside, reaches no
+network, and its container is gone when the session ends.
 
