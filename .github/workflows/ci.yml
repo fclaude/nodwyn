@@ -30,6 +30,29 @@ jobs:
           NODWYN_TEST_JOBS: '2'
           NODWYN_TEST_PROGRESS: '1'
         run: make accept GO_TEST_FLAGS=-count=1
+      - name: Failed tests' output
+        # make test keeps each shard's go test -json log on the runner, where
+        # nobody reads it: print what the failing tests said.
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, json
+          for path in sorted(glob.glob("/tmp/nodwyn-tests-*/*.log")):
+              out, failed = {}, []
+              for line in open(path, errors="replace"):
+                  try:
+                      ev = json.loads(line)
+                  except ValueError:
+                      continue
+                  key = (ev.get("Package"), ev.get("Test"))
+                  if ev.get("Action") == "output":
+                      out.setdefault(key, []).append(ev.get("Output", ""))
+                  elif ev.get("Action") == "fail" and ev.get("Test"):
+                      failed.append(key)
+              for key in failed:
+                  print("===", path, *key)
+                  print("".join(out.get(key, []))[-4000:])
+          PY
       - name: Release builder checks
         run: |
           # The launcher test runs freedesktop's validator and GIO's launcher
