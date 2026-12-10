@@ -38,11 +38,14 @@ jobs:
           python3 - <<'PY'
           import glob, json
           for path in sorted(glob.glob("/tmp/nodwyn-tests-*/*.log")):
-              out, failed = {}, []
+              out, failed, text = {}, [], []
               for line in open(path, errors="replace"):
                   try:
                       ev = json.loads(line)
                   except ValueError:
+                      text.append(line)
+                      continue
+                  if not isinstance(ev, dict):
                       continue
                   key = (ev.get("Package"), ev.get("Test"))
                   if ev.get("Action") == "output":
@@ -52,6 +55,12 @@ jobs:
               for key in failed:
                   print("===", path, *key)
                   print("".join(out.get(key, []))[-4000:])
+              # A shard that is not -json: its failures, races and panics,
+              # with what follows each.
+              for i, line in enumerate(text):
+                  if line.startswith(("--- FAIL", "panic:", "WARNING: DATA RACE", "FAIL\t")):
+                      print("===", path)
+                      print("".join(text[max(0, i - 30):i + 40])[-6000:])
           PY
       - name: Release builder checks
         run: |
