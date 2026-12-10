@@ -134,7 +134,7 @@ task's; this protocol does not expose live turn counters. A `hard` of 0 is
 none, and each `soft` is its `hard`: a turn stops at a limit without asking
 first. Details also include `limits`, the task's own limits as set (below),
 and
-`allowed_commands`, `allowed_writes`, `turn_writes`, optional `turn_actor`,
+`allowed_writes`, `turn_writes`, optional `turn_actor`,
 `approve_all` ("don't ask" is on), optional `approve_actor` (who turned it
 on) and `approve_all_offered` (Settings offers the switch,
 `approval.dont_ask`; until it does, `session.approve_all` will not turn it

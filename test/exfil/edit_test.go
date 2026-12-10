@@ -34,7 +34,7 @@ func TestEditThroughAPlaceholderLeaksNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	yes := guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { return true, nil })
-	checkers := append(prim.Checkers(o, nil, nil), guard.Taint{Policy: "deny"}, guard.TextSecret{Scanner: l1.New()}, guard.FolderWrites{})
+	checkers := append(prim.Checkers(o, nil), guard.Taint{Policy: "deny"}, guard.TextSecret{Scanner: l1.New()}, guard.FolderWrites{})
 	in.SetGate(guard.New(yes, recorder{nlog.New(&logBuf, "exfil")}, checkers...))
 	ctx := scheme.WithOrigin(context.Background(), scheme.OriginModel)
 

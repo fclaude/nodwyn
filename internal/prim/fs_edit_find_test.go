@@ -40,7 +40,7 @@ func newHarnessFor(t *testing.T, lean bool) *harness {
 		h.prompts = append(h.prompts, p)
 		return h.answer, nil
 	})
-	h.in.SetGate(guard.New(confirm, recorder{nlog.New(h.logBuf, "test")}, Checkers(o, nil, nil)...))
+	h.in.SetGate(guard.New(confirm, recorder{nlog.New(h.logBuf, "test")}, Checkers(o, nil)...))
 	return h
 }
 
@@ -525,7 +525,7 @@ func TestFsEditAlsoOccursAsksTheGuardAboutWhatItNames(t *testing.T) {
 	h.answer = true
 	o := DefaultOptions(h.root)
 	o.Lean = true
-	h.in.SetGate(guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { return true, nil }), recorder{nlog.New(h.logBuf, "test")}, append(Checkers(o, nil, nil), private{})...))
+	h.in.SetGate(guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { return true, nil }), recorder{nlog.New(h.logBuf, "test")}, append(Checkers(o, nil), private{})...))
 	h.put(t, "pkg/edit.py", sibling+"\n")
 	h.put(t, "pkg/private_copy.py", sibling+"\n")
 	h.put(t, "pkg/public_copy.py", sibling+"\n")
@@ -575,7 +575,7 @@ func TestFsEditAlsoOccursRunsOutQuietly(t *testing.T) {
 	defer cancel()
 	o := DefaultOptions(small.root)
 	o.Lean = true
-	small.in.SetGate(guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { return true, nil }), recorder{nlog.New(small.logBuf, "test")}, append(Checkers(o, nil, nil), endsAtRead{cancel})...))
+	small.in.SetGate(guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { return true, nil }), recorder{nlog.New(small.logBuf, "test")}, append(Checkers(o, nil), endsAtRead{cancel})...))
 	got, err = small.callIn(t, ctx, "fs-edit", `{"path":"edit.py",`+old+`,"new":"pass"}`)
 	if strings.Contains(got, "also occurs") || strings.Contains(fmt.Sprint(err), "also occurs") {
 		t.Fatalf("out of time: %v\n%s", err, got)

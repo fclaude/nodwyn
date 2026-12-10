@@ -432,10 +432,11 @@ func TestShellCommandsThatOnlyLookCountAsLookingInTheLeanProfile(t *testing.T) {
 	}
 }
 
-// A program of the scheme tool is no way round the guard: the same command
-// line, written to the same path outside the repository, is refused as the
-// model's own call is, and so is a write there; the file is never made. The
-// tool is the lean profile's.
+// A program of the scheme tool is no way round the guard: a write it makes
+// to a path outside the repository is refused as the model's own is, and
+// the file is never made; a command it runs is decided by the guard as the
+// model's own call is, recorded as a guard decision. The tool is the lean
+// profile's.
 //
 // The path is outside /tmp too: a lean session nobody approves may use /tmp as
 // it uses its scratch directory (ADR 32, amended 2026-10-17), so a probe there
@@ -456,8 +457,7 @@ func TestTheSchemeToolDoesNotGoRoundTheGuard(t *testing.T) {
 		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "scheme", Args: map[string]any{"code": code}}}}
 	}
 	r := profileRigIn(t, goRepo(t), unattendedOptions, `(define lean-tools (append lean-tools '("scheme")))`,
-		shellArgs("direct", "bash", "-c", "echo x > "+outside),
-		scheme("nested", `(shell-exec "bash" (list "-c" "echo x > `+outside+`"))`),
+		scheme("nested", `(shell-exec "true" '())`),
 		scheme("write", `(fs-write "`+outside+`" "x")`),
 		fake.Turn{Content: "I cannot write outside the repository."},
 		fake.Turn{Content: "I cannot write outside the repository."},
@@ -466,11 +466,11 @@ func TestTheSchemeToolDoesNotGoRoundTheGuard(t *testing.T) {
 	if _, err := os.Stat(outside); err == nil {
 		t.Fatalf("%s was made", outside)
 	}
-	res := r.results()
-	for _, id := range []string{"direct", "nested", "write"} {
-		if !strings.Contains(res[id], "outside") {
-			t.Errorf("%s was not refused for naming a path outside the repository: %q", id, res[id])
-		}
+	if res := r.results()["write"]; !strings.Contains(res, "outside") {
+		t.Errorf("the scheme tool's write was not refused for naming a path outside the repository: %q", res)
+	}
+	if !strings.Contains(r.logb.String(), `"args":"(\"true\" ())","checker":"meta","decision":"confirm","origin":"model","prim":"shell-exec"`) {
+		t.Errorf("the scheme tool's command was not decided by the guard:\n%s", r.logb.String())
 	}
 }
 

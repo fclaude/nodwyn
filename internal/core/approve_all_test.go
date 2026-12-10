@@ -90,8 +90,8 @@ func TestApproveAllAnswersOrdinaryWritesAndCommands(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(r.repo, "a.txt")); err != nil || string(b) != "a" {
 		t.Fatalf("a.txt: %q %v", b, err)
 	}
-	if len(r.s.Allowed()) != 0 || len(r.s.AllowedWrites()) != 0 {
-		t.Fatalf("installed %v %v", r.s.Allowed(), r.s.AllowedWrites())
+	if len(r.s.AllowedWrites()) != 0 {
+		t.Fatalf("installed %v", r.s.AllowedWrites())
 	}
 	answered := 0
 	for _, ev := range r.s.EventsSoFar() {

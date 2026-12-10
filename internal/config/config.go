@@ -732,7 +732,6 @@ func (w Window) ReplyCap(context, maxOutput int) int {
 type Policy struct {
 	AllowInsecureHTTP bool     `toml:"allow_insecure_http"` // permit credentials over remote cleartext HTTP; default false
 	Unbound           string   `toml:"unbound"`             // "deny" (default) or "confirm" for unbound secret-bearing egress
-	AllowCommands     []string `toml:"allow_commands"`      // standing approvals: argv prefixes that run without a confirm
 	AllowWrites       []string `toml:"allow_writes"`        // standing approvals: repository-relative path prefixes writable without a confirm
 
 	// L1 is the secret-scanner policy (Phase 4).
@@ -751,11 +750,14 @@ type L1 struct {
 	AllowValues []string `toml:"allow_values"`
 }
 
-// RepoAllow is <repo>/.nodwyn/allow.toml: standing approvals for one
-// repository, merged with policy.allow_commands only after project trust.
+// RepoAllow is <repo>/.nodwyn/allow.toml: standing write approvals for one
+// repository, merged with policy.allow_writes only after project trust.
 type RepoAllow struct {
-	Commands []string `toml:"commands"`
-	Writes   []string `toml:"writes"`
+	Writes []string `toml:"writes"`
+	// Commands says the file still lists commands, which nothing reads since
+	// commands run in the work box (ADR 65, amended 2026-12-10): a session
+	// says so, and the file loads.
+	Commands bool `toml:"-"`
 }
 
 // ParseRepoAllow validates proposed standing approvals with the loading rules.
@@ -765,7 +767,9 @@ func ParseRepoAllow(raw []byte) (RepoAllow, error) {
 	if err != nil {
 		return RepoAllow{}, fmt.Errorf("allow: %w", err)
 	}
-	if undec := md.Undecoded(); len(undec) > 0 {
+	r.Commands = md.IsDefined("commands")
+	undec := slices.DeleteFunc(md.Undecoded(), func(k toml.Key) bool { return k.String() == "commands" })
+	if len(undec) > 0 {
 		return RepoAllow{}, fmt.Errorf("allow: unknown keys: %v", undec)
 	}
 	return r, nil

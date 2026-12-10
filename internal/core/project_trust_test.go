@@ -65,8 +65,8 @@ func TestProjectTrustExpiresWhenAuthorityFilesChange(t *testing.T) {
 	if v, err := open().Eval(context.Background(), "trusted-marker"); err != nil || v.S != "two" {
 		t.Fatalf("reviewed change: %v %v", v, err)
 	}
-	write(allow, `commands = ["git status", "sh"]`)
-	if got := open().Allowed(); len(got) != 0 {
+	write(allow, `writes = ["src/"]`)
+	if got := open().AllowedWrites(); len(got) != 0 {
 		t.Fatalf("changed approvals took effect: %v", got)
 	}
 	trust()

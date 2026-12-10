@@ -90,9 +90,6 @@ func (s *Session) answer(id, reply, actor, scope string) error {
 	return nil
 }
 
-// Allowed lists the command prefixes with a standing approval.
-func (s *Session) Allowed() []string { return s.allow.List() }
-
 // AllowedWrites lists the write paths with a standing approval.
 func (s *Session) AllowedWrites() []string { return s.writes.List() }
 
@@ -253,9 +250,6 @@ func (s *Session) installApproval(ctx context.Context, p guard.Prompt, a guard.A
 		return s.installBinding(ctx, p, a)
 	}
 	kind, prefix := "write", guard.DirPrefix(p.Path)
-	if len(p.Argv) > 0 {
-		kind, prefix = "command", guard.Prefix(p.Argv)
-	}
 	if a.Scope == "turn" {
 		prefix = "*"
 	}
@@ -270,8 +264,6 @@ func (s *Session) installApproval(ctx context.Context, p guard.Prompt, a guard.A
 		s.turnTrust = true
 		s.turnActor = a.Actor
 		s.mu.Unlock()
-	} else if kind == "command" {
-		s.allow.Add(prefix)
 	} else {
 		s.writes.Add(prefix)
 	}

@@ -145,9 +145,12 @@ knows where the edges are.
     \file{.gitea/}, \file{scripts/} and the \file{Makefile}, because what is
     written there later runs with your authority. Content that looks like a
     key asks too.
-  \item \textbf{A command runs only when something says yes}: a standing
-    approval, the judge, which is asked first by default, or you, when the
-    judge refuses or there is none.
+  \item \textbf{A command runs in the work box} (\adr{65}): an
+    operating-system sandbox that reads the system and the folder, writes
+    the folder but not what runs code later, and reaches the network only
+    through the task's proxy. Nothing in it asks; a host the project has not
+    been allowed does, and waits for the answer. With the box off, a
+    command runs only when the judge or you say yes.
   \item \textbf{No key leaves unless a binding says where it may go}, and
     content that came from your files or from a command's output is refused
     on its way to a destination no binding names.

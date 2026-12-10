@@ -54,7 +54,6 @@ func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 				defer s.Close()
 				// These grants must not waive a policy confirmation.
 				s.writes.Add(".")
-				s.allow.Add("policy-write")
 				s.mu.Lock()
 				s.turnTrust = true
 				s.mu.Unlock()
@@ -70,7 +69,7 @@ func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 				content := "[[bind]]\nclass='service'\ndest='example.test'\nmethods=['POST']\npositions=['body']\n"
 				if name == "approvals" {
 					path = filepath.Join(o.Repo, ".nodwyn", "allow.toml")
-					content = "commands=['go test']\nwrites=['notes/']\n"
+					content = "writes=['notes/']\n"
 				}
 				// An environment definition cannot replace the host primitive used by core.
 				if _, err := s.Eval(context.Background(), `(define policy-write (lambda args (error "hijacked")))`); err != nil {
@@ -124,7 +123,7 @@ func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 						}
 					}
 					if name == "approvals" {
-						if strings.Contains(strings.Join(s.Allowed(), ","), "go test") {
+						if strings.Contains(strings.Join(s.AllowedWrites(), ","), "notes/") {
 							t.Fatal("save silently mutated existing grants")
 						}
 					}

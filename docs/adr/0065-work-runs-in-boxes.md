@@ -267,3 +267,27 @@ page can start one unasked; in the box a download is a file a command may
 read, like any other the web serves through the proxy, and the browser's
 tools say where it goes.
 
+## Amendment 2026-12-10: the command-line checks are deleted
+
+Decision 4 kept the checks that read a command line running advisory for a
+release before they went. The person chose to delete them now. Gone: the
+argv trigger (`guard.ArgvTrigger`, its network tools and hard-trigger
+patterns, its shell parsing of paths and flags), standing command approvals
+(`guard.CommandAllow`, the "always under …" answer for a command,
+`policy.allow_commands`, `allow.toml`'s `commands`, the flag allowlists of
+`command_arguments.go`), and Taint's security confirm of a command line
+built from tool output. `policy.allow_commands` and `allow.toml`'s
+`commands` still load, and nothing reads them; a task whose `allow.toml`
+lists commands says so. `allowed_commands` leaves `session.open`'s and
+`session.info`'s answer. Kept: the metadata policy, which makes every
+command a confirm (advisory in the box, an ordinary confirm with the box
+off, answered by `approval.commands` as before), L1 on a command line (a
+literal key on one is still refused), `guard.ShellCommands` (the evidence
+loop matches a test run with it), and everything the file tools are
+checked by.
+
+So with the box off, a command is one ordinary question, put to the judge
+or the person, whatever it names; nothing reads its line for paths outside
+the folder, the network or a key file. In sandbox mode (ADR 55) the argv
+trigger's denylist went with it: a command there reaches whatever the
+machine's account does.

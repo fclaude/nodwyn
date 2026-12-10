@@ -131,9 +131,8 @@ Notice the last one. \code{count-lines} was registered as reversible, and
 it still asked, because the guard sees \emph{both} the call to your tool
 and the \code{shell-exec} inside it. A tool is never a way around the
 guard; it is a way to give an action a good name and a good description.
-Pair a tool that runs a command with a standing approval for exactly that
-command (\code{commands = ["wc -l"]} in \file{.nodwyn/allow.toml}), and it
-will run without asking anyone, the judge included.
+In the work box (\adr{65}), the default, the command inside asks nothing:
+the box, not a question, decides what it can reach.
 
 \section{The pattern that wins: \texttt{run}}
 

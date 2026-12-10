@@ -58,7 +58,6 @@ func TestStandingApprovalDoesNotCoverRepositoryExecutable(t *testing.T) {
 	defer srv.Close()
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "fake"
-	cfg.Policy.AllowCommands = []string{"git status"}
 	var records bytes.Buffer
 	s, err := New(Options{Config: cfg, Repo: repo, Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: &records})
 	if err != nil {
@@ -67,7 +66,7 @@ func TestStandingApprovalDoesNotCoverRepositoryExecutable(t *testing.T) {
 	defer s.Close()
 	_, err = s.Eval(context.Background(), `(shell-exec "tools/git" (list "status"))`)
 	if err == nil {
-		t.Fatal("repository executable inherited git approval")
+		t.Fatal("a repository executable ran without a confirm")
 	}
 	if _, err := os.Stat(filepath.Join(repo, "impersonation-marker")); !os.IsNotExist(err) {
 		t.Fatalf("unapproved executable ran: %v", err)

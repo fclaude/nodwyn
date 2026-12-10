@@ -1,9 +1,10 @@
 package core
 
 import (
+	"testing"
+
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/guard"
-	"testing"
 
 	"github.com/fclaude/nodwyn/internal/binding"
 )

@@ -148,7 +148,6 @@ func newJudgeHarness(t *testing.T, provider string, bound, tools, key bool) *jud
 	checkers := []guard.Checker{
 		guard.MetaPolicy{},
 		guard.RepoPin{Root: repo},
-		guard.DefaultArgvTrigger(repo),
 		guard.Egress{Table: binding.Table{Bind: bind}, Policy: "deny", Recorder: rec},
 	}
 	in.SetGate(guard.New(confirmer, rec, checkers...).
@@ -411,7 +410,6 @@ func TestRegisterCheckConfirms(t *testing.T) {
 	in.SetGate(guard.New(confirmer, rec,
 		guard.MetaPolicy{},
 		guard.RepoPin{Root: repo},
-		guard.DefaultArgvTrigger(repo),
 	).WithSchemeEval(func(ctx context.Context, proc scheme.Value, args []scheme.Value) (scheme.Value, error) {
 		return in.Apply(ctx, proc, args)
 	}))

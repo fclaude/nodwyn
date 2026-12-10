@@ -77,7 +77,7 @@ func newIndexHarness(t *testing.T, root, dir string, checkers ...guard.Checker) 
 		t.Fatal(err)
 	}
 	asked := guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { h.prompts++; return true, nil })
-	h.in.SetGate(guard.New(asked, recorder{nlog.New(h.log, "test")}, append(Checkers(o, nil, nil), checkers...)...))
+	h.in.SetGate(guard.New(asked, recorder{nlog.New(h.log, "test")}, append(Checkers(o, nil), checkers...)...))
 	return h
 }
 

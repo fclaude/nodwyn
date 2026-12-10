@@ -233,3 +233,10 @@ mode. Not measured yet.
 A session in sandbox mode has no work box (ADR 65): the machine is the box,
 as Decision 1 says, and its commands run as before. The argv trigger's
 denylist goes with the trigger once ADR 65's advisory release is over.
+
+## Amendment 2026-12-10: no argv trigger
+
+The argv trigger and its denylist mode are deleted (ADR 65, amended
+2026-12-10). In sandbox mode the file tools still refuse nodwyn's own
+directories and the credential ones; a command's line is not read, and it
+reaches whatever the machine's account does.

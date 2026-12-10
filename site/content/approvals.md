@@ -34,24 +34,21 @@ The buttons are the answers you can give.
 
 **Allow once** lets this one call through. **Deny** refuses it, and the model is told that you didn't confirm, so it can try something else.
 
-**Always under** `ls` (the label names the command) approves that program and subcommand for the rest of the task. If the model runs one command through `bash -c`, the card offers the command inside it. A line with several commands, or a program that runs whatever it's handed (a shell, python, node, ssh), offers no Always and asks each time.
+For a write there are also answers that approve every further write under its folder for the task, or every further write until the turn ends. A command has none: with the box on it isn't asked about, and with the box off each is answered once.
 
-For writes there's also an answer that approves every further write until the turn ends.
-
-Read the reasons under the heading. For example, "Command line names a path outside the repository" tells you why this call needs a separate answer. Check the call itself before allowing it.
+Read the reasons under the heading, and check the call itself before allowing it.
 
 Every answer is logged with who gave it: the terminal, this browser, or a named device.
 
 ## Approving ahead of time
 
-Command prefixes you trust can go in `.nodwyn/allow.toml` in the project, so `go test` and `git diff` never ask. A project's own file is only read after you've reviewed it with `nodwyn trust`, because anyone who can commit to a repository can write that file.
+Write folders you trust can go in `.nodwyn/allow.toml` in the project, so writes there never ask when writes are set to ask. A project's own file is only read after you've reviewed it with `nodwyn trust`, because anyone who can commit to a repository can write that file.
 
 ```toml
-commands = ["go test", "go build", "git status", "git diff"]
 writes = ["internal/", "docs/"]
 ```
 
-A standing approval still checks arguments: flags that pick a program, an output file or another working directory, and absolute or escaping paths, can't inherit it, and the question comes back.
+The file used to list commands too; nothing reads them now that commands run in the box.
 
 ## Don't ask
 

@@ -47,7 +47,7 @@ func TestToolInspectionThroughTheDaemon(t *testing.T) {
 		{":tools", "Greet a person"},
 		{":tools greet", `"name"`},
 		{":tools +", "no model tool named"},
-		{":allow", "Current command approvals"},
+		{":allow", "Current write approvals"},
 	} {
 		m.Update(m.inspect(tc.command)())
 		if m.inspector.loading || !strings.Contains(m.inspector.content, tc.want) {

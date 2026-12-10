@@ -10667,15 +10667,6 @@
     },
     "rpc.sessionDetails": {
       "properties": {
-        "allowed_commands": {
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
         "allowed_writes": {
           "items": {
             "type": "string"
@@ -10795,7 +10786,6 @@
         "tools",
         "budgets",
         "model",
-        "allowed_commands",
         "allowed_writes",
         "turn_writes",
         "approve_all",

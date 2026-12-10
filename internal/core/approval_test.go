@@ -272,65 +272,6 @@ func outsideTurn(id string) fake.Turn {
 	return toolTurn(id, "shell-exec", map[string]any{"cmd": "cat", "args": []any{"/opt/nodwyn-test-outside/notes"}})
 }
 
-// Who answers commands answers a security confirm about one too (ADR 35,
-// amended 2026-10-30): a path outside the repository, from
-// sessions 792638a8 and 34fd6421, where the person was asked about reads of
-// the module cache whichever answer they had chosen. With the judge, then
-// the person, the judge is asked first; alone, it decides; without asking,
-// nobody is asked; and asking asks. The last two ask the judge nothing.
-func TestCommandsAnswerSecurityConfirms(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		mode     string
-		asked    int
-		judged   string
-		decision string
-		actor    string
-	}{
-		{config.ApproveJudgeAuto, 0, "noul choice", "yes", "judge"},
-		{config.ApproveJudge, 0, "noul choice", "yes", "judge"},
-		{config.ApproveAllow, 0, "", "yes", "setting"},
-		{config.ApproveAsk, 1, "", "no", ""},
-	} {
-		t.Run(tc.mode, func(t *testing.T) {
-			t.Parallel()
-			judge := newFakeJudge(t, noul(0.2), choice(0.95))
-			r := judgedRigWith(t, judge, config.JudgeContentPlan, "", func(o *Options) {
-				o.NoConfirm = false
-				o.Config.Approval.Commands = tc.mode
-			}, outsideTurn("1"), fake.Turn{Content: "done"})
-			asked := r.asked("run it", "n")
-			if len(asked) != tc.asked || (tc.asked == 1 && !asked[0].Prompt.Security) {
-				t.Fatalf("prompts %+v", asked)
-			}
-			if got := strings.Join(judge.asked(), " "); got != tc.judged {
-				t.Fatalf("judge asked %q, want %q", got, tc.judged)
-			}
-			if d := r.decision("shell-exec", ""); d.Answer != tc.decision || (tc.actor != "" && d.Actor != tc.actor) {
-				t.Fatalf("decision: %+v", d)
-			}
-		})
-	}
-}
-
-// With the judge, then the person, a security confirm the judge does not
-// allow goes to the person, told what the judge answered.
-func TestJudgeThenPersonAsksAboutARefusedSecurityConfirm(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, noul(0.2), choice(0.1))
-	r := judgedRigWith(t, judge, config.JudgeContentPlan, "", func(o *Options) {
-		o.NoConfirm = false
-		o.Config.Approval.Commands = config.ApproveJudge
-	}, outsideTurn("1"), fake.Turn{Content: "done"})
-	asked := r.asked("run it", "y")
-	if len(asked) != 1 || !asked[0].Prompt.Security || !strings.Contains(strings.Join(asked[0].Prompt.Reasons, "; "), "the judge did not allow it") {
-		t.Fatalf("prompts %+v", asked)
-	}
-	if d := r.decision("shell-exec", ""); d.Answer != "yes" {
-		t.Fatalf("decision: %+v", d)
-	}
-}
-
 // A task's own choice of who answers its commands replaces the setting, from
 // the next confirm once changed.
 func TestATasksCommandsReplaceTheSetting(t *testing.T) {

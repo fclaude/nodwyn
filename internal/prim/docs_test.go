@@ -89,7 +89,7 @@ func exportHarness(t *testing.T, pandoc string, mounts ...guard.Mount) *harness 
 		h.prompts = append(h.prompts, p)
 		return h.answer, nil
 	})
-	h.in.SetGate(guard.New(confirm, logger, Checkers(o, nil, nil)...))
+	h.in.SetGate(guard.New(confirm, logger, Checkers(o, nil)...))
 	return h
 }
 

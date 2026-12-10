@@ -49,22 +49,17 @@ type ApprovalOptions struct {
 
 // ApprovalOptions says which answers beyond "once" this prompt may offer:
 // saving the proposed binding, unless it is a security prompt; and, unless
-// it is a security prompt or touches a protected path, approving a command
-// prefix for the session, or a write's directory for the session or the
-// rest of the turn.
+// it is a security prompt or touches a protected path, approving a write's
+// directory for the session or the rest of the turn. A command has no
+// standing answer: in the work box it is not asked about, and with the box
+// off each is answered once (ADR 65, amended 2026-12-10).
 func (p Prompt) ApprovalOptions() ApprovalOptions {
 	options := ApprovalOptions{Binding: !p.Security && p.Binding != nil}
 	if p.Security || IsProtected(p.Path) {
 		return options
 	}
-	options.Turn = p.Path != ""
-	if len(p.Argv) > 0 {
-		options.Kind, options.Target = "command", Prefix(p.Argv)
-		// A line of several commands, or an interpreter, has no prefix to
-		// approve standing (Prefix): it is answered once at a time.
-		options.Session = options.Target != ""
-	} else if p.Path != "" {
-		options.Session = true
+	if p.Path != "" {
+		options.Turn, options.Session = true, true
 		options.Kind, options.Target = "write", DirPrefix(p.Path)
 	}
 	return options

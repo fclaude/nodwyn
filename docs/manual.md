@@ -824,24 +824,21 @@ dont_ask = false    # the default: no task offers "Don't ask" ("Standing approva
   unchanged), so `nodwyn undo` or the console's Restore takes it back.
 - **Commands** run in the work box (above) and ask nothing. With the box
   off (`[box] mode = "off"`), commands, and other calls that act such as an
-  MCP tool, that no standing approval covers go to the judge first when one is set up
+  MCP tool, go to the judge first when one is set up
   ("The judge" below): if it allows the call, it runs; if it refuses,
   or there is no judge, you are asked, and the prompt says what it answered.
 - **Always you**, whatever `[approval]` says: a write to a protected path,
   content that looks like a credential, a request carrying a credential and
-  an upload. A command built from tool output, or naming a path outside the
-  folder, goes to whoever answers commands, below.
+  an upload.
 
-  The protected paths are guarded where the guard sees the path: a write by
-  the model's file tools. A command writes whatever the shell lets it, and
-  is judged as a command, so whoever answers commands answers one that
-  changes a protected file: `git config core.hooksPath tools/hooks` (every
-  later commit runs what is there), `sed -i … Makefile`, `echo … >
-  .git/hooks/pre-commit`. A command you approve once, a standing approval
-  covers, the judge allows, Don't ask answers or a run's `--yolo` answers
-  goes ahead, and nothing asks about the protected file. Read a command
-  before you approve it; `git-land` still refuses a `core.hooksPath` the
-  model could have written (ADR 34).
+  The protected paths are guarded where the guard sees the path, a write by
+  the model's file tools, and in the work box, which makes them read-only to
+  commands. With the box off, a command writes whatever the shell lets it,
+  so whoever answers commands answers one that changes a protected file:
+  `git config core.hooksPath tools/hooks` (every later commit runs what is
+  there), `sed -i … Makefile`, `echo … > .git/hooks/pre-commit`. Read a
+  command before you approve it; `git-land` still refuses a `core.hooksPath`
+  the model could have written (ADR 34).
 
 `[approval]` is for sessions a person answers. Line mode's `--no-confirm`
 answers its prompts no, its `--yolo` turns on Don't ask, and `nodwyn run`'s
@@ -871,9 +868,9 @@ does not offer declines.
 
 - `y` — once. `N` or anything else — no; the model is told `denied: not
   confirmed by the user` and moves on.
-- `a` — yes, and a **standing approval for this session**: for a command
-  line, its prefix (`go test`, `rg`, …); for a write, the file's directory
-  (`internal/guard/`). Not persisted.
+- `a` — writes only: yes, and a **standing approval for this session** of
+  the file's directory (`internal/guard/`). Not persisted. A command has no
+  standing answer.
 - `t` — writes only: yes, and approve every further write **until this
   turn ends** (with `writes = "ask"`). The diff of each auto-approved write
   is logged and shown dimmed as it happens.
@@ -1064,8 +1061,9 @@ a repository, not `--yolo`. In it:
   path. Still refused: nodwyn's own configuration and data directories, the
   credential directories (`~/.ssh`, `~/.aws`, `~/.gnupg`, …) and, for the file
   tools, credential-shaped files (`.env*`, `*.pem`, `id_*`, …), exactly as
-  everywhere else; a command line that names a path in those directories is
-  refused outright, with a message that nothing of it ran. Secrets in what
+  everywhere else. A command's line is not read (ADR 65, amended
+  2026-12-10): there is no work box in sandbox mode, the machine being one,
+  so a command reaches whatever the machine's account does. Secrets in what
   the model reads are redacted as always, and commands get the same scrubbed
   environment (`PATH`, `HOME`, `LANG`, … and `TMPDIR`), not the machine's
   other variables.
@@ -1112,9 +1110,9 @@ says `--sandbox container` again. The full profile's prompts are not
 changed: they still tell the model that paths stay inside the repository,
 so sandbox mode is meant for the lean loop, an unattended run's default.
 
-Never use it on a machine you keep. The guard then protects only nodwyn's own
-files and your credentials, and anything else on the machine is the
-model's to change.
+Never use it on a machine you keep. The guard then keeps only the file tools
+from nodwyn's own files and your credentials, a command reaches everything,
+and anything on the machine is the model's to change.
 
 ### Standing approvals
 
@@ -1141,33 +1139,28 @@ file the guard had refused and rebased the person's checkout, none of it
 asked; switch it on only in a task you are watching. Choosing **Not
 offered** again turns the switch off in every open task.
 
-An "a" (**Always under …**) on a command approves its program and
-subcommand for the rest of the task: `go test`, `git diff`. A command the
-model runs through `bash -c` is offered as the command inside it when there
-is one, piped into head, tail, wc, sort, uniq or grep or not; a line of
-several commands, or a program that runs whatever it is given (a shell,
-python, node, env, xargs, sudo, ssh), offers no "a" and asks each time. An
-approved prefix covers a `bash -c` line only when every command in it is
-approved and nothing in it redirects to a file, substitutes, expands a
-variable or starts a subshell.
+Commands have no standing approvals: in the work box nothing asks about a
+command, and with the box off each is answered once (ADR 65, amended
+2026-12-10). `policy.allow_commands` in `config.toml` and `commands` in a
+repository's `.nodwyn/allow.toml` still load, and nothing reads them; a task
+whose `allow.toml` lists commands says so when it starts.
 
-Command prefixes you want to approve ahead of time go in one of two files:
+Write prefixes you want to approve ahead of time, with `writes = "ask"`, go in
+one of two files:
 
 ```toml
 # ~/.config/nodwyn/config.toml
 [policy]
-allow_commands = ["go test", "go build", "git status", "git diff", "rg"]
+allow_writes = ["internal/", "docs/"]
 ```
 
 ```toml
 # <repo>/.nodwyn/allow.toml   (tracked with the repository)
-commands = ["make lint", "make test"]
-writes   = ["internal/", "docs/"]     # write prefixes that never prompt, with writes = "ask"
+writes = ["internal/", "docs/"]     # write prefixes that never prompt, with writes = "ask"
 ```
 
-A standing command approval runs without the judge being asked. A repository
-allow file takes effect only after its current revision is trusted (see
-“Reviewing project startup” below).
+A repository allow file takes effect only after its current revision is
+trusted (see “Reviewing project startup” below).
 
 `.nodwyn/`, `.git/`, `.github/`, `.gitea/`, `scripts/` and `Makefile` always
 prompt, whatever the list says: they hold code that later runs with your
@@ -1175,28 +1168,6 @@ authority (`init.scm`, git hooks, CI, build scripts). Each write there is a
 security confirm, so no standing or turn approval waives it and an
 unattended run refuses it. So does a write whose content looks like a
 credential (L1): that confirm names the class.
-
-Prefixes match argv tokens and resolved executable identity: `"go test"` matches
-`go test ./...`, not `go build` or a different program named `go`. Its arguments
-must also pass the tool's flag allowlist. For example, `go test -race ./...` can
-inherit that approval; `go test -exec=program ./...`, `git diff --output=x`,
-`git diff --no-index …`, `make test SHELL=program` and unknown flags ask you with
-a security confirm when their prefix is approved. Flags choosing another
-directory or makefile and additional make targets also ask.
-
-No standing approval covers an absolute or repository-escaping path, even inside
-`--flag=VALUE` or through a symlink. Parent-directory components (`..`) also ask,
-since a preceding symlink can make them escape a seemingly local path.
-An absolute path to the approved executable
-also asks; use its approved name or an explicitly approved repository-relative
-path. The same rules apply inside a statically parsed `bash -c` line. The judge
-and unattended approval settings cannot answer these security confirms.
-
-Denies and security confirms still apply; only an ordinary confirm is waived.
-Every use is logged as `allow` with reason `standing approval: go test`.
-Approve only commands whose code you trust: builds and tests run project code
-with your operating-system privileges, can write files and can use the network.
-The guard's file-tool checks do not sandbox an approved process.
 
 ### The judge
 
@@ -1254,8 +1225,8 @@ all either API answers to, so Settings has no field for it. `[judge] model`
 may name another by hand, for the server `[judge]` names only; one its
 provider does not answer to fails every question, and Settings › Judge says
 so with a button that clears it. Without a judge, `[judge]`'s or the task's
-own, there is no plan gate, and every command no standing approval covers is
-put to you.
+own, there is no plan gate, and with the box off every command is put to
+you.
 
 **Each task's judge.** A task asks the judge chosen for it, which is
 `[judge]`'s unless it was opened with another or moved to one (ADR 47): the

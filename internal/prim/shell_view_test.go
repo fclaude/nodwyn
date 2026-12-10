@@ -63,7 +63,7 @@ func newViewRig(t *testing.T, mod ...func(*Options)) *viewRig {
 		h.prompts = append(h.prompts, p)
 		return true, nil
 	})
-	h.in.SetGate(guard.New(confirm, recorder{nlog.New(h.logBuf, "test")}, Checkers(o, nil, nil)...))
+	h.in.SetGate(guard.New(confirm, recorder{nlog.New(h.logBuf, "test")}, Checkers(o, nil)...))
 	// $TMPDIR in a command's arguments is the scratch directory, as the core
 	// has it (expandScratch).
 	h.in.SetExpand(func(s string) string {
@@ -494,61 +494,6 @@ func TestShellExecViewIsForTheModelsOwnCall(t *testing.T) {
 		t.Fatalf("files: %v", files)
 	}
 }
-
-// What the marker tells the model to run is allowed: a range of the saved
-// file with sed -n and a search with grep -n, through the guard's checkers,
-// without a question about a path outside the repository, whether the shell
-// expands $TMPDIR or the arguments are given without one.
-func TestShellExecSavedOutputCanBeReadThroughTheGuard(t *testing.T) {
-	r := newViewRig(t)
-	r.run(t, emit(330))
-	asked := len(r.h.prompts)
-	for script, want := range map[string]string{
-		`sed -n '21,120p' $TMPDIR/out/1.stdout`:           joinLines(21, 120),
-		`grep -n 'line 150' $TMPDIR/out/1.stdout`:         "150:" + lineN(150) + "\n",
-		`sed -n '21,120p' ${TMPDIR}/out/1.stdout | wc -l`: "100\n",
-	} {
-		// wc pads its count on some systems.
-		if got := r.run(t, script); strings.TrimLeft(got.Stdout, " ") != want {
-			t.Errorf("%s printed %.80q", script, got.Stdout)
-		}
-	}
-	got := r.runIn(t, scheme.WithOrigin(context.Background(), scheme.OriginModel), "sed", "-n", "21,22p", "$TMPDIR/out/1.stdout")
-	if got.Stdout != joinLines(21, 22) {
-		t.Errorf("sed with the path as an argument: %q", got.Stdout)
-	}
-	got = r.runIn(t, scheme.WithOrigin(context.Background(), scheme.OriginModel), "grep", "-n", "line 330", "$TMPDIR/out/1.stdout")
-	if got.Stdout != "330:"+lineN(330)+"\n" {
-		t.Errorf("grep with the path as an argument: %q", got.Stdout)
-	}
-	for _, p := range r.h.prompts[asked:] {
-		for _, reason := range p.Reasons {
-			if strings.Contains(reason, "outside the repository") || strings.Contains(reason, "protected") {
-				t.Errorf("the guard asked about reading the saved file: %v", p)
-			}
-		}
-	}
-	// The trigger alone allows them.
-	trigger := guard.DefaultArgvTrigger(r.h.root)
-	trigger.Scratch = r.scratch
-	p, _ := r.h.in.Lookup("shell-exec")
-	for _, line := range [][]string{{"bash", "-c", `sed -n '21,120p' $TMPDIR/out/7.stdout`}, {"bash", "-c", `grep -n PATTERN $TMPDIR/out/7.stderr`}, {"sed", "-n", "21,120p", scratchPath(r, "out/7.stdout")}} {
-		args := []scheme.Value{scheme.Str(line[0]), scheme.List(scheme.Str(line[1]), scheme.Str(line[2]))}
-		if len(line) > 3 {
-			args = []scheme.Value{scheme.Str(line[0]), scheme.List(scheme.Str(line[1]), scheme.Str(line[2]), scheme.Str(line[3]))}
-		}
-		if d := trigger.Check(context.Background(), p, args); d.Verdict != guard.Allow {
-			t.Errorf("%v: %+v", line, d)
-		}
-	}
-	// A file outside both is still asked about.
-	args := []scheme.Value{scheme.Str("sed"), scheme.List(scheme.Str("-n"), scheme.Str("1p"), scheme.Str("/etc/hosts"))}
-	if d := trigger.Check(context.Background(), p, args); d.Verdict != guard.Confirm {
-		t.Errorf("/etc/hosts: %+v", d)
-	}
-}
-
-func scratchPath(r *viewRig, rel string) string { return filepath.Join(r.scratch, rel) }
 
 // A Django-style run: the parallel runner prints the verdict and then only
 // "Destroying test database" lines, so a model that piped the run into tail

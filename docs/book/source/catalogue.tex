@@ -4,7 +4,7 @@
 
 \chapter{Coverage and reading conventions}
 
-This inventory includes 308 of 693 tracked Go files: every non-test Go file, 81,857 of 161,043 Go source lines (50.8\% by lines). It also includes all 46 tracked Scheme files (6,659 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
+This inventory includes 304 of 682 tracked Go files: every non-test Go file, 80,155 of 157,640 Go source lines (50.8\% by lines). It also includes all 46 tracked Scheme files (6,655 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
 
 Each file is printed in full from the checkout at build time, including build constraints, imports and comments. The navigation map in Part~\ref{part:source-map} supplies routes through these listings. Some Unicode symbols are rendered with equivalent typesetting glyphs; consult the source file for exact bytes.
 
@@ -412,27 +412,19 @@ Read registration and checker assembly in \src{internal/prim/prim.go}, then choo
 
 Read \src{internal/guard/guard.go} to see how decisions combine and when a confirmer is consulted. Then follow path and command checks, standing approvals, provenance, credential bindings and text-secret detection. A checker reads declared roles rather than relying on a tool's name. Study denial tests before changing ordering: an ordinary approval must not erase a security refusal.
 
-\sourcefile{internal/guard/allow.go}{Go}
-
 \sourcefile{internal/guard/approval.go}{Go}
 
 \sourcefile{internal/guard/binding_reload.go}{Go}
 
 \sourcefile{internal/guard/checkers.go}{Go}
 
-\sourcefile{internal/guard/command_arguments.go}{Go}
-
 \sourcefile{internal/guard/egress.go}{Go}
 
 \sourcefile{internal/guard/egress_facts.go}{Go}
 
-\sourcefile{internal/guard/envexec.go}{Go}
-
 \sourcefile{internal/guard/guard.go}{Go}
 
 \sourcefile{internal/guard/scriptwords.go}{Go}
-
-\sourcefile{internal/guard/shellline.go}{Go}
 
 \sourcefile{internal/guard/taint.go}{Go}
 

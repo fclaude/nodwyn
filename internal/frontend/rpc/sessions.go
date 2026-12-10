@@ -160,7 +160,6 @@ type sessionDetails struct {
 	// Model is the model this conversation talks to now (ADR 40): the
 	// configured or chosen one, never a key.
 	Model      core.ModelState `json:"model"`
-	Commands   []string        `json:"allowed_commands"`
 	Writes     []string        `json:"allowed_writes"`
 	TurnWrites bool            `json:"turn_writes"`
 	TurnActor  string          `json:"turn_actor,omitempty"`
@@ -209,7 +208,7 @@ func (s *server) details(session *core.Session) sessionDetails {
 	if cost, ok := session.RunSpend(); ok {
 		runSpend = &cost
 	}
-	return sessionDetails{RunSpend: runSpend, Limits: taskLimits, Bindings: session.Bindings(), ID: session.ID(), Repo: session.Repo(), Busy: session.Busy() || s.sessions[session.ID()].driver.Active(), Tools: session.Tools(), Budgets: budgetInfo{limits.ToolCalls, limits.Tokens, limits.Actions, limits.Wall, limits.Cost}, Model: session.Model(), Commands: session.Allowed(), Writes: session.AllowedWrites(), TurnWrites: trust, TurnActor: actor, ApproveAll: all, ApproveActor: allActor, ApproveAllOffered: s.options.Config.Approval.DontAsk, Workspace: session.Workspace(), Git: isGit(session.Repo()), MCP: orEmpty(session.MCP()), Worktree: session.Worktree(), Judge: session.Judge(), Answering: commandsState{Commands: mode, Actor: modeActor}, Delegates: orEmpty(session.Delegates())}
+	return sessionDetails{RunSpend: runSpend, Limits: taskLimits, Bindings: session.Bindings(), ID: session.ID(), Repo: session.Repo(), Busy: session.Busy() || s.sessions[session.ID()].driver.Active(), Tools: session.Tools(), Budgets: budgetInfo{limits.ToolCalls, limits.Tokens, limits.Actions, limits.Wall, limits.Cost}, Model: session.Model(), Writes: session.AllowedWrites(), TurnWrites: trust, TurnActor: actor, ApproveAll: all, ApproveActor: allActor, ApproveAllOffered: s.options.Config.Approval.DontAsk, Workspace: session.Workspace(), Git: isGit(session.Repo()), MCP: orEmpty(session.MCP()), Worktree: session.Worktree(), Judge: session.Judge(), Answering: commandsState{Commands: mode, Actor: modeActor}, Delegates: orEmpty(session.Delegates())}
 }
 
 func orEmpty[T any](list []T) []T {

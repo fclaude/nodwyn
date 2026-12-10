@@ -575,3 +575,11 @@ primitives the box contains, recorded with each call, and `allow.toml`'s
 has shown nothing depends on them. Write approvals and the protected paths
 stay: the box makes the protected paths read-only to commands, and the file
 tools still ask before writing them.
+
+## Amendment 2026-12-10: no standing approval for a command
+
+Commands run in the work box and are not asked about (ADR 65), and the
+checks this ADR built for them are deleted (ADR 65, amended the same day):
+the argv trigger and standing command approvals, in config.toml, in
+`allow.toml` and from the "always" answer. Write approvals, and the
+protected paths, stay as this ADR left them.

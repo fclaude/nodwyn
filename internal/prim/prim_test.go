@@ -48,7 +48,7 @@ func newHarness(t *testing.T) *harness {
 		h.prompts = append(h.prompts, p)
 		return h.answer, nil
 	})
-	h.in.SetGate(guard.New(confirm, logger, Checkers(o, nil, nil)...))
+	h.in.SetGate(guard.New(confirm, logger, Checkers(o, nil)...))
 	return h
 }
 
@@ -211,32 +211,6 @@ func TestShellExec(t *testing.T) {
 	// shell-exec is irreversible: every call was confirmed
 	if len(h.prompts) != 6 {
 		t.Fatalf("prompts: %d", len(h.prompts))
-	}
-}
-
-func TestArgvTriggerConfirmsNetworkAndDestructive(t *testing.T) {
-	h := newHarness(t)
-	h.answer = false
-	for _, src := range []string{
-		`(shell-exec "curl" '("https://example.com"))`,
-		`(shell-exec "git" '("push" "--force"))`,
-		`(shell-exec "sh" '("-c" "rm -rf /"))`,
-		`(shell-exec "cat" '("/etc/hosts"))`,
-	} {
-		_, err := h.eval(t, src)
-		denied(t, err, "not confirmed")
-	}
-	want := []string{"network tool curl", "hard-trigger pattern git push", "hard-trigger pattern rm -rf", "outside the repository: /etc/hosts"}
-	for i, w := range want {
-		joined := strings.Join(h.prompts[i].Reasons, ";")
-		if !strings.Contains(joined, w) {
-			t.Errorf("prompt %d reasons %q lack %q", i, joined, w)
-		}
-	}
-	h.answer = true
-	h.mustEval(t, `(shell-exec "/bin/echo" '("system binaries need no extra prompt"))`)
-	if got := strings.Join(h.prompts[4].Reasons, ";"); got != "shell-exec is irreversible" {
-		t.Fatalf("system binary: %s", got)
 	}
 }
 

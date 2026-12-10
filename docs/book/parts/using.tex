@@ -110,8 +110,7 @@ output_reserve    = 16384   # the reply cap of a model with none set or publishe
 
 [policy]
 unbound        = "deny"     # or "confirm" for keyed egress no binding covers
-allow_commands = []         # standing approvals, global
-allow_writes   = []
+allow_writes   = []         # standing write approvals, global
 
 [approval]                  # what a session you answer does without asking
 writes   = "allow"          # or "ask"
@@ -555,13 +554,10 @@ shows the call in Scheme's positional form, the list after an empty
 \item[\code{y}] once.
 \item[\code{N}] (or anything else) no. The model is told
   \code{denied: not confirmed by the user} and moves on.
-\item[\code{a}] yes, and a \emph{standing approval for this session}: the
-  command prefix (\code{go test}, \code{rg}) or the write's directory
-  (\code{internal/guard/}). Not persisted. A command made standing this
-  way is not put to the judge again. A \code{bash -c} line is offered as
-  the one command it runs; a line of several commands, or an interpreter
-  (a shell, \code{python}, \code{env}, \code{ssh}\ldots), offers no
-  \code{a}, since approving it would approve everything.
+\item[\code{a}] writes only: yes, and a \emph{standing approval for this
+  session} of the write's directory (\code{internal/guard/}). Not
+  persisted. A command has none: in the work box it is not asked about,
+  and with the box off each is answered once.
 \item[\code{t}] writes only: yes, and every further write \emph{until this
   turn ends}. For a task you intend to review with \code{git diff}
   afterwards. Each auto-approved write's diff is logged and shown dimmed.
@@ -569,18 +565,10 @@ shows the call in Scheme's positional form, the list after an empty
   "confirm"}: yes, and save this exact binding row to \file{bindings.toml}.
 \end{description}
 
-Read the reason lines. ``command line names a path outside the repository''
-and ``uses the network tool curl'' are the guard telling you what a
-\code{y} would do. A path anywhere in a \code{bash -c} line counts, a
-redirection's target included; the interpreter of a Python environment that
-only you or root can change runs without asking, as a program on your
-\code{PATH} does. Listing a folder anywhere (\code{ls}, \code{find} without
-\code{-exec}), reading or sourcing what is in such an environment, and a
-\code{for} loop's list ask nothing; reading a file elsewhere, writing or
-running something outside, and \code{cd} outside still ask. A \emph{security} confirm\,---\,a write to \file{.nodwyn/},
+Read the reason lines: they are the guard telling you what a \code{y}
+would do. A \emph{security} confirm\,---\,a write to \file{.nodwyn/},
 \file{.git/}, CI configuration, \file{scripts/} or the \file{Makefile},
-content that looks like a key, a command line built from tool output, an
-image to attach\,---\,offers only \code{y} and \code{N}. No standing
+content that looks like a key, an image to attach\,---\,offers only \code{y} and \code{N}. No standing
 approval and no \code{[approval]} setting answers it, and \code{-{}-yolo},
 a \code{-{}-judge} run and an unattended run all decline it.
 
@@ -589,21 +577,17 @@ a \code{-{}-judge} run and an unattended run all decline it.
 \begin{txt}
 # ~/.config/nodwyn/config.toml           (global)
 [policy]
-allow_commands = ["go test", "go build", "git status", "git diff", "rg"]
+allow_writes = ["internal/", "docs/"]
 
 # <repo>/.nodwyn/allow.toml              (per repository, tracked)
-commands = ["make lint", "make test"]
-writes   = ["internal/", "docs/"]
+writes = ["internal/", "docs/"]
 \end{txt}
 
-Prefixes match argv tokens: \code{"go test"} matches \code{go test ./...}
-and an absolute path to that same resolved Go executable, not \code{go build}
-or a different program with the same basename. Denies still
-apply\,---\,only the confirm is waived\,---\,and every use is logged with the
-prefix as reason. Keep command approvals to commands that only read or
-test: nothing that commits, pushes, deletes or reaches the network. Write
-approvals matter while \code{approval.writes} is \code{"ask"}; by default
-every write in the folder already goes ahead.
+Write approvals matter while \code{approval.writes} is \code{"ask"}; by
+default every write in the folder already goes ahead. Commands have no
+standing approvals since they run in the work box (\adr{65}, amended
+2026-12-10): \code{policy.allow\_commands} and \code{commands} in
+\file{allow.toml} still load, and nothing reads them.
 
 \section{Reviewing project authority}
 

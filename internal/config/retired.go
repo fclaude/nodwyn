@@ -11,8 +11,12 @@ var retiredLimits = map[string]bool{
 	"budget.wall_soft": true, "budget.wall_hard": true,
 	"budget.cost_soft": true, "budget.cost_hard": true,
 	"loop.max_tool_calls": true,
+	// Standing approvals of command prefixes, which nothing reads since
+	// commands run in the work box (ADR 65, amended 2026-12-10).
+	"policy.allow_commands": true,
 }
 
 // retiredLimit reports whether k is one of retiredLimits, which a file
-// written before may still hold: it loads, and nothing reads it.
+// written before may still hold: it loads, and nothing reads it. (The name
+// is the limits'; policy.allow_commands joined them.)
 func retiredLimit(k toml.Key) bool { return retiredLimits[k.String()] }

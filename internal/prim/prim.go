@@ -94,9 +94,9 @@ type Options struct {
 	NoBox error
 	// Sandbox is sandbox mode (ADR 55), which only a run started with
 	// --sandbox container is in: the machine is the session's disposable
-	// sandbox. The pin then allows any path, the argv trigger refuses only
-	// paths in the denylist's directories, of the protected paths only
-	// nodwyn's folder needs a person, and what a shell-exec command leaves
+	// sandbox. The pin then allows any path but the denylist's, of the
+	// protected paths only nodwyn's folder needs a person, and what a
+	// shell-exec command leaves
 	// running in the background keeps running after it returns.
 	Sandbox bool
 
@@ -215,35 +215,27 @@ func Register(in *scheme.Interp, o Options) error {
 }
 
 // Checkers returns the guard checkers the host primitives rely on, in the
-// order they should run: the envelope (metadata policy, repository pin, path denylist, argv trigger), the write preview,
-// and the user's standing command approvals (nil for none). extra carries
-// the phase-specific checkers — the E3 egress checker from P3 — appended
-// after the core ones.
-func Checkers(o Options, allow *guard.CommandAllow, writes *guard.WriteAllow, extra ...guard.Checker) []guard.Checker {
-	argv := guard.DefaultArgvTrigger(o.Root)
-	argv.Scratch, argv.Temp = o.Scratch, o.Temp
-	deny := denylist(o)
-	if o.Sandbox {
-		argv.Sandbox = &deny
-	}
-	var meta, trigger, preview guard.Checker = guard.MetaPolicy{}, argv, WritePreview{}
+// order they should run: the envelope (metadata policy, repository pin, path
+// denylist), the write preview, and the person's standing write approvals
+// (nil for none). extra carries the phase-specific checkers — the E3 egress
+// checker from P3 — appended after the core ones. A command's line is not
+// read: in the work box it reaches only what the box lets it, and with the
+// box off every command is asked about (ADR 65, amended 2026-12-10).
+func Checkers(o Options, writes *guard.WriteAllow, extra ...guard.Checker) []guard.Checker {
+	var meta, preview guard.Checker = guard.MetaPolicy{}, WritePreview{}
 	if o.Box != nil {
 		// The work box contains what a command does (ADR 65): that it is
-		// irreversible, what the argv trigger reads in its line, and the
-		// preview a browser action asks with, are recorded and ask nothing.
-		meta, trigger, preview = guard.Boxed{Checker: meta, Prims: BoxedPrims}, guard.Boxed{Checker: trigger, Prims: BoxedPrims}, guard.Boxed{Checker: preview, Prims: BoxedPrims}
+		// irreversible, and the preview a browser action asks with, are
+		// recorded and ask nothing.
+		meta, preview = guard.Boxed{Checker: meta, Prims: BoxedPrims}, guard.Boxed{Checker: preview, Prims: BoxedPrims}
 	}
 	cs := []guard.Checker{
 		meta,
 		guard.RepoPin{Root: o.Root, Scratch: o.Scratch, Mounts: o.Mounts, Temp: o.Temp, Sandbox: o.Sandbox},
-		deny,
-		trigger,
+		denylist(o),
 		guard.ProtectedPaths{Root: o.Root, Mounts: o.Mounts, Sandbox: o.Sandbox},
 		guard.ScratchWrites{Dir: o.Scratch},
 		preview,
-	}
-	if allow != nil {
-		cs = append(cs, allow)
 	}
 	if writes != nil {
 		cs = append(cs, writes)

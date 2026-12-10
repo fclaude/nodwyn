@@ -80,7 +80,6 @@ func TestResumeMissingResultsAndApprovals(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := s.ID()
-	s.allow.Add("dangerous command")
 	s.writes.Add(o.Repo)
 	s.turnTrust = true
 	if _, err := s.Eval(context.Background(), "(define before-restart 42)"); err != nil {
@@ -109,7 +108,7 @@ func TestResumeMissingResultsAndApprovals(t *testing.T) {
 	if _, err := resumed.Eval(context.Background(), "before-restart"); err == nil {
 		t.Fatal("Scheme definition survived restart")
 	}
-	if len(resumed.Allowed()) != 0 || len(resumed.AllowedWrites()) != 0 || resumed.turnTrust {
+	if len(resumed.AllowedWrites()) != 0 || resumed.turnTrust {
 		t.Fatal("session approvals survived")
 	}
 	results := 0

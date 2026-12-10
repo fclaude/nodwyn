@@ -223,13 +223,12 @@ and the strictest answer wins:
 \code{meta} & the primitive's own metadata: irreversible means confirm \\
 \code{repo-pin} & every path role: inside the folder, the scratch directory or a mount \\
 \code{path-denylist} & credential-looking files and directories, and \nodwyn's own config and data (all but the scratch directory), even inside the folder \\
-\code{argv-trigger} & command lines: paths outside, network tools, dangerous flags \\
 \code{protected-path} & writes to \file{.nodwyn/}, \file{.git/}, \file{.github/}, \file{scripts/}, \file{Makefile}\ldots \\
 \code{scratch} & writes inside the scratch directory: no need to ask \\
-\code{command-allow}, \code{write-allow} & your standing approvals \\
+\code{write-allow} & your standing write approvals \\
 \code{folder-writes} & every write the pin lets through, as a standing approval, while \code{[approval] writes = "allow"} (the default; below) \\
 \code{l1} & payloads that look like credentials \\
-\code{l2} & provenance: outside content heading to the network or into a command \\
+\code{l2} & provenance: outside content heading to the network \\
 \code{egress}, \code{bindings} & keyed and outgoing requests against the binding table \\
 your checks & anything you registered with \code{register-check} \\
 \bottomrule
@@ -240,13 +239,11 @@ Two rules shape how they combine:
 
 \begin{itemize}
   \item \textbf{A standing approval outranks an ordinary confirm, never a
-    security confirm or a deny.} Approving \code{go test} stops the ordinary
-    question when its arguments pass the flag and path checks. It does not
-    sandbox the test process or its access to files.
+    security confirm or a deny.} Approving \file{internal/} stops the
+    ordinary question about a write there.
   \item \textbf{Some confirms are security confirms}, and no approval waives
-    them: a write to a protected path, content that looks like a key, a
-    command line built out of tool output, or unsafe arguments that would
-    otherwise inherit a standing prefix. They need a person, every time:
+    them: a write to a protected path, or content that looks like a key.
+    They need a person, every time:
     neither the judge nor a setting answers them, and \code{-{}-yolo}
     refuses them.
 \end{itemize}
@@ -274,49 +271,27 @@ confirms were refused, with a reason that says exactly why.
 
 \section{Standing approvals in files}
 
-Standing command and write approvals can live in two files. Your own,
-for every folder:
+Standing write approvals can live in two files. Your own, for every
+folder:
 
 \begin{toml}
 # ~/.config/nodwyn/config.toml
 [policy]
-allow_commands = ["go test", "go build", "git status", "git diff", "rg"]
+allow_writes = ["internal/", "docs/"]
 \end{toml}
 
 And the folder's, tracked with it:
 
 \begin{toml}
 # <folder>/.nodwyn/allow.toml
-commands = ["make lint", "make test"]
-writes   = ["internal/", "docs/"]      # write prefixes that never prompt, with writes = "ask"
+writes = ["internal/", "docs/"]      # write prefixes that never prompt, with writes = "ask"
 \end{toml}
 
-Command prefixes match whole words of the argument list: \code{"go test"}
-matches \code{go test ./...}, subject to the resolved executable identity and
-argument checks, but not a different basename impersonator or \code{go build}.
-Every use is still logged, as \emph{allow} with the reason
-\code{standing approval: go test}. A standing command approval runs
-without the judge being asked.
-
-Flags must be in the tool's allowlist in
-\file{internal/guard/command\_arguments.go}. Flags selecting a program, output
-file, working directory or makefile, unknown flags, make variable assignments
-and additional make targets cannot inherit standing approval. Neither can any
-absolute or repository-escaping path, including inside a flag value or through
-a symlink. Parent-directory components (\code{..}) also ask because resolving a
-preceding symlink can escape a cleaned path. An absolute executable path also
-asks: use the approved name or
-an explicitly approved repository-relative executable. When the prefix would
-otherwise match, these arguments require a security confirm from a person.
-Static shell commands get the same checks; dynamic scripts cannot inherit a
-standing prefix. \code{argv-trigger} independently checks explicit outside paths,
-including flag values, with the session scratch exception (\adr{17}).
-
-\begin{tip}
-Approve only code you trust. Builds and tests run project code with your
-operating-system privileges, write files and may use the network. The guard's
-file-tool denylist does not mediate a child process's file access.
-\end{tip}
+Every use is still logged, as \emph{allow} with the reason. Commands have
+none: in the work box (\adr{65}), the default, a command asks nothing, and
+the \code{meta} checker's confirm is recorded with the call as advisory;
+with the box off each command is answered once. \code{policy.allow\_commands}
+and \code{commands} in \file{allow.toml} still load, and nothing reads them.
 
 \section{What asks, and who answers: \texttt{[approval]}}
 
@@ -342,8 +317,9 @@ commands = "judge"   # the default: the judge, then you; "ask": you; "allow": no
     file committed and unchanged, otherwise in \file{.nodwyn/versions/}
     (Chapter~\ref{ch:workspaces}). At \code{"ask"}, every write asks, and
     \key{A} and \key{T} answer it as before.
-  \item[commands] Who answers the other ordinary confirms: a command,
-    input to a running program, an MCP tool that acts. At \code{"judge"},
+  \item[commands] Who answers the other ordinary confirms: an MCP tool
+    that acts, and, with the work box off, a command or input to a running
+    program. At \code{"judge"},
     the judge is asked first, as a run started with \code{-{}-judge} asks
     it (Chapter~\ref{ch:plans}), but told that a person is at hand, and
     that a command that only looks (a listing, a version, the date,
@@ -366,16 +342,13 @@ commands = "judge"   # the default: the judge, then you; "ask": you; "allow": no
     with actor \code{setting}.
 \end{description}
 
-An answer from the judge or the setting is for that call only. Your own
-\key{A} still makes a command prefix standing for the session, so the
-judge is not asked about it again, and the standing approvals in
-trusted \file{allow.toml} and \code{policy.allow\_commands} come first.
+An answer from the judge or the setting is for that call only.
 Some confirms \code{[approval]} never answers. They go to you, every time,
 and are asked rather than declined:
 
 \begin{itemize}
-  \item a security confirm: a write to a protected path, content that looks
-    like a key, a command built from tool output;
+  \item a security confirm: a write to a protected path, or content that
+    looks like a key;
   \item a write, which is for \code{writes} to decide;
   \item a call that carries a credential or proposes a binding;
   \item an upload.

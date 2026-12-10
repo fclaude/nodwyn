@@ -55,30 +55,6 @@ func TestCredentialDerivedValueInAPayload(t *testing.T) {
 	}
 }
 
-// A command line assembled from tool output is the indirect-injection path.
-func TestCommandLineBuiltFromToolOutput(t *testing.T) {
-	ck := guard.Taint{Policy: "deny"}
-	clean := shellArgs("go", "test", "./...")
-	if d := ck.Check(context.Background(), shellP(), clean); d.Verdict != guard.Allow {
-		t.Fatalf("clean argv: %+v", d)
-	}
-	dirty := []scheme.Value{scheme.Str("sh"), scheme.List(scheme.Str("-c"), taintedStr("rm -rf /", fileTaint))}
-	d := ck.Check(context.Background(), shellP(), dirty)
-	if d.Verdict != guard.Confirm || !d.Security || !strings.Contains(d.Reason, "external:file") {
-		t.Fatalf("tainted argv: %+v", d)
-	}
-	// A standing command approval must not waive it.
-	asked := 0
-	g := guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { asked++; return true, nil }), nil,
-		guard.MetaPolicy{}, guard.NewCommandAllow("sh", "go test"), ck)
-	if err := g.Before(context.Background(), shellP(), dirty); err != nil || asked != 1 {
-		t.Fatalf("security confirm waived by a standing approval: err=%v asked=%d", err, asked)
-	}
-	if err := g.Before(context.Background(), shellP(), clean); err != nil || asked != 1 {
-		t.Fatalf("clean argv should stay standing-approved: err=%v asked=%d", err, asked)
-	}
-}
-
 func TestWipeIsUserOnly(t *testing.T) {
 	wipe := &scheme.Prim{Name: "wipe", Meta: scheme.Meta{Doc: "d", TaintStrip: true, Hidden: true, Audited: true,
 		Params: []scheme.Param{{Name: "x", Type: "any"}}}}

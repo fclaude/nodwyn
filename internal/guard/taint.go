@@ -49,7 +49,7 @@ func (t Taint) Check(ctx context.Context, p *scheme.Prim, args []scheme.Value) D
 		return Decision{Verdict: Allow, Reason: "provenance stripped by the user"}
 	}
 
-	payload, argv := taintedRoles(p, args)
+	payload := taintedRoles(p, args)
 
 	// A credential class in a payload is judged like the handle itself.
 	if classes := payload.Creds(); len(classes) > 0 && p.Meta.Egress {
@@ -77,12 +77,10 @@ func (t Taint) Check(ctx context.Context, p *scheme.Prim, args []scheme.Value) D
 		return Decision{Verdict: verdict, Reason: from + " is heading to " + destOf(facts) + ", which no binding authorises"}
 	}
 
-	if ext := argv.Externals(); len(ext) > 0 {
-		return Decision{
-			Verdict: Confirm, Security: true,
-			Reason: "the command line is built from " + strings.Join(ext, ", ") + " (tool output), not from the model's own words",
-		}
-	}
+	// A command line built from tool output is not asked about (ADR 65,
+	// amended 2026-12-10): a command in the work box reaches only what the
+	// box lets it, whoever wrote it, and with the box off every command is
+	// asked about anyway.
 	return Decision{Verdict: Allow}
 }
 
@@ -99,19 +97,16 @@ func destOf(f egressFacts) string {
 	return f.Host
 }
 
-// taintedRoles returns the union of the taint carried by payload-role and
-// argv-role arguments, and by the fields with those roles in a list
-// parameter's elements (fs-edit's edits).
-func taintedRoles(p *scheme.Prim, args []scheme.Value) (payload, argv scheme.Taint) {
+// taintedRoles returns the union of the taint carried by payload-role
+// arguments, and by the fields with that role in a list parameter's
+// elements (fs-edit's edits).
+func taintedRoles(p *scheme.Prim, args []scheme.Value) (payload scheme.Taint) {
 	p.EachRole(args, func(role string, v scheme.Value) {
-		switch role {
-		case "payload":
+		if role == "payload" {
 			payload = scheme.Union(payload, deepTaint(v))
-		case "argv":
-			argv = scheme.Union(argv, deepTaint(v))
 		}
 	})
-	return payload, argv
+	return payload
 }
 
 // deepTaint is the taint of a value and of everything in it: a list of

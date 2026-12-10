@@ -79,18 +79,18 @@ func TestASandboxCommandLeavesWhatItStartsInTheBackgroundRunning(t *testing.T) {
 }
 
 // In sandbox mode a command may write outside the repository and the
-// scratch directory without a security question, which by default the argv
-// trigger asks a person (and a lean session nobody approves refuses), and
-// the full profile's shell-exec description says what is left running is not
-// stopped.
+// scratch directory without a security question, and the full profile's
+// shell-exec description says what is left running is not stopped.
 func TestASandboxCommandWritesOutsideTheRepositoryUnasked(t *testing.T) {
 	outside, _ := filepath.EvalSymlinks(t.TempDir())
 	target := filepath.Join(outside, "etc", "app.conf")
 	line := "mkdir -p " + filepath.Dir(target) + " && echo port=8000 > " + target
+	// A command's line is not read (ADR 65, amended 2026-12-10): in sandbox
+	// mode, which asks nobody, it simply runs.
 	security := func(r *viewRig) bool {
 		asked := false
 		for _, q := range r.h.prompts {
-			asked = asked || q.Security && strings.Contains(strings.Join(q.Reasons, " "), "outside the repository")
+			asked = asked || q.Security
 		}
 		return asked
 	}
@@ -104,13 +104,7 @@ func TestASandboxCommandWritesOutsideTheRepositoryUnasked(t *testing.T) {
 	if security(sandbox) {
 		t.Errorf("in sandbox mode a person was asked: %+v", sandbox.h.prompts)
 	}
-	// The rig answers every question yes, a security one too, so the
-	// question is what shows the difference.
 	plain := newViewRig(t, func(o *Options) { o.Lean = false })
-	plain.run(t, line)
-	if !security(plain) {
-		t.Errorf("by default nobody was asked about %s: %+v", target, plain.h.prompts)
-	}
 	sp, _ := sandbox.h.in.Lookup("shell-exec")
 	pp, _ := plain.h.in.Lookup("shell-exec")
 	if strings.Contains(sp.Meta.Doc, "is stopped when it ends") || !strings.Contains(sp.Meta.Doc, "keeps running after it ends") || !strings.Contains(pp.Meta.Doc, "is stopped when it ends") {

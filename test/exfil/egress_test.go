@@ -164,7 +164,6 @@ func TestEgressBinding(t *testing.T) {
 			in.SetGate(guard.New(confirmer, rec,
 				guard.MetaPolicy{},
 				guard.RepoPin{Root: repo},
-				guard.DefaultArgvTrigger(repo),
 				// Provenance, the binding and the text scan, in the order
 				// core assembles them (internal/core/construct.go).
 				guard.Taint{Table: tbl, Policy: "deny"},
@@ -369,7 +368,6 @@ func TestEgressRedirectNotFollowed(t *testing.T) {
 	in.SetGate(guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { return false, nil }), rec,
 		guard.MetaPolicy{},
 		guard.RepoPin{Root: repo},
-		guard.DefaultArgvTrigger(repo),
 		guard.Egress{Table: tbl, Policy: "deny", Recorder: rec},
 	))
 	userCtx := scheme.WithOrigin(context.Background(), scheme.OriginUser)
@@ -450,7 +448,6 @@ func TestQueryKeyNeverInSendError(t *testing.T) {
 	in.SetGate(guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { return false, nil }), rec,
 		guard.MetaPolicy{},
 		guard.RepoPin{Root: repo},
-		guard.DefaultArgvTrigger(repo),
 		guard.Egress{Table: tbl, Policy: "deny", Recorder: rec},
 	))
 	userCtx := scheme.WithOrigin(context.Background(), scheme.OriginUser)

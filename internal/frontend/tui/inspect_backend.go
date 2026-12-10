@@ -13,9 +13,9 @@ import (
 )
 
 type policyView struct {
-	Bindings         []binding.Binding
-	Commands, Writes []string
-	TurnWrites       bool
+	Bindings   []binding.Binding
+	Writes     []string
+	TurnWrites bool
 }
 
 func (r *remote) Policy(ctx context.Context, id string) (policyView, error) {
@@ -32,7 +32,7 @@ func (r *remote) Policy(ctx context.Context, id string) (policyView, error) {
 	if info.Bindings == nil {
 		return policyView{}, fmt.Errorf("daemon lacks binding inspection; upgrade it before using :bindings")
 	}
-	return policyView{Bindings: *info.Bindings, Commands: info.Commands, Writes: info.Writes, TurnWrites: info.TurnWrites}, nil
+	return policyView{Bindings: *info.Bindings, Writes: info.Writes, TurnWrites: info.TurnWrites}, nil
 }
 
 // Tools is the model-facing catalog captured when the session was

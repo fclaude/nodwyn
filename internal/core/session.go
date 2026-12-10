@@ -157,7 +157,6 @@ type Session struct {
 	prompts         map[string]pendingConfirmation
 	promptMu        sync.Mutex
 
-	allow  *guard.CommandAllow
 	writes *guard.WriteAllow
 	// turnTrust: writes are approved without a prompt until the turn ends
 	// ("t" at a write prompt). Reset when the turn goes idle.

@@ -8,7 +8,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -17,7 +16,6 @@ import (
 	"time"
 
 	"github.com/fclaude/brote/scheme"
-	"github.com/fclaude/nodwyn/internal/binding"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/redact"
 )
@@ -211,59 +209,6 @@ func TestArgsSummaryTruncates(t *testing.T) {
 	s := summarizeArgs([]scheme.Value{long, scheme.Int(1)})
 	if len(s) > 140 || !strings.Contains(s, "...") {
 		t.Fatalf("summary not truncated: %d", len(s))
-	}
-}
-
-func TestStandingApprovalOutranksConfirmNotDeny(t *testing.T) {
-	shell := &scheme.Prim{Name: "shell-exec", Meta: scheme.Meta{Doc: "d", Irreversible: true, Params: []scheme.Param{
-		{Name: "cmd", Type: "string", Role: "argv"}, {Name: "args", Type: "list", Role: "argv"},
-	}}}
-	argv := func(prog string, rest ...string) []scheme.Value {
-		items := make([]scheme.Value, len(rest))
-		for i, r := range rest {
-			items[i] = scheme.Str(r)
-		}
-		return []scheme.Value{scheme.Str(prog), scheme.List(items...)}
-	}
-	allow := NewCommandAllow("go test", "git status")
-	asked := 0
-	g := New(ConfirmFunc(func(context.Context, Prompt) (bool, error) { asked++; return false, nil }), nil, MetaPolicy{}, DefaultArgvTrigger("/repo"), allow)
-
-	if err := g.Before(context.Background(), shell, argv("go", "test", "./...")); err != nil || asked != 0 {
-		t.Fatalf("go test should pass on standing approval: %v asked=%d", err, asked)
-	}
-	approvedGo, err := exec.LookPath("go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := g.Before(context.Background(), shell, argv(approvedGo, "test")); err == nil || asked != 1 {
-		t.Fatalf("an absolute executable path needs a person: %v asked=%d", err, asked)
-	}
-	if err := g.Before(context.Background(), shell, argv("go", "build")); err == nil || asked != 2 {
-		t.Fatalf("go build is not approved: %v asked=%d", err, asked)
-	}
-	allow.Add("go build")
-	if err := g.Before(context.Background(), shell, argv("go", "build")); err != nil {
-		t.Fatalf("after Add: %v", err)
-	}
-	// A deny still wins: the Egress checker denies an unbound secret-bearing
-	// call, and a standing approval must not override it.
-	egress := &scheme.Prim{Name: "http", Meta: scheme.Meta{Doc: "d", Egress: true, Params: []scheme.Param{
-		{Name: "cred", Type: "any", Role: "credential"}, {Name: "url", Type: "string", Role: "dest"},
-	}}}
-	eg := Egress{Table: binding.Table{}} // empty table: nothing is bound
-	g = New(ConfirmFunc(func(context.Context, Prompt) (bool, error) { return false, nil }), nil, MetaPolicy{}, DefaultArgvTrigger("/repo"), allow, eg)
-	allow.Add("http")
-	if err := g.Before(context.Background(), egress, []scheme.Value{scheme.Value{Kind: scheme.KHandle, H: &scheme.Handle{Class: "openai-key", ID: "ab"}}, scheme.Str("https://api.openai.com/v1/chat")}); err == nil {
-		t.Fatal("standing approval must not override an egress deny")
-	}
-	if got := strings.Join(allow.List(), ","); got != "git status,go build,go test,http" {
-		t.Fatalf("list: %s", got)
-	}
-	for argvLine, want := range map[string]string{"go test ./x": "go test", "rg -n foo": "rg", "git status": "git status", "./bin/nodwyn version": "./bin/nodwyn version", "sh -c ls": "ls"} {
-		if got := Prefix(strings.Fields(argvLine)); got != want {
-			t.Errorf("Prefix(%q) = %q, want %q", argvLine, got, want)
-		}
 	}
 }
 

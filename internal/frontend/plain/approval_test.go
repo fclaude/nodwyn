@@ -16,8 +16,8 @@ import (
 )
 
 // The question lists the answers the guard offers, each independently, as
-// the TUI does: a prompt with a binding proposal and a command offers the
-// binding and the session scope, not only the binding.
+// the TUI does: a prompt with a binding proposal offers the binding, and a
+// command no standing answer (ADR 65, amended 2026-12-10).
 func TestApprovalQuestionListsWhatTheGuardOffers(t *testing.T) {
 	row := binding.Binding{Class: "service", Dest: "api.test", Methods: []string{"POST"}, Positions: []string{"body"}}
 	for _, c := range []struct {
@@ -29,8 +29,8 @@ func TestApprovalQuestionListsWhatTheGuardOffers(t *testing.T) {
 		{"security", guard.Prompt{Prim: "fs-write", Path: "notes/a", Security: true}, "allow? [y/N] "},
 		{"protected", guard.Prompt{Prim: "fs-write", Path: ".nodwyn/allow.toml"}, "allow? [y/N] "},
 		{"write", guard.Prompt{Prim: "fs-write", Path: "notes/a"}, "allow? [y/N/a=always under notes//t=all writes this turn] "},
-		{"command", guard.Prompt{Prim: "shell", Argv: []string{"go", "test"}}, "allow? [y/N/a=always go test this session] "},
-		{"command with a binding", guard.Prompt{Prim: "shell", Argv: []string{"go", "test"}, Binding: &row}, "allow? [y/N/b=bind this exact scope persistently and allow/a=always go test this session] "},
+		{"command", guard.Prompt{Prim: "shell", Argv: []string{"go", "test"}}, "allow? [y/N] "},
+		{"command with a binding", guard.Prompt{Prim: "shell", Argv: []string{"go", "test"}, Binding: &row}, "allow? [y/N/b=bind this exact scope persistently and allow] "},
 	} {
 		if got := approvalQuestion(c.prompt.ApprovalOptions()); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

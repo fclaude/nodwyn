@@ -689,11 +689,8 @@ func (c *Chat) command(line string) (quit bool) {
 			fmt.Fprintln(c.Out, "error:", redact.Redact(err.Error(), nil).Text)
 			return false
 		}
-		for _, a := range info.Commands {
-			fmt.Fprintln(c.Out, "command", a)
-		}
 		for _, a := range info.Writes {
-			fmt.Fprintln(c.Out, "write  ", a)
+			fmt.Fprintln(c.Out, "write", a)
 		}
 	case ":thinking":
 		c.ShowThinking = !c.ShowThinking

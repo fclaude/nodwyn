@@ -418,8 +418,8 @@ func (s *Session) newGuard(po prim.Options) (*guard.Guard, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Standing approvals: config, then the repository's .nodwyn/allow.toml.
-	s.allow = guard.NewCommandAllowIn(o.Repo, o.Config.Policy.AllowCommands...)
+	// Standing write approvals: config, then the repository's
+	// .nodwyn/allow.toml.
 	files, err := s.trustedProject()
 	if err != nil {
 		return nil, err
@@ -429,8 +429,8 @@ func (s *Session) newGuard(po prim.Options) (*guard.Guard, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range repoAllow.Commands {
-		s.allow.Add(c)
+	if repoAllow.Commands {
+		s.note("The commands .nodwyn/allow.toml lists are no longer read: commands run in the work box, and none is asked about there (ADR 65). Its writes still are.")
 	}
 	s.writes = guard.NewWriteAllow(o.Config.Policy.AllowWrites...)
 	s.writes.Root = o.Repo
@@ -462,7 +462,7 @@ func (s *Session) newGuard(po prim.Options) (*guard.Guard, error) {
 		egressCheckers = append(egressCheckers, guard.TextSecret{Table: s.bindings, Scanner: sc})
 	}
 	egressCheckers = append(egressCheckers, uploadChecker{s})
-	checkers := append([]guard.Checker{guard.BindingReload{Policy: s.bindings}}, prim.Checkers(po, s.allow, s.writes, egressCheckers...)...)
+	checkers := append([]guard.Checker{guard.BindingReload{Policy: s.bindings}}, prim.Checkers(po, s.writes, egressCheckers...)...)
 	if s.approval().Writes == config.ApproveAllow {
 		checkers = append(checkers, guard.FolderWrites{})
 	}

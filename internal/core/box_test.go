@@ -48,10 +48,9 @@ func (r *rig) drainAsked(answer string) (asked []string) {
 	return asked
 }
 
-// A command in the box asks nothing: not that it is irreversible, not what
-// the argv trigger reads in its line (a path outside the repository), and
-// the kernel, not a question, keeps it from a file outside the box's
-// places. The file is in /var/tmp, out of the box's reach on both systems:
+// A command in the box asks nothing, not even that it is irreversible, and
+// one that names a path outside the repository is kept from it by the
+// kernel, not a question. The file is in /var/tmp, out of the box's reach on both systems:
 // the tests' home is in the temporary directory, which make test puts
 // under /tmp, and on macOS the box shares /tmp with the person (ADR 65).
 func TestBoxedCommandsAskNothing(t *testing.T) {

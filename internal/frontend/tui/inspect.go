@@ -226,7 +226,7 @@ func formatPolicy(p policyView) string {
 	for _, b := range p.Bindings {
 		fmt.Fprintf(&out, "%s → %s\n  methods: %s\n  positions: %s\n\n", b.Class, b.Dest, strings.Join(b.Methods, ", "), strings.Join(b.Positions, ", "))
 	}
-	fmt.Fprintf(&out, "\nCurrent command approvals: %s\nCurrent write approvals: %s\nOrdinary writes approved this turn: %t\n", strings.Join(p.Commands, ", "), strings.Join(p.Writes, ", "), p.TurnWrites)
+	fmt.Fprintf(&out, "\nCurrent write approvals: %s\nOrdinary writes approved this turn: %t\n", strings.Join(p.Writes, ", "), p.TurnWrites)
 	out.WriteString("\nThis view cannot create or change permissions.")
 	return out.String()
 }

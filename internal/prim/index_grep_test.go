@@ -80,7 +80,7 @@ func TestIndexGrepRejectsBypassAndInvalidQueries(t *testing.T) {
 	if _, err := h.eval(t, `(index-grep "empty" "[")`); err == nil {
 		t.Fatal("invalid regex accepted in empty directory")
 	}
-	h.in.SetGate(guard.New(nil, nil, Checkers(DefaultOptions(h.root), nil, nil)...).WithSchemeEval(h.in.Apply))
+	h.in.SetGate(guard.New(nil, nil, Checkers(DefaultOptions(h.root), nil)...).WithSchemeEval(h.in.Apply))
 	_, err := h.in.EvalString(scheme.WithOrigin(context.Background(), scheme.OriginUser), `(register-check "no-read" "deny" (lambda (name args) (equal? name "fs-read")))`)
 	if err != nil {
 		t.Fatal(err)

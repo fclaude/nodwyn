@@ -1,7 +1,6 @@
 package guard
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/fclaude/nodwyn/internal/binding"
@@ -48,8 +47,7 @@ func TestApprovalOptionsMatchSupportedScopes(t *testing.T) {
 		{"none", Prompt{}, ApprovalOptions{}},
 		{"nested write", Prompt{Path: "notes/a.md"}, ApprovalOptions{Session: true, Target: "notes/", Kind: "write", Turn: true}},
 		{"root write", Prompt{Path: "a.md"}, ApprovalOptions{Session: true, Target: "a.md", Kind: "write", Turn: true}},
-		{"command", Prompt{Argv: []string{"go", "test", "./..."}}, ApprovalOptions{Session: true, Target: "go test", Kind: "command"}},
-		{"absolute executable", Prompt{Argv: []string{"/usr/bin/go", "test", "./..."}}, ApprovalOptions{Kind: "command"}},
+		{"command", Prompt{Argv: []string{"go", "test", "./..."}}, ApprovalOptions{}},
 		{"protected", Prompt{Path: ".nodwyn/allow.toml"}, ApprovalOptions{}},
 		{"security", Prompt{Path: "notes/a.md", Security: true, Binding: row}, ApprovalOptions{}},
 		{"binding", Prompt{Binding: row}, ApprovalOptions{Binding: true}},
@@ -62,29 +60,18 @@ func TestApprovalOptionsMatchSupportedScopes(t *testing.T) {
 	}
 }
 
-// ADR 17 offers no standing approval for what commits, pushes, deletes or
-// reaches the network, but "a" on curl https://example.com offered "curl",
-// which then let curl reach any host unasked; "rm" covered every rm, and a
-// wrapper's prefix ("timeout", "env") every program it runs. Those are
-// answered once at a time; go test and git diff keep theirs.
-func TestNoStandingApprovalForTheNetworkDeletesOrCommits(t *testing.T) {
+// No command has a standing answer (ADR 65, amended 2026-12-10): in the
+// work box it is not asked about, and with the box off each is answered
+// once, whatever it runs.
+func TestNoCommandHasAStandingAnswer(t *testing.T) {
 	for _, argv := range [][]string{
+		{"go", "test", "./..."},
+		{"git", "diff", "--stat"},
 		{"curl", "https://example.com"},
-		{"wget", "https://example.com"},
-		{"rm", "src/a.go"},
-		{"git", "push", "origin", "main"},
-		{"git", "commit", "-m", "x"},
-		{"timeout", "5", "make"},
-		{"env", "curl", "x"},
-		{"bash", "-c", "curl https://example.com | head"},
+		{"bash", "-c", "make"},
 	} {
-		if o := (Prompt{Argv: argv}).ApprovalOptions(); o.Session || o.Target != "" {
+		if o := (Prompt{Argv: argv}).ApprovalOptions(); o.Session || o.Turn || o.Target != "" {
 			t.Errorf("%q offers %+v", argv, o)
-		}
-	}
-	for argv, want := range map[string]string{"go test ./...": "go test", "git diff --stat": "git diff", "make": "make"} {
-		if o := (Prompt{Argv: strings.Fields(argv)}).ApprovalOptions(); !o.Session || o.Target != want {
-			t.Errorf("%q offers %+v, want %q", argv, o, want)
 		}
 	}
 }
