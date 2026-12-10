@@ -176,6 +176,7 @@ an evaluation is never queued.
 | A worktree's changes since its base (`worktree.diff`) | yes, Review in the centre panel | deliberate gap: `git diff` in the worktree (ADR 34, amended 2026-10-08) | — | `git diff` in the worktree |
 | Line comments sent as one message (`worktree.review`) | yes, Review in the centre panel | deliberate gap: write the message | — | — |
 | Kept versions of a file, restore (`versions.*`, `session.restore`) | yes, Changes | not built | — | `nodwyn versions`, `nodwyn undo` |
+| Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message that began it, in two steps, when the task is open and idle | not built | not built | not built |
 | Recorded write approvals, attachments list | yes, Changes | the conversation only | the conversation only | `replay` |
 | Project notes (`notes.read`, `session.notes.write`) | yes, Workspace | not built | — | — |
 | The repository index: what it holds, and forgetting it (`index.status`, `index.forget`; ADR 50) | yes, Workspaces (a folder's line and **Forget the index**) and a task's Workspace tab | yes, `:index`, `:index forget` | — | delete `projects/<key>/index` in the data directory |

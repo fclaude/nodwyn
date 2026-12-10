@@ -302,6 +302,7 @@ var methodTable = map[string]handler{
 	"versions.list":                (*server).versions,
 	"versions.diff":                (*server).versions,
 	"session.restore":              (*server).versions,
+	"session.undo_turn":            (*server).undoTurn,
 	"session.attach":               (*server).attach,
 	"mcp.list":                     (*server).mcpMethod,
 	"mcp.inspect":                  (*server).mcpMethod,

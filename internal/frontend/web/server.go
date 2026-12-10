@@ -919,7 +919,7 @@ func (b *bridge) tierOf(method string) tier {
 	}
 	switch method {
 	case "session.open", "worktree.open", "worktree.review", "session.resume", "session.send", "session.abort", "session.close", "session.answer", "session.approval.create", "session.friction", "session.policy.read",
-		"schedule.pause", "schedule.run", "workflow.pause", "workflow.check", "outbox.decide", "session.notes.write", "session.restore", "session.rename", "session.archive":
+		"schedule.pause", "schedule.run", "workflow.pause", "workflow.check", "outbox.decide", "session.notes.write", "session.restore", "session.undo_turn", "session.rename", "session.archive":
 		return tierAnswer
 	// "Don't ask" can be turned off from a device, the safe direction; the
 	// daemon refuses to turn it on for one (ADR 30), so a device can stop a

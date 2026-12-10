@@ -4,7 +4,7 @@
 
 \chapter{Coverage and reading conventions}
 
-This inventory includes 305 of 688 tracked Go files: every non-test Go file, 81,306 of 160,176 Go source lines (50.8\% by lines). It also includes all 46 tracked Scheme files (6,659 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
+This inventory includes 307 of 691 tracked Go files: every non-test Go file, 81,614 of 160,633 Go source lines (50.8\% by lines). It also includes all 46 tracked Scheme files (6,659 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
 
 Each file is printed in full from the checkout at build time, including build constraints, imports and comments. The navigation map in Part~\ref{part:source-map} supplies routes through these listings. Some Unicode symbols are rendered with equivalent typesetting glyphs; consult the source file for exact bytes.
 
@@ -212,6 +212,8 @@ Start with \src{internal/core/session.go} and \src{internal/core/construct.go}; 
 
 \sourcefile{internal/core/budget.go}{Go}
 
+\sourcefile{internal/core/checkpoint.go}{Go}
+
 \sourcefile{internal/core/commands.go}{Go}
 
 \sourcefile{internal/core/confirm.go}{Go}
@@ -333,6 +335,8 @@ Read \src{internal/loop/loop.go} for installation, freezing and turn entry; \src
 Read registration and checker assembly in \src{internal/prim/prim.go}, then choose one operation. A primitive's declaration and handler belong together: changing its arguments without changing their roles can alter what the guard sees. Filesystem reads and edits live in fs; subprocess lifetime spans shell and procs; policy and versions have their own persistence rules. The package's tests and \file{test/exfil/} cover different levels of the same boundary.
 
 \sourcefile{internal/prim/box.go}{Go}
+
+\sourcefile{internal/prim/checkpoint.go}{Go}
 
 \sourcefile{internal/prim/claims.go}{Go}
 

@@ -788,6 +788,15 @@ says why when it starts and every command refuses with the reason. Set
 `[box] mode = "off"`, or `NODWYN_BOX=off` in nodwyn's environment, to run
 commands as nodwyn's children, asked about as "Confirms" below says.
 
+**Undo a turn.** In a git work tree, each turn starts by keeping the folder
+as it is (its tracked files and the untracked ones git does not ignore) in
+git, under `refs/nodwyn/turns/`, without touching your index or branches.
+**Undo this turn**, under the message that began it in the console, puts the
+folder back as it was: files changed since are written back, files added
+since are removed, and what git ignores (build output, `node_modules`) is
+left alone. What the folder held just before the undo is kept too. This is
+why nothing asks before a command deletes a file.
+
 **Processes.** `ps` sees nothing of the box on macOS; the model has
 `shell-ps`, which lists the box's processes, and `shell-stop` stops one by
 its id. On macOS a process that removes nodwyn's marker from its own

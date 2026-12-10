@@ -334,3 +334,13 @@ session's proxy: one that was refused, with its reason, and the first one to
 each host and port that was made. Its payload is `browser.egress`'s
 (`method`, `host`, `port`, `allowed`, `proxy`, `reason`, `dropped`), never a
 path. A session records at most 200, then how many more there were.
+
+## Amendment 2026-12-10: `turn.snapshot`
+
+`turn.snapshot` follows the `user.msg` that began a turn in a session with a
+work box and a git work tree (ADR 65): `turn`, that message's `seq`, and
+`commit`, the git commit under `refs/nodwyn/turns/<session>/<turn>` that
+keeps the workspace as it was before the turn. "Undo this turn" puts it back
+(`session.undo_turn`), and records a note saying what it changed and where
+the workspace before the undo is kept.
+

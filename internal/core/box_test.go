@@ -14,7 +14,9 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/sandbox"
+	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -201,4 +203,63 @@ func freeLoopbackPort(t *testing.T) int {
 	}
 	defer l.Close()
 	return l.Addr().(*net.TCPAddr).Port
+}
+
+// In the work box nothing asks before a command deletes a file: the turn's
+// checkpoint has it, and undoing the turn puts the workspace back, the
+// files the turn removed and changed written again and the ones it added
+// gone (ADR 65).
+func TestUndoingATurnPutsTheWorkspaceBack(t *testing.T) {
+	line := "rm main.go && echo changed > notes.txt && mkdir -p gen && echo made > gen/new.txt"
+	r := boxedRig(t, nil,
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "wipe", Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", line}}}}},
+		fake.Turn{Content: "done"})
+	must.WriteFile(t, filepath.Join(r.repo, "notes.txt"), []byte("notes\n"), 0o644)
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start"}} {
+		git := exec.Command("git", args...)
+		git.Dir = r.repo
+		if out, err := git.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	r.s.Send("clean up")
+	if asked := r.drainAsked("n"); len(asked) > 0 {
+		t.Fatalf("asked %v", asked)
+	}
+	if _, err := os.Stat(filepath.Join(r.repo, "main.go")); !os.IsNotExist(err) {
+		t.Fatalf("the command did not run: %v", err)
+	}
+	var turn uint64
+	for _, ev := range r.logged() {
+		var snap log.TurnSnapshot
+		if ev.Kind == log.KindTurnSnapshot && ev.Decode(&snap) == nil {
+			turn = snap.Turn
+		}
+	}
+	if turn == 0 {
+		t.Fatalf("no turn.snapshot:\n%s", r.logb.String())
+	}
+	id, err := r.s.UndoTurn(turn, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ev := range r.s.Events() {
+		if p, ok := ev.Payload.(event.Policy); ok && ev.Kind == event.PolicyResult && p.ID == id {
+			if p.Err != "" {
+				t.Fatalf("undo: %s", p.Err)
+			}
+			break
+		}
+	}
+	for path, want := range map[string]string{"main.go": "package main\n", "notes.txt": "notes\n"} {
+		if got, _ := os.ReadFile(filepath.Join(r.repo, path)); string(got) != want {
+			t.Errorf("%s is %q after the undo, want %q", path, got, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(r.repo, "gen")); !os.IsNotExist(err) {
+		t.Errorf("what the turn added is still there: %v", err)
+	}
+	if _, err := r.s.UndoTurn(turn+1000, "test"); err == nil || !strings.Contains(err.Error(), "no checkpoint") {
+		t.Fatalf("a turn with no checkpoint: %v", err)
+	}
 }

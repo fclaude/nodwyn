@@ -372,6 +372,7 @@ func (s *Session) runTurn(ctx context.Context, text string, required, reviewed b
 	}
 	s.setTurnTask(msg.Text, earlier)
 	touchScratch(s.scratch)
+	s.checkpointTurn(ctx, safe.Seq)
 	if err := s.loop.Turn(ctx, msg.Text); err != nil {
 		return err
 	}

@@ -539,6 +539,29 @@ check(async () => {
       t.render({ kind: "browser.egress", payload: { dropped: 7, allowed: false } });
       out.browserEgress = [...root.querySelectorAll(".audit")].map((n) => `${n.className} | ${n.querySelector("summary").textContent} | ${n.querySelector("pre")?.textContent || ""}`);
     }
+    // A turn whose workspace was kept (turn.snapshot, ADR 65) offers to undo
+    // it under the message that began it, in two steps; the second calls
+    // the task's undo with the turn; Cancel goes back. A transcript with no
+    // onUndo (search) offers nothing.
+    {
+      const { root, t } = fresh();
+      const undone = [];
+      t.onUndo = (turn, holder, idle) => { undone.push(turn); idle(); };
+      t.render({ kind: "user.msg", payload: { text: "clean up the build" } });
+      t.render({ kind: "turn.snapshot", payload: { turn: 5, commit: "abc" } });
+      const user = root.querySelector(".turn.user");
+      const first = user.querySelector(".undo-turn button")?.textContent;
+      user.querySelector(".undo-turn button").click();
+      const asked = user.querySelector(".undo-turn .hint")?.textContent || "";
+      [...user.querySelectorAll(".undo-turn button")].find((b) => b.textContent === "Cancel").click();
+      const afterCancel = user.querySelector(".undo-turn button")?.textContent;
+      user.querySelector(".undo-turn button").click();
+      [...user.querySelectorAll(".undo-turn button")].find((b) => b.textContent === "Undo").click();
+      const plain = fresh();
+      plain.t.render({ kind: "user.msg", payload: { text: "hello" } });
+      plain.t.render({ kind: "turn.snapshot", payload: { turn: 2, commit: "def" } });
+      out.undoTurn = { first, asked, afterCancel, undone, plain: plain.root.querySelectorAll(".undo-turn").length };
+    }
     // The work box (ADR 65): a host a command was refused, and the first
     // connection to a host it reached, are lines in the transcript.
     {
@@ -1315,6 +1338,8 @@ check(async () => {
   want(replay.empty.loaded && !replay.empty.failed && replay.empty.empty === "Nothing has run yet." && Object.keys(replay.empty.rows).length === 0, `newerSessionReplayLoadsHistoryAndStatistics: genuinely empty history stays empty: ${JSON.stringify(replay.empty)}`);
   const browserLines = results.browserEgress;
   want(browserLines.length === 2 && browserLines[0] === "audit bad | The browser was refused tracker.example.net:443 | tracker.example.net:443 is not on the sites the browser may reach" && browserLines[1].startsWith("audit bad | The browser: 7 more requests and connections were not recorded"), `the browser's refused page request and the count left out are lines, its proxy's connections are not: ${JSON.stringify(browserLines)}`);
+  const undo = results.undoTurn;
+  want(undo.first === "Undo this turn" && undo.asked.startsWith("Put the folder back as it was before this message?") && undo.afterCancel === "Undo this turn" && JSON.stringify(undo.undone) === "[5]" && undo.plain === 0, `a kept turn offers its undo in two steps, and a transcript with no undo offers none: ${JSON.stringify(undo)}`);
   const boxLines = results.boxEgress;
   want(boxLines.length === 3 && boxLines[0].startsWith("audit  | The work box reached proxy.golang.org:443") && boxLines[1] === "audit bad | The work box was refused paste.example.net:443 | paste.example.net was refused by the person for this task" && boxLines[2].startsWith("audit bad | The work box: 3 more connections were not recorded"), `the work box's first connection to a host, a refused host and the count left out are lines: ${JSON.stringify(boxLines)}`);
   const build = results.indexBuild;

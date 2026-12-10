@@ -182,9 +182,7 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
   (a `Makefile`, `scripts/`) can be created by a command: bubblewrap binds
   what exists, and binding a placeholder would create it in the person's
   workspace. On macOS the rule covers it either way.
-- **Undo of a turn** (a checkpoint of the workspace in git under a nodwyn
-  ref before each turn, replacing the questions about `rm -rf`), and the
-  container backend for servers and untrusted clones.
+- **The container backend** for servers and untrusted clones.
 - **The project's hosts in Settings**: `nodwyn hosts` lists and removes
   them; the console has no page for them yet.
 - **Downloads and uploads through an exchange folder** for the browser, and
@@ -226,4 +224,22 @@ the box off. Both runs pass on macOS 27.2 and on Arch Linux. The macOS
 services the trial refused (the Keychain, the pasteboard, Apple Events,
 `open`, `launchctl`) are not scenarios: a box that let one through would
 act on the person's desktop during the test.
+
+## Amendment 2026-12-10: undo a turn
+
+Each turn in a session with a box and a git work tree starts with a
+checkpoint (`prim.TakeCheckpoint`): the workspace's tracked files and the
+untracked ones git does not ignore, written through a temporary index (the
+person's index, stash and branches untouched) as a commit under
+`refs/nodwyn/turns/<session>/<turn>`, recorded as `turn.snapshot`. **Undo this
+turn**, under the message that began it in the console
+(`session.undo_turn`), puts it back on the person's behalf: files changed
+since are written back, files added since removed, what git ignores left
+alone. It runs outside the guard, as the person's own act, recorded with
+who asked; what the workspace held before the undo is kept under a ref of
+its own first, so an undo can be undone with git. This is why a command in
+the box may delete without asking. Not built: undo from the TUI, line mode
+or the CLI, removing old checkpoints (they stay until
+`git for-each-ref --format='delete %(refname)' refs/nodwyn | git update-ref
+--stdin`), and a checkpoint of a folder that is not a git work tree.
 

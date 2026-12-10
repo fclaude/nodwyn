@@ -544,6 +544,14 @@ type TurnCheckpoint struct {
 	Error      string            `json:"error,omitempty"`
 }
 
+// TurnSnapshot records the workspace as it was before the turn that began at
+// the user.msg numbered Turn: a git commit under refs/nodwyn/turns (ADR 65),
+// which "undo this turn" puts back.
+type TurnSnapshot struct {
+	Turn   uint64 `json:"turn"`
+	Commit string `json:"commit"`
+}
+
 // ApprovalChange records the scope and issuer of an explicit temporary grant.
 // It never contains a secret, and replay never reinstalls the grant.
 type ApprovalChange struct {

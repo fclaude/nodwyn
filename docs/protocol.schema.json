@@ -3205,6 +3205,22 @@
       ],
       "type": "object"
     },
+    "log.TurnSnapshot": {
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "turn": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "turn",
+        "commit"
+      ],
+      "type": "object"
+    },
     "log.Usage": {
       "properties": {
         "cache_write_tokens": {
@@ -3765,6 +3781,9 @@
     "payload.turn.end": {
       "$ref": "#/$defs/log.TurnEnd"
     },
+    "payload.turn.snapshot": {
+      "$ref": "#/$defs/log.TurnSnapshot"
+    },
     "payload.user.msg": {
       "$ref": "#/$defs/log.UserMsg"
     },
@@ -4071,6 +4090,9 @@
         },
         {
           "$ref": "#/$defs/request.session.totals"
+        },
+        {
+          "$ref": "#/$defs/request.session.undo_turn"
         },
         {
           "$ref": "#/$defs/request.session.unsubscribe"
@@ -6563,6 +6585,37 @@
       ],
       "type": "object"
     },
+    "request.session.undo_turn": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "session.undo_turn"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.undoTurnParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
     "request.session.unsubscribe": {
       "properties": {
         "id": {
@@ -7886,6 +7939,9 @@
     },
     "result.session.totals": {
       "$ref": "#/$defs/core.SessionTotals"
+    },
+    "result.session.undo_turn": {
+      "$ref": "#/$defs/rpc.inspectionStarted"
     },
     "result.session.unsubscribe": {
       "properties": {},
@@ -11198,6 +11254,22 @@
       ],
       "type": "object"
     },
+    "rpc.undoTurnParams": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "turn": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "turn"
+      ],
+      "type": "object"
+    },
     "rpc.versionDiffParams": {
       "properties": {
         "hash": {
@@ -13208,6 +13280,30 @@
             },
             "payload": {
               "$ref": "#/$defs/log.TurnEnd"
+            },
+            "seq": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "seq",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "turn.snapshot"
+            },
+            "payload": {
+              "$ref": "#/$defs/log.TurnSnapshot"
             },
             "seq": {
               "minimum": 0,

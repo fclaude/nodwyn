@@ -775,6 +775,28 @@ export class TaskView {
     this.picker = picker;
     this.el = { head, transcript, reply, send, queue, later, held, form, side, inspector, main, dontAsk, helpers };
     this.transcript = new Transcript(transcript);
+    this.transcript.onUndo = (turn, holder, idle) => this.undoTurn(turn, holder, idle);
+  }
+  // undoTurn puts the folder back as it was before a turn (ADR 65), when
+  // the task is open and idle: the daemon refuses it during a turn.
+  async undoTurn(turn, holder, idle) {
+    if (!this.item?.open || !this.conn.has("session.undo_turn")) {
+      toastError("Resume the task to undo a turn.");
+      idle();
+      return;
+    }
+    holder.replaceChildren(h("span", { class: "hint" }, "Undoing…"));
+    try {
+      const started = await this.conn.call("session.undo_turn", { id: this.item.id, turn });
+      this.expect(started.operation_id, (result) => {
+        idle();
+        if (result.Err) toastError(`Not undone: ${result.Err}`);
+        else toast("The folder is back as it was before that message.");
+      });
+    } catch (error) {
+      idle();
+      toastError(error.message);
+    }
   }
   controls() {
     if (!this.el) return;

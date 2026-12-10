@@ -410,6 +410,25 @@ export class Transcript {
         this.el.append(turn);
         break;
       }
+      case "turn.snapshot": {
+        // The workspace before this turn is kept (ADR 65): the message that
+        // began it offers to put it back, in two steps, as Delete does. A
+        // transcript nobody can act from (search) has no onUndo.
+        const turns = this.el.querySelectorAll(".turn.user:not(.attached)");
+        const turn = turns[turns.length - 1];
+        if (!this.onUndo || !turn || turn.querySelector(".undo-turn")) break;
+        const holder = h("div", { class: "undo-turn row-actions" });
+        const ask = () =>
+          holder.replaceChildren(
+            h("span", { class: "hint" }, "Put the folder back as it was before this message? Files changed since are written back and files added since are removed; what git ignores is left alone."),
+            h("button", { type: "button", class: "btn small dark", onclick: () => this.onUndo(p.turn, holder, idle) }, "Undo"),
+            h("button", { type: "button", class: "btn small ghost", onclick: () => idle() }, "Cancel"),
+          );
+        const idle = () => holder.replaceChildren(h("button", { type: "button", class: "btn small ghost", onclick: ask }, "Undo this turn"));
+        idle();
+        turn.append(holder);
+        break;
+      }
       case "attach": {
         this.end();
         let holder = this.tail();

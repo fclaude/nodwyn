@@ -8,6 +8,8 @@ Every command the model runs, a server it leaves running and a terminal it types
 
 What the box asks about is a host. A command reaches the package registries (Go's, npm, PyPI, crates and the like) without asking; the first time it connects anywhere else, the connection waits while you're asked. Allow it, and the host is on the project's list for its later tasks too (`nodwyn hosts --repo PATH` lists them, and `--remove HOST` takes one off). With `[approval] network = "judge"` in `config.toml`, the judge answers first, for this task only. A task nobody watches is refused a new host.
 
+Before each turn nodwyn keeps the folder as it is, in git, so a command can delete without asking: **Undo this turn**, under your message, puts the folder back as it was before it, leaving what git ignores alone.
+
 The rest of this page is about what still asks: writes, and, if you turn the box off (`[box] mode = "off"`), commands.
 
 By default a write inside the task's folder goes ahead. The diff is logged and shown in the conversation, and the file's old contents are kept first, so Restore or `nodwyn undo` puts it back. A command without approval goes to the judge first, if you've set one up. If the judge refuses, or there isn't one, nodwyn asks you.

@@ -646,6 +646,12 @@ the browser's own traffic. After 1000 in a task, a last one carries the count
 left out as `dropped`. A client shows the refused page requests and the
 count; the proxy's connections are routine.
 
+A `turn.snapshot` event follows the `user.msg` that began a turn in a
+session with a work box and a git work tree (ADR 65): `turn` is that
+message's `seq` and `commit` the git commit, under
+`refs/nodwyn/turns/<session>/<turn>`, that keeps the workspace as it was. A
+client offers `session.undo_turn` with it.
+
 A `box.egress` event records a connection from the task's work box through
 its proxy (ADR 65), with `browser.egress`'s fields: one that was refused, and
 the first one made to each host and port. After 200 in a task, a last one
@@ -912,6 +918,7 @@ method, and refuses one before it with code -32030.
 | `versions.list` | `{"repo","path"}` | A file's kept previous versions (outside git); `repo` must be a named workspace or a folder a task has used |
 | `versions.diff` | `{"repo","path","hash"}` | `{label,diff}`: read-only unified comparison from a kept version to the current file, not a recorded write preview. Requires a recognised workspace/task root, a path inside it and a kept hash belonging to that file. Rejects path/link escapes and denylisted paths. A missing current file is a deletion; identical content has headers only. Inputs above 128 KiB each or the unified-diff line limit return a labelled `(diff too large to show)` summary. May be read by paired devices; does not restore or require an idle task. Worktree versions use the parent repository's store. |
 | `session.restore` | `{"id","path","hash"}` | `{operation_id}`; writes a kept version back through the ordinary approval, keeping the current content as a version too |
+| `session.undo_turn` | `{"id","turn"}` | `{operation_id}`; puts the task's workspace back as it was before the turn that began at the `user.msg` numbered `turn`, which a `turn.snapshot` names (ADR 65): files changed since are written back, files added since removed, what git ignores left alone; the workspace before the undo is kept as a checkpoint too. Refused during a turn. Its `policy.result` is named `undo` |
 | `session.attach` | `{"id","path","name"?}` | The attachment's receipt; `path` is absolute (the web console stages uploads itself). An image returns once its security confirm is answered (see below) |
 | `mcp.list` | `{}` | The configured MCP servers and their state |
 | `mcp.inspect` | `{"name"}` | `{tools, manifest, approved, changed}`: the server's live tools and whether they differ from what was approved; a contained server is started for it and removed |

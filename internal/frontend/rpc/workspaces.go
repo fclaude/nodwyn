@@ -84,6 +84,13 @@ type restoreParams struct {
 	Hash string `json:"hash"`
 }
 
+// undoTurnParams name a task and the turn to undo: the seq of the user.msg
+// it began with, which a turn.snapshot names.
+type undoTurnParams struct {
+	ID   string `json:"id"`
+	Turn uint64 `json:"turn"`
+}
+
 func describeWorkspace(r config.Registered) workspaceInfo {
 	info := workspaceInfo{Name: r.Name, Path: r.Path, Mounts: []config.Mount{}, EarlierTasks: r.EarlierTasks}
 	_, err := os.Stat(filepath.Join(r.Path, ".git"))
@@ -289,6 +296,24 @@ func (s *server) versions(req request, client *peer) (any, *rpcError) {
 		return nil, rerr
 	}
 	operation, err := owned.session.Restore(p.Path, p.Hash, client.actor)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return inspectionStarted{operation}, nil
+}
+
+// undoTurn puts a task's workspace back as it was before one of its turns
+// (ADR 65), as the person at the client asks.
+func (s *server) undoTurn(req request, client *peer) (any, *rpcError) {
+	var p undoTurnParams
+	if err := params(req.Params, &p, "id", "turn"); err != nil {
+		return nil, err
+	}
+	owned, rerr := s.idle(p.ID, "undoing a turn")
+	if rerr != nil {
+		return nil, rerr
+	}
+	operation, err := owned.session.UndoTurn(p.Turn, client.actor)
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}
