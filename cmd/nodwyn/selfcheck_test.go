@@ -23,7 +23,7 @@ trust)
   *) exit 1 ;;
   esac
   ;;
---no-confirm)
+--yolo)
   cat >/dev/null
   echo 'nodwyn session own-session'
   # Like the real candidate, the dev tools of an untrusted repository are skipped.
