@@ -12,7 +12,7 @@ func openPlatform(*Box) (platform, string, error) {
 }
 
 // WrapBrowser refuses: the browser runs where the work box does.
-func WrapBrowser(string) func(*exec.Cmd) error {
+func WrapBrowser(...string) func(*exec.Cmd) error {
 	return func(*exec.Cmd) error {
 		return fmt.Errorf("%w: the work box runs on macOS and Linux", ErrUnavailable)
 	}

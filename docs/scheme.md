@@ -553,9 +553,13 @@ reference such as `e12` from the page's last snapshot.
 | `(browser-wait [seconds [snapshot [text]]])` | wait for text to appear, or for a number of seconds (at most 30) |
 | `(browser-tabs [action [index [url]]])` | list, open (`"new"`, with `url`; egress), select or close tabs |
 | `(browser-console)` | what the page wrote to its console since the last call, and the dialogs it raised (which Raulí answers at once) |
+| `(browser-upload ref path)` | with the work box on only (ADR 65): put a file of the repository into the file input `ref`, as choosing it in the file dialog would. `path` is a source the pin and the credential denylist check; a file holding something shaped like a key is refused; the browser is given a copy in `$TMPDIR/uploads`. Asks nothing |
 
-Raulí's `screenshot`, `click_at`, `upload`, `eval`, `credentials`,
-`fill_credential` and `resize` are not offered (ADR 62, "Not built").
+With the work box on, `browser-click`, `browser-type`, `browser-press` and
+`browser-select` ask nothing either (ADR 62, amended 2026-12-10): the
+profile holds no login. Raulí's `screenshot`, `click_at`, `eval`,
+`credentials`, `fill_credential` and `resize` are not offered (ADR 62,
+"Not built").
 
 ### Provenance (L2)
 

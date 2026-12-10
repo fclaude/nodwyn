@@ -43,6 +43,7 @@ import (
 	"time"
 
 	"github.com/fclaude/brote/scheme"
+	"github.com/fclaude/nodwyn/internal/detect/l1"
 	"github.com/fclaude/nodwyn/internal/egress"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/sandbox"
@@ -129,8 +130,9 @@ type taskBrowser struct {
 	box   *sandbox.Box
 	hosts *hostAsker
 	// scratch is the session's scratch directory, $TMPDIR in the box, whose
-	// downloads folder the browser saves to when the box is on.
-	scratch string
+	// downloads folder the browser saves to when the box is on; root is the
+	// repository, where an upload's path lies.
+	scratch, root string
 
 	mu      sync.Mutex
 	session *browser.Session
@@ -156,7 +158,7 @@ func (s *Session) registerBrowser() error {
 			hosts = append(hosts, host)
 		}
 	}
-	b := &taskBrowser{sites: sites, allow: allow, rec: &browserRecorder{s: s}, box: s.box, hosts: s.hosts, scratch: s.scratch}
+	b := &taskBrowser{sites: sites, allow: allow, rec: &browserRecorder{s: s}, box: s.box, hosts: s.hosts, scratch: s.scratch, root: s.opts.Repo}
 	for _, tool := range browser.Catalogue() {
 		use, ok := browserTools[tool.Name]
 		if !ok {
@@ -166,8 +168,87 @@ func (s *Session) registerBrowser() error {
 			return err
 		}
 	}
+	if s.box != nil {
+		if err := s.interp.Register(browserUpload(b, hosts)); err != nil {
+			return err
+		}
+	}
 	s.browser = b
 	return nil
+}
+
+// uploads is where a file waits for the browser to send it: a copy, made
+// when browser-upload is called, in the session's scratch.
+func (b *taskBrowser) uploads() string { return filepath.Join(b.scratch, "uploads") }
+
+// browserUpload makes browser-upload, offered with the work box on (ADR
+// 65): a file of the workspace put into a page's file input, as choosing it
+// in the file dialog would. Its path is a source the guard pins and checks
+// against the credential denylist as any file tool's; a file that holds
+// something shaped like a key is refused, as a key typed into a page is;
+// and the browser is given a copy in the exchange folder, since on Linux
+// it does not see the workspace. It does not ask: the site is one the
+// person listed or the project was allowed, and the file is one the model
+// may read (ADR 62, amended 2026-12-10).
+func browserUpload(b *taskBrowser, hosts []string) *scheme.Prim {
+	return &scheme.Prim{
+		Name: "browser-upload",
+		Meta: scheme.Meta{
+			Doc: "[The task's web browser; sends a file of the workspace to the page's site.] Put a file into a file input on the page, as choosing it in the file dialog would: ref is the input's reference from a snapshot, path the file, relative to the repository. A file that holds something shaped like a key is refused.",
+			Params: []scheme.Param{
+				{Name: "ref", Type: "string", Doc: "the file input's reference from the page's snapshot"},
+				{Name: "path", Type: "string", Doc: "the file to send, relative to the repository", Role: "source"},
+			},
+			Host: true, Egress: true, Irreversible: true, Audited: true,
+			EgressHost: browserDest, EgressContained: true, EgressOnward: hosts, EgressApproved: true,
+			TaintSource: tagWeb,
+		},
+		SkipsAsVoid: true,
+		Handler: func(c *scheme.Call) (scheme.Value, error) {
+			ref, err := c.String(0)
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			path, err := c.String(1)
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			abs := path
+			if !filepath.IsAbs(abs) {
+				abs = filepath.Join(b.root, abs)
+			}
+			content, err := os.ReadFile(abs)
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			for _, f := range l1.New().Scan(string(content)) {
+				if f.Class != l1.ClassUnknownEntropy {
+					return scheme.Value{}, fmt.Errorf("%s holds what looks like a %s, and an upload never carries a key", path, f.Class)
+				}
+			}
+			dir, err := os.MkdirTemp(b.uploads(), "u")
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			copied := filepath.Join(dir, filepath.Base(abs))
+			if err := os.WriteFile(copied, content, 0o600); err != nil {
+				return scheme.Value{}, err
+			}
+			session, err := b.open()
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			body, err := json.Marshal(map[string]any{"ref": ref, "paths": []string{copied}})
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			result, err := session.Call(c.Ctx, "upload", body)
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			return scheme.Str(result.Text), nil
+		},
+	}
 }
 
 // browserPrim makes one of Raulí's tools a primitive, browser-NAME. Its
@@ -319,10 +400,12 @@ func (b *taskBrowser) open() (*browser.Session, error) {
 		// Downloads land in the box's exchange with the browser (ADR 65):
 		// $TMPDIR/downloads, which commands in the work box read.
 		downloads = filepath.Join(b.scratch, "downloads")
-		if err := os.MkdirAll(downloads, 0o700); err != nil {
-			return nil, fmt.Errorf("the browser's downloads: %w", err)
+		for _, dir := range []string{downloads, b.uploads()} {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return nil, fmt.Errorf("the browser's exchange with the work box: %w", err)
+			}
 		}
-		wrap = sandbox.WrapBrowser(downloads)
+		wrap = sandbox.WrapBrowser(downloads, b.uploads())
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

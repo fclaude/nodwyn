@@ -557,7 +557,7 @@ func (s *seatbelt) close() {
 // for hostile pages. It is driven over its DevTools pipe, which no other
 // program holds, and reaches the network through its proxy alone. It
 // writes downloads where it is told to (Raulí's DownloadDir).
-func WrapBrowser(string) func(*exec.Cmd) error {
+func WrapBrowser(...string) func(*exec.Cmd) error {
 	return func(cmd *exec.Cmd) error {
 		home, _ := os.UserHomeDir()
 		cmd.Env = browserEnv(home)

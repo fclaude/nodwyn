@@ -183,10 +183,9 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
   what exists, and binding a placeholder would create it in the person's
   workspace. On macOS the rule covers it either way.
 - **The container backend** for servers and untrusted clones.
-- **Uploads through an exchange folder** for the browser, and its sites
-  folded into the project's hosts: `[browser] sites` still offers the
-  browser and lists the sites every task may reach. (Downloads: amended
-  below.)
+- **The browser's sites folded into the project's hosts**: `[browser]
+  sites` still offers the browser and lists the sites every task may reach.
+  (Downloads and uploads: amended below and in ADR 62.)
 - **Measuring the box against the judge** on the Terminal-Bench set (ADR 55)
   and this repository's tasks (asks per task, pass rate, judge spend), and
   a sentence about the box in the loop's prompt (ADR 32), which only a

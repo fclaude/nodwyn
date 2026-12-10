@@ -158,3 +158,16 @@ With the work box (ADR 65):
 Downloads land in `$TMPDIR/downloads`, where the work box reads them (ADR
 65, amended the same day). Uploads through an exchange folder, and folding
 `[browser] sites` into the project's hosts, are not built.
+
+## Amendment 2026-12-10: uploads
+
+With the work box on, `browser-upload` puts a file of the workspace into a
+page's file input (Raulí's upload). Its path is a source the guard pins
+and checks against the credential denylist, as a file tool's is; a file
+holding something shaped like a key (L1) is refused, as a key typed into a
+page is; the browser is given a copy in `$TMPDIR/uploads`, which its box on
+Linux binds beside the downloads. It does not ask: the site is one the
+person listed or the project was allowed, and the file is one the model
+may read. Sending a listed site what the task has is an accepted limit of
+this ADR already.
+

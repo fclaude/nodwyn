@@ -254,7 +254,7 @@ var BoxedPrims = map[string]bool{
 	"check-without": true, "test-before": true,
 	// The task's browser's actions (ADR 62): its profile holds no login, and
 	// the box's proxy keeps it to the hosts allowed.
-	"browser-click": true, "browser-type": true, "browser-press": true, "browser-select": true,
+	"browser-click": true, "browser-type": true, "browser-press": true, "browser-select": true, "browser-upload": true,
 }
 
 // denylist is the credential denylist for a session in o.Root. It adds

@@ -371,13 +371,14 @@ func (l *lockedBuffer) String() string {
 // Chromium's own sandbox, which makes user namespaces of its own: the
 // browser box does not forbid them, as the work box does.
 //
-// downloads, when set, is the folder the browser saves downloads in, the
-// one folder it writes besides its profile: the work box's exchange with it.
-func WrapBrowser(downloads string) func(*exec.Cmd) error {
-	return func(cmd *exec.Cmd) error { return wrapBrowser(cmd, downloads) }
+// exchange are the folders the browser shares with the work box, the only
+// ones it writes besides its profile: where it saves downloads, and where an
+// upload's copy waits for it.
+func WrapBrowser(exchange ...string) func(*exec.Cmd) error {
+	return func(cmd *exec.Cmd) error { return wrapBrowser(cmd, exchange) }
 }
 
-func wrapBrowser(cmd *exec.Cmd, downloads string) error {
+func wrapBrowser(cmd *exec.Cmd, exchange []string) error {
 	bwrap, err := exec.LookPath("bwrap")
 	if err != nil {
 		return fmt.Errorf("%w: bubblewrap is not installed; install the bubblewrap package", ErrUnavailable)
@@ -400,8 +401,8 @@ func wrapBrowser(cmd *exec.Cmd, downloads string) error {
 	if profile != "" {
 		a = append(a, "--bind", profile, profile)
 	}
-	if downloads != "" {
-		a = append(a, "--bind", downloads, downloads)
+	for _, dir := range exchange {
+		a = append(a, "--bind", dir, dir)
 	}
 	a = append(a, "--clearenv")
 	// Its home is its profile: what Chromium keeps there (~/.pki) goes with

@@ -114,7 +114,8 @@ These exist only inside a session (not in \code{nodwyn repl}):
 \code{(http-request cred url method position headers body)} & a keyed request, checked against bindings and the user's transport policy \\
 \code{(credential class)} & the handle of a stored key, or \code{\#f} \\
 \code{(browser-navigate url [snapshot])}, \code{(browser-snapshot)}, \code{(browser-text)} & only with \code{[browser] sites} in \file{config.toml} (ADR 62): open a listed page in the task's browser; read it as text, with references such as \code{e12} on what can be acted on \\
-\code{(browser-click ref [double [right [snapshot]]])}, \code{(browser-type ref text [replace [slowly [snapshot [submit]]]])}, \code{(browser-press key [snapshot])}, \code{(browser-select option ref [snapshot])} & act on the page; each asks every call, naming the page and the element \\
+\code{(browser-click ref [double [right [snapshot]]])}, \code{(browser-type ref text [replace [slowly [snapshot [submit]]]])}, \code{(browser-press key [snapshot])}, \code{(browser-select option ref [snapshot])} & act on the page; each asks every call, naming the page and the element, but in the work box (\adr{65}) \\
+\code{(browser-upload ref path)} & in the work box only: put a file of the folder that holds no key into a file input \\
 \code{(browser-hover ref [snapshot])}, \code{(browser-scroll [dx [dy [snapshot]]])}, \code{(browser-back [snapshot])}, \code{(browser-forward [snapshot])}, \code{(browser-reload [snapshot])}, \code{(browser-wait [seconds [snapshot [text]]])}, \code{(browser-tabs [action [index [url]]])}, \code{(browser-console)} & move over and scroll, the tab's history, waiting, tabs and the page's console \\
 \bottomrule
 \end{longtable}

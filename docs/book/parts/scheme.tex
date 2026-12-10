@@ -667,7 +667,8 @@ Primitive & What it does \\
 \code{(judge-available?)} & whether the task has a judge now whose key is stored, which the plan gate asks \\
 \code{(policy-read name)}, \code{(policy-write name revision content)} & read or replace the bindings or approvals file; user only \\
 \code{(browser-navigate url [snapshot])}, \code{(browser-snapshot)}, \code{(browser-text)} & only with \code{[browser] sites} (\adr{62}): open a listed page in the task's headless browser and read it as text, with a reference such as \code{e12} on each element that can be acted on; tagged \code{external:web} \\
-\code{(browser-click ref [double [right [snapshot]]])}, \code{(browser-type ref text [replace [slowly [snapshot [submit]]]])}, \code{(browser-press key [snapshot])}, \code{(browser-select option ref [snapshot])} & act on the page; each asks every call, naming the page and the element; what is typed or chosen is an egress payload, so a key in it is refused unless bound for every listed site \\
+\code{(browser-click ref [double [right [snapshot]]])}, \code{(browser-type ref text [replace [slowly [snapshot [submit]]]])}, \code{(browser-press key [snapshot])}, \code{(browser-select option ref [snapshot])} & act on the page; each asks every call, naming the page and the element, but in the work box (\adr{65}); what is typed or chosen is an egress payload, so a key in it is refused unless bound for every listed site \\
+\code{(browser-upload ref path)} & in the work box only: put a file of the folder that holds no key into a file input \\
 \code{(browser-hover ref [snapshot])}, \code{(browser-scroll [dx [dy [snapshot]]])}, \code{(browser-back [snapshot])}, \code{(browser-forward [snapshot])}, \code{(browser-reload [snapshot])}, \code{(browser-wait [seconds [snapshot [text]]])}, \code{(browser-tabs [action [index [url]]])}, \code{(browser-console)} & move over and scroll the page, its history, waiting for text, its tabs and its console \\
 \bottomrule
 \end{longtable}

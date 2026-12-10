@@ -303,3 +303,54 @@ func TestBoxedBrowserDownloadsWhereCommandsRead(t *testing.T) {
 		t.Fatalf("the command did not read the download:\n%s", r.logb.String())
 	}
 }
+
+// With the work box, browser-upload puts a file of the workspace into a
+// page's file input without asking; a file that holds a key, or one the
+// credential denylist names, is refused (ADR 62, amended 2026-12-10).
+func TestBoxedBrowserUploadsAWorkspaceFile(t *testing.T) {
+	needBrowser(t)
+	python := ""
+	for _, p := range []string{"/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"} {
+		if _, err := os.Stat(p); err == nil {
+			python = p
+			break
+		}
+	}
+	if python == "" {
+		t.Skip("python3 is not installed outside the home directory")
+	}
+	port := freeLoopbackPort(t)
+	wait := fmt.Sprintf("for i in $(seq 50); do %s -c 'import socket; socket.create_connection((\"127.0.0.1\", %d))' 2>/dev/null && exit 0; sleep 0.2; done; exit 1", python, port)
+	upload := func(id, path string) fake.Turn {
+		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "browser-upload", Args: map[string]any{"ref": "e1", "path": path}}}}
+	}
+	r := boxedRigCalls(t, 12, func(c *config.Config) { c.Browser.Sites = []string{"example.invalid"} },
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "serve", Name: "shell-start", Args: map[string]any{"cmd": python, "args": []any{"-m", "http.server", "--bind", "127.0.0.1", fmt.Sprint(port)}}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "wait", Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", wait}}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "open", Name: "browser-navigate", Args: map[string]any{"url": fmt.Sprintf("http://localhost:%d/form.html", port)}}}},
+		upload("up", "notes.txt"),
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "read", Name: "browser-wait", Args: map[string]any{"text": "uploaded: notes for the form"}}}},
+		upload("key", "token.txt"),
+		upload("env", ".env"),
+		fake.Turn{Content: "uploaded"},
+	)
+	must.WriteFile(t, filepath.Join(r.repo, "form.html"), []byte(`<!doctype html><title>Form</title><input type="file" id="f"><p id="out"></p>
+<script>document.getElementById("f").onchange = async (e) => { document.getElementById("out").textContent = "uploaded: " + (await e.target.files[0].text()).trim(); };</script>`), 0o644)
+	must.WriteFile(t, filepath.Join(r.repo, "notes.txt"), []byte("notes for the form\n"), 0o644)
+	must.WriteFile(t, filepath.Join(r.repo, "token.txt"), []byte("key: sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\n"), 0o644)
+	must.WriteFile(t, filepath.Join(r.repo, ".env"), []byte("API=1\n"), 0o600)
+	r.s.Send("upload the notes")
+	if asked := r.drainAsked("n"); len(asked) > 0 {
+		t.Fatalf("asked %v", asked)
+	}
+	results := r.results()
+	if results["up"] != "" || results["read"] != "" {
+		t.Fatalf("the upload: %v\n%s", results, r.logb.String())
+	}
+	if !strings.Contains(results["key"], "looks like a") {
+		t.Fatalf("a file holding a key: %q", results["key"])
+	}
+	if !strings.Contains(results["env"], "denied") {
+		t.Fatalf("a file the denylist names: %q", results["env"])
+	}
+}

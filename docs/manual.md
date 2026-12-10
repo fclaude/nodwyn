@@ -2049,6 +2049,9 @@ change (ADR 62, amended 2026-12-10):
   loads from a host not allowed is refused without a question.
 - **Downloads are kept** in `$TMPDIR/downloads`, the task's scratch, where
   its commands read them; they go when the task does.
+- **Uploads**: `browser-upload` puts a file of the folder into a page's
+  file input, without asking. A file the credential denylist names (`.env`,
+  a key file), or one holding something shaped like a key, is refused.
 
 The browser is driven over its DevTools pipe, never a port another program
 could connect to. On Linux it runs in a box of its own (it reads no folder
@@ -2060,7 +2063,8 @@ the session log as `browser.egress` (method, host and port, never a path);
 the task shows the refused requests. The proxy also refuses the browser's
 own traffic (Google Chrome asks Google's hosts for updates and sign-in),
 which stays in the log. Screenshots, logging in with a key from the
-keychain, uploads and a live view of the browser are not built yet.
+keychain and a live view of the browser are not built yet; uploads need the
+work box (above).
 
 ### Choosing models
 

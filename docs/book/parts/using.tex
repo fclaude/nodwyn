@@ -849,8 +849,9 @@ typing, a key press or a choice in a list asks every time, naming the page
 and the element, and \code{approval.commands} decides who answers. With the
 work box on, an action asks nothing (the profile holds no login),
 \code{localhost} is the work box's own servers, a page on a host the
-project was not allowed waits while someone is asked, and downloads land in
-\file{\$TMPDIR/downloads}; the browser is driven over its DevTools pipe,
+project was not allowed waits while someone is asked, downloads land in
+\file{\$TMPDIR/downloads}, and \code{browser-upload} sends a file of the
+folder that holds no key; the browser is driven over its DevTools pipe,
 in a box of its own on Linux. Every
 request a page makes is checked, and the browser's only way out is a proxy
 inside \nodwyn{} that lets through the listed hosts alone; each refused
