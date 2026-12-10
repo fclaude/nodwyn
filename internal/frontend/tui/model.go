@@ -586,6 +586,8 @@ func (m *model) submitWith(mode string) tea.Cmd {
 		return m.chooseJudge(fields[1:])
 	case fields[0] == ":earlier" || fields[0] == ":index":
 		return m.retrieval(fields)
+	case fields[0] == ":hosts" || fields[0] == ":undo":
+		return m.boxCommand(fields)
 	case fields[0] == ":workflows" || fields[0] == ":outbox":
 		return m.workflows(fields)
 	case fields[0] == ":attach":

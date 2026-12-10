@@ -177,3 +177,47 @@ func RestoreCheckpoint(parent context.Context, o Options, commit, keep, message 
 	}
 	return append(write, remove...), nil
 }
+
+// checkpointKeep is how long a turn's checkpoint is kept: long enough to
+// undo a turn from last week, short enough that the objects a checkpoint
+// holds alone (an untracked file since deleted) do not pile up in .git.
+const checkpointKeep = 14 * 24 * time.Hour
+
+// PruneCheckpoints removes the checkpoints of every session of the
+// repository older than checkpointKeep, by their commit's date; git's own
+// garbage collection then frees what only they held. It returns how many
+// it removed.
+func PruneCheckpoints(parent context.Context, o Options, now time.Time) (int, error) {
+	if !isGitWorkTree(o.Root) {
+		return 0, nil
+	}
+	ctx, cancel := context.WithTimeout(parent, checkpointTimeout)
+	defer cancel()
+	index, done, err := tempIndex()
+	if err != nil {
+		return 0, err
+	}
+	defer done()
+	list, err := checkpointGit(ctx, o, index, nil, "for-each-ref", "--format=%(committerdate:unix) %(refname)", "refs/nodwyn/turns/")
+	if err != nil {
+		return 0, err
+	}
+	var deletes []string
+	for _, line := range strings.Split(list, "\n") {
+		when, ref, ok := strings.Cut(line, " ")
+		secs, err := strconv.ParseInt(when, 10, 64)
+		if !ok || err != nil || !strings.HasPrefix(ref, "refs/nodwyn/turns/") {
+			continue
+		}
+		if now.Sub(time.Unix(secs, 0)) > checkpointKeep {
+			deletes = append(deletes, "delete "+ref)
+		}
+	}
+	if len(deletes) == 0 {
+		return 0, nil
+	}
+	if _, err := checkpointGit(ctx, o, index, []byte(strings.Join(deletes, "\n")+"\n"), "update-ref", "--stdin"); err != nil {
+		return 0, err
+	}
+	return len(deletes), nil
+}

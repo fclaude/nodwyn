@@ -72,6 +72,12 @@ type backend interface {
 	Retrieval(context.Context, string) (retrievalView, error)
 	SetEarlierTasks(context.Context, string, bool) error
 	ForgetIndex(context.Context, string) error
+	// ProjectHosts lists the hosts a project's commands reach from the work
+	// box without asking, RemoveProjectHost takes one off, and UndoTurn puts
+	// a task's workspace back as it was before a turn (ADR 65).
+	ProjectHosts(context.Context, string) ([]string, error)
+	RemoveProjectHost(context.Context, string, string) error
+	UndoTurn(context.Context, string, uint64) error
 	// Workflows reads the daemon's workflows and the answers they hold for
 	// the person (ADR 53). WorkflowAct pauses, resumes or checks the one a
 	// reference names, and Decide posts or discards a held answer; each says

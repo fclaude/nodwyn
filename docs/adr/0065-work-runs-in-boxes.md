@@ -236,10 +236,9 @@ since are written back, files added since removed, what git ignores left
 alone. It runs outside the guard, as the person's own act, recorded with
 who asked; what the workspace held before the undo is kept under a ref of
 its own first, so an undo can be undone with git. This is why a command in
-the box may delete without asking. Not built: undo from the TUI, line mode
-or the CLI, removing old checkpoints (they stay until
-`git for-each-ref --format='delete %(refname)' refs/nodwyn | git update-ref
---stdin`), and a checkpoint of a folder that is not a git work tree.
+the box may delete without asking. Not built: undo from line mode or the CLI,
+and a checkpoint of a folder that is not a git work tree. (Amended below:
+the TUI's `:undo`, and old checkpoints pruned.)
 
 ## Amendment 2026-12-10: a project's hosts in the console
 
@@ -248,4 +247,12 @@ allowed its commands to reach, each with **Remove** (`hosts.project.list`,
 `hosts.project.remove`, beside `nodwyn hosts`). Removing is this computer's
 setup, as forgetting the index is (ADR 30); a task open when a host is
 removed keeps it until it ends.
+
+## Amendment 2026-12-10: old checkpoints go, and the TUI undoes and lists hosts
+
+A session's first checkpoint removes the repository's checkpoints older
+than two weeks (`prim.PruneCheckpoints`, by their commit's date), whichever
+session made them, so the objects only they held do not pile up in `.git`;
+git's own garbage collection frees them. The TUI gains `:hosts`, `:hosts
+remove HOST` and `:undo` (the task's latest kept turn).
 

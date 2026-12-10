@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fclaude/nodwyn/test/fakes/must"
 )
@@ -84,5 +85,30 @@ func TestACheckpointPutsTheWorkspaceBack(t *testing.T) {
 	}
 	if got := git("show", kept+":gen/deep/new.go"); got != "package gen\n" {
 		t.Fatalf("the kept state holds %q", got)
+	}
+}
+
+// Checkpoints older than two weeks go, whichever session made them; newer
+// ones stay.
+func TestOldCheckpointsArePruned(t *testing.T) {
+	root, _ := gitRepo(t)
+	o := DefaultOptions(root)
+	first, second := CheckpointRef("s0", 1), CheckpointRef("s1", 2)
+	for _, ref := range []string{first, second} {
+		if _, err := TakeCheckpoint(context.Background(), o, ref, "turn"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Seen three weeks later, both are old; seen now, neither is.
+	if n, err := PruneCheckpoints(context.Background(), o, time.Now()); err != nil || n != 0 {
+		t.Fatalf("pruned %d (%v) of two new checkpoints", n, err)
+	}
+	if n, err := PruneCheckpoints(context.Background(), o, time.Now().Add(21*24*time.Hour)); err != nil || n != 2 {
+		t.Fatalf("pruned %d (%v) of two old checkpoints", n, err)
+	}
+	for _, ref := range []string{first, second} {
+		if _, err := Checkpoint(context.Background(), o, ref); err == nil {
+			t.Fatalf("%s is still there", ref)
+		}
 	}
 }

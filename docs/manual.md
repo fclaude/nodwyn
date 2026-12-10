@@ -780,7 +780,7 @@ network = "ask"               # the default: you; "judge": the judge first
 ```
 
 The console's **Workspaces** page lists the hosts you allowed each folder,
-with **Remove** beside each; so does `nodwyn hosts --repo PATH`, and
+with **Remove** beside each; so do the TUI's `:hosts` and `nodwyn hosts --repo PATH`, and
 `nodwyn hosts --repo PATH --remove HOST` takes one off.
 
 **No box, no commands.** Where no box can run (Linux without bubblewrap, a
@@ -796,7 +796,9 @@ git, under `refs/nodwyn/turns/`, without touching your index or branches.
 folder back as it was: files changed since are written back, files added
 since are removed, and what git ignores (build output, `node_modules`) is
 left alone. What the folder held just before the undo is kept too. This is
-why nothing asks before a command deletes a file.
+why nothing asks before a command deletes a file. In the TUI, `:undo` undoes
+the latest turn. Checkpoints older than two weeks are removed when a task in
+the repository first keeps one.
 
 **Processes.** `ps` sees nothing of the box on macOS; the model has
 `shell-ps`, which lists the box's processes, and `shell-stop` stops one by

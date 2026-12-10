@@ -42,7 +42,7 @@ func isInspectorCommand(s string) bool {
 	switch fields[0] {
 	case ":log", ":bindings", ":replay", ":friction", ":tools", ":allow", ":plan", ":budget":
 		return true
-	case ":model", ":judge", ":index", ":earlier", ":workflows", ":outbox":
+	case ":model", ":judge", ":index", ":earlier", ":workflows", ":outbox", ":hosts":
 		// With a name or an action it is a choice, not a view.
 		return len(fields) == 1
 	}
@@ -111,6 +111,12 @@ func (m *model) inspect(command string) tea.Cmd {
 				content = listing.Workflows()
 			} else if err == nil {
 				content = listing.HeldAnswers()
+			}
+		} else if kind == ":hosts" {
+			var hosts []string
+			hosts, err = b.ProjectHosts(ctx, project)
+			if err == nil {
+				content = formatHosts(project, hosts)
 			}
 		} else if kind == ":index" || kind == ":earlier" {
 			var view retrievalView
@@ -274,6 +280,9 @@ const helpText = `Commands
 :index forget          Delete it; the next search builds it again.
 :earlier               Whether the model may search this folder's other tasks.
 :earlier on|off        Let it, or stop it, from the model's next call.
+:hosts                 Hosts this folder's commands reach without asking (ADR 65).
+:hosts remove HOST     Take one off; a task opened later asks before reaching it.
+:undo                  Put the folder back as it was before the latest turn.
 :workflows             The daemon's workflows: when each runs, what it did lately.
 :workflows pause|resume|check|run REF
                        Act on the workflow or timetable whose reference [in

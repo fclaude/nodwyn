@@ -30,6 +30,12 @@ func (s *Session) checkpointTurn(ctx context.Context, turn uint64) {
 	if s.box == nil {
 		return
 	}
+	// Once a session, the repository's checkpoints older than two weeks go.
+	s.pruneOnce.Do(func() {
+		if n, err := prim.PruneCheckpoints(ctx, s.checkpointOptions(), time.Now()); err == nil && n > 0 {
+			s.note(fmt.Sprintf("Removed %d turn checkpoints older than two weeks from this repository.", n))
+		}
+	})
 	commit, err := prim.TakeCheckpoint(ctx, s.checkpointOptions(), prim.CheckpointRef(s.id, int64(turn)),
 		fmt.Sprintf("nodwyn: the workspace before turn %d of task %s", turn, s.id))
 	if errors.Is(err, prim.ErrNotGitWorkTree) {

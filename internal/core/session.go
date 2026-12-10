@@ -187,6 +187,9 @@ type Session struct {
 	box    *sandbox.Box
 	boxErr error
 	hosts  *hostAsker
+	// pruneOnce removes the repository's old turn checkpoints at the
+	// session's first (checkpoint.go).
+	pruneOnce sync.Once
 	// workspace is the folders outside the root the session may use, as
 	// the workspace list named them at construction (ADR 22).
 	workspace config.Workspace
