@@ -75,6 +75,9 @@ type message struct {
 }
 
 func init() {
+	if len(os.Args) == 2 && os.Args[1] == setupFlag {
+		os.Exit(runSetup())
+	}
 	if len(os.Args) > 2 {
 		switch os.Args[1] {
 		case initFlag:

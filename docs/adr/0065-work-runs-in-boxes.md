@@ -174,10 +174,8 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
 
 ## Not built
 
-- **nodwyn's own namespaces instead of bubblewrap** on Linux, and Landlock
-  and seccomp on top: bubblewrap is a dependency (packaged everywhere;
-  Ubuntu 24.04 ships an AppArmor profile for it, which its restriction on
-  user namespaces needs).
+- **Landlock and seccomp** on top of the Linux box. (nodwyn's own
+  namespaces: amended below.)
 - **On Linux a protected path that does not exist when the box opens**
   (a `Makefile`, `scripts/`) can be created by a command: bubblewrap binds
   what exists, and binding a placeholder would create it in the person's
@@ -290,3 +288,23 @@ or the person, whatever it names; nothing reads its line for paths outside
 the folder, the network or a key file. In sandbox mode (ADR 55) the argv
 trigger's denylist went with it: a command there reaches whatever the
 machine's account does.
+
+## Amendment 2026-12-10: nodwyn's own namespaces, bubblewrap the fallback
+
+On Linux the box is now made by nodwyn itself (`ns_linux.go`): its binary,
+run again in user, mount, PID, IPC, UTS and network namespaces of its own,
+maps the person's uid to itself, binds the system read-only (recursively,
+`mount_setattr`), mounts a `/proc`, `/dev/pts` and `/dev/shm` of its own and
+the same tmpfs and binds as bubblewrap did, pivots into the result, brings
+up loopback, sets `user.max_user_namespaces` to 0 so nothing in the box makes
+another user namespace, gives up every capability (`no_new_privs`, the
+ambient set cleared), and stays on as the PID namespace's init, reaping
+orphans, with the box's init as its child. Where the kernel refuses
+unprivileged user namespaces to it (Ubuntu 24.04's AppArmor restriction,
+which allows them to bubblewrap through bubblewrap's profile), bubblewrap
+makes the box as before, from the same list of mounts. The browser's box
+is made the same way, without a network namespace and with user namespaces
+allowed for Chromium's own sandbox, by nodwyn when an empty box can be
+made and by bubblewrap otherwise. `TestBothLinuxBackends` runs the policy
+tests on both.
+

@@ -463,8 +463,8 @@ unknown'' so the next turn can look before it retries.
 Every program the model's work starts runs in the task's \emph{work box}
 (\adr{65}): \code{shell-exec}, \code{shell-start}, a terminal and what is
 typed into it, \code{check-without} and \code{test-before}. On macOS it is a
-Seatbelt profile, on Linux a bubblewrap box (the \code{bubblewrap}
-package). It reads the system, the folder, its scratch directory and the
+Seatbelt profile, on Linux namespaces \nodwyn{} makes itself, or a
+bubblewrap box where those are refused (the \code{bubblewrap} package). It reads the system, the folder, its scratch directory and the
 toolchains under your home directory; it does not read the rest of your
 home directory, the keychains or \nodwyn's own files. On macOS
 \file{/tmp} is shared with your own programs. It writes the folder but not

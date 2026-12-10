@@ -2,9 +2,10 @@
 
 package sandbox
 
-// The Linux backend: one bubblewrap box per session, in user, mount,
-// network, PID, IPC and UTS namespaces of its own, holding a small init
-// (init_linux.go). The system is read-only in it; the home directory, /run,
+// The Linux backend: one box per session, in user, mount, network, PID, IPC
+// and UTS namespaces of its own, made by nodwyn itself (ns_linux.go) or,
+// where that is refused and bubblewrap is installed, by bubblewrap, holding
+// a small init (init_linux.go). The system is read-only in it; the home directory, /run,
 // /var/tmp and /tmp are empty but for what is bound in; the network is a
 // loopback of its own, from which the init forwards one port to the
 // session's proxy on the host. Every process in it dies with it.
@@ -16,7 +17,6 @@ package sandbox
 
 import (
 	"bufio"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,16 +45,12 @@ type bubblewrap struct {
 	self   string // this program, which is the client and, in the box, the init
 	server *http.Server
 
-	cmd    *exec.Cmd
-	exited chan struct{}
+	cmd    *exec.Cmd     // what made the box: nodwyn's setup, or bubblewrap
+	exited chan struct{} // closed when it has ended
 	stderr *lockedBuffer
 }
 
 func openPlatform(b *Box) (platform, string, error) {
-	bwrap, err := exec.LookPath("bwrap")
-	if err != nil {
-		return nil, "", fmt.Errorf("%w: bubblewrap is not installed; install the bubblewrap package (apt install bubblewrap, dnf install bubblewrap, pacman -S bubblewrap)", ErrUnavailable)
-	}
 	self, err := os.Executable()
 	if err == nil {
 		self, err = filepath.EvalSymlinks(self)
@@ -66,14 +62,14 @@ func openPlatform(b *Box) (platform, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("sandbox: %w", err)
 	}
-	s := &bubblewrap{b: b, dir: dir, ctl: filepath.Join(dir, "io", "ctl.sock"), self: self, exited: make(chan struct{}), stderr: &lockedBuffer{}}
+	s := &bubblewrap{b: b, dir: dir, ctl: filepath.Join(dir, "io", "ctl.sock"), self: self}
 	ok := false
 	defer func() {
 		if !ok {
 			s.close()
 		}
 	}()
-	for _, sub := range []string{"tmp", "io"} {
+	for _, sub := range []string{"tmp", "io", "root"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o700); err != nil {
 			return nil, "", fmt.Errorf("sandbox: %w", err)
 		}
@@ -86,45 +82,57 @@ func openPlatform(b *Box) (platform, string, error) {
 		s.server = &http.Server{Handler: b.policy.Proxy, ReadHeaderTimeout: 10 * time.Second}
 		go func() { _ = s.server.Serve(l) }()
 	}
-	if err := s.start(bwrap, true); err != nil {
+	// nodwyn's own namespaces first; bubblewrap where they are refused (an
+	// AppArmor profile lets bubblewrap make user namespaces where Ubuntu
+	// 24.04 refuses them to other programs).
+	nsErr := errors.New("nodwyn's own namespaces were not tried")
+	if !forceBubblewrap {
+		nsErr = s.start(s.namespaces())
+	}
+	if nsErr == nil {
+		ok = true
+		return s, "namespaces", nil
+	}
+	bwrap, err := exec.LookPath("bwrap")
+	if err != nil {
+		return nil, "", fmt.Errorf("%v; bubblewrap is not installed either (the bubblewrap package)", nsErr)
+	}
+	if err := s.start(s.bubblewrap(bwrap, true)); err != nil {
 		// bubblewrap before 0.8 has no --disable-userns: try once without.
 		if !strings.Contains(s.stderr.String(), "disable-userns") {
-			return nil, "", err
+			return nil, "", fmt.Errorf("%v; and with bubblewrap: %v", nsErr, err)
 		}
-		s.exited, s.stderr = make(chan struct{}), &lockedBuffer{}
-		if err := s.start(bwrap, false); err != nil {
-			return nil, "", err
+		if err := s.start(s.bubblewrap(bwrap, false)); err != nil {
+			return nil, "", fmt.Errorf("%v; and with bubblewrap: %v", nsErr, err)
 		}
 	}
 	ok = true
 	return s, "bubblewrap", nil
 }
 
-// start runs bubblewrap and waits for the init to listen. bubblewrap is
-// started, and waited for, on a thread of its own that never ends, since
-// the kernel ends a child whose parent dies (Pdeathsig) when the thread
-// that started it does, not the process.
-func (s *bubblewrap) start(bwrap string, noUserns bool) error {
-	args := s.args(noUserns)
+// start runs the command that makes the box and waits for its init to
+// listen. It is started, and waited for, on a thread of its own that never
+// ends, since the kernel ends a child whose parent dies (Pdeathsig) when the
+// thread that started it does, not the process.
+func (s *bubblewrap) start(cmd *exec.Cmd) error {
+	s.exited, s.stderr = make(chan struct{}), &lockedBuffer{}
 	started := make(chan error, 1)
+	exited := s.exited
 	go func() {
 		runtime.LockOSThread() // never unlocked: the thread goes with the box
-		cmd := exec.Command(bwrap, args...)
-		cmd.Env = []string{"PATH=/usr/bin:/bin"}
 		cmd.Stdout, cmd.Stderr = s.stderr, s.stderr
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 		if err := cmd.Start(); err != nil {
 			started <- err
-			close(s.exited)
+			close(exited)
 			return
 		}
 		s.cmd = cmd
 		started <- nil
 		_ = cmd.Wait()
-		close(s.exited)
+		close(exited)
 	}()
 	if err := <-started; err != nil {
-		return fmt.Errorf("%w: bubblewrap: %v", ErrUnavailable, err)
+		return fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	deadline := time.After(10 * time.Second)
 	for {
@@ -133,13 +141,14 @@ func (s *bubblewrap) start(bwrap string, noUserns bool) error {
 			return nil
 		}
 		select {
-		case <-s.exited:
+		case <-exited:
 			msg := strings.TrimSpace(s.stderr.String())
 			hint := ""
-			if strings.Contains(msg, "Permission denied") || strings.Contains(msg, "Operation not permitted") || strings.Contains(msg, "No permissions") {
+			if strings.Contains(msg, "ermission denied") || strings.Contains(msg, "not permitted") || strings.Contains(msg, "No permissions") {
 				hint = "; unprivileged user namespaces may be turned off (sysctl kernel.unprivileged_userns_clone, or Ubuntu's kernel.apparmor_restrict_unprivileged_userns, which an AppArmor profile for bwrap allows), or nodwyn itself runs in a container that forbids them"
 			}
-			return fmt.Errorf("%w: bubblewrap could not make the box: %s%s", ErrUnavailable, msg, hint)
+			s.cmd = nil
+			return fmt.Errorf("%w: the box could not be made: %s%s", ErrUnavailable, msg, hint)
 		case <-deadline:
 			return fmt.Errorf("%w: the box's init did not start within 10 seconds: %s", ErrUnavailable, s.stderr.String())
 		case <-time.After(10 * time.Millisecond):
@@ -147,10 +156,68 @@ func (s *bubblewrap) start(bwrap string, noUserns bool) error {
 	}
 }
 
+// steps are the box's mounts after the system, read-only, and a /dev and
+// /proc of its own: in order, a later one covering an earlier one.
+func (s *bubblewrap) steps() []mountStep {
+	p := s.b.policy
+	var st []mountStep
+	for _, dir := range []string{"/home", "/root", "/run", "/var/tmp", "/mnt", "/media", "/srv"} {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			st = append(st, mountStep{Kind: "tmpfs", Dst: dir})
+		}
+	}
+	st = append(st, mountStep{Kind: "bind", Src: filepath.Join(s.dir, "tmp"), Dst: "/tmp"})
+	for _, hidden := range p.Hidden {
+		if info, err := os.Stat(hidden); err == nil && info.IsDir() && !underAny(hidden, "/home", "/root", "/run", "/tmp", "/var/tmp") {
+			st = append(st, mountStep{Kind: "tmpfs", Dst: hidden})
+		}
+	}
+	for _, seed := range s.b.seeds() {
+		st = append(st, mountStep{Kind: "ro-bind", Src: seed, Dst: seed, Try: true})
+	}
+	for _, dir := range []string{p.Cache, p.Tmp, p.Work} {
+		st = append(st, mountStep{Kind: "bind", Src: dir, Dst: dir})
+	}
+	for _, m := range p.Mounts {
+		kind := "ro-bind"
+		if m.Write {
+			kind = "bind"
+		}
+		st = append(st, mountStep{Kind: kind, Src: m.Path, Dst: m.Path, Try: true})
+	}
+	for _, dir := range s.b.gitDirs {
+		st = append(st, mountStep{Kind: "bind", Src: dir, Dst: dir})
+	}
+	for _, ro := range s.b.readOnly() {
+		st = append(st, mountStep{Kind: "ro-bind", Src: ro, Dst: ro, Try: true})
+	}
+	return append(st,
+		mountStep{Kind: "ro-bind", Src: s.self, Dst: "/run/box/init"},
+		mountStep{Kind: "bind", Src: filepath.Join(s.dir, "io"), Dst: "/run/box-io"},
+	)
+}
+
+// namespaces is the command that makes the box with nodwyn's own
+// namespaces (ns_linux.go).
+func (s *bubblewrap) namespaces() *exec.Cmd {
+	return setupCommand(s.self, nsPlan{
+		Base: filepath.Join(s.dir, "root"), Steps: s.steps(), Net: true, NoUserns: true,
+		Env:  []string{"PATH=/usr/local/bin:/usr/bin:/bin"},
+		Argv: []string{"/run/box/init", initFlag, "/run/box-io"},
+	})
+}
+
+// bubblewrap is the command that makes it with bubblewrap.
+func (s *bubblewrap) bubblewrap(bwrap string, noUserns bool) *exec.Cmd {
+	cmd := exec.Command(bwrap, s.args(noUserns)...)
+	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	return cmd
+}
+
 // args are bubblewrap's arguments, in the order it applies them: a later
 // mount covers an earlier one.
 func (s *bubblewrap) args(noUserns bool) []string {
-	p := s.b.policy
 	a := []string{
 		"--unshare-user", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
 		"--die-with-parent", "--new-session",
@@ -161,44 +228,25 @@ func (s *bubblewrap) args(noUserns bool) []string {
 		a = append(a, "--disable-userns")
 	}
 	a = append(a, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc")
-	for _, dir := range []string{"/home", "/root", "/run", "/var/tmp", "/mnt", "/media", "/srv"} {
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
-			a = append(a, "--tmpfs", dir)
+	for _, st := range s.steps() {
+		switch {
+		case st.Kind == "tmpfs":
+			a = append(a, "--tmpfs", st.Dst)
+		case st.Kind == "bind" && st.Try:
+			a = append(a, "--bind-try", st.Src, st.Dst)
+		case st.Kind == "bind":
+			a = append(a, "--bind", st.Src, st.Dst)
+		case st.Try:
+			a = append(a, "--ro-bind-try", st.Src, st.Dst)
+		default:
+			a = append(a, "--ro-bind", st.Src, st.Dst)
 		}
 	}
-	a = append(a, "--bind", filepath.Join(s.dir, "tmp"), "/tmp")
-	for _, hidden := range p.Hidden {
-		if info, err := os.Stat(hidden); err == nil && info.IsDir() && !underAny(hidden, "/home", "/root", "/run", "/tmp", "/var/tmp") {
-			a = append(a, "--tmpfs", hidden)
-		}
-	}
-	for _, seed := range s.b.seeds() {
-		a = append(a, "--ro-bind-try", seed, seed)
-	}
-	for _, dir := range []string{p.Cache, p.Tmp, p.Work} {
-		a = append(a, "--bind", dir, dir)
-	}
-	for _, m := range p.Mounts {
-		kind := "--ro-bind-try"
-		if m.Write {
-			kind = "--bind-try"
-		}
-		a = append(a, kind, m.Path, m.Path)
-	}
-	for _, dir := range s.b.gitDirs {
-		a = append(a, "--bind", dir, dir)
-	}
-	for _, ro := range s.b.readOnly() {
-		a = append(a, "--ro-bind-try", ro, ro)
-	}
-	a = append(a,
-		"--ro-bind", s.self, "/run/box/init",
-		"--bind", filepath.Join(s.dir, "io"), "/run/box-io",
+	return append(a,
 		"--chdir", "/",
 		"--clearenv", "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin",
 		"/run/box/init", initFlag, "/run/box-io",
 	)
-	return a
 }
 
 func underAny(path string, dirs ...string) bool {
@@ -379,45 +427,108 @@ func WrapBrowser(exchange ...string) func(*exec.Cmd) error {
 }
 
 func wrapBrowser(cmd *exec.Cmd, exchange []string) error {
-	bwrap, err := exec.LookPath("bwrap")
-	if err != nil {
-		return fmt.Errorf("%w: bubblewrap is not installed; install the bubblewrap package", ErrUnavailable)
-	}
 	home, _ := os.UserHomeDir()
 	if h, err := filepath.EvalSymlinks(home); err == nil {
 		home = h
 	}
 	read, profile := browserPaths(cmd, home)
-	a := []string{"--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
-		"--die-with-parent", "--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/dev/shm"}
+	if profile == "" {
+		return errors.New("sandbox: the browser's command names no profile")
+	}
+	var steps []mountStep
 	for _, dir := range []string{"/home", "/root", "/run", "/var/tmp", "/tmp", "/mnt", "/media", "/srv"} {
 		if info, err := os.Stat(dir); err == nil && info.IsDir() {
-			a = append(a, "--tmpfs", dir)
+			steps = append(steps, mountStep{Kind: "tmpfs", Dst: dir})
 		}
 	}
 	for _, p := range read {
-		a = append(a, "--ro-bind", p, p)
+		steps = append(steps, mountStep{Kind: "ro-bind", Src: p, Dst: p})
 	}
-	if profile != "" {
-		a = append(a, "--bind", profile, profile)
-	}
+	steps = append(steps, mountStep{Kind: "bind", Src: profile, Dst: profile})
 	for _, dir := range exchange {
-		a = append(a, "--bind", dir, dir)
+		steps = append(steps, mountStep{Kind: "bind", Src: dir, Dst: dir})
 	}
-	a = append(a, "--clearenv")
 	// Its home is its profile: what Chromium keeps there (~/.pki) goes with
 	// the profile, and the person's home is not in the box.
-	for _, kv := range browserEnv(cmp.Or(profile, "/tmp")) {
+	env := browserEnv(profile)
+	argv := append([]string{cmd.Path}, cmd.Args[1:]...)
+	self, err := os.Executable()
+	if err == nil {
+		self, err = filepath.EvalSymlinks(self)
+	}
+	if err == nil && ownNamespaces(self) {
+		// The root is built on a folder in the profile, which goes with it.
+		base := filepath.Join(profile, ".box-root")
+		if err := os.MkdirAll(base, 0o700); err != nil {
+			return err
+		}
+		setup := setupCommand(self, nsPlan{Base: base, Steps: steps, Env: env, Argv: argv})
+		cmd.Path, cmd.Args, cmd.Env = setup.Path, setup.Args, setup.Env
+		attr := setup.SysProcAttr
+		if cmd.SysProcAttr != nil {
+			attr.Setpgid = cmd.SysProcAttr.Setpgid
+		}
+		cmd.SysProcAttr = attr
+		return nil
+	}
+	bwrap, err := exec.LookPath("bwrap")
+	if err != nil {
+		return fmt.Errorf("%w: this computer refuses nodwyn's own namespaces and bubblewrap is not installed (the bubblewrap package)", ErrUnavailable)
+	}
+	a := []string{"--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
+		"--die-with-parent", "--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/dev/shm"}
+	for _, st := range steps {
+		switch st.Kind {
+		case "tmpfs":
+			a = append(a, "--tmpfs", st.Dst)
+		case "bind":
+			a = append(a, "--bind", st.Src, st.Dst)
+		default:
+			a = append(a, "--ro-bind", st.Src, st.Dst)
+		}
+	}
+	a = append(a, "--clearenv")
+	for _, kv := range env {
 		k, v, _ := strings.Cut(kv, "=")
 		a = append(a, "--setenv", k, v)
 	}
-	a = append(a, "--", cmd.Path)
-	a = append(a, cmd.Args[1:]...)
+	a = append(a, "--")
+	a = append(a, argv...)
 	cmd.Path = bwrap
 	cmd.Args = append([]string{"bwrap"}, a...)
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	return nil
 }
+
+// nsOnce and nsWorks say whether this computer lets nodwyn make its own
+// namespaces, found once by making an empty box.
+var (
+	nsOnce  sync.Once
+	nsWorks bool
+)
+
+// ownNamespaces reports whether nodwyn's own namespaces can be made here:
+// the browser's box is started by Raulí, after this, so it cannot fall back
+// to bubblewrap when they fail, as the work box does.
+func ownNamespaces(self string) bool {
+	nsOnce.Do(func() {
+		if forceBubblewrap {
+			return
+		}
+		base, err := os.MkdirTemp("", "nodwyn-ns-probe-")
+		if err != nil {
+			return
+		}
+		defer os.RemoveAll(base)
+		probe := setupCommand(self, nsPlan{Base: base, Env: []string{"PATH=/usr/bin:/bin"}, Argv: []string{"true"}})
+		nsWorks = probe.Run() == nil
+	})
+	return nsWorks
+}
+
+// forceBubblewrap makes the boxes bubblewrap's, as on a computer that
+// refuses nodwyn's own namespaces: for the tests of that path.
+var forceBubblewrap bool
 
 // profileOf is the profile a browser's command names (--user-data-dir).
 func profileOf(args []string) string {

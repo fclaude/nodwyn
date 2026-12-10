@@ -739,8 +739,10 @@ wants it left out redefines `(project-instructions-section)` in
 Every program the model's work starts runs in the task's **work box**, an
 operating-system sandbox (ADR 65): `shell-exec`, `shell-start`, a terminal and
 what is typed into it, `check-without` and `test-before`. On macOS the box is
-a Seatbelt profile; on Linux a bubblewrap box (install the `bubblewrap`
-package). Inside it nothing asks you:
+a Seatbelt profile; on Linux namespaces nodwyn makes itself, which needs
+unprivileged user namespaces, or a bubblewrap box where those are refused
+to other programs (Ubuntu 24.04 allows them to bubblewrap: install the
+`bubblewrap` package). Inside it nothing asks you:
 
 - it reads the system, the folder, its temporary directory and the
   toolchains in your home directory (pyenv, nvm, rustup, cargo, Go's
@@ -783,8 +785,9 @@ The console's **Workspaces** page lists the hosts you allowed each folder,
 with **Remove** beside each; so do the TUI's `:hosts` and `nodwyn hosts --repo PATH`, and
 `nodwyn hosts --repo PATH --remove HOST` takes one off.
 
-**No box, no commands.** Where no box can run (Linux without bubblewrap, a
-container without user namespaces, nodwyn itself in a sandbox), the task
+**No box, no commands.** Where no box can run (Linux refusing user
+namespaces with no bubblewrap to fall back on, a container without them,
+nodwyn itself in a sandbox), the task
 says why when it starts and every command refuses with the reason. Set
 `[box] mode = "off"`, or `NODWYN_BOX=off` in nodwyn's environment, to run
 commands as nodwyn's children, asked about as "Confirms" below says.
