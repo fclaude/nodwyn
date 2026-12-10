@@ -304,7 +304,11 @@ which allows them to bubblewrap through bubblewrap's profile), bubblewrap
 makes the box as before, from the same list of mounts. The browser's box
 is made the same way, without a network namespace and with user namespaces
 allowed for Chromium's own sandbox, by nodwyn when an empty box can be
-made and by bubblewrap otherwise. `TestBothLinuxBackends` runs the policy
+made. Otherwise the browser runs as on macOS, outside the work box in
+Chromium's own sandbox, on its pipe and proxy: the AppArmor rule that
+refuses nodwyn's namespaces also refuses Chromium's sandbox its own inside
+bubblewrap's, and Chromium exits there (found on GitHub's Ubuntu 24.04
+runners). `TestBothLinuxBackends` runs the policy
 tests on both.
 
 ## Amendment 2026-12-10: the container backend

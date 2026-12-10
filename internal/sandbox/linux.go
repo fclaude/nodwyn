@@ -410,7 +410,8 @@ func (l *lockedBuffer) String() string {
 	return l.buf.String()
 }
 
-// WrapBrowser runs the task's browser (ADR 62) in a box of its own: the
+// WrapBrowser runs the task's browser (ADR 62) in a box of its own, where
+// nodwyn can make its own namespaces: the
 // system read-only, its profile and nothing else of the home directory, a
 // /tmp of its own, and its own PID namespace, so a page cannot read the
 // workspace, and a command in the work box cannot read the browser's
@@ -471,32 +472,12 @@ func wrapBrowser(cmd *exec.Cmd, exchange []string) error {
 		cmd.SysProcAttr = attr
 		return nil
 	}
-	bwrap, err := exec.LookPath("bwrap")
-	if err != nil {
-		return fmt.Errorf("%w: this computer refuses nodwyn's own namespaces and bubblewrap is not installed (the bubblewrap package)", ErrUnavailable)
-	}
-	a := []string{"--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
-		"--die-with-parent", "--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/dev/shm"}
-	for _, st := range steps {
-		switch st.Kind {
-		case "tmpfs":
-			a = append(a, "--tmpfs", st.Dst)
-		case "bind":
-			a = append(a, "--bind", st.Src, st.Dst)
-		default:
-			a = append(a, "--ro-bind", st.Src, st.Dst)
-		}
-	}
-	a = append(a, "--clearenv")
-	for _, kv := range env {
-		k, v, _ := strings.Cut(kv, "=")
-		a = append(a, "--setenv", k, v)
-	}
-	a = append(a, "--")
-	a = append(a, argv...)
-	cmd.Path = bwrap
-	cmd.Args = append([]string{"bwrap"}, a...)
-	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	// Where nodwyn's own namespaces are refused (Ubuntu 24.04), bubblewrap's
+	// cannot hold the browser either: the same AppArmor rule refuses
+	// Chromium's sandbox its namespaces inside them, and Chromium exits. The
+	// browser then runs as on macOS: outside the work box, in its own
+	// sandbox, on its pipe and its proxy, with an environment of its own.
+	cmd.Env = env
 	return nil
 }
 
