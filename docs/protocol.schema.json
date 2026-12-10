@@ -3909,6 +3909,12 @@
           "$ref": "#/$defs/request.host.unlink"
         },
         {
+          "$ref": "#/$defs/request.hosts.project.list"
+        },
+        {
+          "$ref": "#/$defs/request.hosts.project.remove"
+        },
+        {
           "$ref": "#/$defs/request.index.forget"
         },
         {
@@ -4676,6 +4682,68 @@
           "allOf": [
             {
               "$ref": "#/$defs/rpc.hostNameParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    "request.hosts.project.list": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "hosts.project.list"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.hostsParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    "request.hosts.project.remove": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "hosts.project.remove"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.hostsParams"
             }
           ],
           "unevaluatedProperties": false
@@ -7688,6 +7756,20 @@
     "result.host.unlink": {
       "$ref": "#/$defs/rpc.hostUnlinkResult"
     },
+    "result.hosts.project.list": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "result.hosts.project.remove": {
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
     "result.index.forget": {
       "properties": {},
       "required": [],
@@ -9137,6 +9219,20 @@
       },
       "required": [
         "told"
+      ],
+      "type": "object"
+    },
+    "rpc.hostsParams": {
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo"
       ],
       "type": "object"
     },

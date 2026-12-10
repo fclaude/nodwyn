@@ -363,6 +363,15 @@ func run(seed bool, port int, docs, locked, forged, mailed bool, given string) e
 		if err := seedTasks(ctx, socket, repos); err != nil {
 			return err
 		}
+		// A host a person allowed the console's folder (ADR 65), for the
+		// Workspaces page to list and remove, written as a yes writes it.
+		file := core.ProjectHostsFile(paths, repos["console"])
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(file, []byte(`{"hosts":[{"host":"github.com","actor":"demo","at":"2026-12-10T00:00:00Z"}]}`+"\n"), 0o600); err != nil {
+			return err
+		}
 	}
 
 	code, err := webui.PairingCode()

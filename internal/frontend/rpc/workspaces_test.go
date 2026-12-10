@@ -521,3 +521,43 @@ func TestMethodsCheckAFolderTheSameWay(t *testing.T) {
 		}
 	}
 }
+
+// hosts.project.list lists the hosts people allowed a folder's commands to
+// reach from the work box (ADR 65), and hosts.project.remove takes one off.
+func TestProjectHostsListAndRemove(t *testing.T) {
+	o := options(t)
+	path, _ := start(t, o)
+	c := connect(t, path)
+	c.hello()
+	code := config.CanonicalPath(t.TempDir())
+	list := func() []string {
+		t.Helper()
+		var hosts []string
+		if err := json.Unmarshal(c.ok("hosts.project.list", map[string]any{"repo": code}), &hosts); err != nil {
+			t.Fatal(err)
+		}
+		return hosts
+	}
+	if hosts := list(); hosts == nil || len(hosts) != 0 {
+		t.Fatalf("no hosts yet: %#v", hosts)
+	}
+	file := core.ProjectHostsFile(o.Paths, code)
+	must.MkdirAll(t, filepath.Dir(file), 0o700)
+	must.WriteFile(t, file, []byte(`{"hosts":[{"host":"github.com","at":"2026-12-10T00:00:00Z"},{"host":"pkg.example:8443","at":"2026-12-10T00:00:00Z"}]}`), 0o600)
+	if hosts := strings.Join(list(), " "); hosts != "github.com pkg.example:8443" {
+		t.Fatalf("the list: %s", hosts)
+	}
+	c.ok("hosts.project.remove", map[string]any{"repo": code, "host": "github.com"})
+	if hosts := strings.Join(list(), " "); hosts != "pkg.example:8443" {
+		t.Fatalf("after removing github.com: %s", hosts)
+	}
+	if r := c.call("hosts.project.remove", map[string]any{"repo": code, "host": "github.com"}); r.Error == nil {
+		t.Fatal("removing a host that is not there was accepted")
+	}
+	if r := c.call("hosts.project.remove", map[string]any{"repo": code}); r.Error == nil {
+		t.Fatal("a removal naming no host was accepted")
+	}
+	if r := c.call("hosts.project.list", map[string]any{"repo": "relative"}); r.Error == nil {
+		t.Fatal("a relative path was accepted")
+	}
+}

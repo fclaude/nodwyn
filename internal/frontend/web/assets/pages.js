@@ -15,6 +15,9 @@ let revoking = ""; // the folder whose trust waits to be revoked
 // drawn again at every change of the desk, and its lines stood empty until
 // read again, so a redraw shows these first and reads them anew.
 const indexRead = new Map();
+// hostsRead is the hosts each folder's commands reach without asking, by
+// folder, as hosts.project.list last answered (ADR 65).
+const hostsRead = new Map();
 const trustRead = new Map();
 export function renderWorkspaces(root, ctx) {
   const { desk, navigate, conn } = ctx;
@@ -65,6 +68,7 @@ export function renderWorkspaces(root, ctx) {
         ws ? h("span", {}, ws.git ? "A git repository: git is the undo for what it has committed, and nodwyn keeps the rest." : "Not a git repository: nodwyn keeps the previous version of a file before it changes it.") : null,
         ws?.earlier_tasks ? h("span", { class: "ws-earlier" }, "The model may search the earlier tasks here.") : null,
         indexLine(folder),
+        hostsLine(folder),
         startupLine(folder),
         h("span", { class: "ws-count" }, count ? `${count.tasks} task${count.tasks === 1 ? "" : "s"} · ${ago(count.last)}` : "No tasks yet"),
       ),
@@ -98,6 +102,41 @@ export function renderWorkspaces(root, ctx) {
     conn.call("index.status", { repo: folder }).then((info) => {
       indexRead.set(folder, info);
       show(info);
+    }).catch(() => {});
+    return line;
+  };
+  // hostsLine lists the hosts a person allowed the folder's commands to
+  // reach from the work box without asking (ADR 65), read after the row is
+  // drawn, each with Remove: a task opened later asks about it again. A
+  // task open now keeps it until it ends.
+  const hostsLine = (folder) => {
+    const line = h("span", { class: "ws-hosts" });
+    if (!conn.has("hosts.project.list")) return line;
+    const show = (hosts) => {
+      if (!hosts.length) return line.replaceChildren();
+      const parts = ["Hosts its commands reach without asking: "];
+      hosts.forEach((host, i) => {
+        if (i) parts.push(" · ");
+        parts.push(h("span", { class: "mono" }, host));
+        if (conn.has("hosts.project.remove")) {
+          parts.push(" ", h("button", { type: "button", class: "btn small ghost", "aria-label": `Remove ${host}`, onclick: async () => {
+            try {
+              await conn.call("hosts.project.remove", { repo: folder, host });
+              hostsRead.delete(folder);
+              toast(`Removed ${host}. A task opened later asks before reaching it.`);
+            } catch (e) {
+              toast(e.message);
+            }
+            redraw();
+          } }, "Remove"));
+        }
+      });
+      line.replaceChildren(...parts);
+    };
+    if (hostsRead.has(folder)) show(hostsRead.get(folder));
+    conn.call("hosts.project.list", { repo: folder }).then((hosts) => {
+      hostsRead.set(folder, hosts);
+      show(hosts);
     }).catch(() => {});
     return line;
   };

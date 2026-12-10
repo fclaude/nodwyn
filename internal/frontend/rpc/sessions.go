@@ -266,6 +266,8 @@ var methodTable = map[string]handler{
 	"notes.read":                   (*server).notesRead,
 	"index.status":                 (*server).indexStatus,
 	"index.forget":                 (*server).indexStatus,
+	"hosts.project.list":           (*server).projectHosts,
+	"hosts.project.remove":         (*server).projectHosts,
 	"trust.read":                   (*server).trustMethod,
 	"trust.set":                    (*server).trustMethod,
 	"session.notes.write":          (*server).notesWrite,

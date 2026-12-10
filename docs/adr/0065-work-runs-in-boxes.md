@@ -183,8 +183,6 @@ inside a Seatbelt profile; on Linux it does inside a bubblewrap box.
   what exists, and binding a placeholder would create it in the person's
   workspace. On macOS the rule covers it either way.
 - **The container backend** for servers and untrusted clones.
-- **The project's hosts in Settings**: `nodwyn hosts` lists and removes
-  them; the console has no page for them yet.
 - **Downloads and uploads through an exchange folder** for the browser, and
   its sites folded into the project's hosts: `[browser] sites` still offers
   the browser and lists the sites every task may reach.
@@ -242,4 +240,12 @@ the box may delete without asking. Not built: undo from the TUI, line mode
 or the CLI, removing old checkpoints (they stay until
 `git for-each-ref --format='delete %(refname)' refs/nodwyn | git update-ref
 --stdin`), and a checkpoint of a folder that is not a git work tree.
+
+## Amendment 2026-12-10: a project's hosts in the console
+
+The console's Workspaces page lists, on each folder's line, the hosts people
+allowed its commands to reach, each with **Remove** (`hosts.project.list`,
+`hosts.project.remove`, beside `nodwyn hosts`). Removing is this computer's
+setup, as forgetting the index is (ADR 30); a task open when a host is
+removed keeps it until it ends.
 

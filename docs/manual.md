@@ -779,7 +779,8 @@ hosts = ["git.example.com"]   # reached by every project's commands without aski
 network = "ask"               # the default: you; "judge": the judge first
 ```
 
-`nodwyn hosts --repo PATH` lists the hosts you allowed a project, and
+The console's **Workspaces** page lists the hosts you allowed each folder,
+with **Remove** beside each; so does `nodwyn hosts --repo PATH`, and
 `nodwyn hosts --repo PATH --remove HOST` takes one off.
 
 **No box, no commands.** Where no box can run (Linux without bubblewrap, a

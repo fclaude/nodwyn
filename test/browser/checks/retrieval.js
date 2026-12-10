@@ -74,6 +74,15 @@ check(async () => {
   assert.deepStrictEqual(sent.of("index.forget"), [{ repo }]);
   step("the Workspaces page shows the index, and forgets it");
 
+  // The hosts a person allowed the folder (ADR 65), each with Remove, which
+  // takes it off the project's list.
+  await page.waitForSelector(`${row} .ws-hosts:has-text('github.com')`);
+  assert.match(await page.textContent(`${row} .ws-hosts`), /^Hosts its commands reach without asking: github\.com Remove$/);
+  await page.click(`${row} .ws-hosts button[aria-label='Remove github.com']`);
+  await page.waitForSelector(`${row} .ws-hosts:has-text('github.com')`, { state: "detached" });
+  assert.deepStrictEqual(sent.of("hosts.project.remove"), [{ repo, host: "github.com" }]);
+  step("the Workspaces page lists the folder's hosts, and removes one");
+
   await page.click(`${row} button:text-is('Name it')`);
   await page.setChecked("#ws-earlier", true);
   await page.click("form.setup-form button:has-text('Add this folder'), form.setup-form button:has-text('Save')");

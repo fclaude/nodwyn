@@ -110,6 +110,43 @@ func (s *server) indexStatus(req request, _ *peer) (any, *rpcError) {
 	return info, nil
 }
 
+// hostsParams name a project and, to remove, one of its hosts.
+type hostsParams struct {
+	Repo string `json:"repo"`
+	Host string `json:"host,omitempty"`
+}
+
+// projectHosts lists the hosts a project's commands may reach from the work
+// box without asking, as people allowed them (ADR 65), and with
+// hosts.project.remove takes one off: no session needed, as for the index.
+func (s *server) projectHosts(req request, _ *peer) (any, *rpcError) {
+	var p hostsParams
+	if err := params(req.Params, &p, "repo", "host"); err != nil {
+		return nil, err
+	}
+	if err := absolute("repo", p.Repo); err != nil {
+		return nil, err
+	}
+	root := config.CanonicalPath(p.Repo)
+	if req.Method == "hosts.project.remove" {
+		if p.Host == "" {
+			return nil, failure(-32602, "Missing or null parameter: host")
+		}
+		if err := core.RemoveProjectHost(s.options.Paths, root, p.Host); err != nil {
+			return nil, failure(-32000, err.Error())
+		}
+		return struct{}{}, nil
+	}
+	list, err := core.ProjectHosts(s.options.Paths, root)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if list == nil {
+		list = []string{}
+	}
+	return list, nil
+}
+
 // notesWrite replaces them through the session's guard, on the caller's
 // behalf; the outcome is a policy.result event named "notes".
 func (s *server) notesWrite(req request, client *peer) (any, *rpcError) {
