@@ -3,7 +3,10 @@
 #   1. report a version and evaluate Scheme;
 #   2. start a session in this repository with the dev tools registered;
 #   3. read a file, run the log package's tests through the go-test dev
-#      tool (a standing approval, so no prompt), and get them green;
+#      tool and get them green: with the work box off, since the computer
+#      that builds a release may refuse it its namespaces (ADR 65), and the
+#      command answered by Don't ask (--yolo, offered in the temporary
+#      config), as no standing approval of a command exists any more;
 #   4. complete one model turn, against the fake Ollama of
 #      test/fakes/ollama/serve: building nodwyn costs nothing and needs no
 #      key, no passphrase and no other machine;
@@ -36,7 +39,7 @@ test -n "$MODEL_URL" || { echo "selfcheck: the fake model did not start"; exit 1
 
 export XDG_CONFIG_HOME=$TMP/config XDG_DATA_HOME=$TMP/data XDG_RUNTIME_DIR=$TMP/run
 mkdir -p "$XDG_CONFIG_HOME/nodwyn" "$XDG_RUNTIME_DIR"
-printf '[control]\nprovider = "ollama"\nurl = "%s"\nmodel = "fake"\n' "$MODEL_URL" >"$XDG_CONFIG_HOME/nodwyn/config.toml"
+printf '[control]\nprovider = "ollama"\nurl = "%s"\nmodel = "fake"\n\n[approval]\ndont_ask = true\n\n[box]\nmode = "off"\n' "$MODEL_URL" >"$XDG_CONFIG_HOME/nodwyn/config.toml"
 
 echo "selfcheck: $CAND ($("$CAND" version))"
 test "$("$CAND" eval -e '(+ 1 2)')" = "3"
@@ -55,7 +58,7 @@ printf '%s\n' \
 	':eval (go-test "./internal/log")' \
 	'Say that you are ready, in one word.' \
 	':q' \
-	| "$CAND" --no-confirm --no-keychain --repo . >"$OUT" 2>&1
+	| "$CAND" --yolo --no-keychain --repo . >"$OUT" 2>&1
 
 grep -q '^go-test ' "$OUT" || { echo "selfcheck: dev tools not registered"; cat "$OUT"; exit 1; }
 grep -q 'ok  \\tgithub.com/fclaude/nodwyn/internal/log' "$OUT" || { echo "selfcheck: go-test through the dev tool did not pass"; cat "$OUT"; exit 1; }
