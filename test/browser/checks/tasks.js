@@ -240,8 +240,19 @@ check(async () => {
   assert.strictEqual(sent.of("session.close").length, closes + 1, "Close from the menu sent nothing");
   assert.deepStrictEqual(sent.of("session.close").at(-1), { id: q5 });
   const archives = sent.of("session.archive").length;
-  await rightClick("Receipt question 5");
-  assert.deepStrictEqual(await sideMenu(), ["Archive", "Delete\u2026"], "a saved task's menu");
+  // The menu is built from the sidebar's task list, which shows the task
+  // closed once the daemon has wound it down: on GitHub's slower runner a
+  // right-click before then still found the task open and offered Close.
+  // The menu is opened again (opening one closes the last) until the list
+  // has caught up.
+  let saved = [];
+  for (const until = Date.now() + 10000; ; ) {
+    await rightClick("Receipt question 5");
+    saved = await sideMenu();
+    if (!saved.includes("Close") || Date.now() > until) break;
+    await page.waitForTimeout(100);
+  }
+  assert.deepStrictEqual(saved, ["Archive", "Delete\u2026"], "a saved task's menu");
   await page.click('.side-menu .menu-item:text-is("Archive")');
   // The archive folds itself when the open task is elsewhere; unfold it.
   await page.waitForSelector(".nav-group.archived .folder-head");
