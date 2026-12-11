@@ -1433,7 +1433,16 @@ tools are offered only at the level that lets content leave:
 content = "full"
 ```
 
-and only to sessions started after that key was stored. `full` applies to
+and only to sessions started after that key was stored. With them come
+three that let the model check text before reading it (ADR 66): `hold` runs
+a tool call, such as reading an email the workflow attached, and keeps the
+result aside unread; `held-check` has the judge screen it for text that
+tries to direct the agent (or answer a question about it) without the model
+seeing it; and `held-read` reads it, unless the screen flagged it, in which
+case the model is told to tell you instead. The screen is a warning, not a
+permission: what is read stays marked as coming from outside, and a
+well-written injection can pass it. Held results last while the task's
+session runs. `full` applies to
 every project on this computer, proprietary ones included: it is a setting of
 yours in `config.toml`, not of a repository (a repository's own files cannot
 turn it on, and a per-project switch is not built). The plan gate

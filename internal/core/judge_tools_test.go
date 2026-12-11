@@ -66,7 +66,9 @@ func TestJudgeToolsOfferedAtFullContentWithAKey(t *testing.T) {
 			names = append(names, tool.Name)
 		}
 		got := strings.Join(names, " ")
-		for _, name := range []string{"judge-yes-no", "judge-score", "judge-choice"} {
+		// The held store's tools (ADR 66) go with them: holding is for
+		// the judge's check.
+		for _, name := range []string{"judge-yes-no", "judge-score", "judge-choice", "hold", "held-read", "held-check"} {
 			if _, ok := s.interp.Lookup(name); ok != tc.registered {
 				t.Fatalf("%+v: %s registered = %v", tc, name, ok)
 			}

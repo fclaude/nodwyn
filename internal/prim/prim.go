@@ -200,7 +200,10 @@ func Register(in *scheme.Interp, o Options) error {
 		}
 	}
 	if o.Judge != nil {
-		for _, p := range []*scheme.Prim{judgeYesNo(o.JudgeConfig, o.Judge), judgeScore(o.JudgeConfig, o.Judge), judgeChoice(o.JudgeConfig, o.Judge), judgeAvailable(o.Judge)} {
+		// The held store (ADR 66) is the session's, kept while its
+		// interpreter is.
+		prims := append([]*scheme.Prim{judgeYesNo(o.JudgeConfig, o.Judge), judgeScore(o.JudgeConfig, o.Judge), judgeChoice(o.JudgeConfig, o.Judge), judgeAvailable(o.Judge)}, heldPrims(o, &heldStore{})...)
+		for _, p := range prims {
 			if err := in.Register(p); err != nil {
 				return err
 			}

@@ -700,7 +700,9 @@ default loop's plan gate runs before each message, and the judge answers
 commands before you are asked (\code{approval.commands = "judge"}, the
 default). Set \code{judge.content = "none"} to send it nothing, or \code{"full"} to
 give the model the judge as tools (\code{judge-yes-no}, \code{judge-score},
-\code{judge-choice}) in sessions started after the key was stored. A daemon holds the
+\code{judge-choice}, and \code{hold}, \code{held-check} and \code{held-read},
+which let it have the judge screen an email or a page before it reads it,
+\adr{66}) in sessions started after the key was stored. A daemon holds the
 keychain for every session it opens: unlock it once, from its terminal or
 the console, and sessions opened afterwards can use it.
 

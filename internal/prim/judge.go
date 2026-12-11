@@ -442,7 +442,7 @@ func judgeMeta(o JudgeOptions, doc string, params ...scheme.Param) scheme.Meta {
 // metadata moved. The caller holds the session idle: no call is being
 // checked while it changes.
 func RetargetJudge(in *scheme.Interp, o JudgeOptions) {
-	for _, name := range []string{"judge-yes-no", "judge-score", "judge-choice"} {
+	for _, name := range []string{"judge-yes-no", "judge-score", "judge-choice", "held-check"} {
 		if p, ok := in.Lookup(name); ok {
 			p.Meta.EgressHost, p.Meta.EgressClass = JudgeHost(o), o.Class
 		}
@@ -576,35 +576,51 @@ func judgeChoice(o JudgeOptions, jc JudgeClient) *scheme.Prim {
 			if err != nil {
 				return scheme.Void, err
 			}
-			opts := map[string]string{}
-			for _, it := range items {
-				if it.Kind != scheme.KPair || it.P.Car.Kind != scheme.KString || it.P.Cdr.Kind != scheme.KString {
-					return scheme.Void, fmt.Errorf("%s: options must be an alist of string -> string", name)
-				}
-				opts[it.P.Car.S] = it.P.Cdr.S
-			}
-			if len(opts) < 2 {
-				return scheme.Void, fmt.Errorf("%s: at least two options are required", name)
+			opts, err := choiceOptions(name, items)
+			if err != nil {
+				return scheme.Void, err
 			}
 			ans, err := judgeAsk(jc, c, name, state, question{Type: "choice", Instructions: instr, Criteria: opts})
 			if err != nil {
 				return scheme.Void, err
 			}
-			choice, _ := ans["choice"].(string)
-			conf, _ := ans["confidence"].(float64)
-			var probs []scheme.Value
-			if pm, ok := ans["probabilities"].(map[string]any); ok {
-				for k, v := range pm {
-					if f, ok := v.(float64); ok {
-						probs = append(probs, scheme.Cons(scheme.Str(k), scheme.Float(f)))
-					}
-				}
-			}
-			return scheme.List(
-				scheme.Cons(scheme.Str("choice"), scheme.Str(choice)),
-				scheme.Cons(scheme.Str("confidence"), scheme.Float(conf)),
-				scheme.Cons(scheme.Str("probabilities"), scheme.List(probs...)),
-			), nil
+			return choiceValue(ans), nil
 		},
 	}
+}
+
+// choiceOptions are a choice's options from their alist, name ->
+// description: at least two.
+func choiceOptions(tool string, items []scheme.Value) (map[string]string, error) {
+	opts := map[string]string{}
+	for _, it := range items {
+		if it.Kind != scheme.KPair || it.P.Car.Kind != scheme.KString || it.P.Cdr.Kind != scheme.KString {
+			return nil, fmt.Errorf("%s: options must be an alist of string -> string", tool)
+		}
+		opts[it.P.Car.S] = it.P.Cdr.S
+	}
+	if len(opts) < 2 {
+		return nil, fmt.Errorf("%s: at least two options are required", tool)
+	}
+	return opts, nil
+}
+
+// choiceValue is a choice's answer as Scheme gets it: the choice, its
+// confidence and each option's probability.
+func choiceValue(ans map[string]any) scheme.Value {
+	choice, _ := ans["choice"].(string)
+	conf, _ := ans["confidence"].(float64)
+	var probs []scheme.Value
+	if pm, ok := ans["probabilities"].(map[string]any); ok {
+		for k, v := range pm {
+			if f, ok := v.(float64); ok {
+				probs = append(probs, scheme.Cons(scheme.Str(k), scheme.Float(f)))
+			}
+		}
+	}
+	return scheme.List(
+		scheme.Cons(scheme.Str("choice"), scheme.Str(choice)),
+		scheme.Cons(scheme.Str("confidence"), scheme.Float(conf)),
+		scheme.Cons(scheme.Str("probabilities"), scheme.List(probs...)),
+	)
 }

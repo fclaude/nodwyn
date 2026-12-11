@@ -664,6 +664,7 @@ Primitive & What it does \\
 \code{(credential class)}, \code{(credential-register class)} & the handle of a stored key, or \code{\#f}; store a new key (Section~\ref{sch:keys}) \\
 \code{(http-request cred url method position headers body)} & a keyed request, checked against the binding table and credential transport policy \\
 \code{(judge-yes-no ...)}, \code{(judge-score ...)}, \code{(judge-choice ...)} & ask the task's judge, Jev or OpenAI's Decisions API, a question about a text; Go supplies the stored key of the judge's server; the model's tools only at \code{judge.content = "full"} \\
+\code{(hold tool args)}, \code{(held-check id [question [options]])}, \code{(held-read id [start [count]])} & \adr{66}: run a tool call and keep its result aside unread, by id; have the judge screen it for text that tries to direct an agent, or answer a question about it, without the model reading it; read it, unless the screen flagged it, with the tool's taint; offered with the judge's tools \\
 \code{(judge-available?)} & whether the task has a judge now whose key is stored, which the plan gate asks \\
 \code{(policy-read name)}, \code{(policy-write name revision content)} & read or replace the bindings or approvals file; user only \\
 \code{(browser-navigate url [snapshot])}, \code{(browser-snapshot)}, \code{(browser-text)} & only with \code{[browser] sites} (\adr{62}): open a listed page in the task's headless browser and read it as text, with a reference such as \code{e12} on each element that can be acted on; tagged \code{external:web} \\
@@ -1224,6 +1225,7 @@ Session      scratch-dir repository workspace project-notes project-notes-save
 Keys         credential; with a keychain, credential-register http-request
 Judge        judge-yes-no judge-score judge-choice   (where a judge can be asked;
              judge-available?                     the model's at judge.content = "full")
+             hold held-check held-read            (with them, ADR 66)
 Policy       policy-read policy-write
 MCP          server__tool, one per tool you turned on
 Browser      browser-navigate browser-snapshot browser-text browser-click

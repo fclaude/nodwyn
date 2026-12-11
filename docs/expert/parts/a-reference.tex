@@ -73,7 +73,8 @@ this is the summary.
     \code{project-instructions}.
   \item[Keys and network] \code{credential credential-register http-request
     policy-read policy-write}; the judge, with its key stored:
-    \code{judge-yes-no judge-score judge-choice}, the model's at
+    \code{judge-yes-no judge-score judge-choice}, with the held store's
+    \code{hold held-check held-read} (ADR 66), the model's at
     \code{judge.content = "full"} and hidden below that.
   \item[The loop] \code{model-turn run-tools skip-tools answer-call
     add-message log-note fold-result narrow-context fold-context widen

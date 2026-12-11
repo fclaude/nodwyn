@@ -77,7 +77,9 @@ Every session offers \code{fs-read}, \code{fs-write}, \code{fs-edit},
 \code{git-status} and \code{git-diff}; with a stored \code{google}
 credential, \code{google-doc-upload}; with the judge's key stored and
 \code{judge.content} set to \code{full}, \code{judge-yes-no}, \code{judge-score} and
-\code{judge-choice}. The default loop adds four tools of its own, written
+\code{judge-choice}, and \code{hold}, \code{held-check} and \code{held-read},
+which keep a result aside for the judge to screen before the model reads it
+(\adr{66}). The default loop adds four tools of its own, written
 in Scheme: \code{read-definition}, \code{second-look}, \code{plan-write}
 and \code{plan-step}. A repository adds
 more in its reviewed \file{.nodwyn/init.scm}; after \code{nodwyn trust}, this

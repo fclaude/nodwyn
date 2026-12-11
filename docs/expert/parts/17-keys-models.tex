@@ -542,7 +542,11 @@ the judge also sees what a judged call would write or send, and a session
 offers the model the judge's three primitives as tools of its own:
 \code{judge-yes-no} (a yes-or-no question; the probability of yes),
 \code{judge-score} (a rating along levels the model lists) and
-\code{judge-choice} (one of several options). Below \code{full} they are
+\code{judge-choice} (one of several options); with them come \code{hold},
+\code{held-check} and \code{held-read} (ADR 66), which keep a tool's result
+aside unread, have the judge screen it for text that tries to direct the
+agent, and read it only if the screen found it ordinary, so the model can
+check an email before it reads it. Below \code{full} they are
 hidden, for the plan gate and your Scheme. They exist only in a session
 that started with the judge's key stored; Go looks the key up when the
 call is made, and the guard checks the call against the binding of the
