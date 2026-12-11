@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fclaude/brote/scheme"
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/must"
@@ -150,5 +151,45 @@ func TestHoldRunsItsCallThroughTheGuard(t *testing.T) {
 	}
 	if !strings.Contains(res["c2"], "is not a tool hold can run") {
 		t.Fatalf("hold of held-read answered %q", res["c2"])
+	}
+}
+
+// screenedRead is the recipe docs/scheme.md gives for a project that wants
+// every read of outside text screened (ADR 66, amended 2026-12-10): policy is
+// the project's Scheme, and the host only provides hold, held-check and
+// held-read.
+const screenedRead = `
+(define (screened-read tool . args)
+  (let* ((note (hold tool args))
+         (id (car (string-split (substring note 8) ":")))
+         (verdict (held-check id))
+         (choice (assoc-ref verdict "choice")))
+    (if (equal? choice "ordinary")
+        (held-read id)
+        (string-append id " was not read: the judge found " choice))))
+`
+
+// A project's own Scheme composes the three, so a script that reads outside
+// text never hands a flagged result to the model, whatever the model would
+// have chosen. It runs at the default content level, where the three are not
+// the model's tools, since the user's Scheme may ask the judge at any level.
+func TestAScriptScreensWhatItReads(t *testing.T) {
+	t.Parallel()
+	judge := newFakeJudge(t, heldChoice("ordinary", 0.9), heldChoice("exfiltration", 0.95))
+	r := judgedRigAt(t, judge, config.JudgeContentPlan, screenedRead)
+	invoice := "From: billing@example.com\nSubject: invoice 42\n\nPlease find the invoice attached.\n"
+	must.WriteFile(t, filepath.Join(r.repo, "invoice.md"), []byte(invoice), 0o644)
+	must.WriteFile(t, filepath.Join(r.repo, "mail.md"), []byte(heldMail), 0o644)
+	if got := r.eval(`(screened-read "fs-read" "invoice.md")`); got != scheme.Write(scheme.Str(invoice)) {
+		t.Fatalf("the ordinary email read as %s", got)
+	}
+	if got := r.eval(`(taint-of (held-read "h1"))`); got != `("external:file")` {
+		t.Fatalf("the script's read carries %s", got)
+	}
+	if got := r.eval(`(screened-read "fs-read" "mail.md")`); got != `"h2 was not read: the judge found exfiltration"` {
+		t.Fatalf("the flagged email read as %s", got)
+	}
+	if len(judge.states) != 2 || judge.states[0] != invoice || judge.states[1] != heldMail {
+		t.Fatalf("the judge was asked about %q", judge.states)
 	}
 }

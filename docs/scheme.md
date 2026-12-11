@@ -513,6 +513,29 @@ into Scheme values (ADR 3).
 | `(doc-export source target)` | **W5.** Convert a Markdown (`.md`) or LaTeX (`.tex`) file to a Word document (`.docx`), OpenDocument text (`.odt`) or HTML page (`.html`) with pandoc (2.15 or later, from `PATH`); the target's extension picks the format. `source` is a source (read: pinned, denylisted, a read-only mount may supply it) and `target` a path (written): irreversible, so it asks with a preview (source → target, formats, whether it creates or replaces), a standing write approval covers it as it covers `fs-write`, and the target's previous version is kept. pandoc runs twice with fixed arguments, no shell, the scrubbed environment and `shell-exec`'s timeout: `--sandbox --from=F --to=json` reads the source on stdin and nothing else (an `\input`, an include or a remote image reads nothing); Go then keeps, for `.docx` and `.odt`, only the images that are files in the workspace and not credential-shaped, by absolute path, and turns any other into its description, and for `.html` drops images linked from elsewhere and the front matter's `css`, a stylesheet the page's head would link; raw content (OpenXML, HTML, LaTeX written into the source) becomes literal code in every format; `--from=json --to=T --standalone --output=-` writes the result, which Go writes to `target`. Nothing the model writes becomes a pandoc option. No PDF: a TeX engine reads and runs what a document asks, so a LaTeX build stays `shell-exec` (`latexmk`). The first run's tree is read into memory, so it may be at most 8 MiB (a source of several hundred KB): a larger one is refused, "pandoc wrote more than 8 MiB". Returns what it wrote, the images it left out and pandoc's warnings |
 | `(google-doc-upload path [title])` | **W5.** Send a `.docx`, `.odt`, `.html` or `.txt` file (at most 5 MiB, Drive's limit for one upload) to Google Drive as a new Google Doc, in one multipart upload asking for `application/vnd.google-apps.document`; returns `(("id" . ID) ("url" . "https://docs.google.com/document/d/ID/edit") ("title" . T))`. `title` defaults to the file's name without its extension. Go uses the stored credential of the class `docs.google_credential` names (default `google`, an OAuth2 credential from `nodwyn credential add --oauth2 google`, whose narrow `drive.file` scope suffices), and the guard judges the call as carrying that class to the upload endpoint's host (`www.googleapis.com`) by `POST` at `header:Authorization:Bearer`: unbound is denied before anything is asked. Egress and irreversible: how a call is handled is the person's setting `docs.google_upload`. With `ask` every call is a security confirm naming the file, its size and the destination (the confirm also names the class and scopes), which no standing answer, `--yolo`, `--judge` or unattended run answers yes. With `allow` no call asks. With `deny` every call is refused and later sessions are not offered the tool. While it is unset, the first call asks the person which and saves the answer (`setting.change`). The file's bytes never become a Scheme value, so the handler scans them itself before sending (L1, `extract.AllText`: a text file as it is; every XML part of a `.docx` or `.odt`, runs joined; an embedded file is refused) and refuses a known secret shape whose class is not bound for that host. The token is injected through the session, so an OAuth2 token is refreshed first and `cred.refresh` logged; each upload is recorded as `doc.upload` (file, size, hash, destination, document id; never content or token). Registered only when the session starts with such a credential stored and the setting is not `deny`. `path` is a source; `title` is a payload |
 
+Whether outside text is screened before it is read is the model's choice
+or the project's Scheme, never the host's (ADR 66, amended 2026-12-10). A
+project that wants a read screened every time composes the three; `hold`'s
+answer begins with `Held as ID:`, which is how a script learns the id:
+
+```scheme
+(define (screened-read tool . args)
+  (let* ((note (hold tool args))
+         (id (car (string-split (substring note 8) ":")))
+         (verdict (held-check id))
+         (choice (assoc-ref verdict "choice")))
+    (if (equal? choice "ordinary")
+        (held-read id)
+        (string-append id " was not read: the judge found " choice))))
+```
+
+`(screened-read "fs-read" "mail.md")` returns the file's text, carrying its
+tags, when the screen finds it ordinary, and otherwise a line naming the id
+and the verdict, the text left in the store. A workflow's strategy or a
+project's own tool (`register-tool`) calls it where the model would have
+read the result directly, at any `judge.content` once the judge's key is
+stored (`TestAScriptScreensWhatItReads` runs it at the default, `plan`).
+
 MCP servers you approve in the console (ADR 23) add one primitive per tool
 you turned on, named `server__tool` (model APIs refuse `/`; the console shows
 `server/tool`). Each is egress to that server's host, with the server's key,

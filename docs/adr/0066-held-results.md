@@ -76,8 +76,33 @@ never a permission.
 
 - Screening a workflow's event before its run starts, and holding its
   attachment for the run (ADR 53 §5): a run reads the attachment as a file,
-  which `hold "fs-read"` can hold.
+  which `hold "fs-read"` can hold. The amendment below decides this is the
+  workflow's Scheme, not the host's.
 - Showing the person a held result, in the console or the TUI.
 - Keeping held results across a restart: a resumed task holds nothing.
 - Offering the three below `judge.content = "full"` for results that came
   from outside the repository.
+
+## Amendment 2026-12-10: screening is chosen in Scheme, never by the host
+
+Asked whether the loop should screen every result from outside (web and
+docs fetches, the browser, MCP servers) before the model reads it, the
+person decided against it: the model chooses what to hold and check, and a
+project that wants every read screened scripts it. The host provides
+`hold`, `held-check` and `held-read` and no policy over them.
+
+- **What a script uses.** The three are ordinary primitives, callable from a
+  project's Scheme at any `judge.content` once the judge's key is stored, as
+  the judge's other primitives are (ADR 20 §3): the level decides what the
+  model is offered, not what the user's code may ask. `hold`'s answer begins
+  `Held as ID:`, so a script reads the id from it. `docs/scheme.md` gives
+  `screened-read`, which holds a call's result, screens it and returns the
+  text only for `ordinary`, and `TestAScriptScreensWhatItReads` runs it on
+  an ordinary email and one that asks for the keys to be sent away.
+- **A workflow's event.** Screening an event before its run is the
+  workflow's strategy calling such a procedure, not a step of the runner,
+  so the first "Not built" item is not built by design.
+- **Not changed.** Automatic screening by source was not built. The id stays
+  inside `hold`'s prose answer rather than a structured one, since the
+  model reads that answer too; a script that needs more than the id calls
+  `held-check`.
