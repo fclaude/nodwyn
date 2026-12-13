@@ -170,7 +170,7 @@ func (s *server) connection(ctx context.Context, conn net.Conn) {
 		// Remove all producers before closing the queue, then flush replies.
 		s.unsubscribe(client)
 		calls.Wait()
-		close(client.out)
+		client.closeQueue()
 		<-written
 	}
 }

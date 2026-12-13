@@ -25,6 +25,13 @@ type peer struct {
 	out   chan any
 	done  chan struct{}
 	once  sync.Once
+	// sending is held by every send to out and by closeQueue, so nothing is
+	// sent once the queue is closed: a session another client is closing has
+	// left the daemon's list, so a disconnecting client is not unsubscribed
+	// from it, and its last events still come (a send on a closed channel
+	// panicked the daemon).
+	sending sync.Mutex
+	queued  bool // closeQueue ran
 }
 
 func newPeer(conn net.Conn) *peer {
@@ -49,6 +56,11 @@ func (p *peer) close() {
 	})
 }
 func (p *peer) enqueue(value any) bool {
+	p.sending.Lock()
+	defer p.sending.Unlock()
+	if p.queued {
+		return false
+	}
 	select {
 	case <-p.done:
 		return false
@@ -61,6 +73,15 @@ func (p *peer) enqueue(value any) bool {
 		p.close()
 		return false
 	}
+}
+
+// closeQueue closes the queue once the reader has queued its last reply, so
+// the writer ends after writing what is in it; a later send is refused.
+func (p *peer) closeQueue() {
+	p.sending.Lock()
+	defer p.sending.Unlock()
+	p.queued = true
+	close(p.out)
 }
 
 // flushed is put in the queue by flush, and closed by the writer when it
