@@ -374,7 +374,8 @@ A hosted model is paid by the token, and a provider caches the start of a
 prompt it has seen, at a lower price. For each reply, \nodwyn{} records
 what the provider reports: the prompt and reply tokens, how many prompt
 tokens came from its cache, and the cost in US dollars (OpenRouter reports
-all of them).
+all of them). The cost can be a number in \texttt{usage.cost} or a total in
+\texttt{usage.cost.total\_cost} when Bifrost forwards it.
 For a provider that reports no cost (OpenAI, Cerebras), give the model its
 prices, in dollars per million tokens, in its Settings form or its entry, and
 \nodwyn{} estimates:

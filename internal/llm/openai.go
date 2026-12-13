@@ -320,9 +320,20 @@ func usage(raw json.RawMessage) Usage {
 	}
 	u.CacheWriteTokens, _ = count(fields.PromptTokensDetails.CacheWriteTokens)
 	u.ReasoningTokens, _ = count(fields.CompletionTokensDetails.ReasoningTokens)
-	var cost float64
-	if len(fields.Cost) > 0 && json.Unmarshal(fields.Cost, &cost) == nil && cost >= 0 {
-		u.Cost = &cost
+	// OpenRouter reports a number directly. Bifrost wraps it with a breakdown.
+	// A missing or null total must leave the price unknown for rate estimation.
+	rawCost := fields.Cost
+	if len(rawCost) > 0 && rawCost[0] == '{' {
+		var breakdown struct {
+			Total json.RawMessage `json:"total_cost"`
+		}
+		if json.Unmarshal(rawCost, &breakdown) == nil {
+			rawCost = breakdown.Total
+		}
+	}
+	var cost *float64
+	if len(rawCost) > 0 && json.Unmarshal(rawCost, &cost) == nil && cost != nil && *cost >= 0 {
+		u.Cost = cost
 	}
 	return u
 }

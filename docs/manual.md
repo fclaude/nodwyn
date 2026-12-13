@@ -2538,9 +2538,9 @@ sends the whole prompt again it also gives the largest single prompt, which
 is how big the context got (`405,467 → 4,936 tokens over 12 requests ·
 largest prompt 58,412`). The token budget adds up prompts and replies too,
 a prompt token read from the cache counted as a tenth (below).
-OpenRouter reports cache use and cost in every
-response, cost in USD included; nothing has to be asked for. A server that
-reports no cost (OpenAI, Cerebras, any other but OpenRouter) is priced at what
+OpenRouter reports cache use and cost in USD. Nodwyn reads both a numeric
+`usage.cost` and the `usage.cost.total_cost` that Bifrost returns. A missing
+or null total leaves the cost unknown. A server that reports no cost is priced at what
 its provider publishes (above), or at the prices in Settings › Models, in the
 model's Prices, or in its entry, per million tokens, which win:
 

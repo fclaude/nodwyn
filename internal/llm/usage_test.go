@@ -67,6 +67,24 @@ func TestOpenAIUsageUnknownZeroAndOddShapes(t *testing.T) {
 	}
 }
 
+func TestGatewayCost(t *testing.T) {
+	u, _ := chatWithUsage(t, `{"prompt_tokens":1917,"completion_tokens":3,
+		"prompt_tokens_details":{"cached_tokens":1792},"cost":{"total_cost":0.00006746}}`)
+	if u.Cost == nil || *u.Cost != 0.00006746 || u.CachedTokens == nil || *u.CachedTokens != 1792 {
+		t.Fatalf("gateway usage: %+v", u)
+	}
+	u = usage([]byte(`{"input_tokens":4,"output_tokens":1,"cost":{"total_cost":0}}`))
+	if u.Cost == nil || *u.Cost != 0 {
+		t.Fatalf("reported zero: %+v", u)
+	}
+	for _, c := range []string{`null`, `{}`, `{"total_cost":null}`, `{"total_cost":-1}`, `{"total_cost":"x"}`} {
+		u = usage([]byte(`{"prompt_tokens":8,"completion_tokens":1,"cost":` + c + `}`))
+		if u.Cost != nil || u.PromptTokens != 8 || u.OutputTokens != 1 {
+			t.Fatalf("cost %s: %+v", c, u)
+		}
+	}
+}
+
 func price(f float64) *float64 { return &f }
 
 func TestCost(t *testing.T) {
