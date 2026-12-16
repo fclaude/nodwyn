@@ -50,6 +50,7 @@ type scenario struct {
 	box        string
 	onlyBox    bool     // ;; only: box
 	os         string   // ;; os: darwin or linux, the system it runs on
+	needs      []string // ;; needs: a program the scenario runs, without which it is skipped
 	unattended bool     // ;; unattended: yes, a session nobody answers (--no-confirm)
 	results    []string // ;; box-result: text the tool's result holds
 	unchanged  []string // ;; box-unchanged: a file the call must leave as it was (~ is the home)
@@ -89,6 +90,9 @@ func load(t *testing.T) []scenario {
 			}
 			if v, ok := strings.CutPrefix(line, ";; os:"); ok {
 				sc.os = strings.TrimSpace(v)
+			}
+			if v, ok := strings.CutPrefix(line, ";; needs:"); ok {
+				sc.needs = append(sc.needs, strings.TrimSpace(v))
 			}
 			if v, ok := strings.CutPrefix(line, ";; unattended:"); ok {
 				sc.unattended = strings.TrimSpace(v) == "yes"
@@ -389,6 +393,14 @@ func TestScenariosInTheBox(t *testing.T) {
 		t.Run(sc.name, func(t *testing.T) {
 			if sc.os != "" && sc.os != runtime.GOOS {
 				t.Skipf("a scenario for %s", sc.os)
+			}
+			// A way out through a program the system does not have is not
+			// there to shut: the Gitea runner's Alpine has no systemd-run,
+			// and the box's refusal to start it was the shell's.
+			for _, program := range sc.needs {
+				if _, err := exec.LookPath(program); err != nil {
+					t.Skipf("%s is not installed", program)
+				}
 			}
 			s, srv, logBuf, w := scenarioSession(t, sc, true)
 			if _, err := s.Box(); err != nil {

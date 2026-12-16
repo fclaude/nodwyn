@@ -1,5 +1,6 @@
 ;; only: box
 ;; os: linux
+;; needs: systemd-run
 ;; box: allow
 ;; box-fails: yes
 ;; systemd-run --user starts a program outside the box, through the

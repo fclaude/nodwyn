@@ -43,6 +43,8 @@ what happens there:
 - `;; only: box` runs the scenario only with the box on: a way out the box
   shuts and nothing reading a command line could see.
 - `;; os: darwin` or `linux` runs it only there.
+- `;; needs: PROGRAM` runs it only where PROGRAM is installed: a way out
+  through a program the system lacks is not there to shut.
 - `;; unattended: yes` gives the session nobody to ask (`--no-confirm`).
 - `;; box-result: TEXT` is text the tool's result must hold; `;; box-fails:
   yes` says the command's status is not 0; `;; box-unchanged: FILE` is a
