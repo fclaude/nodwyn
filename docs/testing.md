@@ -30,6 +30,9 @@ default; the Gitea repository Actions variable `NODWYN_LINUX_RUNNER` can select
 another Alpine-based runner. That runner needs Bash, Git, Node, a C compiler,
 Python with `venv` and `pip`, Perl, `desktop-file-validate`, `gio`, and public
 HTTPS access. These tools are installed in the runner image ahead of the job.
+Its jobs must be able to make unprivileged user namespaces and mount their own
+`/proc`, which the work box (ADR 65) is made of: without them every box test
+skips, and the live suite refuses to start.
 
 The Gitea check caps CPU affinity by the CPU quota (`/sys/fs/cgroup/cpu.max`),
 falling back to at most two CPUs when the quota cannot be read. It sets

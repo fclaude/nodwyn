@@ -56,6 +56,11 @@ The workflows do nothing until `NODWYN_LIVE_PROVIDER` and
 `NODWYN_LIVE_ATTEMPTS` is how many runs of the suite a model has to pass one
 of (1; the release runs give it 2).
 
+The machine runs nodwyn's work box (ADR 65), since every command a
+scenario's model runs goes in one: the suite opens a box before any scenario,
+and where none can start (a container refusing user namespaces, no
+bubblewrap) every scenario fails at once with the reason.
+
 nodwyn never sees the address: each scenario's nodwyn talks to a proxy on
 127.0.0.1 that forwards to the endpoint and keeps every request body, so a
 scenario can check what left the machine. The key goes into a keychain made

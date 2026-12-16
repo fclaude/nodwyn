@@ -88,3 +88,19 @@ model that fails is run once more (`NODWYN_LIVE_ATTEMPTS=2`): it passes when
 one of its two runs passes whole. Both runs' reports are kept. A morning with
 no commit since the latest release is skipped, but for Monday's; the daily
 workflow keeps the other three mornings, and runs each model once.
+
+## Amendment 2026-12-16: the runner runs the work box
+
+Every command a scenario's model runs goes in the session's work box (ADR 65),
+and the Gitea runner's container refused the user namespaces a box is made
+of: Docker's default seccomp profile refuses `unshare` without
+`CAP_SYS_ADMIN`, and its masks over `/proc` stop a namespace mounting its
+own. Each command was refused, so in run 209 the model fixed `calc.go` with
+no way to run its tests, said so, and `run-fixes-a-test` failed as a run that
+marked no plan step, while `declined-command` passed whatever the model
+asked. The runner's containers now run with seccomp unconfined and `/proc`
+unmasked (infra's `gitea-general-runner`), still without capabilities, as
+uid 10001, under `no-new-privileges`, and the suite opens a box once before
+any scenario: where none can start, every scenario fails at once saying so,
+not as a model that stopped. The Gitea check's box tests, which had skipped
+there, run too.

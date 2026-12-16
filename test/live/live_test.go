@@ -40,6 +40,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/internal/sandbox"
 )
 
 // endpoint is the model the suite talks to, from the environment.
@@ -106,6 +107,9 @@ func run(m *testing.M) int {
 		setupErr = reachable()
 	}
 	if setupErr == nil {
+		setupErr = boxes(dir)
+	}
+	if setupErr == nil {
 		binary = filepath.Join(dir, "nodwyn")
 		build := exec.Command("go", "build", "-o", binary, "./cmd/nodwyn")
 		build.Dir = repoRoot()
@@ -142,6 +146,22 @@ func reachable() error {
 		return fmt.Errorf("this machine cannot reach the endpoint: %s", scrub(err.Error()))
 	}
 	resp.Body.Close()
+	return nil
+}
+
+// boxes opens a work box once before any scenario. Every command a
+// scenario's model runs goes in one (ADR 65), and where none can start each
+// is refused: on the Gitea runner, whose container then refused user
+// namespaces, the model fixed calc.go without being able to run its tests,
+// so run-fixes-a-test failed as a run that marked no plan step (run 209),
+// and declined-command passed whatever the model asked.
+func boxes(dir string) error {
+	root := filepath.Join(dir, "box")
+	b, err := sandbox.Open(sandbox.Policy{ID: "live-setup", Work: filepath.Join(root, "work"), Tmp: filepath.Join(root, "tmp"), Cache: filepath.Join(root, "cache")})
+	if err != nil {
+		return fmt.Errorf("no scenario's commands could run, since this machine runs no work box (ADR 65): %v", err)
+	}
+	b.Close()
 	return nil
 }
 
