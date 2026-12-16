@@ -30,7 +30,7 @@ func TestRejectedJudgeChoiceKeepsTheTasksConfiguration(t *testing.T) {
 			path, _ := start(t, o)
 			c := connect(t, path)
 			c.hello()
-			c.ok("settings.provider.write", map[string]any{"name": "jev", "provider": "jev", "url": "https://judge.example.invalid", "api_key": "sk-judge-canary-0001"})
+			c.ok("settings.provider.write", map[string]any{"name": "jev", "provider": "jev", "url": refusing(t), "api_key": "sk-judge-canary-0001"})
 			var task struct {
 				ID    string          `json:"id"`
 				Judge core.JudgeState `json:"judge"`

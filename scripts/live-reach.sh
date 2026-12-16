@@ -16,8 +16,14 @@ scrub() {
 echo "the endpoint's name resolves to $(printf '%s\n' $addrs | grep -c .) address(es)"
 for a in $addrs; do ip route get "$a" 2>&1 | scrub; done
 env | grep -i -E '^(https?|no|all)_proxy=' | sed 's/=.*/ is set/' || echo "no proxy variable is set"
+# Each provider's own model list: an OpenAI-compatible server (llama-server
+# since 2026-12-13) has no /api/tags, and answered it 404 while it served.
+case ${NODWYN_LIVE_PROVIDER:-ollama} in
+ollama) list=/api/tags ;;
+*) list=/models ;;
+esac
 if command -v curl >/dev/null; then
-	curl -sS -m 20 -o /dev/null -w 'curl: HTTP %{http_code}\n' "${NODWYN_LIVE_URL%/}/api/tags" 2>&1 | scrub || true
+	curl -sS -m 20 -o /dev/null -w "curl $list: HTTP %{http_code}\n" "${NODWYN_LIVE_URL%/}$list" 2>&1 | scrub || true
 else
 	echo "curl is not installed"
 fi

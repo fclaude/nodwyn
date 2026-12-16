@@ -66,6 +66,7 @@ jobs:
       - name: Can this job reach the endpoint
         if: steps.gate.outputs.run == 'true'
         env:
+          NODWYN_LIVE_PROVIDER: ${{ vars.NODWYN_LIVE_PROVIDER }}
           NODWYN_LIVE_URL: ${{ secrets.NODWYN_LIVE_URL }}
         run: bash scripts/live-reach.sh
       - name: Live scenarios

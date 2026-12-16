@@ -65,7 +65,7 @@ func TestLockedKeychainRefusesTasksUntilUnlocked(t *testing.T) {
 	c := connect(t, path)
 	c.hello()
 	c.ok("keychain.create", map[string]any{"passphrase": "correct horse"})
-	c.ok("settings.provider.write", map[string]any{"name": "api", "provider": "openai", "url": "https://api.example.com/v1", "api_key": "sk-test-canary"})
+	c.ok("settings.provider.write", map[string]any{"name": "api", "provider": "openai", "url": refusing(t) + "/v1", "api_key": "sk-test-canary"})
 	c.ok("settings.control.write", map[string]any{"server": "api", "model": "m"})
 	var opened sessionDetails
 	json.Unmarshal(c.ok("session.open", map[string]any{"repo": repo}), &opened)

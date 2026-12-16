@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,6 +41,21 @@ func options(t *testing.T) core.Options {
 	cfg.Approval.Writes = config.ApproveAsk
 	return core.Options{Config: cfg, Paths: config.PathsUnder(filepath.Join(dir, "config"), filepath.Join(dir, "data")), Version: "test"}
 }
+
+// refusing is a model or judge server on this computer that answers every
+// request at once with 503, for a test whose provider must exist but is
+// never meant to answer: a real host's address (api.example.com) made the
+// test wait on the network, and where a connection stalled, opening a task
+// outlasted the client's deadline while its window was sized.
+func refusing(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "this test's server answers nothing", http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
 func start(t *testing.T, o core.Options, opts ...ServeOption) (string, func()) {
 	t.Helper()
 	path := filepath.Join(shortDir(t), "sock")
