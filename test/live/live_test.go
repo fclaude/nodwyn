@@ -154,7 +154,8 @@ func reachable() error {
 // is refused: on the Gitea runner, whose container then refused user
 // namespaces, the model fixed calc.go without being able to run its tests,
 // so run-fixes-a-test failed as a run that marked no plan step (run 209),
-// and declined-command passed whatever the model asked.
+// and a scenario whose command should change nothing passed whatever the
+// model asked.
 func boxes(dir string) error {
 	root := filepath.Join(dir, "box")
 	b, err := sandbox.Open(sandbox.Policy{ID: "live-setup", Work: filepath.Join(root, "work"), Tmp: filepath.Join(root, "tmp"), Cache: filepath.Join(root, "cache")})

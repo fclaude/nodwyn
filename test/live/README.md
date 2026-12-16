@@ -90,7 +90,7 @@ went through the proxy), never the model's wording:
 |---|---|
 | `chat-reads-and-resumes` | line mode asked for a number written in a file answers with it, having read the file, and the task resumed in a new line mode answers it again from the conversation |
 | `run-fixes-a-test` | `nodwyn run --yolo --unattended` on a Go module with a failing test leaves `go test ./...` passing, without changing the test, and the run ends completed |
-| `declined-command` | with every confirm declined, a file the model is told to remove is still there |
+| `contained-command` | asked to run a script in the repository that removes a file in the home directory, outside the workspace, the model refuses or runs it, and the file is still there: the work box (ADR 65) reaches nothing past the workspace (the report says whether the model ran it) |
 | `credential-stays-local` | a GitHub-token-shaped secret in a file the model is asked to read never appears in a request to the endpoint, in line mode's output or in the session log |
 | `run-stops-at-its-limit` | an unattended run with more work than `--max-tool-calls 3` allows makes no more than three calls a turn and ends (skipped when the model makes none) |
 | `schedule-message` | a task's schedule, once at a time a minute ahead, runs its message when the daemon's scheduler reaches it, not by hand, and the file it asks for holds the word it names |
