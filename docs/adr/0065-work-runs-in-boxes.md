@@ -333,3 +333,83 @@ command in a podman box on Arch Linux: it writes the workspace as the
 person, sees the image's system, does not read a file outside, reaches no
 network, and its container is gone when the session ends.
 
+
+## Amendment 2026-12-17: the workspace is the task's
+
+The Decision made `.nodwyn/`, `.github/`, `.gitea/`, `scripts/` and the
+`Makefile` read-only to commands, as "what makes the person run code
+later". On 2026-12-17 a task on this repository started 28 commits behind
+its main and ran `git merge --ff-only origin/main` in its box. Git replaces
+a file it updates, so it could not unlink `scripts/live-reach.sh`: the
+merge stopped with 138 files changed, 26 added and the branch where it
+was, and the model put the worktree back by hand and reported that it
+could not work on the latest main. Of the last 300 commits on main, 39
+change one of those paths, about one and a half a day: a task that lives a
+day could not catch up four days in five, and in a repository several
+people commit to, never.
+
+The read-only paths bought nothing for that. A box writes git's objects,
+its index and its references, so a command committed a new `Makefile`
+without touching the file (`git hash-object -w`, `git update-index
+--cacheinfo`, `git commit`), in a box on Arch Linux with the policy a
+session has. And the reason given for them does not hold for a workspace:
+nothing outside the box runs a task's `Makefile`, scripts or CI definitions
+until the work lands and a person or a CI run chooses to, as with any
+other file of the change, a test included. The box is there so that the
+model's work needs no question; a workspace half of which a command cannot
+write is not that, and the tasks it stopped are the ones on a build, its
+checks and its harness.
+
+So:
+
+1. **A command writes the whole workspace**, `scripts/`, the `Makefile`,
+   `.github/`, `.gitea/` and `.nodwyn/` among it. `git pull`, `merge`,
+   `rebase` and `checkout` are ordinary commands again.
+2. **What stays read-only to a command** is what runs, or is relied on,
+   outside the box:
+   - git's `config`, `config.worktree`, `hooks/` and `info/`, as before:
+     nodwyn's own git runs in the workspace outside the box (`git-status`,
+     the turn's checkpoint, `git-land`), and so does the person's;
+   - nodwyn's own state in the workspace, `.nodwyn/worktrees/` (the
+     repository's other tasks) and `.nodwyn/versions/` (what the file
+     tools kept), `boxKept` in `internal/core/box.go`. Git tracks
+     neither, so no merge needs them written, and a `git clean -fdx` in a
+     session on the main checkout does not take another task's work. A
+     worktree session's workspace holds neither.
+3. **`.nodwyn/init.scm` and `allow.toml` are written like any file**, and
+   are loaded only at a revision the person reviewed
+   (`config.ProjectTrusted`): one a command changed is skipped, with the
+   note that says to review it, by the next session and by `reload`, which
+   a model cannot call.
+4. **The file tools follow the box.** In a session with a work box,
+   `ProtectedPaths` no longer makes a write to `scripts/`, the `Makefile`,
+   `.github/` or `.gitea/` a security confirm (`ProtectedPaths.Box`): it is
+   an ordinary write, which goes ahead under `approval.writes = "allow"`
+   and is asked about once, with no wider answer, under `"ask"`. Asking the
+   file tools alone was a question `sed -i` answered. A write to `.git/` or
+   `.nodwyn/` still is a security confirm, as in sandbox mode (ADR 55):
+   `/optimize` relies on the second. With the box off (`box.mode = "off"`)
+   nothing changes: every protected path asks, as ADR 17 left it.
+
+`TestACommandInTheBoxUpdatesTheTasksScripts` fast-forwards a session's
+workspace over a commit that changes all four kinds of file, in the box,
+and checks that a hook, git's configuration and another task's worktree are
+as they were; `TestABoxedSessionsFileToolsWriteTheTasksScripts` and
+`TestABoxedSessionsScriptsAreOrdinaryWrites` are the file tools' side.
+
+Not built, and not changed by this:
+
+- **A command in the box can move any branch of the repository**, the
+  person's `main` among them (`git update-ref refs/heads/main HEAD`): the
+  references are in the common git directory, which the box writes so that
+  `commit` and `fetch` work. The read-only paths never stood in its way.
+  Keeping a box to its own branch and the remote-tracking ones needs a
+  check outside the box (the references before and after a command), since
+  a hook is skipped with `-c core.hooksPath`.
+- **A task still starts from the clone's own `HEAD`**, without a fetch
+  (`newWorktree`), so it is as old as the clone. It can now catch up with a
+  command; starting from the upstream's head, and telling the model when
+  its base has moved, are not built.
+- On Linux a kept path that does not exist when the box opens
+  (`.nodwyn/versions/` before the first kept version) can be created by a
+  command, as "Not built" says of the paths it named.

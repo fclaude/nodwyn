@@ -123,6 +123,13 @@ func nodwynFolder(rel string) bool {
 	return false
 }
 
+// gitFolder reports whether rel, a protected path, is in the repository's
+// git directory. Case is ignored, as IsProtected ignores it.
+func gitFolder(rel string) bool {
+	rel = strings.ToLower(filepath.ToSlash(filepath.Clean(rel)))
+	return strings.HasPrefix(rel, ".git/") || rel == ".git"
+}
+
 // ProtectedPaths makes every write to a protected path a security confirm.
 // Those files hold code that later runs with the user's authority — git
 // hooks, CI definitions, the Makefile and scripts, and .nodwyn/init.scm, which
@@ -138,6 +145,14 @@ type ProtectedPaths struct {
 	// own folder (.nodwyn/, and .nibb/ until it has moved) still needs a
 	// person; a task's Makefile, scripts/ and .git/ are the task's.
 	Sandbox bool
+	// Box is a session whose commands run in a work box (ADR 65, amended
+	// 2026-12-17): the workspace is the task's, a command in the box
+	// writes its Makefile, scripts/ and CI definitions as it writes any
+	// file, and asking the file tools alone about them was a question a
+	// shell line answered. Git's directory still needs a person, since
+	// nodwyn's own git runs its hooks and configuration outside the box,
+	// and so does nodwyn's folder, as in sandbox mode.
+	Box bool
 }
 
 // Name identifies the checker in the log.
@@ -159,7 +174,7 @@ func (pp ProtectedPaths) Check(_ context.Context, p *scheme.Prim, args []scheme.
 			rel = r
 		}
 	}
-	if !IsProtected(rel) || pp.Sandbox && !nodwynFolder(rel) {
+	if !IsProtected(rel) || pp.Sandbox && !nodwynFolder(rel) || pp.Box && !nodwynFolder(rel) && !gitFolder(rel) {
 		return Decision{Verdict: Allow}
 	}
 	return Decision{Verdict: Confirm, Security: true,

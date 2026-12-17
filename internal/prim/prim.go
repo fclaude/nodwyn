@@ -236,7 +236,7 @@ func Checkers(o Options, writes *guard.WriteAllow, extra ...guard.Checker) []gua
 		meta,
 		guard.RepoPin{Root: o.Root, Scratch: o.Scratch, Mounts: o.Mounts, Temp: o.Temp, Sandbox: o.Sandbox},
 		denylist(o),
-		guard.ProtectedPaths{Root: o.Root, Mounts: o.Mounts, Sandbox: o.Sandbox},
+		guard.ProtectedPaths{Root: o.Root, Mounts: o.Mounts, Sandbox: o.Sandbox, Box: o.Box != nil},
 		guard.ScratchWrites{Dir: o.Scratch},
 		preview,
 	}

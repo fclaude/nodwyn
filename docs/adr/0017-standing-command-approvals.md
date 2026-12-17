@@ -583,3 +583,16 @@ checks this ADR built for them are deleted (ADR 65, amended the same day):
 the argv trigger and standing command approvals, in config.toml, in
 `allow.toml` and from the "always" answer. Write approvals, and the
 protected paths, stay as this ADR left them.
+
+## Amendment 2026-12-17: in a work box, the task's scripts are ordinary files
+
+ADR 65, amended the same day, gives a command in the work box the whole
+workspace: `scripts/`, the `Makefile`, `.github/` and `.gitea/` are written
+there as any file is, since a read-only path stopped every merge that
+changed one and a command could commit a change to it all the same. In a
+session with a box the file tools follow: of the protected paths only
+`.git/` and `.nodwyn/` (and `.nibb/`) are a security confirm
+(`ProtectedPaths.Box`). No standing approval covers a write to the others
+(`IsProtected` is unchanged), so with `approval.writes = "ask"` each is
+asked about once. With the box off, the protected paths are as the
+amendment of 2026-11-22 describes them.

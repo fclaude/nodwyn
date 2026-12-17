@@ -47,15 +47,19 @@ A command, a background process and a terminal run in the task's work box
 (ADR 65): an operating-system sandbox (Seatbelt on macOS; on Linux user,
 mount, PID, network, IPC and UTS namespaces nodwyn makes itself, or
 bubblewrap's; or a container of an image the person chose) that reads the
-system and the workspace, writes the workspace but not what runs code later
-(git's configuration, hooks and info, `.nodwyn/`, CI, `scripts/`, the
-`Makefile`), keeps the rest of the home directory, the keychains and
+system and the workspace, writes the whole workspace but for git's
+configuration, hooks and info and nodwyn's own state in it
+(`.nodwyn/worktrees/`, `.nodwyn/versions/`), so that a pull or a merge
+that changes `scripts/`, the `Makefile` or CI's definitions works (ADR 65,
+amended 2026-12-17), keeps the rest of the home directory, the keychains and
 nodwyn's own files out of reach, and reaches the network only through the
 session's proxy, which asks about a host the project has not been allowed.
 Nothing reads a command line: there is no standing approval of a command,
 and with the box off every command is an ordinary confirm. Its stated
 limits (on macOS `/tmp` is shared with the person's programs; on Linux a
-protected path that does not exist when the box opens can be created) are
+read-only path that does not exist when the box opens can be created; a
+command can move any branch of the repository, since git's references are
+written in the box) are
 in ADR 65.
 
 The denylist judges the file a path reaches, not only the name a call uses: a

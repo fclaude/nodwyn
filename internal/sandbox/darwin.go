@@ -151,8 +151,8 @@ func (s *seatbelt) build() string {
 	if len(readOnlyMounts) > 0 {
 		line("(allow file-read* %s)", paths("subpath", readOnlyMounts))
 	}
-	// What makes git or the person run code later is read-only to
-	// commands: the file tools write it, and ask.
+	// Git's hooks and configuration, which run outside the box, and the
+	// policy's protected paths are read-only to commands.
 	if ro := s.b.readOnly(); len(ro) > 0 {
 		line("(deny file-write* %s)", paths("subpath", ro))
 	}

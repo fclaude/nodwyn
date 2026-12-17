@@ -28,7 +28,7 @@ func TestBothLinuxBackends(t *testing.T) {
 		t.Fatalf("with nodwyn's own namespaces refused the box is %s's", b)
 	}
 	for name, test := range map[string]func(*testing.T){
-		"workspace": TestWorkspaceIsReadAndWritten, "home": TestHomeIsOutOfReach, "read-only": TestWhatRunsCodeLaterIsReadOnly,
+		"workspace": TestWorkspaceIsReadAndWritten, "home": TestHomeIsOutOfReach, "read-only": TestOnlyGitsOwnFilesAndNodwynsStateAreReadOnly,
 		"network": TestNetworkGoesThroughTheProxyOnly, "sockets": TestUnixSocketsOutsideAreRefused, "signals": TestExitStatusAndSignals,
 		"processes": TestProcessesAreTheBoxsAndEndWithIt, "loopback": TestBrowserReachesOnlyTheBoxsPorts, "terminal": TestTerminal, "tmux": TestTmuxIsTheBoxsOwn,
 		"userns": TestNoUserNamespacesInTheBox,

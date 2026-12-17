@@ -77,7 +77,10 @@ type Policy struct {
 	Home string
 	// Protected are paths under Work, relative and slash-separated, that
 	// commands may read but not write: a trailing slash names a folder.
-	// Git's hooks, configuration and info folder are always among them.
+	// They are for what git does not track (nodwyn's own state): git
+	// replaces a file it updates, so a tracked path here fails every merge
+	// and checkout that changes it. Git's hooks, configuration and info
+	// folder are read-only whatever this lists.
 	Protected []string
 	// Hidden are directories the box may not read even where the rest of
 	// the system is readable: nodwyn's configuration and data, wherever

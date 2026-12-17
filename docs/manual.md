@@ -750,10 +750,16 @@ to other programs (Ubuntu 24.04 allows them to bubblewrap: install the
   keychains, other temporary directories or nodwyn's own files. On macOS
   `/tmp` is shared: a command reads and writes it as your own programs do,
   so keep nothing there it should not see;
-- it writes the folder, but not `.git/config`, `.git/hooks/`, `.nodwyn/`,
-  `.github/`, `.gitea/`, `scripts/` or the `Makefile`, which the file tools
-  write and ask about. On Linux one of these that does not exist when the
-  task starts can be created;
+- it writes the folder, all of it: the `Makefile`, `scripts/`, CI's
+  definitions and `.nodwyn/`'s files are the task's, as its code is, so
+  `git pull`, a merge or a rebase that changes them works as it does in
+  your own terminal. What it does not write is `.git/config` and
+  `.git/hooks/`, which your git and nodwyn's run outside the box, and
+  nodwyn's own state in the folder (`.nodwyn/worktrees/`, the folder's
+  other tasks, and `.nodwyn/versions/`); on Linux one of those two that
+  does not exist when the task starts can be created. A changed
+  `.nodwyn/init.scm` or `allow.toml` is not loaded until you have reviewed
+  it ("Reviewing project startup" below);
 - it keeps caches of its own for each project (Go's, npm's, pip's, cargo's),
   in `nodwyn/box/` in your cache directory, and reads your own as a seed, so
   nothing in a box changes what your own builds use;
@@ -998,7 +1004,8 @@ overrule its refusals. Still denied, exactly as with a human at the prompt:
   names;
 - **security confirms** — a write whose content looks like a credential, a
   command line built out of tool output, a write to a protected path
-  (`.nodwyn/`, `.git/`, `.github/`, `.gitea/`, `scripts/`, `Makefile`). Those
+  (`.nodwyn/` and `.git/`; with the work box off also `.github/`, `.gitea/`,
+  `scripts/` and the `Makefile`). Those
   exist for the case where a human was the control, so yolo refuses them
   rather than pretending, and so `/optimize`, which edits `.nodwyn/`, needs a
   person at the prompt.
@@ -1184,11 +1191,14 @@ writes = ["internal/", "docs/"]     # write prefixes that never prompt, with wri
 A repository allow file takes effect only after its current revision is
 trusted (see “Reviewing project startup” below).
 
-`.nodwyn/`, `.git/`, `.github/`, `.gitea/`, `scripts/` and `Makefile` always
-prompt, whatever the list says: they hold code that later runs with your
-authority (`init.scm`, git hooks, CI, build scripts). Each write there is a
-security confirm, so no standing or turn approval waives it and an
-unattended run refuses it. So does a write whose content looks like a
+`.nodwyn/` and `.git/` always prompt, whatever the list says: they hold
+code that later runs with your authority (`init.scm`, git hooks). Each
+write there is a security confirm, so no standing or turn approval waives
+it and an unattended run refuses it. `.github/`, `.gitea/`, `scripts/` and
+the `Makefile` are the task's own files while its commands run in the work
+box, which writes them too: a write there is an ordinary one, though no
+entry of the list covers it. With the box off (`[box] mode = "off"`) they
+are security confirms as well. So does a write whose content looks like a
 credential (L1): that confirm names the class.
 
 ### The judge

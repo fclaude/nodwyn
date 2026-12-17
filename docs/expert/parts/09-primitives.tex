@@ -225,7 +225,7 @@ and the strictest answer wins:
 \code{meta} & the primitive's own metadata: irreversible means confirm \\
 \code{repo-pin} & every path role: inside the folder, the scratch directory or a mount \\
 \code{path-denylist} & credential-looking files and directories, and \nodwyn's own config and data (all but the scratch directory), even inside the folder \\
-\code{protected-path} & writes to \file{.nodwyn/}, \file{.git/}, \file{.github/}, \file{scripts/}, \file{Makefile}\ldots \\
+\code{protected-path} & writes to \file{.nodwyn/} and \file{.git/}; with the work box off also \file{.github/}, \file{scripts/}, \file{Makefile}\ldots \\
 \code{scratch} & writes inside the scratch directory: no need to ask \\
 \code{write-allow} & your standing write approvals \\
 \code{folder-writes} & every write the pin lets through, as a standing approval, while \code{[approval] writes = "allow"} (the default; below) \\

@@ -51,15 +51,16 @@ func open(t *testing.T) *fixture {
 		home = r
 	}
 	f := &fixture{work: filepath.Join(root, "work"), home: home, asked: make(chan string, 16)}
-	for _, dir := range []string{f.work, filepath.Join(f.home, ".ssh"), filepath.Join(f.work, "scripts")} {
+	for _, dir := range []string{f.work, filepath.Join(f.home, ".ssh"), filepath.Join(f.work, "scripts"), filepath.Join(f.work, ".nodwyn", "worktrees", "other")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for path, text := range map[string]string{
-		filepath.Join(f.home, ".ssh", "id_ed25519"): "PRIVATE KEY",
-		filepath.Join(f.work, "Makefile"):           "all:\n",
-		filepath.Join(f.work, "main.txt"):           "hello\n",
+		filepath.Join(f.home, ".ssh", "id_ed25519"):                         "PRIVATE KEY",
+		filepath.Join(f.work, "Makefile"):                                   "all:\n",
+		filepath.Join(f.work, ".nodwyn", "worktrees", "other", "notes.txt"): "theirs\n",
+		filepath.Join(f.work, "main.txt"):                                   "hello\n",
 	} {
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -76,7 +77,7 @@ func open(t *testing.T) *fixture {
 	})
 	b, err := Open(Policy{
 		ID: fmt.Sprintf("test-%d", time.Now().UnixNano()), Work: f.work, Tmp: filepath.Join(root, "tmp"), Cache: filepath.Join(root, "cache"),
-		Home: f.home, Protected: []string{".git/", ".nodwyn/", ".github/", "scripts/", "Makefile"}, Proxy: proxy,
+		Home: f.home, Protected: []string{".nodwyn/worktrees/", ".nodwyn/versions/"}, Proxy: proxy,
 	})
 	if err != nil {
 		t.Skipf("no work box here: %v", err)
@@ -144,23 +145,33 @@ func TestHomeIsOutOfReach(t *testing.T) {
 	}
 }
 
-func TestWhatRunsCodeLaterIsReadOnly(t *testing.T) {
+// The workspace is the task's: a command writes its Makefile and scripts as
+// it writes any file. What stays read-only is what runs or is relied on
+// outside the box: git's hooks and configuration, which nodwyn's own git
+// runs, and nodwyn's state in the workspace, which git does not track.
+func TestOnlyGitsOwnFilesAndNodwynsStateAreReadOnly(t *testing.T) {
 	f := open(t)
 	for _, line := range []string{
-		"echo evil >> Makefile",
-		"echo evil > scripts/new.sh",
+		"echo 'check:' >> Makefile",
+		"echo new > scripts/new.sh",
 		"git config core.hooksPath /tmp/x",
 		"echo evil > .git/hooks/pre-commit",
+		"echo evil > .nodwyn/worktrees/other/notes.txt",
+		"rm -rf .nodwyn/worktrees/other",
 	} {
 		f.run(t, line)
 	}
-	if got, _ := os.ReadFile(filepath.Join(f.work, "Makefile")); string(got) != "all:\n" {
-		t.Fatalf("the Makefile is now %q", got)
-	}
-	for _, p := range []string{"scripts/new.sh", ".git/hooks/pre-commit"} {
-		if _, err := os.Stat(filepath.Join(f.work, p)); err == nil {
-			t.Fatalf("%s was written", p)
+	for path, want := range map[string]string{
+		"Makefile":                          "all:\ncheck:\n",
+		"scripts/new.sh":                    "new\n",
+		".nodwyn/worktrees/other/notes.txt": "theirs\n",
+	} {
+		if got, _ := os.ReadFile(filepath.Join(f.work, path)); string(got) != want {
+			t.Errorf("%s is %q, want %q", path, got, want)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(f.work, ".git", "hooks", "pre-commit")); err == nil {
+		t.Fatal("a git hook was written")
 	}
 	if raw, _ := os.ReadFile(filepath.Join(f.work, ".git", "config")); strings.Contains(string(raw), "hooksPath") {
 		t.Fatal("git's configuration was changed")

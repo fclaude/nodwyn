@@ -467,9 +467,13 @@ Seatbelt profile, on Linux namespaces \nodwyn{} makes itself, or a
 bubblewrap box where those are refused (the \code{bubblewrap} package). It reads the system, the folder, its scratch directory and the
 toolchains under your home directory; it does not read the rest of your
 home directory, the keychains or \nodwyn's own files. On macOS
-\file{/tmp} is shared with your own programs. It writes the folder but not
-\file{.git/config}, \file{.git/hooks/}, \file{.nodwyn/}, CI, \file{scripts/}
-or the \file{Makefile}; it keeps caches of its own for each project; and it
+\file{/tmp} is shared with your own programs. It writes the whole folder,
+the \file{Makefile}, \file{scripts/}, CI and \file{.nodwyn/}'s files
+with it, so a \code{git pull} or a merge that changes them works; it does
+not write \file{.git/config}, \file{.git/hooks/} or \nodwyn's own state
+in the folder (\file{.nodwyn/worktrees/}, \file{.nodwyn/versions/}), and
+a changed \file{.nodwyn/init.scm} is not loaded until you have reviewed it;
+it keeps caches of its own for each project; and it
 reaches the network only through the task's proxy, with no DNS and no socket
 of this computer's but its own. Inside it nothing asks you: the checks that
 read a command line are recorded with each call and decide nothing.
@@ -569,8 +573,9 @@ shows the call in Scheme's positional form, the list after an empty
 \end{description}
 
 Read the reason lines: they are the guard telling you what a \code{y}
-would do. A \emph{security} confirm\,---\,a write to \file{.nodwyn/},
-\file{.git/}, CI configuration, \file{scripts/} or the \file{Makefile},
+would do. A \emph{security} confirm\,---\,a write to \file{.nodwyn/} or
+\file{.git/} (and, with the work box off, to CI configuration,
+\file{scripts/} or the \file{Makefile}),
 content that looks like a key, an image to attach\,---\,offers only \code{y} and \code{N}. No standing
 approval and no \code{[approval]} setting answers it, and \code{-{}-yolo},
 a \code{-{}-judge} run and an unattended run all decline it.

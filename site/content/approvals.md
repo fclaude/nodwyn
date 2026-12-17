@@ -14,9 +14,9 @@ The rest of this page is about what still asks: writes, and, if you turn the box
 
 By default a write inside the task's folder goes ahead. The diff is logged and shown in the conversation, and the file's old contents are kept first, so Restore or `nodwyn undo` puts it back. A command without approval goes to the judge first, if you've set one up. If the judge refuses, or there isn't one, nodwyn asks you.
 
-Some things always ask you, whatever the settings say: a write to a protected path (git hooks, CI configuration, the Makefile, `scripts/`, `.nodwyn/`), content that looks like a credential, a request that carries a credential, and an upload. Nothing outside the task's folder gets written at all.
+Some things always ask you, whatever the settings say: a write to a protected path (git hooks and `.nodwyn/`; with the work box off also CI configuration, the Makefile and `scripts/`), content that looks like a credential, a request that carries a credential, and an upload. Nothing outside the task's folder gets written at all.
 
-That promise covers the model's file tools, where nodwyn sees the path. In the work box, a command can't write those paths at all. With the box off, a shell command is judged as a command: if you approve it, or a rule, the judge or **Don't ask** does, it can change a protected file without a separate question. `git config core.hooksPath …` and `sed -i … Makefile` are examples. Read a command before approving it.
+That promise covers the model's file tools, where nodwyn sees the path. In the work box, a command can't write git's hooks or configuration at all; the rest of the task's folder is the task's, its Makefile, `scripts/` and CI configuration included, so `git pull` and merges work there. A changed `.nodwyn/init.scm` isn't loaded until you've reviewed it. With the box off, a shell command is judged as a command: if you approve it, or a rule, the judge or **Don't ask** does, it can change a protected file without a separate question. `git config core.hooksPath …` and `sed -i … Makefile` are examples. Read a command before approving it.
 
 ![Settings, General: what a task may do without asking](shot:settings-general)
 

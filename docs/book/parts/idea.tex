@@ -321,10 +321,12 @@ Credential-shaped files (\file{.env*}, \file{*.pem}, \file{*.key},
 A write the pin lets through goes ahead, its diff logged and shown
 (\code{approval.writes = "allow"}, the default; \adr{35}); with
 \code{"ask"} it asks, with a diff, unless a standing approval covers the
-path. Either way a write to \file{.nodwyn/}, \file{.git/}, CI
-configuration, \file{scripts/} or the \file{Makefile} always asks, because
-what is written there later runs with your authority, and so does a write
-of content that looks like a credential. Unless git can give a file's
+path. Either way a write to \file{.nodwyn/} or \file{.git/} always asks,
+because what is written there later runs with your authority, and so does a
+write of content that looks like a credential. CI configuration,
+\file{scripts/} and the \file{Makefile} ask in the same way only with the
+work box off: in the box they are the task's own files, which its commands
+write too (\adr{65}, amended 2026-12-17). Unless git can give a file's
 previous content back, because it has the file committed and unchanged,
 that content is kept in \file{.nodwyn/versions} before the file is
 replaced (\code{nodwyn versions}, \code{nodwyn undo}). What is

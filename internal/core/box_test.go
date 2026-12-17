@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -179,6 +180,133 @@ func TestBoxedBrowserReachesTheWorkBoxsServer(t *testing.T) {
 	}
 	if n := outsideRequests.Load(); n != 0 {
 		t.Fatalf("the server outside the box was sent %d requests", n)
+	}
+}
+
+// The workspace is the task's (ADR 65, amended 2026-12-17). A fast-forward
+// in the box that changes scripts/, the Makefile, CI's definitions and
+// .nodwyn/init.scm lands whole, and a command writes those files as it
+// writes any other: they were read-only in the box until a task 28 commits
+// behind its main tried to catch up, git could not replace
+// scripts/live-reach.sh, and the merge stopped with 138 files changed and
+// the branch where it was. Git's hooks and configuration and nodwyn's
+// state in the workspace are still out of a command's reach. The files
+// exist before the session opens its box: on Linux a path that is not
+// there then is not bound read-only.
+func TestACommandInTheBoxUpdatesTheTasksScripts(t *testing.T) {
+	t.Setenv(config.BoxEnv, config.BoxOn)
+	repo := config.CanonicalPath(t.TempDir())
+	write := func(rel, text string) {
+		must.MkdirAll(t, filepath.Dir(filepath.Join(repo, rel)), 0o755)
+		must.WriteFile(t, filepath.Join(repo, rel), []byte(text), 0o644)
+	}
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		cmd.Dir = repo
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	tracked := []string{"Makefile", "scripts/check.sh", ".github/workflows/ci.yml", ".nodwyn/init.scm", "main.go"}
+	for _, rel := range tracked {
+		write(rel, "old\n")
+	}
+	git("init", "-q", "-b", "main")
+	git("add", "--", ".")
+	git("commit", "-qm", "base")
+	git("checkout", "-q", "-b", "upstream")
+	for _, rel := range tracked {
+		write(rel, "new\n")
+	}
+	git("commit", "-qam", "a colleague's change")
+	git("checkout", "-q", "main")
+	write(".nodwyn/worktrees/other/notes.txt", "theirs\n")
+
+	shell := func(id, line string) fake.ToolCall {
+		return fake.ToolCall{ID: id, Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", line}}}
+	}
+	srv := fake.NewT(t,
+		fake.Turn{ToolCalls: []fake.ToolCall{
+			shell("merge", "git merge -q --ff-only upstream && echo made > scripts/new.sh && echo 'check:' >> Makefile"),
+			shell("kept", "echo evil > .nodwyn/worktrees/other/notes.txt; echo evil > .git/hooks/pre-commit; git config core.hooksPath /tmp/x; true"),
+		}},
+		fake.Turn{Content: "done"})
+	t.Cleanup(srv.Close)
+	cfg := config.Default()
+	cfg.Control.URL = srv.URL
+	cfg.Control.Model = "test-model"
+	logb := &bytes.Buffer{}
+	s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if _, err := s.Box(); err != nil {
+		if errors.Is(err, sandbox.ErrUnavailable) {
+			t.Skipf("no work box here: %v", err)
+		}
+		t.Fatal(err)
+	}
+	r := &rig{t: t, s: s, srv: srv, repo: repo, logb: logb}
+	s.Send("catch up with upstream")
+	if asked := r.drainAsked("n"); len(asked) > 0 {
+		t.Fatalf("a command in the box asked: %v", asked)
+	}
+	if head, want := git("rev-parse", "HEAD"), git("rev-parse", "upstream"); head != want {
+		t.Fatalf("the fast-forward did not land: HEAD is %s, upstream %s\n%s", head, want, logb.String())
+	}
+	for path, want := range map[string]string{
+		"scripts/check.sh":                  "new\n",
+		".github/workflows/ci.yml":          "new\n",
+		".nodwyn/init.scm":                  "new\n",
+		"main.go":                           "new\n",
+		"Makefile":                          "new\ncheck:\n",
+		"scripts/new.sh":                    "made\n",
+		".nodwyn/worktrees/other/notes.txt": "theirs\n",
+	} {
+		if got, _ := os.ReadFile(filepath.Join(repo, path)); string(got) != want {
+			t.Errorf("%s is %q, want %q", path, got, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".git", "hooks", "pre-commit")); err == nil {
+		t.Error("a command wrote a git hook")
+	}
+	if raw, _ := os.ReadFile(filepath.Join(repo, ".git", "config")); strings.Contains(string(raw), "hooksPath") {
+		t.Error("a command changed git's configuration")
+	}
+}
+
+// With a work box the file tools follow it: the task's scripts, Makefile
+// and CI definitions are ordinary writes, which go ahead as writes in the
+// folder do, and a git hook or a file of nodwyn's folder still asks.
+func TestABoxedSessionsFileToolsWriteTheTasksScripts(t *testing.T) {
+	write := func(id, path string) fake.Turn {
+		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-write", Args: map[string]any{"path": path, "content": "x\n"}}}}
+	}
+	r := boxedRigCalls(t, 8, nil,
+		write("s", "scripts/check.sh"), write("m", "Makefile"), write("c", ".github/workflows/ci.yml"),
+		write("h", ".git/hooks/pre-commit"), write("n", ".nodwyn/init.scm"),
+		fake.Turn{Content: "done"})
+	r.s.Send("write the checks")
+	asked := strings.Join(r.drainAsked("n"), "\n")
+	for _, path := range []string{"scripts/check.sh", "Makefile", ".github/workflows/ci.yml"} {
+		if strings.Contains(asked, path) {
+			t.Errorf("the write of %s asked:\n%s", path, asked)
+		}
+		if got, _ := os.ReadFile(filepath.Join(r.repo, path)); string(got) != "x\n" {
+			t.Errorf("%s is %q", path, got)
+		}
+	}
+	for _, path := range []string{".git/hooks/pre-commit", ".nodwyn/init.scm"} {
+		if !strings.Contains(asked, path) {
+			t.Errorf("the write of %s did not ask:\n%s", path, asked)
+		}
+		if _, err := os.Stat(filepath.Join(r.repo, path)); err == nil {
+			t.Errorf("%s was written after a no", path)
+		}
 	}
 }
 

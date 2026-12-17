@@ -124,6 +124,34 @@ func TestProtectedPathsAreSecurityConfirms(t *testing.T) {
 	}
 }
 
+// In a session whose commands run in a work box the workspace is the
+// task's: its Makefile, scripts/ and CI definitions are ordinary writes,
+// as a command in the box writes them, while git's directory and nodwyn's
+// folder still need a person (ADR 65, amended 2026-12-17).
+func TestABoxedSessionsScriptsAreOrdinaryWrites(t *testing.T) {
+	root := t.TempDir()
+	must.MkdirAll(t, filepath.Join(root, ".git", "hooks"), 0o755)
+	must.MkdirAll(t, filepath.Join(root, "src"), 0o755)
+	must.Symlink(t, filepath.Join(root, ".git"), filepath.Join(root, "src", "meta"))
+	pp := ProtectedPaths{Root: root, Box: true}
+	for _, path := range []string{"Makefile", "scripts/release.sh", ".github/workflows/ci.yml", ".gitea/workflows/ci.yml", "src/main.go"} {
+		if d := pp.Check(context.Background(), writePrim, writeArgs(path)); d.Verdict != Allow {
+			t.Errorf("%s should be an ordinary write in a boxed session: %+v", path, d)
+		}
+	}
+	for _, path := range []string{
+		".git/hooks/pre-commit",
+		".GIT/config",
+		"src/meta/hooks/pre-commit",
+		".nodwyn/init.scm",
+		".nodwyn/worktrees/other/main.go",
+	} {
+		if d := pp.Check(context.Background(), writePrim, writeArgs(path)); d.Verdict != Confirm || !d.Security {
+			t.Errorf("%s: %+v", path, d)
+		}
+	}
+}
+
 // A standing write approval matched a path as written, so an approval of
 // docs/ covered docs/link/x.go when docs/link led to internal/. A write is
 // covered only when where it lands is under an approved prefix too.

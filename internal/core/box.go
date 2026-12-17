@@ -43,6 +43,18 @@ var registries = []string{
 	"repo.maven.apache.org", "repo1.maven.org",
 }
 
+// boxKept are the paths of a workspace a command reads but does not write:
+// nodwyn's own state in it, the worktrees of the repository's other tasks
+// and the versions the file tools kept. Git tracks neither, so no merge,
+// checkout or pull needs to write them. Everything else in the workspace is
+// the task's, scripts/, the Makefile, CI's definitions and .nodwyn/'s
+// tracked files among them (ADR 65, amended 2026-12-17): they were
+// read-only until a fast-forward that changed scripts/ stopped half-way,
+// and a command could commit a change to any of them through git's index
+// all the same. What nodwyn loads from .nodwyn/ it loads only at a
+// revision the person reviewed (config.ProjectTrusted).
+var boxKept = []string{".nodwyn/worktrees/", ".nodwyn/versions/"}
+
 // boxEgressLimit bounds the box.egress records of a session, as the
 // browser's are bounded.
 const boxEgressLimit = 200
@@ -75,7 +87,7 @@ func (s *Session) openBox() {
 	}
 	policy := sandbox.Policy{
 		ID: s.id, Work: o.Repo, Mounts: mounts, Tmp: s.scratch, Cache: boxCache(s.project()),
-		Protected: guard.Protected, Hidden: privateDirs(o.Paths), Proxy: proxy,
+		Protected: boxKept, Hidden: privateDirs(o.Paths), Proxy: proxy,
 	}
 	if o.Config.Box.Backend == config.BoxContainer {
 		if policy.Container, err = s.containerBox(hosts); err != nil {
