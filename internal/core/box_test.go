@@ -279,20 +279,24 @@ func TestACommandInTheBoxUpdatesTheTasksScripts(t *testing.T) {
 	}
 }
 
-// With a work box the file tools follow it: the task's scripts, Makefile
-// and CI definitions are ordinary writes, which go ahead as writes in the
-// folder do, and a git hook or a file of nodwyn's folder still asks.
+// With a work box the file tools follow it: the task's scripts, Makefile,
+// CI definitions and files under .nodwyn/ are ordinary writes, which go
+// ahead as writes in the folder do, and what the box refuses a command, a
+// git hook or another task's worktree, still asks. A model that wrote
+// .nodwyn/scratch/measure-phone.js with fs-write was asked a security
+// confirm about it on 2026-12-18, and wrote the same file with cat.
 func TestABoxedSessionsFileToolsWriteTheTasksScripts(t *testing.T) {
 	write := func(id, path string) fake.Turn {
 		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-write", Args: map[string]any{"path": path, "content": "x\n"}}}}
 	}
 	r := boxedRigCalls(t, 8, nil,
 		write("s", "scripts/check.sh"), write("m", "Makefile"), write("c", ".github/workflows/ci.yml"),
-		write("h", ".git/hooks/pre-commit"), write("n", ".nodwyn/init.scm"),
+		write("n", ".nodwyn/scratch/measure-phone.js"),
+		write("h", ".git/hooks/pre-commit"), write("w", ".nodwyn/worktrees/other/main.go"),
 		fake.Turn{Content: "done"})
 	r.s.Send("write the checks")
 	asked := strings.Join(r.drainAsked("n"), "\n")
-	for _, path := range []string{"scripts/check.sh", "Makefile", ".github/workflows/ci.yml"} {
+	for _, path := range []string{"scripts/check.sh", "Makefile", ".github/workflows/ci.yml", ".nodwyn/scratch/measure-phone.js"} {
 		if strings.Contains(asked, path) {
 			t.Errorf("the write of %s asked:\n%s", path, asked)
 		}
@@ -300,7 +304,7 @@ func TestABoxedSessionsFileToolsWriteTheTasksScripts(t *testing.T) {
 			t.Errorf("%s is %q", path, got)
 		}
 	}
-	for _, path := range []string{".git/hooks/pre-commit", ".nodwyn/init.scm"} {
+	for _, path := range []string{".git/hooks/pre-commit", ".nodwyn/worktrees/other/main.go"} {
 		if !strings.Contains(asked, path) {
 			t.Errorf("the write of %s did not ask:\n%s", path, asked)
 		}

@@ -123,11 +123,33 @@ func nodwynFolder(rel string) bool {
 	return false
 }
 
-// gitFolder reports whether rel, a protected path, is in the repository's
-// git directory. Case is ignored, as IsProtected ignores it.
-func gitFolder(rel string) bool {
+// BoxKept are the paths of a workspace a command in the work box reads but
+// does not write: nodwyn's own state in it, the worktrees of the
+// repository's other tasks and the versions the file tools kept. Git tracks
+// neither, so no merge, checkout or pull needs to write them. Everything
+// else in the workspace is the task's, scripts/, the Makefile, CI's
+// definitions and the rest of .nodwyn/ among them (ADR 65, amended
+// 2026-12-17): they were read-only until a fast-forward that changed
+// scripts/ stopped half-way, and a command could commit a change to any of
+// them through git's index all the same. What nodwyn loads from .nodwyn/ it
+// loads only at a revision the person reviewed (config.ProjectTrusted).
+var BoxKept = []string{".nodwyn/worktrees/", ".nodwyn/versions/"}
+
+// boxRefuses reports whether rel, a protected path, is one a command in the
+// work box cannot write either: the repository's git directory, whose
+// hooks and configuration nodwyn's own git runs outside the box, or one of
+// BoxKept. Case is ignored, as IsProtected ignores it.
+func boxRefuses(rel string) bool {
 	rel = strings.ToLower(filepath.ToSlash(filepath.Clean(rel)))
-	return strings.HasPrefix(rel, ".git/") || rel == ".git"
+	if strings.HasPrefix(rel, ".git/") || rel == ".git" {
+		return true
+	}
+	for _, p := range BoxKept {
+		if strings.HasPrefix(rel, p) || rel+"/" == p {
+			return true
+		}
+	}
+	return false
 }
 
 // ProtectedPaths makes every write to a protected path a security confirm.
@@ -146,12 +168,14 @@ type ProtectedPaths struct {
 	// person; a task's Makefile, scripts/ and .git/ are the task's.
 	Sandbox bool
 	// Box is a session whose commands run in a work box (ADR 65, amended
-	// 2026-12-17): the workspace is the task's, a command in the box
-	// writes its Makefile, scripts/ and CI definitions as it writes any
-	// file, and asking the file tools alone about them was a question a
-	// shell line answered. Git's directory still needs a person, since
-	// nodwyn's own git runs its hooks and configuration outside the box,
-	// and so does nodwyn's folder, as in sandbox mode.
+	// 2026-12-17 and 2026-12-18): the workspace is the task's, and the
+	// file tools ask where the box refuses a command and nowhere else. A
+	// command writes the Makefile, scripts/, CI's definitions and
+	// .nodwyn/'s files as it writes any file, so a question about them
+	// from the file tools alone was one a shell line answered: a model
+	// that wrote a scratch file under .nodwyn/ was asked, and wrote it
+	// with cat when it was not. Git's directory and BoxKept still need a
+	// person.
 	Box bool
 }
 
@@ -174,7 +198,7 @@ func (pp ProtectedPaths) Check(_ context.Context, p *scheme.Prim, args []scheme.
 			rel = r
 		}
 	}
-	if !IsProtected(rel) || pp.Sandbox && !nodwynFolder(rel) || pp.Box && !nodwynFolder(rel) && !gitFolder(rel) {
+	if !IsProtected(rel) || pp.Sandbox && !nodwynFolder(rel) || pp.Box && !boxRefuses(rel) {
 		return Decision{Verdict: Allow}
 	}
 	return Decision{Verdict: Confirm, Security: true,

@@ -949,10 +949,11 @@ files; the optimiser keeps edits pending review. An explicit Go embedder's
 \code{Options.InitFile} is host authorisation. See \adr{45}.
 
 After \file{init.scm} the tool list and the system prompt are fixed for the
-session. \file{.nodwyn/} is a protected path: every write to it is a
-security confirm, which no standing approval, no \code{[approval]} setting
-and no \code{-{}-yolo} run can answer, so the model cannot change
-\file{init.scm} behind your back. Files
+session. A changed \file{init.scm} is loaded only once you have reviewed
+its new revision with \code{nodwyn trust}, so the model cannot change it
+behind your back; with the work box off every write to \file{.nodwyn/} is
+a security confirm as well, which no standing approval, no
+\code{[approval]} setting and no \code{-{}-yolo} run can answer. Files
 loaded from elsewhere, such as \file{dev/}, are ordinary files: review
 changes to them as code, since the next session runs them with your
 authority.

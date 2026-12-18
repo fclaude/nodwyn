@@ -596,3 +596,14 @@ session with a box the file tools follow: of the protected paths only
 (`IsProtected` is unchanged), so with `approval.writes = "ask"` each is
 asked about once. With the box off, the protected paths are as the
 amendment of 2026-11-22 describes them.
+
+## Amendment 2026-12-18: under a work box, only what the box refuses asks
+
+The amendment of 2026-12-17 left `.nodwyn/` a security confirm for the
+file tools in a session with a work box. ADR 65, amended 2026-12-18, takes
+that away too: there the security confirm is for `.git/` and nodwyn's own
+state (`.nodwyn/worktrees/`, `.nodwyn/versions/`), the paths a command in
+the box cannot write. `.nodwyn/init.scm` and `allow.toml` are guarded by
+the review of their revision (`nodwyn trust`), not by a question about
+each write.
+

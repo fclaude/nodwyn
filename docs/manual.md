@@ -1004,11 +1004,13 @@ overrule its refusals. Still denied, exactly as with a human at the prompt:
   names;
 - **security confirms** — a write whose content looks like a credential, a
   command line built out of tool output, a write to a protected path
-  (`.nodwyn/` and `.git/`; with the work box off also `.github/`, `.gitea/`,
-  `scripts/` and the `Makefile`). Those
+  (`.git/` and nodwyn's own state, `.nodwyn/worktrees/` and
+  `.nodwyn/versions/`; with the work box off all of `.nodwyn/`, `.github/`,
+  `.gitea/`, `scripts/` and the `Makefile`). Those
   exist for the case where a human was the control, so yolo refuses them
-  rather than pretending, and so `/optimize`, which edits `.nodwyn/`, needs a
-  person at the prompt.
+  rather than pretending. What `/optimize` writes to `.nodwyn/init.scm` is
+  not loaded until you have reviewed it with `nodwyn trust`, asked about or
+  not.
 
 Limits are what stop a runaway turn when nobody is watching, and a task has
 none unless you give it some, so give the run's task its limits ("A task's
@@ -1191,14 +1193,18 @@ writes = ["internal/", "docs/"]     # write prefixes that never prompt, with wri
 A repository allow file takes effect only after its current revision is
 trusted (see “Reviewing project startup” below).
 
-`.nodwyn/` and `.git/` always prompt, whatever the list says: they hold
-code that later runs with your authority (`init.scm`, git hooks). Each
-write there is a security confirm, so no standing or turn approval waives
-it and an unattended run refuses it. `.github/`, `.gitea/`, `scripts/` and
-the `Makefile` are the task's own files while its commands run in the work
-box, which writes them too: a write there is an ordinary one, though no
-entry of the list covers it. With the box off (`[box] mode = "off"`) they
-are security confirms as well. So does a write whose content looks like a
+`.git/` always prompts, whatever the list says: it holds code that later
+runs with your authority (git hooks, git's configuration), and so do
+nodwyn's own state folders, `.nodwyn/worktrees/` and `.nodwyn/versions/`.
+Each write there is a security confirm, so no standing or turn approval
+waives it and an unattended run refuses it. These are the paths the work
+box refuses a command too. The rest of `.nodwyn/`, `.github/`, `.gitea/`,
+`scripts/` and the `Makefile` are the task's own files while its commands
+run in the work box, which writes them too: a write there is an ordinary
+one, though no entry of the list covers it, and a changed
+`.nodwyn/init.scm` or `allow.toml` is loaded only once you have reviewed
+it. With the box off (`[box] mode = "off"`) they are security confirms as
+well. So does a write whose content looks like a
 credential (L1): that confirm names the class.
 
 ### The judge
@@ -1603,7 +1609,8 @@ fewer.
 nodwyn can learn how to work in a repository from its own history: send
 `/optimize` (or `/optimize 5`, or `/optimize` with session ids, optionally
 followed by what to focus on) and a sub-agent reads this repository's past
-sessions and edits `.nodwyn/init.scm`, asking before every write; the result
+sessions and edits `.nodwyn/init.scm` (asking before every write when the
+work box is off); the result
 is kept for you to review with `nodwyn trust`, then reload or resume ([docs/scheme.md](scheme.md) §9.4).
 
 [internal/core/userland_test.go](../internal/core/userland_test.go) holds

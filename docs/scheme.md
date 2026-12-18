@@ -1363,10 +1363,11 @@ It digests the sessions (requests, answers, the calls made, failures and
 refusals, judges' verdicts, sub-agents, notes) within
 `optimize-session-chars` per session and `optimize-total-chars` in all, and
 hands them to a sub-agent labelled `optimizer`. That agent may read the
-repository and write only under `.nodwyn/`, a protected path, so every write
-asks the user and shows the diff; a session nobody approves (`nodwyn run`'s
-`--yolo` or `--judge`, an unattended run) refuses those writes, so `/optimize` needs a
-person at the prompt. A changed project init is kept pending review with
+repository and write only under `.nodwyn/`. With the work box off that is a
+protected path, so every write asks the user and shows the diff, and a
+session nobody approves (`nodwyn run`'s `--yolo` or `--judge`, an unattended
+run) refuses those writes; in a session with a work box the writes are
+ordinary ones (ADR 65, amended 2026-12-18). Either way a changed project init is kept pending review with
 `nodwyn trust`; the new code has not run. Once trusted, reload or resume to use it.
 For an explicitly authorised init, reload still applies immediately; an ordinary
 reload failure restores the old file. The model is told which outcome occurred.

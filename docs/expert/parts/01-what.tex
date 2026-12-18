@@ -140,11 +140,12 @@ knows where the edges are.
     and more.
   \item \textbf{A write in the folder can be undone.} By default it goes
     ahead without asking: its diff is logged and shown, and the file's
-    previous content is kept, so it can be put back. Two paths always
-    ask, every time: \file{.nodwyn/} and \file{.git/}, because what is
-    written there later runs with your authority. With the work box off
+    previous content is kept, so it can be put back. One path always
+    asks, every time: \file{.git/}, because what is written there later
+    runs with your authority. With the work box off \file{.nodwyn/},
     \file{.github/}, \file{.gitea/}, \file{scripts/} and the
-    \file{Makefile} ask as well; in the box they are the task's own files.
+    \file{Makefile} ask as well; in the box they are the task's own files,
+    and a changed \file{.nodwyn/init.scm} waits for your review.
     Content that looks like a key asks too.
   \item \textbf{A command runs in the work box} (\adr{65}): an
     operating-system sandbox that reads the system and the folder, writes

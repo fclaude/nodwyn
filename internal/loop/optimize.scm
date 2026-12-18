@@ -7,8 +7,9 @@
 ;;   /optimize ID ID ...       the sessions named
 ;;
 ;; and any other words after it are a focus ("/optimize 5 test runs"). Its
-;; writes are limited to .nodwyn/, and every one prompts (a protected path), so
-;; it needs a person: an unattended run (--yolo) refuses those writes.
+;; writes are limited to .nodwyn/. With the work box off every one prompts (a
+;; protected path), and an unattended run (--yolo) refuses them; in a session
+;; with a work box they are ordinary writes (ADR 65, amended 2026-12-18).
 ;; A changed project init needs the user to review trust again. Keep that edit
 ;; pending instead of undoing it as a failed reload (ADR 45). Other reload
 ;; failures restore the old file. The model then tells the user what changed.

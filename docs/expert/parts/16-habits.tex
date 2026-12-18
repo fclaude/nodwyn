@@ -204,8 +204,9 @@ It digests the sessions (requests, answers, calls, failures and refusals,
 judges' verdicts, sub-agents, notes) with code much like the word counter
 in Chapter~\ref{ch:playground}, and hands the digest to a sub-agent
 labelled \code{optimizer}, which may read the folder and write only under
-\file{.nodwyn/}. Every write asks you, with the diff (a protected path),
-so \code{/optimize} needs a person at the prompt. When it finishes,
+\file{.nodwyn/}. With the work box off every write asks you, with the diff
+(a protected path), so \code{/optimize} then needs a person at the prompt.
+When it finishes,
 \code{init.scm} is kept as a proposal until you review its new revision with
 \code{nodwyn trust}, then reload or resume. The new code has not run. For
 an explicit Go-host init, reload still applies immediately; other reload failures

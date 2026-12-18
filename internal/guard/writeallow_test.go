@@ -125,16 +125,17 @@ func TestProtectedPathsAreSecurityConfirms(t *testing.T) {
 }
 
 // In a session whose commands run in a work box the workspace is the
-// task's: its Makefile, scripts/ and CI definitions are ordinary writes,
-// as a command in the box writes them, while git's directory and nodwyn's
-// folder still need a person (ADR 65, amended 2026-12-17).
+// task's: its Makefile, scripts/, CI definitions and .nodwyn/'s files are
+// ordinary writes, as a command in the box writes them, while git's
+// directory and nodwyn's own state, which the box refuses a command too,
+// still need a person (ADR 65, amended 2026-12-17 and 2026-12-18).
 func TestABoxedSessionsScriptsAreOrdinaryWrites(t *testing.T) {
 	root := t.TempDir()
 	must.MkdirAll(t, filepath.Join(root, ".git", "hooks"), 0o755)
 	must.MkdirAll(t, filepath.Join(root, "src"), 0o755)
 	must.Symlink(t, filepath.Join(root, ".git"), filepath.Join(root, "src", "meta"))
 	pp := ProtectedPaths{Root: root, Box: true}
-	for _, path := range []string{"Makefile", "scripts/release.sh", ".github/workflows/ci.yml", ".gitea/workflows/ci.yml", "src/main.go"} {
+	for _, path := range []string{"Makefile", "scripts/release.sh", ".github/workflows/ci.yml", ".gitea/workflows/ci.yml", "src/main.go", ".nodwyn/scratch/measure-phone.js", ".nodwyn/init.scm", ".NODWYN/notes.md"} {
 		if d := pp.Check(context.Background(), writePrim, writeArgs(path)); d.Verdict != Allow {
 			t.Errorf("%s should be an ordinary write in a boxed session: %+v", path, d)
 		}
@@ -143,8 +144,8 @@ func TestABoxedSessionsScriptsAreOrdinaryWrites(t *testing.T) {
 		".git/hooks/pre-commit",
 		".GIT/config",
 		"src/meta/hooks/pre-commit",
-		".nodwyn/init.scm",
 		".nodwyn/worktrees/other/main.go",
+		".Nodwyn/Versions/index.jsonl",
 	} {
 		if d := pp.Check(context.Background(), writePrim, writeArgs(path)); d.Verdict != Confirm || !d.Security {
 			t.Errorf("%s: %+v", path, d)

@@ -413,3 +413,34 @@ Not built, and not changed by this:
 - On Linux a kept path that does not exist when the box opens
   (`.nodwyn/versions/` before the first kept version) can be created by a
   command, as "Not built" says of the paths it named.
+
+## Amendment 2026-12-18: the file tools ask where the box refuses
+
+The amendment of 2026-12-17 let a command write the whole workspace and
+said "the file tools follow the box", and then left them asking about
+every write under `.nodwyn/`, as sandbox mode does. A day later a task
+measuring the console at a phone's size wrote a script of its own with
+`fs-write`, to `.nodwyn/scratch/measure-phone.js`, and the person was
+asked a security confirm on their phone: "protected path
+.nodwyn/scratch/measure-phone.js: it holds code that later runs with your
+authority". It holds no such thing, and the model wrote the same file with
+`cat` in its next call, unasked. A question the next shell line answers
+protects nothing and interrupts the person.
+
+So in a session with a work box `ProtectedPaths` makes a write a security
+confirm where a command in the box could not make it either, and nowhere
+else: `.git/`, and nodwyn's own state, `.nodwyn/worktrees/` and
+`.nodwyn/versions/` (`guard.BoxKept`, which the box's policy and the
+checker both read, so the two cannot drift apart). A write to any other
+file under `.nodwyn/` is an ordinary write, `init.scm` and `allow.toml`
+among them: what protects those is that nodwyn loads them only at a
+revision the person reviewed with `nodwyn trust`, which holds whoever
+wrote them, a colleague's commit included. `/optimize`, whose writes all
+asked, now writes its proposal in a boxed session without a question and
+leaves it pending that review, as ADR 45 has it.
+
+With the box off, and in sandbox mode (ADR 55), nothing changes.
+`TestABoxedSessionsFileToolsWriteTheTasksScripts` writes the scratch file
+of that session unasked and is asked about a git hook and another task's
+worktree; `TestABoxedSessionsScriptsAreOrdinaryWrites` is the checker's
+side.
