@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/fclaude/nodwyn/internal/config"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // The configured dialect reaches every model-selection path, preserves the
@@ -123,7 +123,7 @@ num_ctx = 131072
 			if err := os.WriteFile(filepath.Join(repo, "marker.txt"), []byte("listed"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			logb := &bytes.Buffer{}
+			logb := &logbuf.Buffer{}
 			s, err := newInitSession(Options{Config: cfg, Repo: repo, Model: tc.choice, LogWriter: logb, NoConfirm: true})
 			if err != nil {
 				t.Fatal(err)

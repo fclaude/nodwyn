@@ -12,6 +12,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -560,7 +561,7 @@ func TestSwitchSizesTheWindowForTheModel(t *testing.T) {
 	cfg := config.Default()
 	cfg.Servers = map[string]config.Server{"or": {Provider: "openai", URL: srv.URL + "/v1"}}
 	cfg.Control = config.Model{Server: "or", Provider: "openai", URL: srv.URL + "/v1", Model: "long"}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

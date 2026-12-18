@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/loop"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -24,7 +24,7 @@ func keepRig(t *testing.T, turns ...fake.Turn) *rig {
 	srv := fake.NewT(t, turns...)
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: 4}}})
 	if err != nil {
 		t.Fatal(err)

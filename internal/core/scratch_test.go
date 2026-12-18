@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -169,7 +169,7 @@ func TestScratchDirectoryWithTheDefaultLayout(t *testing.T) {
 		{ID: "r", Name: "fs-read", Args: map[string]any{"path": "$TMPDIR/a.py"}},
 	}}, fake.Turn{Content: "done"})
 	defer srv.Close()
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Repo: t.TempDir(), Paths: paths, Config: config.Default(), NoConfirm: true, Provider: llm.NewOllama(srv.URL), LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

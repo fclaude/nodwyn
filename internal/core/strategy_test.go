@@ -16,6 +16,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -38,7 +39,7 @@ func strategyRigAs(t *testing.T, model, init string, maxToolCalls int, turns ...
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.Control.Model = model
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := newInitSession(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: int64(maxToolCalls)}}})
 	if err != nil {
 		t.Fatal(err)

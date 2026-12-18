@@ -17,6 +17,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/mcp"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fakemcp "github.com/fclaude/nodwyn/test/fakes/mcp"
 	fakeoauth "github.com/fclaude/nodwyn/test/fakes/oauth"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
@@ -76,7 +77,7 @@ func mcpRig(t *testing.T, server *fakemcp.Server, approve, keyed bool, after fun
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "test-model"
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: repo, Paths: paths, Keychain: store, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)
@@ -327,7 +328,7 @@ func TestMCPServerWithAnOAuth2Credential(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "test-model"
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: repo, Paths: paths, Keychain: store, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/test/fakes/chat"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // fakeAnthropic is a Messages API server that answers with its replies in
@@ -171,7 +171,7 @@ cache_control = "ephemeral"
 		t.Fatal(err)
 	}
 	rows := []binding.Binding{{Class: "model-key", Dest: "127.0.0.1", Positions: []string{"header:x-api-key"}, Methods: []string{"POST", "GET"}}}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb, Keychain: kc, Bindings: binding.Table{Bind: rows}})
 	if err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ model = "claude-sized"
 			if _, err := kc.Add("model-key", []byte(key)); err != nil {
 				t.Fatal(err)
 			}
-			logb := &bytes.Buffer{}
+			logb := &logbuf.Buffer{}
 			s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb, Keychain: kc, Bindings: binding.Table{Bind: tc.rows}})
 			if err != nil {
 				t.Fatal(err)

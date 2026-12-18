@@ -17,6 +17,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	fakedrive "github.com/fclaude/nodwyn/test/fakes/drive"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fakeoauth "github.com/fclaude/nodwyn/test/fakes/oauth"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -116,7 +117,7 @@ func docsRig(t *testing.T, drive *fakedrive.Server, setup docsSetup) (*rig, conf
 	default:
 		cfg.Docs.GoogleUpload = setup.upload
 	}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	o := Options{Config: cfg, Repo: repo, Paths: paths, Keychain: store, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb}
 	if setup.adjust != nil {
 		setup.adjust(&o)

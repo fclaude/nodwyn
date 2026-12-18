@@ -16,6 +16,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // reasoningArray is a reply's reasoning_details as OpenRouter sends them: a
@@ -83,7 +84,7 @@ func untilAnswered(model string) string {
 }
 
 // tomlSession is a session whose config.toml is toml, running init.
-func tomlSession(t *testing.T, toml, init string) (*rig, *bytes.Buffer) {
+func tomlSession(t *testing.T, toml, init string) (*rig, *logbuf.Buffer) {
 	t.Helper()
 	cfg, err := config.Parse([]byte(toml))
 	if err != nil {
@@ -96,7 +97,7 @@ func tomlSession(t *testing.T, toml, init string) (*rig, *bytes.Buffer) {
 	if err := os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte(init), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := newInitSession(Options{Config: cfg, Repo: repo, LogWriter: logb, NoConfirm: true})
 	if err != nil {
 		t.Fatal(err)

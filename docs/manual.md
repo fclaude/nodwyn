@@ -88,6 +88,7 @@ and a recorded result.
 | `test/fakes/ollama` | scriptable fake of the model server; `serve` runs it for the selfcheck | `ollama.go` |
 | `test/fakes/jev`, `mcp`, `oauth`, `drive`, `forge`, `gmail` | fakes of the judge, an MCP server (HTTP or stdio), an OAuth2 provider, Drive's upload endpoint, Gitea's and GitHub's pull-request listing and review endpoints, and Gmail's messages and drafts: no test reaches a real service | each package's comment |
 | `test/fakes/container`, `chat`, `home` | a fake container runtime that is the test binary run again; a fake chat-completions provider; an isolated HOME for packages whose tests build a guard or commit | `container.go`, `chat.go`, `home.go` |
+| `test/fakes/must`, `logbuf`, `hangup` | test setup that fails the test when it fails; a session log in memory that a test reads while the session still writes it; an address where every request fails to send | `must.go`, `logbuf.go`, `hangup.go` |
 
 ### The invariants and the tests that hold them
 

@@ -6,8 +6,10 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -207,20 +209,16 @@ func TestTransientFailuresAreSentAgain(t *testing.T) {
 			t.Errorf("%+v: sent %d times, %d retries: %v", f, srv.seen(), retries, err)
 		}
 	}
-	// A connection refused: the first dial goes to a port nobody listens on.
+	// A connection refused: the first dial fails as a dial to a port nobody
+	// listens on does. The error is made here, not had from a port this
+	// test closed, which the next listener to ask for one may be given.
 	srv := newScripted(t)
-	closed, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	refusedAt := closed.Addr().String()
-	closed.Close()
 	var dials int
 	o := NewOpenAI(srv.URL+"/v1", nil)
 	o.Client = &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 		dials++
 		if dials == 1 {
-			addr = refusedAt
+			return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 		}
 		return (&net.Dialer{}).DialContext(ctx, network, addr)
 	}}}

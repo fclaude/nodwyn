@@ -19,6 +19,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -36,7 +37,7 @@ func imageRig(t *testing.T, vision bool, adjust func(*Options), turns ...fake.Tu
 	}
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "fake-vision"
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	o := Options{Config: cfg, Repo: t.TempDir(), Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb}
 	if adjust != nil {
 		adjust(&o)

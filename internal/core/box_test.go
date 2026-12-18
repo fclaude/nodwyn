@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +18,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/sandbox"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -238,7 +238,7 @@ func TestACommandInTheBoxUpdatesTheTasksScripts(t *testing.T) {
 	cfg := config.Default()
 	cfg.Control.URL = srv.URL
 	cfg.Control.Model = "test-model"
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

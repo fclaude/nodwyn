@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +14,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -132,7 +132,7 @@ func TestUserlandPlanCycle(t *testing.T) {
 	)
 	t.Cleanup(srv.Close)
 
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := newInitSession(Options{
 		Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb,
 		Keychain: kc,

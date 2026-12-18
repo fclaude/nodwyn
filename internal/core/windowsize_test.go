@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"math"
 	"path/filepath"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/chat"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // A server that lists its models only to a key, as OpenAI and Cerebras do,
@@ -62,7 +62,7 @@ model = "sol"
 			if _, err := kc.Add("model-key", []byte(key)); err != nil {
 				t.Fatal(err)
 			}
-			logb := &bytes.Buffer{}
+			logb := &logbuf.Buffer{}
 			s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb, Keychain: kc, Bindings: binding.Table{Bind: tc.rows}})
 			if err != nil {
 				t.Fatal(err)
@@ -119,7 +119,7 @@ model = "small"
 	if err != nil {
 		t.Fatal(err)
 	}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ cache_control = "ephemeral"
 		Price: &catalogue.Price{Input: 2, Output: 10, CacheRead: &read, CacheWrite: &write,
 			Tiers: []catalogue.Tier{{Above: 272000, Input: 4, Output: 15, CacheRead: &tierRead, CacheWrite: &tierWrite}}},
 	}}})
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +275,7 @@ price_output = 20.0
 	cfg.Catalogue = catalogue.New(map[string]map[string]catalogue.Model{"127.0.0.1": {"sol": {
 		Context: 1050000, Output: 128000, Price: &catalogue.Price{Input: 2, Output: 10},
 	}}})
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

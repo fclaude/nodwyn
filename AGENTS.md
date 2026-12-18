@@ -56,7 +56,15 @@ below are faster for a focused change.
   nothing either way: say so. Setup whose errors are ignored (an unchecked
   `os.WriteFile`) lets a test pass on a state that never existed: check it,
   or write it with `test/fakes/must` (`must.WriteFile(t, ...)`); validate
-  warns for each such line a change adds.
+  warns for each such line a change adds. A session's log that a test reads
+  from memory (`Options.LogWriter`) is a `logbuf.Buffer`
+  (`test/fakes/logbuf`): a session writes its log from goroutines that
+  outlive a turn (a task's browser, a box's egress), and a `bytes.Buffer`
+  read meanwhile is a data race that fails `make test-race` now and then.
+  A test that needs a send to fail sends to `hangup.New(t)`
+  (`test/fakes/hangup`), not to the address of a server it closed: the
+  system gives a closed port to the next listener, another test's server
+  among them.
 - **The console** (`internal/frontend/web/assets`: JS, CSS): Go's tests do not
   run it. Run its browser check, `bash test/browser/run.sh <check>`: one
   per file in `test/browser/checks/`, each described in `test/browser/README.md`

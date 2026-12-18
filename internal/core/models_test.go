@@ -22,6 +22,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fakeoauth "github.com/fclaude/nodwyn/test/fakes/oauth"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -82,7 +83,7 @@ func modelRig(t *testing.T, init string, models map[string]config.Model, o Optio
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.Models = models
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	o.Config, o.Repo, o.Provider, o.LogWriter, o.AutoApprove = cfg, repo, llm.NewOllama(srv.URL), logb, true
 	s, err := newInitSession(o)
 	if err != nil {
@@ -94,7 +95,7 @@ func modelRig(t *testing.T, init string, models map[string]config.Model, o Optio
 
 // replayAll proves every recorded model request can be rebuilt from the log,
 // whichever model it went to.
-func replayAll(t *testing.T, logb *bytes.Buffer) int {
+func replayAll(t *testing.T, logb *logbuf.Buffer) int {
 	t.Helper()
 	evs, err := log.Read(bytes.NewReader(logb.Bytes()))
 	if err != nil {
@@ -335,7 +336,7 @@ func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
 // its first model request says what to add, and is not retried.
 func TestMissingControlFailsAtTheFirstModelRequest(t *testing.T) {
 	t.Parallel()
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: config.Default(), Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatalf("a session without a control model did not open: %v", err)
@@ -363,7 +364,7 @@ func TestKeyedControlModel(t *testing.T) {
 	kc.Add("control-key", []byte(secret))
 	cfg := config.Default()
 	cfg.Control = config.Model{Provider: "openai", URL: ctl.URL + "/v1", Model: "coder", NumCtx: 128000, Credential: "control-key"}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb, Keychain: kc,
 		Bindings: binding.Table{Bind: []binding.Binding{{Class: "control-key", Dest: "127.0.0.1", Positions: []string{"header:Authorization:Bearer"}, Methods: []string{"POST"}}}}})
 	if err != nil {
@@ -427,7 +428,7 @@ func TestWindowSizedFromTheModelList(t *testing.T) {
 		t.Run(tc.model, func(t *testing.T) {
 			cfg := config.Default()
 			cfg.Control = config.Model{Provider: "openai", URL: srv.URL + "/v1", Model: tc.model}
-			logb := &bytes.Buffer{}
+			logb := &logbuf.Buffer{}
 			s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 			if err != nil {
 				t.Fatal(err)

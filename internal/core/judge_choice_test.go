@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"path/filepath"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -47,7 +47,7 @@ func twoJudges(t *testing.T, first, second *fakeJudge, judge *JudgeChoice, onDis
 		}}}
 	// The table above is the bindings, not a file under Paths.
 	o.Paths.Bindings = ""
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	if !onDisk {
 		o.LogWriter = logb
 	}
@@ -137,7 +137,7 @@ func TestTaskOpenedWithNoJudgeSetUpChoosesOneLater(t *testing.T) {
 	r.s.Close()
 	later := o.Config
 	o.Config.Servers, o.Config.Judge.Server = nil, ""
-	o.LogWriter = &bytes.Buffer{}
+	o.LogWriter = &logbuf.Buffer{}
 	s, err := newInitSession(o)
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestTaskOpenedWithNoJudgeSetUpChoosesOneLater(t *testing.T) {
 	if err != nil || state.Server != "second" || !state.Available {
 		t.Fatalf("choosing a judge set up since: %+v %v", state, err)
 	}
-	r = &rig{t: t, s: s, srv: r.srv, repo: r.repo, logb: o.LogWriter.(*bytes.Buffer)}
+	r = &rig{t: t, s: s, srv: r.srv, repo: r.repo, logb: o.LogWriter.(*logbuf.Buffer)}
 	if got := r.eval(`(judge-yes-no "a text" "q")`); got != "0.8" {
 		t.Fatalf("second's answer %q", got)
 	}

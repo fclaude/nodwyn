@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -26,7 +26,7 @@ func TestUnattendedRunNeverWritesProtectedPaths(t *testing.T) {
 	done := fake.Turn{Content: "done"}
 	srv := fake.NewT(t, write("n", ".nodwyn/init.scm"), write("g", ".git/hooks/pre-commit"), write("s", "src/ok.txt"), done, done, done)
 	t.Cleanup(srv.Close)
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

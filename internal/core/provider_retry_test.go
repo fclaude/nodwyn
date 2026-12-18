@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // relayed404 is what OpenRouter answered one model request of an unattended
@@ -69,7 +69,7 @@ func providerRig(t *testing.T, srv *httptest.Server) *rig {
 	t.Helper()
 	cfg := config.Default()
 	cfg.Control = config.Model{Provider: "openai", URL: srv.URL + "/v1", Model: "meta/muse-spark-1.3"}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), Version: "test", Provider: llm.NewOpenAI(srv.URL+"/v1", nil), AutoApprove: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"math"
 	"strings"
 	"testing"
@@ -9,6 +8,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/chat"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // A server that says neither how large a model's context is nor what a
@@ -40,7 +40,7 @@ price_output = 40.0
 	if err != nil {
 		t.Fatal(err)
 	}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestAnUnknownServerIsSizedByWhatProvidersPublish(t *testing.T) {
 	t.Parallel()
 	srv := chat.New("", chat.Model{ID: "gpt-6.1-sol"}, chat.Model{ID: "homebrew-7b"})
 	t.Cleanup(srv.Close)
-	open := func(model string) (*rig, *bytes.Buffer) {
+	open := func(model string) (*rig, *logbuf.Buffer) {
 		cfg, err := config.Parse([]byte(`
 [control]
 provider = "openai"
@@ -100,7 +100,7 @@ model = "` + model + `"
 		if err != nil {
 			t.Fatal(err)
 		}
-		logb := &bytes.Buffer{}
+		logb := &logbuf.Buffer{}
 		s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: logb})
 		if err != nil {
 			t.Fatal(err)

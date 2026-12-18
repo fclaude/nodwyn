@@ -20,6 +20,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/log"
 	fakecontainer "github.com/fclaude/nodwyn/test/fakes/container"
 	"github.com/fclaude/nodwyn/test/fakes/home"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fakemcp "github.com/fclaude/nodwyn/test/fakes/mcp"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -151,7 +152,7 @@ func (w *containedWorld) session(turns ...fake.Turn) *rig {
 	o := w.options()
 	o.Config.Control.URL, o.Config.Control.Model = srv.URL, "test-model"
 	o.Provider = llm.NewOllama(srv.URL)
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	o.LogWriter = logb
 	s, err := New(o)
 	if err != nil {

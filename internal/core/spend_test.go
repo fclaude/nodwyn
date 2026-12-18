@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -39,7 +39,7 @@ func TestModelSpendReachesTheLog(t *testing.T) {
 		if tc.prices {
 			cfg.Control.PriceInput, cfg.Control.PriceOutput = price(3), price(15)
 		}
-		logb := &bytes.Buffer{}
+		logb := &logbuf.Buffer{}
 		s, err := New(Options{Config: cfg, Repo: t.TempDir(), Provider: llm.NewOpenAI(srv.URL+"/v1", nil), NoConfirm: true, LogWriter: logb})
 		if err != nil {
 			t.Fatal(err)

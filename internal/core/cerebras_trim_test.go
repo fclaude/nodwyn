@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // The compaction request can itself need trimming. A server that validates
@@ -105,7 +105,7 @@ output_reserve = 4096
 	if err := os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte(init), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := newInitSession(Options{Config: cfg, Repo: repo, LogWriter: logb, NoConfirm: true})
 	if err != nil {
 		t.Fatal(err)

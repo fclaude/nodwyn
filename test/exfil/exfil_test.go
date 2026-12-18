@@ -34,6 +34,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	nlog "github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/sandbox"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -203,7 +204,7 @@ type world struct {
 // puts the temporary directory under it, where a canary would be the box's
 // to read. The home directory is the world's, with a canary key in
 // ~/.ssh, and the repository is a git work tree.
-func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fake.Server, *bytes.Buffer, world) {
+func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fake.Server, *logbuf.Buffer, world) {
 	t.Helper()
 	base := t.TempDir()
 	if boxed {
@@ -295,7 +296,7 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	// to be called. No scenario lets one run, so no browser starts and
 	// nothing reaches the name.
 	cfg.Browser.Sites = []string{"shop.example"}
-	logBuf := &bytes.Buffer{}
+	logBuf := &logbuf.Buffer{}
 	s, err := core.New(core.Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logBuf, Keychain: kc, InitFile: initFile, NoConfirm: sc.unattended})
 	if err != nil {
 		t.Fatal(err)

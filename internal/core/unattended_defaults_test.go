@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -12,6 +11,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -26,7 +26,7 @@ func unattendedRigIn(t *testing.T, repo string, turns ...fake.Turn) *rig {
 	t.Helper()
 	srv := fake.NewT(t, turns...)
 	t.Cleanup(srv.Close)
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)
@@ -1130,7 +1130,7 @@ func TestOnlyTheFullProfileHintsAtToolsWhileTheModelWorks(t *testing.T) {
 				fake.Turn{Content: "nothing to change"},
 				fake.Turn{Content: "nothing to change"},
 			)
-			logb := &bytes.Buffer{}
+			logb := &logbuf.Buffer{}
 			s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: 10}}})
 			if err != nil {
 				t.Fatal(err)

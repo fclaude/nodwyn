@@ -16,6 +16,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -327,7 +328,7 @@ func windowRig(t *testing.T, high, numCtx int, respond func(fake.Request) fake.T
 	cfg := config.Default()
 	cfg.Window.HighWater, cfg.Window.LowWater, cfg.Window.Fixed = high, high/2, true
 	cfg.Control.NumCtx = numCtx
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

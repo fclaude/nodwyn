@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -48,7 +48,7 @@ func TestGitLandValidation(t *testing.T) {
 			cfg := config.Default()
 			cfg.Control.URL = srv.URL
 			cfg.Control.Model = "test-model"
-			logb := &bytes.Buffer{}
+			logb := &logbuf.Buffer{}
 			s, err := core.New(core.Options{Config: cfg, Repo: repo, Worktree: true, InitFile: filepath.Join(repo, ".nodwyn", "init.scm"), Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb})
 			if err != nil {
 				t.Fatal(err)
@@ -131,7 +131,7 @@ func TestValidationCertifiesOnlyPassingUnchangedContents(t *testing.T) {
 				cfg := config.Default()
 				cfg.Control.URL = srv.URL
 				cfg.Control.Model = "test-model"
-				logb := &bytes.Buffer{}
+				logb := &logbuf.Buffer{}
 				s, err := core.New(core.Options{Config: cfg, Repo: repo, InitFile: filepath.Join(repo, ".nodwyn", "init.scm"), Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb})
 				if err != nil {
 					t.Fatal(err)

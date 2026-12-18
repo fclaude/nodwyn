@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 	"github.com/fclaude/brote/scheme"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -179,7 +179,10 @@ func TestOptimizeImprovesInitFromHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.logb = bytes.NewBuffer(logged)
+	r.logb = &logbuf.Buffer{}
+	if _, err := r.logb.Write(logged); err != nil {
+		t.Fatal(err)
+	}
 
 	if got := r.eval(`marker`); got != `"tests use the venv"` {
 		t.Fatalf("the optimized init file was not reloaded: %s", got)

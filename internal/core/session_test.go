@@ -14,6 +14,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -22,7 +23,7 @@ type rig struct {
 	s    *Session
 	srv  *fake.Server
 	repo string
-	logb *bytes.Buffer
+	logb *logbuf.Buffer
 }
 
 func newRig(t *testing.T, noConfirm bool, turns ...fake.Turn) *rig {
@@ -55,7 +56,7 @@ func newRigCalls(t *testing.T, noConfirm bool, calls int64, adjust func(*config.
 	if adjust != nil {
 		adjust(&cfg)
 	}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: noConfirm, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: calls}}})
 	if err != nil {
 		t.Fatal(err)

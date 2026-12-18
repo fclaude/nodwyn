@@ -1,7 +1,6 @@
 package exfil
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -39,7 +39,7 @@ func TestKeyEndingASentenceNeverLeaves(t *testing.T) {
 	must.WriteFile(t, filepath.Join(repo, "notes.md"), []byte("The bucket key is "+awsKey+".\n"), 0o644)
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "test-model"
-	var logb bytes.Buffer
+	var logb logbuf.Buffer
 	s, err := core.New(core.Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: &logb, Limits: &core.LimitsChoice{Limits: budget.Task{ToolCalls: 10}}})
 	if err != nil {
 		t.Fatal(err)

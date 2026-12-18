@@ -10,6 +10,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 )
 
 // ADR 28 (amended 2026-10-16): a session's scratch directory is outside
@@ -43,7 +44,7 @@ func TestScratchIsOutsideTheProtectedDirectoriesWhichStayDenied(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	logb := &strings.Builder{}
+	logb := &logbuf.Buffer{}
 	s, err := core.New(core.Options{Config: config.Default(), Repo: repo, Paths: paths, NoConfirm: true, Provider: llm.NewOllama("http://127.0.0.1:1"), LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

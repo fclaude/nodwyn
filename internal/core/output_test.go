@@ -10,6 +10,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -100,7 +101,7 @@ func TestAModelMayCapItsOwnReplies(t *testing.T) {
 	defer srv.Close()
 	cfg := config.Default()
 	cfg.Control.MaxOutput = 2048
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +139,7 @@ func TestAModelMaySetSampling(t *testing.T) {
 	cfg := config.Default()
 	temperature, seed := 0.0, int64(42)
 	cfg.Control.Temperature, cfg.Control.Seed = &temperature, &seed
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

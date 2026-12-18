@@ -11,6 +11,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -491,7 +492,7 @@ func trustedRigIn(t *testing.T, repo, init string, turns ...fake.Turn) *rig {
 	}
 	srv := fake.NewT(t, turns...)
 	t.Cleanup(srv.Close)
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	s, err := newInitSession(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb})
 	if err != nil {
 		t.Fatal(err)

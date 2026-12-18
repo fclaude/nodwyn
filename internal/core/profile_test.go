@@ -15,6 +15,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -54,7 +55,7 @@ func profileRigIn(t *testing.T, repo string, adjust func(*Options), init string,
 	}
 	srv := fake.NewT(t, turns...)
 	t.Cleanup(srv.Close)
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	o := Options{Config: config.Default(), Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb}
 	if adjust != nil {
 		adjust(&o)

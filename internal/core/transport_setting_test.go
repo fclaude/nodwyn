@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -40,7 +40,7 @@ func TestUserSettingAllowsOnlyBoundRemoteHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "fake"
-	var records bytes.Buffer
+	var records logbuf.Buffer
 	s, err := New(Options{Config: cfg, Repo: t.TempDir(), Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: &records, Keychain: st, Bindings: binding.Table{Bind: []binding.Binding{{Class: "review-key", Dest: "api.example.test", Methods: []string{"POST"}, Positions: []string{"header:Authorization:Bearer"}}}}})
 	if err != nil {
 		t.Fatal(err)

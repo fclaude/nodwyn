@@ -16,6 +16,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -72,7 +73,7 @@ func TestContainedWithPodman(t *testing.T) {
 	for _, name := range []string{"fetch", "dial", "resolve", "env", "write"} {
 		tools[name] = config.MCPTool{Effect: config.EffectRead, On: true}
 	}
-	open := func(server config.MCPServer) (*Session, *bytes.Buffer) {
+	open := func(server config.MCPServer) (*Session, *logbuf.Buffer) {
 		t.Helper()
 		_, manifest, err := InspectMCP(options(), server)
 		if err != nil {
@@ -86,7 +87,7 @@ func TestContainedWithPodman(t *testing.T) {
 		t.Cleanup(srv.Close)
 		o := options()
 		o.Config.Control.URL, o.Config.Control.Model, o.Provider = srv.URL, "test-model", llm.NewOllama(srv.URL)
-		logb := &bytes.Buffer{}
+		logb := &logbuf.Buffer{}
 		o.LogWriter = logb
 		s, err := New(o)
 		if err != nil {

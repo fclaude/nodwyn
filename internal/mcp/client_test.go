@@ -3,10 +3,10 @@ package mcp
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/fclaude/nodwyn/test/fakes/hangup"
 	fake "github.com/fclaude/nodwyn/test/fakes/mcp"
 )
 
@@ -74,9 +74,7 @@ func TestAuthorizeRefusalSendsNothing(t *testing.T) {
 // error names the address: the key must not come back in the error.
 func TestFailedSendKeepsTheQueryKeyOut(t *testing.T) {
 	const key = "sk-test-mcp-query-31415"
-	closed := httptest.NewServer(http.NotFoundHandler())
-	endpoint := closed.URL + "/mcp"
-	closed.Close()
+	endpoint := hangup.New(t) + "/mcp"
 	c, err := New(endpoint, func(r *http.Request) error {
 		q := r.URL.Query()
 		q.Set("key", key)
@@ -88,7 +86,7 @@ func TestFailedSendKeepsTheQueryKeyOut(t *testing.T) {
 	}
 	_, err = c.Initialize(context.Background())
 	if err == nil {
-		t.Fatal("a send to a closed port succeeded")
+		t.Fatal("a send that was hung up on succeeded")
 	}
 	if strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), endpoint) {
 		t.Fatalf("the error should name %s without the key: %v", endpoint, err)

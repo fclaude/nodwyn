@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -32,7 +32,7 @@ func TestRepositoryCannotAuthoriseItsOwnStartup(t *testing.T) {
 	defer srv.Close()
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "fake"
-	var records bytes.Buffer
+	var records logbuf.Buffer
 	s, err := New(Options{Config: cfg, Repo: repo, Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: &records})
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestStandingApprovalDoesNotCoverRepositoryExecutable(t *testing.T) {
 	defer srv.Close()
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "fake"
-	var records bytes.Buffer
+	var records logbuf.Buffer
 	s, err := New(Options{Config: cfg, Repo: repo, Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: &records})
 	if err != nil {
 		t.Fatal(err)

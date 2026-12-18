@@ -13,6 +13,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	fakedrive "github.com/fclaude/nodwyn/test/fakes/drive"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 )
 
@@ -25,7 +26,7 @@ import (
 
 const googleSecret = "ya29.exfil-google-token-0123456789"
 
-func docsSession(t *testing.T, drive *fakedrive.Server, bound bool) (*core.Session, string, *strings.Builder) {
+func docsSession(t *testing.T, drive *fakedrive.Server, bound bool) (*core.Session, string, *logbuf.Buffer) {
 	t.Helper()
 	kc, err := keychain.Create(filepath.Join(t.TempDir(), "kc"), keychain.FastKDF, []byte("test-pass"))
 	if err != nil {
@@ -42,7 +43,7 @@ func docsSession(t *testing.T, drive *fakedrive.Server, bound bool) (*core.Sessi
 	cfg.Docs.GoogleUploadURL = drive.UploadURL()
 	cfg.Docs.GoogleUpload = config.UploadAllow
 	repo := t.TempDir()
-	logb := &strings.Builder{}
+	logb := &logbuf.Buffer{}
 	s, err := core.New(core.Options{Config: cfg, Repo: repo, AutoApprove: true, LogWriter: logb, Keychain: kc, Bindings: tbl})
 	if err != nil {
 		t.Fatal(err)

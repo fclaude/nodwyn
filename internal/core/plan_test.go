@@ -19,6 +19,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -158,7 +159,7 @@ func judgedRigWith(t *testing.T, judge *fakeJudge, content, init string, adjust 
 		}
 		kc.Add("jev-key", []byte("sk-judge-canary-0001"))
 	}
-	logb := &bytes.Buffer{}
+	logb := &logbuf.Buffer{}
 	o := Options{Config: cfg, Repo: repo, Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: logb, Keychain: kc,
 		Bindings: binding.Table{Bind: []binding.Binding{{Class: "jev-key", Dest: "127.0.0.1", Positions: []string{"header:Authorization:Bearer"}, Methods: []string{"POST"}}}}}
 	if adjust != nil {

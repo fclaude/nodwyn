@@ -15,6 +15,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/keychain"
+	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	fakeoauth "github.com/fclaude/nodwyn/test/fakes/oauth"
 )
 
@@ -25,7 +26,7 @@ import (
 
 type oauthRig struct {
 	sess     *core.Session
-	log      *strings.Builder
+	log      *logbuf.Buffer
 	provider *fakeoauth.Server
 	api      *httptest.Server
 	mu       sync.Mutex
@@ -44,7 +45,7 @@ func (c *testClock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c
 // opens a session. row is the binding for the API host, or nil for none.
 func newOAuthRig(t *testing.T, row *binding.Binding) *oauthRig {
 	t.Helper()
-	r := &oauthRig{log: &strings.Builder{}}
+	r := &oauthRig{log: &logbuf.Buffer{}}
 	r.provider = fakeoauth.New("nodwyn-test")
 	t.Cleanup(r.provider.Close)
 	r.api = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
