@@ -13,6 +13,10 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    # The diff's rows are read with a regex literal (/…/), which Swift 5
+    # mode takes only with this on; a newer Xcode turns it on itself, an
+    # older one, as CI's macOS image may have, does not.
+    SWIFT_ENABLE_BARE_SLASH_REGEX: YES
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"

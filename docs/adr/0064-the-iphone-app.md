@@ -179,3 +179,9 @@ The `worktree.review` request is checked against
 `docs/protocol.schema.json`, which the test bundle carries, so a change to
 the daemon's contract that the app does not follow fails there. They are
 not run by `validate`, which builds no Swift.
+
+CI builds the app for the simulator and runs these tests on a macOS
+runner (the `ios` job in `.github/workflows/ci.yml`), with the scripts a
+person runs, unsigned and with no secret, under the workflow's read-only
+permission. A release calls `ci.yml` but skips that job, since the app is
+not part of a release (§6).

@@ -102,6 +102,26 @@ jobs:
       - name: Build Nodwyn.app and run it
         run: scripts/app-macos.sh
 
+  # The iPhone app (ADR 64): built for the simulator and its unit tests run
+  # there, unsigned, with no team, key or secret; the scripts are the ones a
+  # person runs (ios/README.md). The app is not part of a release (ADR 64
+  # §6), so a release, which calls this workflow (where github.workflow is
+  # the caller's name), does not wait for it.
+  ios:
+    if: github.workflow == 'ci'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen, which makes the Xcode project from ios/project.yml
+        run: brew install xcodegen
+      - name: Build the iPhone app for the simulator
+        run: ios/scripts/build.sh sim
+      - name: Run the iPhone app's unit tests in the simulator
+        run: ios/scripts/test.sh
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 30

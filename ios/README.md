@@ -55,8 +55,9 @@ NODWYN_IOS_SIMULATOR="iPhone 17" ios/scripts/test.sh
 
 It builds unsigned and runs `NodwynTests` with `xcodebuild test`, on an
 iPhone simulator already booted or else the first on the newest iOS, which
-it shuts down again afterwards.
-`make validate` does not: a change here is checked with this and
+it shuts down again afterwards. CI runs `build.sh sim` and this script on
+a macOS runner (the `ios` job in `.github/workflows/ci.yml`); `make validate`
+does not: a change here is checked with this and
 `build.sh sim`. A new fixture is a session log from the demo daemon's data
 directory (`DIR/data/sessions/*.jsonl` of `go run ./test/browser/demo
 -seed`), after driving a task from the app.

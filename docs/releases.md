@@ -54,8 +54,10 @@ evidence that the Windows-browser flow has passed.
 `ci.yml` runs on every push to `main` and every pull request: the acceptance
 checks, the release builder's tests, `govulncheck`, the four portable builds,
 the macOS app on a macOS runner (`scripts/app-macos.sh`, which also runs the
-built app's `nodwyn version`) and the browser checks. It has no write
-permission.
+built app's `nodwyn version`), the browser checks, and the iPhone app's
+simulator build and unit tests on another (`ios/scripts/build.sh sim`,
+`ios/scripts/test.sh`, unsigned). It has no write permission. The iPhone app
+is not released (ADR 64), so a release skips that job.
 
 `release.yml` is started by hand from the Actions tab, on `main`, with a
 version such as `v0.1.0`. It runs `ci.yml` first. A macOS runner then builds
