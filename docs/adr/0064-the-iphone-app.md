@@ -121,7 +121,9 @@ the daemon or the bridge.
 - **Tests run by `validate`.** The app is checked by building it and
   driving it in the simulator against `test/browser/demo` (`ios/README.md`);
   no Go test covers Swift, and `make validate` does not build it. The
-  bridge's association file has a Go test.
+  bridge's association file has a Go test. Since 2026-12-19 the model has
+  unit tests of its own, run by `ios/scripts/test.sh` (amendment below),
+  still outside `validate`.
 
 ## Consequences
 
@@ -166,3 +168,14 @@ too, and no Go code or protocol changes:
 Kept versions and restoring them, schedules and notices in the background
 are still not built: the first two are rarely what a person away from the
 desk needs, and notices need the push service §9 names.
+
+The model has unit tests (`ios/NodwynTests`, XCTest, hosted by the app in
+the simulator, `ios/scripts/test.sh`): the JSON readings the screens rely
+on, the transcript drawn from session logs the demo daemon wrote and from
+live events in the schema's shapes (Undo's `turn.snapshot`, `box.egress`,
+a streamed reply), the diff's rows and lines, the review's and the
+upload's requests, the bridge's answer, and a photo's metadata dropped.
+The `worktree.review` request is checked against
+`docs/protocol.schema.json`, which the test bundle carries, so a change to
+the daemon's contract that the app does not follow fails there. They are
+not run by `validate`, which builds no Swift.

@@ -22,6 +22,11 @@ targets:
     platform: iOS
     sources:
       - path: Nodwyn
+    # The scheme ios/scripts/test.sh runs: the app's unit tests, in the
+    # simulator, hosted by the app.
+    scheme:
+      testTargets:
+        - NodwynTests
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nodwyn.app
@@ -56,3 +61,25 @@ targets:
         # app talks only to the console the person names.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+  # The model's tests (ios/scripts/test.sh): decoding the daemon's records,
+  # the transcript, the review and attachments. They read the session logs
+  # in NodwynTests/Fixtures, recorded by the demo daemon, and the protocol's
+  # schema, docs/protocol.schema.json, which go into the bundle.
+  NodwynTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: NodwynTests
+        excludes:
+          - Fixtures
+      - path: NodwynTests/Fixtures
+        type: folder
+        buildPhase: resources
+      - path: ../docs/protocol.schema.json
+        buildPhase: resources
+    dependencies:
+      - target: Nodwyn
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.nodwyn.app.tests

@@ -18,7 +18,12 @@ console's screens. Nothing here is built by `make` or checked by `validate`.
   console's files they name.
 - `Nodwyn/UI`: the screens, with the console's colours and typefaces
   (`Theme.swift`; the fonts and their licences are in `Resources`).
-- `scripts/build.sh`: the simulator build and the ad hoc package.
+- `NodwynTests`: the model's unit tests (XCTest): the daemon's records
+  read, the transcript drawn from session logs the demo daemon wrote
+  (`NodwynTests/Fixtures`), the review and attachment requests checked
+  against `docs/protocol.schema.json`, which the test bundle carries.
+- `scripts/build.sh`: the simulator build and the ad hoc package;
+  `scripts/test.sh`: the unit tests in the simulator.
 
 ## Running it in the simulator
 
@@ -40,6 +45,21 @@ HOME=SAME_HOME nodwyn devices invite
 ```
 
 and paste `http://127.0.0.1:7812/#invite=CODE` into the app.
+
+## Testing it
+
+```sh
+ios/scripts/test.sh                              # an iPhone simulator it picks
+NODWYN_IOS_SIMULATOR="iPhone 17" ios/scripts/test.sh
+```
+
+It builds unsigned and runs `NodwynTests` with `xcodebuild test`, on an
+iPhone simulator already booted or else the first on the newest iOS, which
+it shuts down again afterwards.
+`make validate` does not: a change here is checked with this and
+`build.sh sim`. A new fixture is a session log from the demo daemon's data
+directory (`DIR/data/sessions/*.jsonl` of `go run ./test/browser/demo
+-seed`), after driving a task from the app.
 
 ## Installing it on an iPhone
 
