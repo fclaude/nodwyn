@@ -263,3 +263,24 @@ still buffered through the terminal event (ADR 25).
 Not checked: a whole turn on the plan. The shape of the stream is inferred from
 the empty replies the log records, which do not keep the stream itself; nothing
 run here talks to OpenAI.
+
+## Amendment 2026-12-19: a call cut off at the output limit is dropped
+
+A reply cut at the output limit (`length`) can end inside a tool call. Its
+arguments are then not a whole JSON object, and the OpenAI-compatible client
+keeps them as the JSON string the model sent, so the tool can report bad
+arguments. Such a call is not one the model made: run, it fails, and sent back
+in the history it is refused by any server whose chat template reads a call's
+arguments as an object. On Terminal-Bench's model-extraction-relu-logits
+(2026-12-19, Muse Glimmer 1.5 on llama.cpp) a reply of 16,384 tokens stopped
+inside a `shell-exec` call; llama.cpp answered every later request with a 500
+("This chat template requires tool_call.function.arguments to be a dict"), and
+the session ended at minute 5. llama.cpp treats replayed malformed arguments as
+the client's error (issues 25510 and 35088), so the fix is here.
+
+The loop now drops, from a reply cut at the output limit, each call whose
+arguments are not a whole JSON object (`dropCutCalls`), and records a note for
+each. The reply is then a cut with no call to answer, which `ask-model` asks
+again with `output-cut-message`, as before. A call in a reply that was not cut
+is unchanged: its bad arguments still reach the tool, which reports them.
+`TestACallCutAtTheOutputLimitIsDroppedNotRun`.

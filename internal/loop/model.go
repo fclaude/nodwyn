@@ -2,6 +2,7 @@ package loop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -193,6 +194,7 @@ func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom b
 		return nil, false, err
 	}
 	notes := append(l.tidyCalls(resp), keepDetails(resp)...)
+	notes = append(notes, dropCutCalls(resp)...)
 	l.show(resp)
 	respRec := responseRecord(resp, ep.Rates)
 	respRec.Usage.EstimatedCachedTokens = l.estimateCache(fmt.Sprintf("%q %q %q", ep.Server, ep.Host, ep.Model), respRec.Usage)
@@ -232,6 +234,32 @@ func (l *Loop) tidyCalls(resp *llm.Response) []string {
 			notes = append(notes, fmt.Sprintf("%s call %s: %s; read as the plain call", tc.Name, tc.ID, note))
 		}
 	}
+	return notes
+}
+
+// dropCutCalls takes out of a reply cut at the output limit the calls the cut
+// left unfinished: arguments that are not a whole JSON object. Such a call is
+// not one the model made. Run, it fails; sent back in the history, a server
+// whose chat template reads a call's arguments as an object refuses every
+// later request, and llama.cpp answers each with a 500, which ends the session
+// (ADR 8, amended 2026-12-19). Without them the reply is a cut with nothing to
+// answer, which the strategy asks again (output-cut-message). It returns a
+// note for each call it dropped, which ask records after the reply.
+func dropCutCalls(resp *llm.Response) []string {
+	if resp.DoneReason != "length" {
+		return nil
+	}
+	var notes []string
+	var kept []llm.ToolCall
+	for _, tc := range resp.Message.ToolCalls {
+		var args map[string]json.RawMessage
+		if json.Unmarshal(tc.Args, &args) == nil && args != nil {
+			kept = append(kept, tc)
+			continue
+		}
+		notes = append(notes, fmt.Sprintf("%s call %s was cut off at the output limit before its arguments were complete; it is dropped, not run", tc.Name, tc.ID))
+	}
+	resp.Message.ToolCalls = kept
 	return notes
 }
 

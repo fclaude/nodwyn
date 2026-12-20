@@ -1102,7 +1102,7 @@ call starts the count again, and so does the reminder; 0 turns it off.
 | `(sandbox?)` | true in sandbox mode (`nodwyn run --sandbox container`, ADR 55): the machine is the session's disposable sandbox, its tools reach any path but nodwyn's own directories and credential files, and nobody approves anything (`(unattended?)` is true too). The lean prompt says so (§9.8), the default loop does not tell a turn that no file changed, since a command may change any file on the machine, and asks the model once to check its result as someone who did not watch it work would (`sandbox-finish-message`, §9) |
 
 A reply's `done` is `"length"` when the model reached the output cap (the
-model's reply cap: its `max_output`, else the longest reply its provider publishes (at most a quarter of its context), else `window.output_reserve`, at most a quarter of a context too small for the window and that reply); the core notes it in the log. What to do is the
+model's reply cap: its `max_output`, else the longest reply its provider publishes (at most a quarter of its context), else `window.output_reserve`, at most a quarter of a context too small for the window and that reply); the core notes it in the log. A call the cut left unfinished, whose arguments are not a whole JSON object, is taken out of such a reply before the strategy sees it, with a note, and is neither run nor sent back (ADR 8, amended 2026-12-19). What to do is the
 strategy's: `(ask-model …)` is `model-turn`, asked again with
 `output-cut-message` when the reply was cut with no tool call to answer, at
 most `output-cut-retries` (2) times. A plain `(ask-model)`, the one that offers
