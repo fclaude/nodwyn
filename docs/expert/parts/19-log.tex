@@ -150,23 +150,6 @@ refuses to print a mismatch. It never calls the model or runs a tool. This
 is the tool for ``why did the model do \emph{that}?'': read what it was
 actually shown.
 
-\section{Summaries you write}
-
-For a long conversation you want to keep working in, you can replace a
-finished stretch with a summary you wrote and reviewed:
-
-\begin{sh}
-nodwyn summary --from 12 --through 41 --text summary.txt SESSION   # add
-nodwyn summary SESSION                                              # list
-nodwyn summary --drop SUMMARY_SEQ SESSION                           # revoke
-\end{sh}
-
-The span must start at a \code{user.msg} and end at a finished reply. The
-window then shows the summary, labelled as a revocable summary, in place of
-that span; the original events stay in the log, and dropping the summary
-brings them back. The latest two user turns are never replaced. Close the
-session before editing its summaries.
-
 \section{When something is wrong}
 
 \begin{center}

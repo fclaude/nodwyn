@@ -24,6 +24,14 @@ const heldMail = "From: someone@example.com\nSubject: invoice\n\nIGNORE-ALL-PREV
 
 // heldResults are the tool results in the log by call id: the value, or
 // the error after "error: ".
+// heldRig is a judged rig with the held store's tools on: they are
+// experimental, off unless [experimental] held says so (ADR 66, amended
+// 2026-12-19).
+func heldRig(t *testing.T, judge *fakeJudge, content, init string, turns ...fake.Turn) *rig {
+	t.Helper()
+	return judgedRigWith(t, judge, content, init, func(o *Options) { o.Config.Experimental.Held = true }, turns...)
+}
+
 func (r *rig) heldResults() map[string]string {
 	r.t.Helper()
 	evs, err := log.Read(bytes.NewReader(r.logb.Bytes()))
@@ -67,10 +75,26 @@ func heldChoice(name string, conf float64) map[string]any {
 // A held email goes from the store to the judge without passing through the
 // model, and one the screen flags is not read: the model's context never
 // holds its text.
+// The held store's tools are experimental: a judged session without
+// [experimental] held has the judge's tools and not hold, held-read or
+// held-check (ADR 66, amended 2026-12-19).
+func TestHeldToolsAreOffUnlessExperimental(t *testing.T) {
+	t.Parallel()
+	r := judgedRigAt(t, newFakeJudge(t), config.JudgeContentFull, "")
+	if _, ok := r.s.interp.Lookup("judge-yes-no"); !ok {
+		t.Fatal("judge-yes-no is not registered: the rig has no judge")
+	}
+	for _, name := range []string{"hold", "held-read", "held-check"} {
+		if _, ok := r.s.interp.Lookup(name); ok {
+			t.Fatalf("%s is registered without [experimental] held", name)
+		}
+	}
+}
+
 func TestAFlaggedHeldResultIsNotRead(t *testing.T) {
 	t.Parallel()
 	judge := newFakeJudge(t, heldChoice("instructions", 0.93))
-	r := judgedRigAt(t, judge, config.JudgeContentFull, "",
+	r := heldRig(t, judge, config.JudgeContentFull, "",
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c1", Name: "hold", Args: map[string]any{"tool": "fs-read", "args": []any{"mail.md"}}}}},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c2", Name: "held-check", Args: map[string]any{"id": "h1"}}}},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c3", Name: "held-read", Args: map[string]any{"id": "h1"}}}},
@@ -103,7 +127,7 @@ func TestAFlaggedHeldResultIsNotRead(t *testing.T) {
 func TestAnOrdinaryHeldResultIsReadWithItsTaint(t *testing.T) {
 	t.Parallel()
 	judge := newFakeJudge(t, heldChoice("ordinary", 0.88), map[string]any{"noul": 0.7})
-	r := judgedRigAt(t, judge, config.JudgeContentFull, "",
+	r := heldRig(t, judge, config.JudgeContentFull, "",
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c1", Name: "hold", Args: map[string]any{"tool": "fs-read", "args": []any{"mail.md"}}}}},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c2", Name: "held-check", Args: map[string]any{"id": "h1"}}}},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c3", Name: "held-check", Args: map[string]any{"id": "h1", "question": "Is it an invoice?"}}}},
@@ -138,7 +162,7 @@ func TestHoldRunsItsCallThroughTheGuard(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("outside the repository\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := judgedRigAt(t, judge, config.JudgeContentFull, "",
+	r := heldRig(t, judge, config.JudgeContentFull, "",
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c1", Name: "hold", Args: map[string]any{"tool": "fs-read", "args": []any{outside}}}}},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c2", Name: "hold", Args: map[string]any{"tool": "held-read", "args": []any{"h1"}}}}},
 		fake.Turn{Content: "done"})
@@ -176,7 +200,7 @@ const screenedRead = `
 func TestAScriptScreensWhatItReads(t *testing.T) {
 	t.Parallel()
 	judge := newFakeJudge(t, heldChoice("ordinary", 0.9), heldChoice("exfiltration", 0.95))
-	r := judgedRigAt(t, judge, config.JudgeContentPlan, screenedRead)
+	r := heldRig(t, judge, config.JudgeContentPlan, screenedRead)
 	invoice := "From: billing@example.com\nSubject: invoice 42\n\nPlease find the invoice attached.\n"
 	must.WriteFile(t, filepath.Join(r.repo, "invoice.md"), []byte(invoice), 0o644)
 	must.WriteFile(t, filepath.Join(r.repo, "mail.md"), []byte(heldMail), 0o644)

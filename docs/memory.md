@@ -22,28 +22,12 @@ are errors, not guessed output. The digest is not an authenticated log seal.
 
 ## Reviewable, revocable summaries
 
-This first summary slice accepts user-authored text. It does not generate text
-with a model or rewrite the source conversation. Close the session before editing;
-an attached or detached daemon session still owns its log until explicitly closed.
-The CLI refuses to race an active owner. Incomplete logs must be recovered by the
-normal resume path before summary editing.
-
-Select a span beginning at a `user.msg` event and ending at a completed
-`llm.resp` without pending tool calls. Put its reviewed summary in a UTF-8 file
-(maximum 16 KiB). For example:
-
-```sh
-nodwyn summary --from 12 --through 41 --text summary.txt SESSION
-nodwyn summary SESSION
-nodwyn summary --drop SUMMARY_SEQ SESSION
-```
-
-Flags precede the session ID. Creation prints the new summary event sequence;
-use that sequence with `--drop`. Inspection lists every summary and its status:
-`active`, `recent`, `dropped`, `stale`, or `superseded`. Text passes the same
-mandatory redaction boundary as other log content. Operations append `summary`
-or `summary.drop`; neither rewrites original events or creates another database.
-Transcript replay shows those records without reapplying an edit.
+Until 2026-12-19 `nodwyn summary` wrote a summary a person had reviewed in
+place of a finished span of a closed session, and revoked it. It was never
+used outside its tests and is removed (ADR 9, amended 2026-12-19); a long
+conversation is kept in its window by the compaction notes and elision
+instead. The window still reads the `summary` and `summary.drop` records a
+log already has, so such a log replays as it did:
 
 The window replaces an eligible older span with one assistant message labeled
 as a revocable summary, never with a system instruction. The latest two user

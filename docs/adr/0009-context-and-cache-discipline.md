@@ -695,3 +695,13 @@ A failed request is now retried four times (2, 4, 8 and 16 seconds, each up
 to half again longer at random) and a server's Retry-After honoured up to five
 minutes, where two retries two and four seconds apart ended a turn on a rate
 limit counted over a minute (docs/friction.md, 2026-10-03).
+
+## Amendment 2026-12-19: no new hand-written summaries
+
+`nodwyn summary` (P10) wrote and revoked a summary a person had reviewed in
+place of a finished span. It had no use outside its tests since 2026-09-30;
+compaction notes and elision keep a long conversation in its window. The
+command and `Store.Summaries`/`DropSummary` are removed. The window still
+applies the `summary` and `summary.drop` records a log already holds, so an
+older log rebuilds the same requests on replay (`internal/window`'s summary
+tests keep that).

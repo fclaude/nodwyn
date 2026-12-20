@@ -371,6 +371,7 @@ func (s *Session) primitiveOptions() prim.Options {
 		po.Judge = s
 		po.JudgeConfig, _ = s.JudgeOptions()
 		po.JudgeConfig.Tools = judgeContent(o.Config) == config.JudgeContentFull && s.judgeKey() != nil
+		po.Held = o.Config.Experimental.Held
 	}
 	// W5 documents: google-doc-upload is offered only when a credential of
 	// the configured class is stored now, since the tool list is fixed for

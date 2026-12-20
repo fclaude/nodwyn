@@ -17,7 +17,7 @@ nodwyn has four ways in, over one core:
   console does, on the console's methods.
 - **The CLI**: the other subcommands in `cmd/nodwyn/cli.go` (`sessions`,
   `replay`, `versions`, `undo`, `credential`, `keychain`, `mcp`, `trust`,
-  `devices`, `startup`, `run`, `summary`, `eval`, `repl`).
+  `devices`, `startup`, `run`, `eval`, `repl`).
 
 This page records what each one can do as of 2026-10-17 (the judge choice,
 ADR 47, a task's helpers, ADR 27, a task's own limits, ADR 49 amended

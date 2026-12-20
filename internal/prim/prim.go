@@ -125,6 +125,9 @@ type Options struct {
 	// (ADR 47).
 	Judge       JudgeClient
 	JudgeConfig JudgeOptions
+	// Held offers the held store's tools with the judge's
+	// ([experimental] held, ADR 66).
+	Held bool
 
 	// Documents (W5). Pandoc is the program doc-export runs; "" finds
 	// pandoc on PATH. Docs is optional: nil offers no google-doc-upload,
@@ -207,7 +210,10 @@ func Register(in *scheme.Interp, o Options) error {
 	if o.Judge != nil {
 		// The held store (ADR 66) is the session's, kept while its
 		// interpreter is.
-		prims := append([]*scheme.Prim{judgeYesNo(o.JudgeConfig, o.Judge), judgeScore(o.JudgeConfig, o.Judge), judgeChoice(o.JudgeConfig, o.Judge), judgeAvailable(o.Judge)}, heldPrims(o, &heldStore{})...)
+		prims := []*scheme.Prim{judgeYesNo(o.JudgeConfig, o.Judge), judgeScore(o.JudgeConfig, o.Judge), judgeChoice(o.JudgeConfig, o.Judge), judgeAvailable(o.Judge)}
+		if o.Held {
+			prims = append(prims, heldPrims(o, &heldStore{})...)
+		}
 		for _, p := range prims {
 			if err := in.Register(p); err != nil {
 				return err

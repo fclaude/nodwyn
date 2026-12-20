@@ -395,8 +395,8 @@ The same fold applies the events that shape the context: a strategy's
 \code{context.narrow} starts a window with its own system prompt, its
 \code{context.fold} drops a finished sub-agent's context, its
 \code{result.fold} shows a short text in place of a result, and a
-\code{summary} written with \code{nodwyn summary} replaces an older span
-until it is dropped.
+\code{summary} an older log holds (\code{nodwyn summary}, which wrote
+them, was removed on 2026-12-19) replaces an older span until it is dropped.
 
 An attached image is the one thing the window does not take from the log
 whole. \code{Build} names it by its SHA-256 (\code{llm.Image}, whose bytes
@@ -1746,9 +1746,9 @@ is recorded, and so is every non-allow, whoever asked.
 Everything else is derived from the file. The window is \code{Build} over
 the events. \code{nodwyn replay SESSION} prints the transcript from the
 file alone. A daemon client catches up by paging through the log before
-it follows live events. A \code{summary}, written with
-\code{nodwyn summary}, replaces an older span of the conversation in later
-windows, and a \code{summary.drop} revokes it; the events it stands for
+it follows live events. A \code{summary} in an older
+log replaces an older span of the conversation in later windows, and a
+\code{summary.drop} revokes it; the events it stands for
 are never rewritten. Nothing is ever edited in place.
 
 \section{Crashes and resume}

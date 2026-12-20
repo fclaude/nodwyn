@@ -223,6 +223,12 @@ type Experimental struct {
 	// other full-screen programs work (ADR 48). Opening one asks, once;
 	// after that nothing the model types in it is checked.
 	Terminal bool `toml:"terminal"`
+	// Held offers the model hold, held-read and held-check (ADR 66): a
+	// fetched text kept aside unread until the judge has screened it.
+	// Nothing in the loop asks the model to use them, and no session log
+	// had a call to one, so they are off until a measurement says they
+	// are worth their place in the tool list (ADR 66, amended 2026-12-19).
+	Held bool `toml:"held"`
 }
 
 // Approval is what a session a person can answer does without asking

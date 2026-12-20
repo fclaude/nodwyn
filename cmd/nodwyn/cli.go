@@ -45,7 +45,6 @@ var commands = map[string]func(*cli) error{
 	"run":        (*cli).runTask,
 	"daemon":     (*cli).daemon,
 	"replay":     (*cli).replay,
-	"summary":    (*cli).summary,
 	"memory":     (*cli).memory,
 	"sessions":   (*cli).sessions,
 	"keychain":   (*cli).keychain,
@@ -192,13 +191,6 @@ func (c *cli) daemon() error {
 		return err
 	}
 	return runDaemon(c.paths, c.rest(), c.noKeychain)
-}
-
-func (c *cli) summary() error {
-	if err := c.only("summary"); err != nil {
-		return err
-	}
-	return summaryCommand(c.paths, c.rest())
 }
 
 func (c *cli) memory() error {

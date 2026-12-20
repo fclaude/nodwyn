@@ -683,7 +683,7 @@ own beside its model. A refused judge choice keeps both the task's judge and
 its configuration unchanged. The judge stands in no loop of its own (\adr{46}, amended 2026-12-19): the
 default plan gate asks it nothing, and it answers no confirm. Set \code{judge.content = "none"} to send it nothing, or \code{"full"} to
 give the model the judge as tools (\code{judge-yes-no}, \code{judge-score},
-\code{judge-choice}, and \code{hold}, \code{held-check} and \code{held-read},
+\code{judge-choice}, and with \code{[experimental] held} \code{hold}, \code{held-check} and \code{held-read},
 which let it have the judge screen an email or a page before it reads it,
 \adr{66}) in sessions started after the key was stored. A daemon holds the
 keychain for every session it opens: unlock it once, from its terminal or

@@ -42,6 +42,7 @@ func TestJudgeToolsOfferedAtFullContentWithAKey(t *testing.T) {
 		cfg := config.Default()
 		cfg.Servers = map[string]config.Server{"jev": {Provider: "jev", URL: "https://api.typesafe.ai", Credential: "jev-key"}}
 		cfg.Judge.Server, cfg.Judge.Content = "jev", tc.content
+		cfg.Experimental.Held = true
 		if tc.noProvider {
 			cfg.Servers, cfg.Judge.Server = nil, ""
 		}

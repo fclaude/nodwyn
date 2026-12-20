@@ -226,7 +226,7 @@ servers (W3b) live.
 | P5 Jev + plan gate | `internal/loop/plan.scm`; `internal/prim/judge.go`; `log.KindGatePlan` |
 | P6 taint | `Value.Taint`, propagated in `taintResult`; `guard.Taint` runs before L1 |
 | P7 redaction | `Session.Record` sanitizes payloads; the log writer enforces redaction; `window.Build` derives context from written events |
-| P10 memory | summaries in `internal/window` (`summary.go`) and `log.KindSummary`; `index-grep` ([docs/memory.md](memory.md)) |
+| P10 memory | summaries in `internal/window` (`summary.go`, read from older logs only since 2026-12-19) and `log.KindSummary`; `index-grep` ([docs/memory.md](memory.md)) |
 | P8 L3 (optional, not started) | the residual L1 marks as unknown entropy (`l1.Scanner`'s `isUnknownEntropy`); a checker after `guard.TextSecret` |
 | W3b contained local MCP servers | `internal/container` runs a server in podman or docker, `internal/egress` (`cmd/nodwyn-egress`) is the allowlisting proxy, `core/contained.go` connects it to a session; `internal/mcp` speaks to it over stdio |
 
@@ -1337,8 +1337,17 @@ tools are offered only at the level that lets content leave:
 content = "full"
 ```
 
-and only to sessions started after that key was stored. With them come
-three that let the model check text before reading it (ADR 66): `hold` runs
+and only to sessions started after that key was stored. With them, when
+`config.toml` also says
+
+```toml
+[experimental]
+held = true
+```
+
+come three that let the model check text before reading it (ADR 66,
+amended 2026-12-19: nothing in the loop asks for them and no log had a call
+to one, so they are experimental and off): `hold` runs
 a tool call, such as reading an email the workflow attached, and keeps the
 result aside unread; `held-check` has the judge screen it for text that
 tries to direct the agent (or answer a question about it) without the model

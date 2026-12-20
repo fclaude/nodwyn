@@ -55,7 +55,6 @@ nodwyn run ...                a batch run, for scripts and benchmarks
 nodwyn sessions               list sessions
 nodwyn replay ID              print a session log as a transcript
 nodwyn replay ID --window SEQ rebuild and verify one model request
-nodwyn summary ... ID         add, list or revoke a summary
 nodwyn versions FILE          a file's kept previous versions
 nodwyn undo FILE              put back the newest kept version
 nodwyn keychain init          create the encrypted keychain
@@ -75,7 +74,7 @@ Every session offers \code{fs-read}, \code{fs-write}, \code{fs-edit},
 \code{git-status} and \code{git-diff}; with a stored \code{google}
 credential, \code{google-doc-upload}; with the judge's key stored and
 \code{judge.content} set to \code{full}, \code{judge-yes-no}, \code{judge-score} and
-\code{judge-choice}, and \code{hold}, \code{held-check} and \code{held-read},
+\code{judge-choice}, and with \code{[experimental] held} \code{hold}, \code{held-check} and \code{held-read},
 which keep a result aside for the judge to screen before the model reads it
 (\adr{66}). The default loop adds four tools of its own, written
 in Scheme: \code{read-definition}, \code{second-look}, \code{plan-write}

@@ -106,3 +106,21 @@ project that wants every read screened scripts it. The host provides
   inside `hold`'s prose answer rather than a structured one, since the
   model reads that answer too; a script that needs more than the id calls
   `held-check`.
+
+## Amendment 2026-12-19: experimental, and off
+
+Nothing in the loop's prompts asks the model to call `hold`, and no session
+log, on this Mac or on tarro, had a call to it, `held-read` or `held-check`.
+Three tools that nothing uses still cost every judged session their schemas
+in each request. They are offered only with `[experimental] held = true` in
+`config.toml` (`Config.Experimental.Held`, `prim.Options.Held`), as the
+terminal is (ADR 48), until a measurement shows a task they change. The
+judge's own tools are unchanged. `TestHeldToolsAreOffUnlessExperimental`
+checks the default; the held tests turn the switch on.
+
+The same review asked whether the retrieval tools (`index-search`,
+`recall`, `outline`) should leave the interactive tool list, since tarro's
+logs had no call to them. They stay: tarro's logs are almost all unattended
+benchmark runs, whose lean tool list never offered them, so the count says
+nothing of interactive sessions, and the interactive prompt's working rules
+that name them were measured (ADR 32).

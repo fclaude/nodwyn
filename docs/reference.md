@@ -115,7 +115,6 @@ bin/nodwyn --show-thinking      # show the model's redacted thinking too
 bin/nodwyn --no-confirm         # non-interactive: every confirm is a no
 bin/nodwyn replay <session-id>  # print a session log as a transcript
 bin/nodwyn sessions             # id, last activity, state, repo, first ask
-bin/nodwyn summary SESSION      # inspect user-authored, revocable summaries
 bin/nodwyn sessions --ids       # IDs only (scripts)
 bin/nodwyn --resume <session-id> # continue in the recorded repository
 bin/nodwyn trust --repo ~/src/x  # review project startup code and approvals
