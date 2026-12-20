@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/frontend/run"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/test/fakes/must"
@@ -19,7 +18,6 @@ import (
 // sandbox mode; a resume is in sandbox mode only when it says so again.
 // Another value, and the judge, are refused.
 func TestSandboxRunOverRPC(t *testing.T) {
-	t.Setenv(config.ProfileEnv, "") // a run nobody watches runs the lean loop
 	// Each session's first turn is asked to check its result before it ends
 	// (the sandbox finish check), and a resume is a new session.
 	srv := fake.New(fake.Turn{Content: "working on it"}, fake.Turn{Content: "still working on it"},

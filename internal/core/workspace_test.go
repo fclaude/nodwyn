@@ -118,7 +118,7 @@ func TestUnattendedPromptNamesMounts(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "test-model"
-	s, err := New(Options{Config: cfg, Repo: repo, Paths: paths, Version: "test", Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: &bytes.Buffer{}})
+	s, err := New(Options{Config: cfg, Repo: repo, Paths: paths, Version: "test", Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: &bytes.Buffer{}, InitFile: fullLoopInit(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

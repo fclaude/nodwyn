@@ -242,15 +242,11 @@ costs, reported by the provider or priced from the model's `price_*`. A
 request with neither is not counted, and the first turn that has one says so
 in a note.
 
-The default loop has two profiles. A session nobody approves (`--yolo`,
-`--unattended`, a run's `auto_approve`) runs the lean one: a short
-system prompt, `shell-exec` and `fs-edit` alone, no explorer or planner, and
-nothing said to the model while it works. A session you answer runs the full one.
-
-```toml
-[loop]
-profile = "auto"   # or "lean" or "full" for every session; NODWYN_PROFILE overrides it
-```
+There is one default loop: no explorer or planner, a run's plan one line, and
+nothing said to the model while it works. A session nobody approves (`--yolo`,
+`--unattended`, a run's `auto_approve`) gets a short system prompt and
+`shell-exec` and `fs-edit` alone; a session you answer gets the interactive
+prompt and every tool.
 
 See [the manual](manual.md#unattended-runs) and `docs/scheme.md` §9.8.
 

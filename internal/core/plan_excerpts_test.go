@@ -170,54 +170,6 @@ func TestTheExcerptsAreBounded(t *testing.T) {
 	}
 }
 
-// With the default cap, a report that cites far more than fits gets the
-// first places it cites, up to plan-excerpts-cap characters and not past it.
-func TestAReportThatCitesMoreThanFitsGetsTheCapNotMore(t *testing.T) {
-	t.Parallel()
-	repo := t.TempDir()
-	var file, cites strings.Builder
-	for i := 1; i <= 2400; i++ {
-		fmt.Fprintf(&file, "wide_line_%04d = %d\n", i, i)
-	}
-	for i := 10; i <= 2400; i += 30 {
-		fmt.Fprintf(&cites, "wide.py:%d ", i)
-	}
-	if err := os.WriteFile(filepath.Join(repo, "wide.py"), []byte(file.String()), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	report := strings.TrimSpace("Places: " + cites.String())
-	// The explorer reads the file in ranges, as a window shows no more of a
-	// long one in a read.
-	turns := []fake.Turn{}
-	for start := 1; start <= 2400; start += 350 {
-		turns = append(turns, exploring(fmt.Sprintf("r%d", start), "wide.py", start, 350))
-	}
-	turns = append(turns, fake.Turn{Content: report}, // the explorer
-		fake.Turn{Content: "1. Edit wide.py."},
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"})
-	r := unattendedRigIn(t, repo, turns...)
-	if e := r.planned("change wide.py"); e != "" {
-		t.Fatal(e)
-	}
-	got := ""
-	for _, m := range requestMessages(t, r.srv.Requests[len(r.srv.Requests)-1]) {
-		if strings.Contains(m.Content, "What a read-only look at the repository found") {
-			got = m.Content
-		}
-	}
-	section := got[strings.Index(got, report)+len(report):]
-	intro := r.evalInt("(string-length plan-excerpts-intro)")
-	if capacity := r.evalInt("plan-excerpts-cap"); capacity != 12000 {
-		t.Fatalf("the cap is %d, not the 12000 this test is written for", capacity)
-	}
-	if len(section) > 12000+intro || len(section) < 11000 {
-		t.Errorf("the excerpts are %d characters: want most of the 12000 cap, and not past it (introduction %d)", len(section), intro)
-	}
-	if !strings.Contains(section, "wide_line_0010 = 10") || strings.Contains(section, "wide_line_2400") || strings.Contains(section, "wide_line_2000") {
-		t.Error("the excerpts are not the first places the report cites")
-	}
-}
-
 // The excerpts are a help: if making them fails, the findings and the plan
 // stand, as they did before there were any. The same run without the failure
 // is the control: it carries the excerpts.

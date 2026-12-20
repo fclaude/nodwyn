@@ -27,7 +27,7 @@ func unattendedRigIn(t *testing.T, repo string, turns ...fake.Turn) *rig {
 	srv := fake.NewT(t, turns...)
 	t.Cleanup(srv.Close)
 	logb := &logbuf.Buffer{}
-	s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb})
+	s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb, InitFile: fullLoopInit(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,48 +149,6 @@ func TestAFailingRunBeforeTheLastEditIsNotTold(t *testing.T) {
 	}
 	if len(r.srv.Requests) != 5 {
 		t.Fatalf("%d requests, want 5", len(r.srv.Requests))
-	}
-}
-
-// A person reads a chat's reply before anything else happens, so a turn
-// asked for a proposal may end unchanged once the model says so: the
-// reminder says it may, once.
-func TestReviewedTurnMayEndUnchanged(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		fake.Turn{Content: "Proposal: split the tab."},                         // nothing changed: reminded, with the way out
-		fake.Turn{Content: "You asked for a proposal first; nothing changed."}, // ends
-	)
-	if e := r.turn("propose something before changing anything"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 2 || !strings.Contains(lastMessage(r, 1), "unless the request asks for no change yet") {
-		t.Fatalf("%d requests; last message %q", len(r.srv.Requests), lastMessage(r, 1))
-	}
-}
-
-// Nobody reads a planned turn's answer outside a run, or a run's last turn,
-// before it ends: it changes something or runs out of reminders. The
-// reminder's way out is a check that shows the code already does what the
-// request asks; a turn that runs none is reminded again.
-func TestUnreviewedTurnIsNotOfferedAWayOut(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, true,
-		fake.Turn{Content: "main.go declares package main."}, // the explorer
-		fake.Turn{Content: "1. Edit main.go."},               // the planner
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
-	)
-	if err := r.s.SendPlanned("change main.go"); err != nil {
-		t.Fatal(err)
-	}
-	r.drain("n")
-	if len(r.srv.Requests) != 5 {
-		t.Fatalf("%d requests, want 5", len(r.srv.Requests))
-	}
-	for _, i := range []int{3, 4} {
-		if got := lastMessage(r, i); !strings.HasPrefix(got, "No file has changed yet. Make the change in the repository before finishing. If you have found") {
-			t.Fatalf("reminder %d: %q", i, got)
-		}
 	}
 }
 
@@ -1111,47 +1069,41 @@ func TestThePlannerSaysWhichPartsOfAConditionStay(t *testing.T) {
 	}
 }
 
-// The lean profile says nothing to the model while it works, yet a script
-// that read a file got the hint to call read-definition and fs-read, and a
-// history search the hint to call second-look: tools the lean model is not
-// offered. Under lean-quiet neither is given; the full profile gives both.
-// Each subtest sets its profile.
-func TestOnlyTheFullProfileHintsAtToolsWhileTheModelWorks(t *testing.T) {
-	for _, profile := range []string{"lean", "full"} {
-		t.Run(profile, func(t *testing.T) {
-			t.Setenv("NODWYN_PROFILE", profile)
-			repo := gitWorkTree(t)
-			srv := fake.NewT(t,
-				shellArgs("r", "cat", "tracked.txt"),
-				shellArgs("g", "git", "log", "--oneline"),
-				fake.Turn{Content: "nothing to change"},
-				fake.Turn{Content: "nothing to change"},
-				fake.Turn{Content: "nothing to change"},
-				fake.Turn{Content: "nothing to change"},
-				fake.Turn{Content: "nothing to change"},
-			)
-			logb := &logbuf.Buffer{}
-			s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: 10}}})
-			if err != nil {
-				t.Fatal(err)
+// The loop says nothing to the model while it works (lean-quiet), yet a
+// script that read a file got the hint to call read-definition and fs-read,
+// and a history search the hint to call second-look: tools the lean model is
+// not offered. Neither is given.
+func TestNoHintAtToolsWhileTheModelWorks(t *testing.T) {
+	repo := gitWorkTree(t)
+	srv := fake.NewT(t,
+		shellArgs("r", "cat", "tracked.txt"),
+		shellArgs("g", "git", "log", "--oneline"),
+		fake.Turn{Content: "nothing to change"},
+		fake.Turn{Content: "nothing to change"},
+		fake.Turn{Content: "nothing to change"},
+		fake.Turn{Content: "nothing to change"},
+		fake.Turn{Content: "nothing to change"},
+	)
+	logb := &logbuf.Buffer{}
+	s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: 10}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	r := &rig{t: t, s: s, srv: srv, repo: repo, logb: logb}
+	r.turn("why does tracked.txt say one")
+	results := ""
+	for _, req := range srv.Requests {
+		for _, m := range req.Messages {
+			var msg struct{ Role, Content string }
+			if json.Unmarshal(m, &msg) == nil && msg.Role == "tool" {
+				results += msg.Content + "\n"
 			}
-			t.Cleanup(func() { s.Close() })
-			r := &rig{t: t, s: s, srv: srv, repo: repo, logb: logb}
-			r.turn("why does tracked.txt say one")
-			results := ""
-			for _, req := range srv.Requests {
-				for _, m := range req.Messages {
-					var msg struct{ Role, Content string }
-					if json.Unmarshal(m, &msg) == nil && msg.Role == "tool" {
-						results += msg.Content + "\n"
-					}
-				}
-			}
-			for _, hint := range []string{"[hint: read-definition", "[hint: searching the history"} {
-				if got := strings.Contains(results, hint); got != (profile == "full") {
-					t.Errorf("%s profile, %q given: %v\n%s", profile, hint, got, results)
-				}
-			}
-		})
+		}
+	}
+	for _, hint := range []string{"[hint: read-definition", "[hint: searching the history"} {
+		if strings.Contains(results, hint) {
+			t.Errorf("%q given:\n%s", hint, results)
+		}
 	}
 }

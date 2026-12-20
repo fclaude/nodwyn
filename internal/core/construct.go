@@ -103,8 +103,7 @@ type Options struct {
 // unattended is whether nobody approves this session's calls: it answers
 // ordinary confirms itself (--yolo, a run's auto_approve), or nobody is
 // there at all. (unattended?) tells the same to Scheme, and the
-// default loop's profile follows it unless config.toml or the environment
-// choose (config.Loop.ResolveProfile).
+// default loop's prompt and tools follow it (lean-prompt, prompts.scm).
 func (o Options) unattended() bool {
 	return o.AutoApprove || o.Unattended
 }
@@ -297,8 +296,12 @@ func (s *Session) primitiveOptions() prim.Options {
 	o := s.opts
 	_, shellTimeout := o.Config.Loop.Durations()
 	po := prim.DefaultOptions(o.Repo)
-	po.Lean = s.profile == config.ProfileLean
-	if po.Lean && o.unattended() {
+	// The lean primitives (scheme, outline and tests-for registered, fs-read's
+	// symbol, the shorter answers of fs-edit and shell-exec) were measured
+	// where nobody approves the calls, and follow who is there as the prompt
+	// and the tools do (ADR 32, amended 2026-12-19).
+	po.Lean = o.unattended()
+	if o.unattended() {
 		// A lean session nobody approves may use /tmp as its scratch
 		// directory (ADR 32, amended 2026-10-17).
 		po.Temp = guard.TempDir()
@@ -477,13 +480,6 @@ func (s *Session) loadInit() error {
 // replays evaluations or approvals from the conversation log.
 func (s *Session) initialize() (err error) {
 	o := s.opts
-	// The default loop's profile is fixed with the session, as its prompt and
-	// its tools are (ADR 9). A resumed session resolves it again, from the
-	// configuration, the environment and the way it is resumed.
-	profileEnv := os.Getenv(config.ProfileEnv)
-	if s.profile, err = o.Config.Loop.ResolveProfile(profileEnv, o.unattended()); err != nil {
-		return fmt.Errorf("core: %w", err)
-	}
 	s.procs = prim.NewProcs()
 	if o.Config.Experimental.Terminal {
 		s.terms = prim.NewTerms()
@@ -570,7 +566,6 @@ func (s *Session) initialize() (err error) {
 		RequestTimeout: requestTimeout,
 		Root:           o.Repo,
 		Delegates:      s.delegates,
-		Profile:        s.profile,
 		Sandbox:        o.Sandbox,
 	})
 	if err != nil {

@@ -57,7 +57,7 @@ func newRigCalls(t *testing.T, noConfirm bool, calls int64, adjust func(*config.
 		adjust(&cfg)
 	}
 	logb := &logbuf.Buffer{}
-	s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: noConfirm, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: calls}}})
+	s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: noConfirm, LogWriter: logb, Limits: &LimitsChoice{Limits: budget.Task{ToolCalls: calls}}, InitFile: fullLoopInit(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

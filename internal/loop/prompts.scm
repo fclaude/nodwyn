@@ -22,7 +22,12 @@
 ;; characters a session against 51,500. fs-write added to the pair was called
 ;; 5 times in 242 sessions, and the code index (outline, tests-for, the
 ;; commands below) in about 13%, neither with an effect on the score.
-(define lean-prompt #t)
+;; The short prompt and lean-tools are for a session nobody answers, where
+;; they were measured (2026-10-17); a session a person answers is given the
+;; interactive prompt and every tool, since its tools (MCP servers, the
+;; browser, git-land, notes) are the person's features, not habits. There is
+;; one loop otherwise (ADR 32, amended 2026-12-19).
+(define lean-prompt (unattended?))
 (define lean-tools '("shell-exec" "fs-edit"))
 ;; The leanest way to offer the code index (lean7): commands of the binary, run
 ;; through shell-exec, so the tool list and every request's schemas stay as

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fclaude/nodwyn/internal/config"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -16,7 +15,6 @@ import (
 // nothing else: none of the behavioural sentences had earned its place in the
 // measurements (ADR 32, amended 2026-10-17).
 func TestTheLeanPromptIsShortAndGeneric(t *testing.T) {
-	useProfile(t, config.ProfileLean)
 	r := profileRig(t, unattendedOptions, "", fake.Turn{Content: "done"})
 	want := "You are a coding agent working in the repository at " + r.repo + ", unattended: nobody approves or answers your calls.\n" +
 		"Your tools: shell-exec runs a program (cmd and args, no shell; use bash with args [\"-c\", \"...\"] for pipes, redirects or several commands); fs-edit replaces exact text in a file. Paths are relative to the repository root; throwaway files go in $TMPDIR or /tmp.\n" +
@@ -34,18 +32,14 @@ func TestTheLeanPromptIsShortAndGeneric(t *testing.T) {
 // left out where a project redefines (project-instructions-section). The
 // agent's own notes from earlier sessions stay out of the lean prompt.
 func TestTheLeanPromptCarriesTheRepositorysAgentsFile(t *testing.T) {
-	useProfile(t, "")
 	repo := t.TempDir()
 	if err := os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	profile := config.ProfileLean
+	adjust := unattendedOptions
 	system := func(init string) string {
 		t.Helper()
-		r := profileRigIn(t, repo, unattendedOptions, init, fake.Turn{Content: "done"})
-		if r.s.profile != profile {
-			t.Fatalf("profile %q, want %s", r.s.profile, profile)
-		}
+		r := profileRigIn(t, repo, adjust, init, fake.Turn{Content: "done"})
 		return r.s.loop.WindowContext().System
 	}
 	writeAgents := func(text string) {
@@ -76,20 +70,18 @@ func TestTheLeanPromptCarriesTheRepositorysAgentsFile(t *testing.T) {
 		t.Fatalf("a long AGENTS.md added %d bytes to the lean prompt", len(long)-len(fixed))
 	}
 
-	// The agent's notes stay out, though the same init gives them to a full
-	// session.
+	// The agent's notes stay out, though the same init gives them to a
+	// session a person answers, whose prompt is the interactive one.
 	writeAgents("- Validate with make accept.\n")
 	notes := `(define (project-notes) "- tests: make check")`
 	if lean := system(notes); lean != fixed+heading+"- Validate with make accept." {
 		t.Fatalf("with notes, the lean prompt:\n%s", lean)
 	}
-	useProfile(t, config.ProfileFull)
-	profile = config.ProfileFull
+	adjust = attendedOptions
 	if full := system(notes); !strings.Contains(full, "\n\nInstructions from the repository's AGENTS.md") || !strings.HasSuffix(full, "Notes kept from earlier sessions in this repository, written by the agent: useful leads, but check them before relying on them.\n- tests: make check") {
-		t.Fatalf("the full prompt with AGENTS.md and notes:\n%s", full)
+		t.Fatalf("the interactive prompt with AGENTS.md and notes:\n%s", full)
 	}
-	useProfile(t, "")
-	profile = config.ProfileLean
+	adjust = unattendedOptions
 
 	// A project that wants it out redefines the section, and the lean prompt is
 	// the fixed one again; so it is when the file goes.
@@ -110,7 +102,6 @@ func TestTheLeanPromptCarriesTheRepositorysAgentsFile(t *testing.T) {
 // With lean-plan-hidden off (as full.scm has it) the same run shows it, as it
 // did (ADR 32, amended 2026-10-17).
 func TestALeanRunShowsTheModelNoPlan(t *testing.T) {
-	useProfile(t, config.ProfileLean)
 	for _, init := range []string{"", "(define lean-plan-hidden #f)"} {
 		turns := []fake.Turn{shell("look", "ls"), {Content: "done"}, {Content: "done"}, {Content: "done"}}
 		r := profileRig(t, func(o *Options) { o.AutoApprove = true; o.Unattended = true }, init, turns...)
@@ -150,7 +141,6 @@ func TestALeanRunShowsTheModelNoPlan(t *testing.T) {
 // told so once, generically. With the switches off, as full.scm has them, each
 // comes back, the no-change reminder in its old words.
 func TestTheLeanHarnessSaysLittle(t *testing.T) {
-	useProfile(t, config.ProfileLean)
 	const missing = `echo "ModuleNotFoundError: No module named 'yaml'" >&2; exit 1`
 	for _, init := range []string{"", "(define lean-no-read-reminder #f)\n(define lean-no-envhint #f)\n(define lean-quiet #f)\n(define lean-empty-reminders 1)"} {
 		turns := []fake.Turn{shell("mod", missing)}

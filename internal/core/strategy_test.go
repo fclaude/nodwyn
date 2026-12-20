@@ -17,6 +17,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/window"
 	"github.com/fclaude/nodwyn/test/fakes/logbuf"
+	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -34,7 +35,7 @@ func strategyRigAs(t *testing.T, model, init string, maxToolCalls int, turns ...
 	repo := t.TempDir()
 	os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\n"), 0o644)
 	os.MkdirAll(filepath.Join(repo, ".nodwyn"), 0o755)
-	os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte(init), 0o644)
+	must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte(fullLoop+init), 0o644)
 	srv := fake.NewT(t, turns...)
 	t.Cleanup(srv.Close)
 	cfg := config.Default()

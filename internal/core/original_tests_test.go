@@ -511,7 +511,7 @@ func TestAWriteOutsideTheRepositoryAfterARunIsARefusedCall(t *testing.T) {
 	const changed = "package calc\n\nfunc evalOr(p string) string { return p }\n\nfunc Root(p string) string { return evalOr(p) + \"x\" }\n"
 	r := unattendedRigIn(t, goRepo(t),
 		shell("a", "true # go test ./calc/"),
-		write("t", "/tmp/nodwyn-outside-check.py", "print(1)\n"),
+		write("t", "/var/tmp/nodwyn-outside-check.py", "print(1)\n"),
 		write("w", "calc/calc.go", changed),
 		shellArgs("b", "bash", "-c", "grep -q 'evalOr(p) + \"x\"' calc/calc.go # go test ./calc/"),
 		fake.Turn{Content: "done"},

@@ -714,7 +714,7 @@ instructions for coding agents: how to build, test and validate a change
 there, and the rules of the house. Every system prompt carries it, under a
 heading that says to follow it where it applies and the request where the
 two differ (ADR 36): the interactive and unattended ones after the working
-rules and before the project notes, and the lean profile's at its end,
+rules and before the project notes, and the lean prompt's at its end,
 after its fixed sentences (ADR 32, amended 2026-10-18).
 It is read when a session starts, so an edit shows in the next session;
 at most 32 KiB of it, redacted. A link that leads outside the repository or
@@ -903,77 +903,33 @@ does not offer declines.
 
 ### Unattended runs
 
-What nodwyn does with nobody watching depends on the loop's profile.
-`[loop] profile` in `config.toml` is `"auto"` unless you set it: the **lean**
-loop when nobody approves the session's calls (`nodwyn run --yolo`,
-`--unattended`, a run's `auto_approve`), the **full** loop when you do. `"lean"`
-or `"full"` chooses either way for every session, and the environment variable
-`NODWYN_PROFILE`, when it is not empty, overrides the file for the sessions
-started in it (`NODWYN_PROFILE=full nodwyn run ...` for one run). Settings does
-not offer it. The lean loop is the one measured on the 121 clean SWE-bench
-Verified tasks, and since 2026-10-17 it says even less: a system prompt of
-about 90 tokens (who and where, that nobody approves or answers the calls, the
-tools, where throwaway files go, one sentence on the work and one on the
-answer), the model offered `shell-exec` and `fs-edit` alone (the repository's
-own tools, MCP tools and the other built-ins are not offered unless the
-project adds them to `lean-tools`), a run's plan one line, with no explorer or
-planner, recorded for you and not shown to the model, and nothing said to the
-model while it works or as it ends: no finish review, no reminders to test or
-to stop reading, no hints, and a turn that changed nothing told so once. A
-command the model runs that is still running at `shell-exec`'s ten minutes is
-left running, its output and then its exit status going to files in the
-session's scratch directory that the answer names, and stopped when the
-session ends. On
-those tasks the loop before that change resolved as many as the same loop with six tools and as Pi, for about a fifth
-less cost per task (ADR 32, amended 2026-10-17). A chat in a session nobody
-approves is still reviewed when it ends, since a person reads its answer. The
-rest of this section describes the full loop. A project's `.nodwyn/init.scm`
-can mix the two, switch by switch ([docs/scheme.md](scheme.md) §9.8).
+There is one default loop since 2026-12-19 (ADR 32, amended): the one measured
+on the 121 clean SWE-bench Verified tasks. A run's plan is one line, with no
+explorer or planner, and nothing is said to the model while it works or as it
+ends: no finish review, no reminders to test or to stop reading, no hints, and
+a turn that changed nothing told so once. What differs is who is there. A
+session nobody approves (`nodwyn run --yolo`, `--unattended`, a run's
+`auto_approve`) gets a system prompt of about 90 tokens (who and where, that
+nobody approves or answers the calls, the tools, where throwaway files go, one
+sentence on the work and one on the answer) and the model offered `shell-exec`
+and `fs-edit` alone (the repository's own tools, MCP tools and the other
+built-ins are not offered unless the project adds them to `lean-tools`), its
+one-line plan recorded for you and not shown to it. A session you answer gets
+the interactive prompt, every tool, and its run's plan shown. A command the
+model runs that is still running at `shell-exec`'s ten minutes is left running,
+its output and then its exit status going to files in the session's scratch
+directory that the answer names, and stopped when the session ends. On those
+tasks the loop before the lean ladder resolved as many as the same loop with
+six tools and as Pi, for about a fifth less cost per task (ADR 32, amended
+2026-10-17). `[loop] profile` in an older `config.toml` still loads, and
+nothing reads it. A project's `.nodwyn/init.scm` can turn any switch back,
+switch by switch ([docs/scheme.md](scheme.md) §9.8).
 
 `nodwyn run --yolo` answers a run's ordinary confirms with yes, so a
 benchmark harness or a test rig never stops to ask. (Line mode's `--yolo` is
 not this: it turns on the task's Don't ask, "Standing approvals" below, and
 the task stays one a person answers, whose security confirms
-ask and whose prompts are a chat's.) In the full loop, with nobody watching, nodwyn's defaults also
-change (docs/scheme.md §9): the system prompt is how to work rather than
-what to tell an approver, and a turn ends on evidence — a change, and a test
-run after it that did not fail — with an honest way out when the tests cannot
-run at all, and another when the code already does what was asked: a check
-that shows it. A run that fails because tests fail, or because the model took
-part of its own change out to see a test fail, is not "tests that cannot
-run". Before it ends, the check that passed (of those that passed since the
-last edit, the one that runs the most of what changed) is run again with each
-part of the change taken out in turn, and the parts it still passes without are
-named to the model: a check that cannot fail for a part does not test it, and
-that review is made at most twice in a run. The review asks the model to write
-a test only a few times: it names at most three of those parts (the largest
-first), three of the plan's tests that are missing or pass on the unchanged
-code, and three dropped conditions, says how many more there were, and does not
-ask about an item again; a part you did not ask for (a flag, a rename, a skip
-added to make a test pass) gets no test, it is removed or defended with the
-sentence of your request that requires it. It does not ask for the lines no test
-ran: that point cost one benchmark run a third of its calls. When an edit
-removes or rewrites an expectation of a test the repository already had (a case,
-an assertion, a `want` string, a phrase the test checks for), the model is asked
-once for that file, as it edits, which sentence of your request requires the new
-expectation, and to answer with a line for each, the row and a sentence copied
-word for word from your request that names its input or case. The loop reads the
-answer against your request: the quote must be in it, and share a distinctive
-word with the row (or, for a phrase made shorter or split, say most of the words
-cut or all of the words put). A row the answer does not support gets one firmer
-message, with the default of restoring the old expectation, and the finish
-review lists what is still unsupported as its first point, with the original
-tests that fail. The edit itself is never refused or reverted. And in a Go project, the test
-files it edited are run once more as the last commit had them, against the
-change, and the tests that fail are named to it: either its change is wrong,
-or your request names the new result and the assertion changes, or your request
-contradicts the test's setup, which it then changes, not the test's assertions;
-it says which sentence of the request requires a change to a test. A test
-that failed on the unchanged code too (in a run on a copy of the last commit,
-or in the turn's first full run before it edited anything) is said so when it
-fails again, and is not told to the model as its change's failure. Files that
-`make validate` leaves untracked are named in its result, and deleting them
-does not call for another run. It answers the guard's questions; it does not
+ask and whose prompts are a chat's.) It answers the guard's questions; it does not
 overrule its refusals. Still denied, exactly as with a human at the prompt:
 
 - anything outside the repository, and symlinks that leave it;
@@ -1112,9 +1068,8 @@ a repository, not `--yolo`. In it:
   progress guard's other stops are as elsewhere.
 
 `run.state` records `sandbox`, and a resume is in sandbox mode only when it
-says `--sandbox container` again. The full profile's prompts are not
-changed: they still tell the model that paths stay inside the repository,
-so sandbox mode is meant for the lean loop, an unattended run's default.
+says `--sandbox container` again. A sandbox run is unattended, so its
+prompt is the lean one, which says the machine is a disposable sandbox.
 
 Never use it on a machine you keep. The guard then keeps only the file tools
 from nodwyn's own files and your credentials, a command reaches everything,
@@ -1504,8 +1459,8 @@ API with `(credential class)` and `http-request`. It cannot run a call the
 model did not make, loosen the guard, or keep a turn going past a budget or a
 progress stop ([docs/scheme.md](scheme.md) §9). Every prompt is Scheme
 (§9.1), and so is the plan gate with its thresholds (§9.5). The default loop's
-lean and full profiles are a handful of definitions that `init.scm` loads
-after ("Unattended runs" above, §9.8).
+switches are a handful of definitions that `init.scm` may redefine
+("Unattended runs" above, §9.8).
 
 Long work is compacted on its own just under the window's high water: the
 model writes a handover note and goes on from it, in that turn and the next
@@ -3191,7 +3146,7 @@ server does not take; the turn ends with what to change), a refusal that says
 the request is longer than the model's context, whatever its status, a
 redirect, and a key that is not bound for the host or is locked. Everything
 else is (a timeout, a connection refused, reset or closed before an answer,
-429, 529 and the 5xx statuses), in both profiles and with every provider.
+429, 529 and the 5xx statuses), in every session and with every provider.
 
 A relay such as OpenRouter passes on the failure of the provider it sent the
 request to as `{"error":{"message":"Provider returned error",...}}`, with that
@@ -3579,7 +3534,7 @@ untracked file contents, executable bits and link targets, rather than Git
 status or commit IDs. Only exit zero with a PASS summary and the same known
 fingerprint before and after the check certifies the contents. This applies to
 the validate tool, shell-exec, and background shell-start/shell-read checks in
-both profiles. A commit or content-preserving rebase keeps that certificate;
+every session. A commit or content-preserving rebase keeps that certificate;
 failed checks, edits during or after checks, and unknown fingerprints do not.
 Credential-denied files are omitted, symlinks are not followed, and a listing
 over 16 MiB or file contents over 256 MiB leaves the state unknown. Deleting

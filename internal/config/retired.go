@@ -23,6 +23,10 @@ var retiredLimits = map[string]bool{
 	"approval.commands":       true,
 	"approval.network":        true,
 	"judge.approve_threshold": true,
+	// The default loop's profile: there is one loop since 2026-12-19, its
+	// prompt and tools chosen by whether anyone answers the session (ADR
+	// 32, amended).
+	"loop.profile": true,
 }
 
 // retiredLimit reports whether k is one of retiredLimits, which a file

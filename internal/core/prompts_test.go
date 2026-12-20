@@ -136,7 +136,7 @@ func TestAgentsFileJoinsTheSystemPrompt(t *testing.T) {
 	for _, unattended := range []bool{false, true} {
 		cfg := config.Default()
 		cfg.Control.URL = srv.URL
-		s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, AutoApprove: unattended, LogWriter: &bytes.Buffer{}})
+		s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, AutoApprove: unattended, LogWriter: &bytes.Buffer{}, InitFile: fullLoopInit(t)})
 		if err != nil {
 			t.Fatal(err)
 		}

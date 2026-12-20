@@ -3159,3 +3159,37 @@ plan nor scores a draft. A run's turn still drafts its plan, unjudged; a
 chat's turn plans when the model writes one with `plan-write`. No working
 rule was added or removed; a project that wants the judged gate back
 redefines `plan-judge?` in its `init.scm`.
+
+## Amendment 2026-12-19: one loop
+
+The benchmark that made the lean profile (amendment of 2026-10-17) measured
+the full loop at 98 and 98 of 121 tasks against 103 to 106 for the loop
+without its habits, and `config.ResolveProfile` still gave every session a
+person approves the full loop, which nothing had measured interactively. The
+person chose to keep only the lean loop.
+
+So there is one loop. `internal/loop/full.scm`, `[loop] profile`,
+`NODWYN_PROFILE`, `config.ResolveProfile` and the session's `profile` are
+gone; `loop.profile` still loads from an older `config.toml`, and nothing
+reads it. Every session has the lean switches: a run's plan the one line
+`plan-minimal-text`, `lean-quiet` (no finish review, reminders or hints),
+`lean-shell-look`, no reading reminder and no environment hint, one reminder
+to a turn that changed nothing.
+
+What follows who is there is the prompt, the tools and the primitives:
+`lean-prompt` and `lean-plan-hidden` are `(unattended?)` by default, and so is
+`prim.Options.Lean`. A session nobody approves keeps the measured short
+prompt, `lean-tools`, a hidden plan and the lean primitives (`scheme`,
+`outline`, `tests-for`, `fs-read`'s `symbol`, the shorter answers). A session a
+person approves gets the interactive prompt and every tool, since its tools
+(MCP servers, the browser, `git-land`, notes, `name-task`) are the person's
+features and not habits, and its run's one-line plan is shown, with
+`plan-step` offered, so a supervised run's turn can mark it.
+
+Found while doing it: a run with `plan-minimal` whose plan was all marked
+asked the explorer and the planner for its next plan, so every lean run's
+second turn did (`plan-gate`'s `plan-minimal` branch was taken only when the
+run had no plan). It now records the one-line plan again, and carries the
+run's plan while a step of it is unmarked. The explorer, the planner and the
+finish review are still defined, switched off; a project brings one back by
+redefining its switch in `init.scm`.

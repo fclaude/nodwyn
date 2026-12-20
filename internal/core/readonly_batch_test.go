@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
@@ -16,7 +15,7 @@ import (
 // calls (run under -race: the guard, the budget and the log are shared).
 func TestReadOnlyBatchThroughTheSession(t *testing.T) {
 	t.Parallel()
-	r := newRigCalls(t, false, 10, func(c *config.Config) { c.Loop.Profile = config.ProfileFull }, fake.Turn{ToolCalls: []fake.ToolCall{
+	r := newRigCalls(t, false, 10, nil, fake.Turn{ToolCalls: []fake.ToolCall{
 		{ID: "one", Name: "fs-read", Args: map[string]any{"path": "a.txt"}},
 		{ID: "two", Name: "fs-read", Args: map[string]any{"path": "b.txt"}},
 		{ID: "three", Name: "index-grep", Args: map[string]any{"path": ".", "pattern": "needle"}},

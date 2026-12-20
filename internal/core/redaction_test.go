@@ -76,16 +76,14 @@ func TestIngressCanary(t *testing.T) {
 	}
 }
 
-// The plan gate (plan.scm) neither sends a key in the request to the model
-// nor records one the model writes into its plan.
+// A plan the model writes (plan-write) with a key in it is not recorded with
+// the key, nor sent back to the model.
 func TestPlanAndEphemeralRedaction(t *testing.T) {
 	t.Parallel()
 	const key = "sk-ant-abcdefgh1234"
-	// The planner looks around first, then drafts a plan with the key in it;
-	// the planned turn that changes nothing is reminded twice.
-	done := fake.Turn{Content: "done"}
-	r := newRig(t, true, fake.Turn{Content: "nothing to report"}, fake.Turn{Content: "1. call the API with " + key}, done, done, done)
-	if e := r.planned("use " + key + " to call the API"); e != "" {
+	write := fake.Turn{ToolCalls: []fake.ToolCall{{ID: "p", Name: "plan-write", Args: map[string]any{"plan": "1. Change: main.go — call the API with " + key + "\n2. Test: none — only a call changes\n3. Docs: none — nothing describes it\n4. Check: go build ./..."}}}}
+	r := newRig(t, true, write, fake.Turn{Content: "done"})
+	if e := r.turn("use " + key + " to call the API"); e != "" {
 		t.Fatal(e)
 	}
 	for i, req := range r.srv.Requests {
@@ -93,7 +91,7 @@ func TestPlanAndEphemeralRedaction(t *testing.T) {
 			t.Fatalf("request %d carried the key", i)
 		}
 	}
-	if plans := r.gatePlans(); len(plans) != 1 || plans[0].Plan != "1. call the API with [REDACTED anthropic-key]" {
+	if plans := r.gatePlans(); len(plans) != 1 || !strings.Contains(plans[0].Plan, "call the API with [REDACTED anthropic-key]") {
 		t.Fatalf("plans %+v", plans)
 	}
 	if strings.Contains(r.logb.String(), key) {

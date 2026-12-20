@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 )
@@ -97,39 +96,36 @@ func TestACallCutAtTheOutputLimitIsDroppedNotRun(t *testing.T) {
 	// environment's, so this test is not parallel.
 	defer func(d time.Duration) { llm.RetryDelay = d }(llm.RetryDelay)
 	llm.RetryDelay = time.Millisecond
-	for _, profile := range []string{config.ProfileLean, config.ProfileFull} {
-		useProfile(t, profile)
-		srv := newObjectArgsServer(t)
-		r := providerRig(t, srv.Server)
-		if e := r.turn("fix it"); e != "" {
-			t.Fatalf("%s: the turn ended with %s", profile, e)
+	srv := newObjectArgsServer(t)
+	r := providerRig(t, srv.Server)
+	if e := r.turn("fix it"); e != "" {
+		t.Fatalf("the turn ended with %s", e)
+	}
+	srv.mu.Lock()
+	answered, bodies := append([]int(nil), srv.answered...), append([]string(nil), srv.bodies...)
+	srv.mu.Unlock()
+	for i, status := range answered {
+		if status != http.StatusOK {
+			t.Fatalf("request %d was refused (%v): the cut call was sent back", i+1, answered)
 		}
-		srv.mu.Lock()
-		answered, bodies := append([]int(nil), srv.answered...), append([]string(nil), srv.bodies...)
-		srv.mu.Unlock()
-		for i, status := range answered {
-			if status != http.StatusOK {
-				t.Fatalf("%s: request %d was refused (%v): the cut call was sent back", profile, i+1, answered)
-			}
-		}
-		if len(bodies) < 2 || !strings.Contains(bodies[1], "cut off at the output limit") {
-			t.Fatalf("%s: the model was not told its reply was cut off", profile)
-		}
-		dropped := false
-		for _, n := range r.notes() {
-			dropped = dropped || strings.Contains(n, "shell-exec call c1 was cut off at the output limit before its arguments were complete")
-		}
-		if !dropped {
-			t.Errorf("%s: no note says the cut call was dropped: %q", profile, r.notes())
-		}
-		evs, err := log.Read(bytes.NewReader(r.logb.Bytes()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, ev := range evs {
-			if ev.Kind == log.KindToolCall {
-				t.Fatalf("%s: the cut call was run", profile)
-			}
+	}
+	if len(bodies) < 2 || !strings.Contains(bodies[1], "cut off at the output limit") {
+		t.Fatalf("the model was not told its reply was cut off")
+	}
+	dropped := false
+	for _, n := range r.notes() {
+		dropped = dropped || strings.Contains(n, "shell-exec call c1 was cut off at the output limit before its arguments were complete")
+	}
+	if !dropped {
+		t.Errorf("no note says the cut call was dropped: %q", r.notes())
+	}
+	evs, err := log.Read(bytes.NewReader(r.logb.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range evs {
+		if ev.Kind == log.KindToolCall {
+			t.Fatalf("the cut call was run")
 		}
 	}
 }

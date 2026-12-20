@@ -39,8 +39,10 @@
 ;; harness marks a step done ... mark one with plan-step ... write the plan
 ;; again)" over it, though plan-step and plan-write are not offered. The person
 ;; still sees it, and the core still finds a plan recorded before anything
-;; irreversible (ADR 32, amended 2026-10-17).
-(define lean-plan-hidden #t)
+;; irreversible (ADR 32, amended 2026-10-17). A run a person answers shows
+;; it, with plan-step offered, so a supervised run's turn can mark it done and
+;; the person reads the run's progress (ADR 32, amended 2026-12-19).
+(define lean-plan-hidden (unattended?))
 (define (plan-hidden? text) (and lean-plan-hidden (equal? text plan-minimal-text)))
 
 (define plan-needed-threshold 0.5) ; the judge's "needs a plan" probability at which a request gets one
@@ -415,8 +417,16 @@
   (set! sub-agent-seen #f) ; nothing an unfinished exploring left is kept
   (let ((judged (plan-judge?)))
     (cond ((plan-recorded?) #f) ; this turn has its plan already
-          ((and plan-minimal (plan-required?) (not (run-plan)))
-           (record-plan (list (cons 'decision "required") (cons 'plan plan-minimal-text) (cons 'hidden lean-plan-hidden))))
+          ;; A run's turn with plan-minimal records the one-line plan, or
+          ;; carries the run's while a step of it is unmarked. One whose plan
+          ;; was all marked records the one-line plan again: it asked the
+          ;; explorer and the planner, which plan-minimal exists to leave
+          ;; out, so every lean run's second turn did (2026-12-19).
+          ((and plan-minimal (plan-required?))
+           (let ((run (run-plan)))
+             (if (and run (assoc-ref run 'next #f))
+                 (plan-carry run)
+                 (record-plan (list (cons 'decision "required") (cons 'plan plan-minimal-text) (cons 'hidden lean-plan-hidden))))))
           ((plan-required?)
            (let ((run (run-plan)))
              (if (and run (assoc-ref run 'next #f))

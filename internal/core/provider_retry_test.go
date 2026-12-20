@@ -88,25 +88,21 @@ func TestARelayedProviderFailureDoesNotEndTheSession(t *testing.T) {
 	// environment's, so this test is not parallel.
 	defer func(d time.Duration) { llm.RetryDelay = d }(llm.RetryDelay)
 	llm.RetryDelay = time.Millisecond
-	for _, profile := range []string{config.ProfileLean, config.ProfileFull} {
-		useProfile(t, profile)
+	{
 		srv := newFailingOnce(t, http.StatusNotFound, relayed404, false)
 		r := providerRig(t, srv.Server)
-		if r.s.profile != profile {
-			t.Fatalf("profile %q, want %q", r.s.profile, profile)
-		}
 		if e := r.turn("say hello"); e != "" {
-			t.Fatalf("%s: the turn ended with %s", profile, e)
+			t.Fatalf("the turn ended with %s", e)
 		}
 		if got := srv.statuses(); len(got) < 2 || got[0] != 404 || got[1] != 200 {
-			t.Fatalf("%s: answered %v", profile, got)
+			t.Fatalf("answered %v", got)
 		}
 		retried := false
 		for _, n := range r.notes() {
 			retried = retried || strings.HasPrefix(n, "model request failed, retrying (1/2): openai: 404 Not Found: ") && strings.Contains(n, "Provider returned error")
 		}
 		if !retried {
-			t.Errorf("%s: no note says the request was sent again: %q", profile, r.notes())
+			t.Errorf("no note says the request was sent again: %q", r.notes())
 		}
 		var replied bool
 		for _, ev := range r.logged() {
@@ -116,11 +112,10 @@ func TestARelayedProviderFailureDoesNotEndTheSession(t *testing.T) {
 			}
 		}
 		if !replied {
-			t.Errorf("%s: the reply is not in the log", profile)
+			t.Errorf("the reply is not in the log")
 		}
 	}
 
-	useProfile(t, config.ProfileLean)
 	direct := newFailingOnce(t, http.StatusNotFound, "{\"error\":{\"message\":\"The model `meta/muse-spark-1.3` does not exist or you do not have access to it.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}", true)
 	r := providerRig(t, direct.Server)
 	if e := r.turn("say hello"); !strings.Contains(e, "404 Not Found") || !strings.Contains(e, "no such model") {

@@ -142,7 +142,7 @@ func judgedRigWith(t *testing.T, judge *fakeJudge, content, init string, adjust 
 	repo := t.TempDir()
 	// These tests pin the gate's own turns; exploring before a draft has its
 	// own test (TestPlannerExploresFirst).
-	init = "(define plan-explore-rounds 0)\n" + init
+	init = fullLoop + "(define plan-explore-rounds 0)\n" + init
 	os.MkdirAll(filepath.Join(repo, ".nodwyn"), 0o755)
 	os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte(init), 0o644)
 	srv := fake.NewT(t, turns...)
@@ -246,24 +246,6 @@ func TestRequiredPlanBlocksActionUntilRecorded(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(r.repo, "x.txt")); err == nil {
 		t.Fatal("an unplanned write ran")
-	}
-}
-
-// A model sometimes answers the planner with thinking only; one empty sample
-// must not end a run that requires a plan, so it is asked again, noted.
-func TestPlanGateAsksAgainForAnEmptyPlan(t *testing.T) {
-	t.Parallel()
-	done := fake.Turn{Content: "done"}
-	r := judgedRig(t, nil, "", fake.Turn{Content: ""}, fake.Turn{Content: "1. read\n2. fix"}, done, done, done)
-	if e := r.planned("work"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Plan != "1. read\n2. fix" {
-		t.Fatalf("plans %+v", plans)
-	}
-	if n := strings.Count(r.logb.String(), "planner returned an empty plan, asking again (1/2)"); n != 1 {
-		t.Fatalf("retry notes: %d", n)
 	}
 }
 

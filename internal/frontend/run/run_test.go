@@ -48,8 +48,9 @@ func driveConfigured(t *testing.T, cfg config.Config, limits budget.Task, wall t
 func driveIn(t *testing.T, repo string, cfg config.Config, limits budget.Task, wall time.Duration, max int, answer string, turns ...fake.Turn) (State, []log.Event) {
 	t.Helper()
 	// These tests pin the run's conversation turn by turn; the default loop's
-	// explorer and evidence reminders (docs/scheme.md §9) are off here, ahead
-	// of any init.scm the test brings, and tested in internal/core.
+	// reminder to a turn that changed nothing (docs/scheme.md §9) is off here,
+	// ahead of any init.scm the test brings, and tested in internal/core. A
+	// run's plan is the one-line plan (plan-minimal), with no planner to ask.
 	init := filepath.Join(repo, ".nodwyn", "init.scm")
 	own, err := os.ReadFile(init)
 	if err != nil && !os.IsNotExist(err) {
@@ -58,7 +59,7 @@ func driveIn(t *testing.T, repo string, cfg config.Config, limits budget.Task, w
 	if err := os.MkdirAll(filepath.Dir(init), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(init, append([]byte("(define plan-explore-rounds 0)\n(define finish-reminders 0)\n"), own...), 0o644); err != nil {
+	if err := os.WriteFile(init, append([]byte("(define lean-empty-reminders 0)\n"), own...), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	srv := fake.New(turns...)
@@ -114,9 +115,8 @@ func driveIn(t *testing.T, repo string, cfg config.Config, limits budget.Task, w
 // completion, and its turns are not told of a last one.
 func TestARunWithoutLimits(t *testing.T) {
 	state, history := drive(t, 0, 0, "y",
-		fake.Turn{Content: "1. First step.\n2. Second step."},
-		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("a", 1)}}, fake.Turn{Content: "first done"},
-		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("b", 2)}}, fake.Turn{Content: "all done\n" + CompleteLine})
+		fake.Turn{Content: "first done"},
+		fake.Turn{Content: "all done\n" + CompleteLine})
 	if state.Status != "completed" || state.Turns != 2 || state.MaxTurns != 0 || !state.Deadline.IsZero() {
 		t.Fatalf("%+v", state)
 	}
@@ -141,13 +141,13 @@ func TestARunWithoutLimits(t *testing.T) {
 	}
 }
 
-// The plan is the run's: turn 1 drafts it, turn 2 carries it with the step
-// turn 1 marked, without asking the planner again, and works on the next.
+// The plan is the run's: turn 1 records the one-line plan, shown to the
+// model since a person answers the run, and turn 2 carries it, with nothing
+// marked, without asking a planner; the turn that marks it ends the run.
 func TestSupervisedRun(t *testing.T) {
 	state, history := drive(t, time.Minute, 3, "y",
-		fake.Turn{Content: "1. First step.\n2. Second step."},
-		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("a", 1)}}, fake.Turn{Content: "first done"},
-		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("b", 2)}}, fake.Turn{Content: "all done\n" + CompleteLine})
+		fake.Turn{Content: "first part done"},
+		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("a", 1)}}, fake.Turn{Content: "all done\n" + CompleteLine})
 	if state.Status != "completed" || state.Turns != 2 {
 		t.Fatalf("%+v", state)
 	}
@@ -175,11 +175,10 @@ func TestSupervisedRun(t *testing.T) {
 			t.Fatal("run checkpoint granted tool authority")
 		}
 	}
-	if len(plans) != 2 || checks != 1 || planners != 1 {
+	if len(plans) != 2 || checks != 1 || planners != 0 {
 		t.Fatalf("plans=%+v checks=%d planners=%d", plans, checks, planners)
 	}
-	if plans[0].Noul != "required" || plans[1].Noul != "carried" || plans[1].Plan != plans[0].Plan ||
-		len(plans[1].Marks) != 1 || plans[1].Marks[0] != (log.PlanStep{Step: 1, Of: 2, State: "done", Note: "did it"}) {
+	if plans[0].Noul != "required" || plans[0].Hidden || plans[1].Noul != "carried" || plans[1].Plan != plans[0].Plan || len(plans[1].Marks) != 0 {
 		t.Fatalf("plans %+v", plans)
 	}
 	restored, err := Restore(history)
@@ -200,7 +199,7 @@ func TestRunTurnsAreReviewedWhenACheckpointFollows(t *testing.T) {
   (base-agent-turn request))
 `), 0o644)
 	state, history := driveIn(t, repo, config.Default(), budget.Task{}, time.Minute, 2, "y",
-		fake.Turn{Content: "1. One step."}, fake.Turn{Content: "first"}, fake.Turn{Content: "second"})
+		fake.Turn{Content: "first"}, fake.Turn{Content: "second"})
 	if state.Status != "limited" || state.Turns != 2 {
 		t.Fatalf("%+v", state)
 	}
@@ -227,11 +226,10 @@ func TestRunStops(t *testing.T) {
 		turns        []fake.Turn
 		want         string
 	}{
-		{"decline", "n", 3, time.Minute, []fake.Turn{{Content: "1. work"}, {Content: "step"}}, "stopped"},
-		{"ceiling", "y", 1, time.Minute, []fake.Turn{{Content: "1. work"}, {Content: "step"}}, "limited"},
-		{"empty-plan", "y", 3, time.Minute, []fake.Turn{{Content: " "}}, "stopped"},
-		{"provider-error", "y", 3, time.Minute, []fake.Turn{{Content: "1. work"}, {Error: "outage"}}, "stopped"},
-		{"deadline-at-checkpoint", "expire", 3, time.Minute, []fake.Turn{{Content: "1. work"}, {Content: "step"}}, "stopped"},
+		{"decline", "n", 3, time.Minute, []fake.Turn{{Content: "step"}}, "stopped"},
+		{"ceiling", "y", 1, time.Minute, []fake.Turn{{Content: "step"}}, "limited"},
+		{"provider-error", "y", 3, time.Minute, []fake.Turn{{Error: "outage"}}, "stopped"},
+		{"deadline-at-checkpoint", "expire", 3, time.Minute, []fake.Turn{{Content: "step"}}, "stopped"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state, _ := drive(t, tc.wall, tc.max, tc.answer, tc.turns...)
@@ -315,7 +313,6 @@ func TestRunDeadlineCancelsProvider(t *testing.T) {
 
 func TestHardTurnBudgetCanContinueOnlyAfterCheckpoint(t *testing.T) {
 	state, history := driveConfigured(t, config.Default(), budget.Task{ToolCalls: 1}, time.Minute, 3, "y",
-		fake.Turn{Content: "1. Inspect files."},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "a", Name: "fs-list", Args: map[string]any{"path": "."}}, {ID: "b", Name: "fs-list", Args: map[string]any{"path": "."}}}},
 		fake.Turn{Content: CompleteLine}) // turn 2 carries the plan
 	if state.Status != "completed" || state.Turns != 2 {
@@ -351,7 +348,6 @@ func TestRunCompletesWhenAFoldedReviewerHasTheLastWord(t *testing.T) {
     (model-turn)
     (fold-context)))`), 0o644)
 	state, _ := driveIn(t, repo, config.Default(), budget.Task{}, time.Minute, 1, "y",
-		fake.Turn{Content: "1. Do the task."},
 		fake.Turn{Content: "task done\n" + CompleteLine},
 		fake.Turn{Content: "VERDICT: done"},
 	)
@@ -369,7 +365,7 @@ func TestRunTurnPromptIsScheme(t *testing.T) {
 (define (run-turn-prompt task complete-line turn max-turns)
   (string-append "Turn " (number->string turn) ": " task ". Say " complete-line " when done."))`), 0o644)
 	_, history := driveIn(t, repo, config.Default(), budget.Task{}, time.Minute, 1, "y",
-		fake.Turn{Content: "1. Do it."}, fake.Turn{Content: "done\n" + CompleteLine})
+		fake.Turn{Content: "done\n" + CompleteLine})
 	for _, ev := range history {
 		if ev.Kind == log.KindUserMsg {
 			var p log.UserMsg
@@ -392,7 +388,7 @@ func driveUnattended(t *testing.T, cfg config.Config, max int, yolo bool, turns 
 	if err := os.MkdirAll(filepath.Dir(init), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(init, []byte("(define plan-explore-rounds 0)\n(define finish-reminders 0)\n"), 0o644); err != nil {
+	if err := os.WriteFile(init, []byte("(define lean-empty-reminders 0)\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	srv := fake.New(turns...)
@@ -447,39 +443,31 @@ func checkpoints(t *testing.T, history []log.Event) []log.RunCheckpoint {
 }
 
 // An unattended run goes on after a turn that marked a plan step done, and
-// stops after one that marked none; nobody is asked either time.
+// stops after one that marked none; nobody is asked either time. Its plan is
+// the one-line plan, recorded hidden; turn 1 marks it, so turn 2 records it
+// again.
 func TestUnattendedRunContinuesOnProgressAndStopsWithout(t *testing.T) {
 	state, history, _ := driveUnattended(t, config.Default(), 5, false,
-		fake.Turn{Content: "1. first\n2. second"},
-		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("a", 1), stepDone("b", 2)}},
-		fake.Turn{Content: "both done"},
-		fake.Turn{Content: "1. look again"},
+		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("a", 1)}},
+		fake.Turn{Content: "done"},
 		fake.Turn{Content: "nothing to do"})
 	if state.Status != "stopped" || state.Turns != 2 || !strings.Contains(state.Reason, "turn 2 marked no plan step") {
 		t.Fatalf("%+v", state)
 	}
 	cps := checkpoints(t, history)
-	if len(cps) != 2 || !cps[0].Allowed || cps[0].Actor != "unattended" || cps[0].Reason != "turn 1 marked 2 plan steps" ||
+	if len(cps) != 2 || !cps[0].Allowed || cps[0].Actor != "unattended" || cps[0].Reason != "turn 1 marked 1 plan step" ||
 		cps[1].Allowed || cps[1].Reason != "turn 2 marked no plan step" {
 		t.Fatalf("checkpoints %+v", cps)
 	}
-	// Turn 1 marked every step, so turn 2 plans again, told how the last
-	// plan went.
 	var decisions []string
-	replanned := false
 	for _, ev := range history {
 		var p log.GatePlan
 		if ev.Kind == log.KindGatePlan && ev.Decode(&p) == nil {
 			decisions = append(decisions, p.Noul)
 		}
-		var h log.HarnessMsg
-		if ev.Kind == log.KindHarnessMsg && ev.Decode(&h) == nil &&
-			strings.Contains(h.Text, "The run's previous plan, every step of it now marked:\n1. first\n2. second\n\nHow it went:\nStep 1 done: did it\nStep 2 done: did it") {
-			replanned = true
-		}
 	}
-	if strings.Join(decisions, " ") != "required required" || !replanned {
-		t.Fatalf("decisions %v, replanned with progress %v", decisions, replanned)
+	if strings.Join(decisions, " ") != "required required" {
+		t.Fatalf("decisions %v", decisions)
 	}
 	var recorded log.RunState
 	for _, ev := range history {
@@ -505,7 +493,6 @@ func TestUnattendedRunAnswersConfirmsItself(t *testing.T) {
 	command := fake.ToolCall{ID: "c", Name: "shell-exec", Args: map[string]any{"cmd": "true", "args": []any{}}}
 	for _, yolo := range []bool{false, true} {
 		state, history, repo := driveUnattended(t, config.Default(), 2, yolo,
-			fake.Turn{Content: "1. write the file and check it"},
 			fake.Turn{ToolCalls: []fake.ToolCall{write, command, stepDone("s", 1)}},
 			fake.Turn{Content: "done\n" + CompleteLine})
 		if state.Status != "completed" {
@@ -533,7 +520,7 @@ func TestRunStopsAtTheSpendLimit(t *testing.T) {
 	cfg := config.Default()
 	input, output := 4000.0, 0.0 // about $1.20 a request from the fake
 	cfg.Control.PriceInput, cfg.Control.PriceOutput = &input, &output
-	state, history := driveConfigured(t, cfg, budget.Task{Cost: 1}, time.Minute, 5, "y", fake.Turn{Content: "1. work"}, fake.Turn{Content: "step"}, fake.Turn{Content: "more"}, fake.Turn{Content: "more"})
+	state, history := driveConfigured(t, cfg, budget.Task{Cost: 1}, time.Minute, 5, "y", fake.Turn{Content: "step"}, fake.Turn{Content: "more"}, fake.Turn{Content: "more"})
 	if state.Status != "limited" || state.Turns != 1 || !strings.Contains(state.Reason, "spend limit") {
 		t.Fatalf("%+v", state)
 	}
@@ -559,13 +546,11 @@ func TestUnattendedRunGoesOnAfterATurnThatSkips(t *testing.T) {
 		return fake.ToolCall{ID: id, Name: "plan-step", Args: map[string]any{"step": n, "state": "skipped", "note": "the plan no longer fits"}}
 	}
 	_, history, _ := driveUnattended(t, config.Default(), 5, false,
-		fake.Turn{Content: "1. first\n2. second"},
-		fake.Turn{ToolCalls: []fake.ToolCall{skip("a", 1), skip("b", 2)}},
-		fake.Turn{Content: "neither applies"},
-		fake.Turn{Content: "1. look again"},
+		fake.Turn{ToolCalls: []fake.ToolCall{skip("a", 1)}},
+		fake.Turn{Content: "it does not apply"},
 		fake.Turn{Content: "nothing to do"})
 	cps := checkpoints(t, history)
-	if len(cps) == 0 || !cps[0].Allowed || cps[0].Reason != "turn 1 marked 2 plan steps" {
+	if len(cps) == 0 || !cps[0].Allowed || cps[0].Reason != "turn 1 marked 1 plan step" {
 		t.Fatalf("checkpoints %+v", cps)
 	}
 }

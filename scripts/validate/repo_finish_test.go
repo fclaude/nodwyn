@@ -26,8 +26,8 @@ var finishLines = map[string]string{
 	"catalogue": "- an old source catalogue: Go or Scheme files or their line counts changed",
 }
 
-// finishProfile is a session of one profile as auto chooses it: the full
-// loop in a chat a person approves, the lean loop in a run nobody does
+// finishProfile is a session one way it is run: the interactive prompt and
+// every tool in a chat a person approves, the lean prompt in a run nobody does
 // (commit-bench runs it so, --yolo --unattended). The lean loop does not
 // offer the validate tool, so its model runs make validate through the
 // shell, which the evidence loop counts as validate's run; a chat's model
@@ -39,19 +39,18 @@ type finishProfile struct {
 }
 
 var finishProfiles = []finishProfile{
-	{config.ProfileFull, "You are nodwyn, a coding agent", fake.Turn{ToolCalls: []fake.ToolCall{{ID: "v", Name: "validate", Args: map[string]any{}}}}},
-	{config.ProfileLean, "nobody approves or answers your calls", shellCall("v", "make validate")},
+	{"chat", "You are nodwyn, a coding agent", fake.Turn{ToolCalls: []fake.ToolCall{{ID: "v", Name: "validate", Args: map[string]any{}}}}},
+	{"run", "nobody approves or answers your calls", shellCall("v", "make validate")},
 }
 
 func (p finishProfile) session(t *testing.T, repo string, turns ...fake.Turn) (*core.Session, *fake.Server) {
 	t.Helper()
-	t.Setenv(config.ProfileEnv, p.name)
 	srv := fake.NewT(t, turns...)
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.Control.URL = srv.URL
 	cfg.Control.Model = "test-model"
-	run := p.name == config.ProfileLean
+	run := p.name == "run"
 	s, err := core.New(core.Options{Config: cfg, Repo: repo, InitFile: filepath.Join(repo, ".nodwyn", "init.scm"), Version: "test",
 		Provider: llm.NewOllama(srv.URL), AutoApprove: run, Unattended: run, LogWriter: &bytes.Buffer{}})
 	if err != nil {
@@ -66,7 +65,7 @@ func (p finishProfile) turn(t *testing.T, s *core.Session, n, max int) {
 	t.Helper()
 	const task = "Make One return a larger number."
 	var err error
-	if p.name == config.ProfileLean {
+	if p.name == "run" {
 		err = s.SendRunTurn(task, "TASK COMPLETE", n, max)
 	} else {
 		err = s.Send(task)

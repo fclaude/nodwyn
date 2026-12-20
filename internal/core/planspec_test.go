@@ -133,10 +133,10 @@ func TestAPlannedTestThatPassesBeforeTheChangeIsSaid(t *testing.T) {
 	}
 }
 
-// A planner's slips that the reading forgives: a (run ...) inside
+// Slips that the reading of a plan forgives: a (run ...) inside
 // (fails-today ...), and the closing parenthesis that leaves it short. The
-// plan is read as written, without asking the planner again (commit-bench,
-// 556d6d12, 2026-10-13).
+// plan is read as written (commit-bench, 556d6d12, 2026-10-13); the model
+// writes it here with plan-write, since no planner drafts a plan now.
 func TestAPlanReadsDespiteANestedRun(t *testing.T) {
 	t.Parallel()
 	slipped := `(change "calc.py" "one" "return 10")
@@ -144,14 +144,13 @@ func TestAPlanReadsDespiteANestedRun(t *testing.T) {
 (none docs "no document describes calc")
 (check "python3 -m pytest")`
 	r := newRig(t, true,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: slipped},                  // the planner, once
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "p", Name: "plan-write", Args: map[string]any{"plan": slipped}}}},
+		fake.Turn{Content: "done"},
 	)
-	if e := r.planned("make one() return 10"); e != "" {
+	if e := r.turn("make one() return 10"); e != "" {
 		t.Fatal(e)
 	}
-	main := string(r.srv.Requests[2].Raw)
+	main := string(r.srv.Requests[1].Raw)
 	if !strings.Contains(main, "2. Test: calc_test.py test_one — one() is 10, not 1; fails today: it is 1; run: python3 -m pytest calc_test.py") {
 		t.Fatalf("the slipped plan was not read as written:\n%s", main)
 	}
@@ -487,7 +486,7 @@ func trustedRigIn(t *testing.T, repo, init string, turns ...fake.Turn) *rig {
 	if err := os.MkdirAll(filepath.Join(repo, ".nodwyn"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte(init), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte(fullLoop+init), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	srv := fake.NewT(t, turns...)

@@ -27,7 +27,7 @@ func beginRun(t *testing.T, c *client, paths config.Paths) runResult {
 	// tested in internal/core.
 	repo := t.TempDir()
 	os.MkdirAll(filepath.Join(repo, ".nodwyn"), 0o755)
-	os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define plan-explore-rounds 0)\n(define finish-reminders 0)\n"), 0o644)
+	must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define lean-empty-reminders 0)\n"), 0o644)
 	trustRunFixture(t, paths, repo)
 	if err := json.Unmarshal(c.ok("run.start", runParams{Repo: repo, Task: "test task", Wall: "1m", MaxTurns: 3}), &result); err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestARunStartsWithoutLimitsOfItsOwn(t *testing.T) {
 	// The model answers only once the test has asked to change the limits
 	// while the run goes on: answering at once, it sometimes let the run
 	// end first, and the change, then made to an idle task, was allowed.
-	replies := []fake.Turn{{Content: "1. first step"}, {Content: "done\n" + run.CompleteLine}}
+	replies := []fake.Turn{{Content: "done\n" + run.CompleteLine}}
 	checked := make(chan struct{})
 	var mu sync.Mutex
 	asked := 0
@@ -84,7 +84,7 @@ func TestARunStartsWithoutLimitsOfItsOwn(t *testing.T) {
 	c.hello()
 	repo := t.TempDir()
 	must.MkdirAll(t, filepath.Join(repo, ".nodwyn"), 0o755)
-	must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define plan-explore-rounds 0)\n(define finish-reminders 0)\n"), 0o644)
+	must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define lean-empty-reminders 0)\n"), 0o644)
 	trustRunFixture(t, o.Paths, repo)
 	if r := c.call("run.start", map[string]any{"repo": repo, "task": "t", "wall": "soon", "auto_approve": false}); r.Error == nil {
 		t.Fatal("a wall that is not a duration started a run")
@@ -112,8 +112,8 @@ func TestARunStartsWithoutLimitsOfItsOwn(t *testing.T) {
 	}
 }
 func TestRunDetachCheckpointAndResume(t *testing.T) {
-	// The resumed turn carries the run's plan: the planner is not asked again.
-	srv := fake.New(fake.Turn{Content: "1. first step"}, fake.Turn{Content: "step done"}, fake.Turn{Content: "done\n" + run.CompleteLine})
+	// The resumed turn carries the run's plan, the one-line plan.
+	srv := fake.New(fake.Turn{Content: "step done"}, fake.Turn{Content: "done\n" + run.CompleteLine})
 	defer srv.Close()
 	o := options(t)
 	o.Provider = llm.NewOllama(srv.URL)
@@ -186,7 +186,7 @@ func TestRunDetachCheckpointAndResume(t *testing.T) {
 	}
 }
 func TestRunDaemonShutdownAtCheckpoint(t *testing.T) {
-	srv := fake.New(fake.Turn{Content: "1. step"}, fake.Turn{Content: "step done"})
+	srv := fake.New(fake.Turn{Content: "step done"})
 	defer srv.Close()
 	o := options(t)
 	o.Provider = llm.NewOllama(srv.URL)
@@ -213,8 +213,8 @@ func TestRunDaemonShutdownAtCheckpoint(t *testing.T) {
 // unattended only when it says so again.
 func TestUnattendedRunOverRPC(t *testing.T) {
 	step := fake.ToolCall{ID: "s", Name: "plan-step", Args: map[string]any{"step": 1, "state": "done", "note": "ok"}}
-	srv := fake.New(fake.Turn{Content: "1. first step"}, fake.Turn{ToolCalls: []fake.ToolCall{step}}, fake.Turn{Content: "step done"},
-		fake.Turn{Content: "1. second step"}, fake.Turn{Content: "nothing marked"})
+	srv := fake.New(fake.Turn{ToolCalls: []fake.ToolCall{step}}, fake.Turn{Content: "step done"},
+		fake.Turn{Content: "nothing marked"})
 	defer srv.Close()
 	o := options(t)
 	o.Provider = llm.NewOllama(srv.URL)
@@ -224,7 +224,7 @@ func TestUnattendedRunOverRPC(t *testing.T) {
 	c.hello()
 	repo := t.TempDir()
 	os.MkdirAll(filepath.Join(repo, ".nodwyn"), 0o755)
-	os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define plan-explore-rounds 0)\n(define finish-reminders 0)\n"), 0o644)
+	must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define lean-empty-reminders 0)\n"), 0o644)
 	trustRunFixture(t, o.Paths, repo)
 	var started runResult
 	if err := json.Unmarshal(c.ok("run.start", runParams{Repo: repo, Task: "test task", Wall: "1m", MaxTurns: 10, Unattended: true}), &started); err != nil {

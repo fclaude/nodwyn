@@ -40,12 +40,11 @@ func machineOutsideTemp(t *testing.T) string {
 // A session in sandbox mode (ADR 55), as a Terminal-Bench task container
 // has one: a working directory that is no git repository, a file outside it
 // the task asks to change, and a run nobody watches. Sandbox mode alone
-// makes the session unattended and auto-approved, so it runs the lean loop,
-// whose prompt says the machine is a disposable sandbox; fs-edit changes the
+// makes the session unattended and auto-approved, so it has the lean prompt,
+// which says the machine is a disposable sandbox; fs-edit changes the
 // file outside the folder, which the same session without sandbox mode is
 // refused.
 func TestASandboxSessionChangesFilesOutsideItsFolder(t *testing.T) {
-	useProfile(t, "")
 	machine := machineOutsideTemp(t)
 	conf := filepath.Join(machine, "etc", "app.conf")
 	must.MkdirAll(t, filepath.Dir(conf), 0o755)
@@ -54,8 +53,8 @@ func TestASandboxSessionChangesFilesOutsideItsFolder(t *testing.T) {
 	must.WriteFile(t, conf, []byte("port=80\n"), 0o644)
 	// The last answer is to the sandbox finish check.
 	r := profileRigIn(t, emptyFolder(t, machine, "app"), sandboxOptions, "", edit, fake.Turn{Content: "done"}, fake.Turn{Content: "done"})
-	if r.s.profile != config.ProfileLean || !r.s.opts.AutoApprove || !r.s.opts.Unattended {
-		t.Fatalf("profile %q, auto-approve %v, unattended %v: want lean, both", r.s.profile, r.s.opts.AutoApprove, r.s.opts.Unattended)
+	if !r.s.opts.AutoApprove || !r.s.opts.Unattended {
+		t.Fatalf("auto-approve %v, unattended %v: want both", r.s.opts.AutoApprove, r.s.opts.Unattended)
 	}
 	if got := r.eval("(list (sandbox?) (unattended?))"); got != "(#t #t)" {
 		t.Errorf("(sandbox?) and (unattended?) = %s", got)
@@ -96,7 +95,6 @@ func TestASandboxSessionChangesFilesOutsideItsFolder(t *testing.T) {
 // has changed". In sandbox mode the whole machine is the workspace and no
 // change can be told from no change, so nothing of the kind is said.
 func TestASandboxTurnIsNotToldThatNoFileChanged(t *testing.T) {
-	useProfile(t, "")
 	machine := t.TempDir()
 	write := fake.Turn{ToolCalls: []fake.ToolCall{{ID: "w1", Name: "shell-exec", Args: map[string]any{"cmd": "bash", "args": []any{"-c", "echo '\\d{4}' > regex.txt"}}}}}
 
@@ -166,7 +164,6 @@ func toolResults(r *rig) []string {
 // mode it stays: what the session's commands started in the background has
 // TMPDIR set to it and goes on after the session.
 func TestASandboxSessionLeavesItsScratchDirectory(t *testing.T) {
-	useProfile(t, "")
 	for _, sandbox := range []bool{true, false} {
 		r := profileRig(t, func(o *Options) { o.Sandbox, o.AutoApprove = sandbox, true }, "")
 		scratch := r.s.scratch
@@ -188,39 +185,33 @@ const sandboxCheck = "Before you finish, check the result as someone who did not
 // look at its result as someone who did not watch it work would, and may go
 // on working (ADR 55, amended 2026-10-19): twice a sandbox run passed a
 // task's checks with a result shaped to them and did not say so. It is asked
-// in the lean profile, which a sandbox run has unless told otherwise, and in
-// the full one; once in the session, so a later turn is not; with a note in
+// once in the session, so a later turn is not; with a note in
 // the log for each time. A turn that a budget stops is not asked, and outside
 // sandbox mode no turn is.
 func TestASandboxRunIsAskedOnceToCheckItsResult(t *testing.T) {
 	write := func(id string) fake.Turn {
 		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "shell-exec", Args: map[string]any{"cmd": "bash", "args": []any{"-c", "echo '\\d{4}' > regex.txt"}}}}}
 	}
-	for _, profile := range []string{"", config.ProfileFull} {
-		useProfile(t, profile)
+	{
 		r := profileRigIn(t, emptyFolder(t, t.TempDir(), "app"), sandboxOptions, "",
 			write("w1"), fake.Turn{Content: "done"}, fake.Turn{Content: "checked: the pattern is general"}, fake.Turn{Content: "nothing else"})
-		if want := map[string]string{"": config.ProfileLean, config.ProfileFull: config.ProfileFull}[profile]; r.s.profile != want {
-			t.Fatalf("profile %q, want %q", r.s.profile, want)
-		}
 		if e := r.turn("save the regex in regex.txt"); e != "" {
 			t.Fatal(e)
 		}
 		if len(r.srv.Requests) != 3 || !strings.HasPrefix(lastMessage(r, 2), sandboxCheck) {
-			t.Fatalf("%s profile: %d requests, the last ending %q", r.s.profile, len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+			t.Fatalf("%d requests, the last ending %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 		}
 		if e := r.turn("anything else?"); e != "" {
 			t.Fatal(e)
 		}
 		if len(r.srv.Requests) != 4 {
-			t.Errorf("%s profile: the second turn made %d requests, want 1", r.s.profile, len(r.srv.Requests)-3)
+			t.Errorf("the second turn made %d requests, want 1", len(r.srv.Requests)-3)
 		}
 		if n := notesStarting(r, "sandbox finish check: "); n != 1 {
-			t.Errorf("%s profile: %d notes of the check, want 1: %q", r.s.profile, n, r.notes())
+			t.Errorf("%d notes of the check, want 1: %q", n, r.notes())
 		}
 	}
 
-	useProfile(t, "")
 	limited := profileRigIn(t, emptyFolder(t, t.TempDir(), "limited"), func(o *Options) { o.Sandbox, o.Limits = true, &LimitsChoice{Limits: budget.Task{ToolCalls: 1}} }, "",
 		write("w1"), write("w2"))
 	if e := limited.turn("save the regex in regex.txt"); e == "" {
@@ -254,7 +245,6 @@ func TestASandboxRunIsAskedOnceToCheckItsResult(t *testing.T) {
 // log keeps a note of each warning. Outside sandbox mode the fourth still
 // ends the turn, with no warning.
 func TestASandboxRunIsWarnedOfARepeatedCallAndGoesOn(t *testing.T) {
-	useProfile(t, "")
 	poll := func(id string) fake.Turn {
 		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "shell-exec", Args: map[string]any{"cmd": "echo", "args": []any{"epoch 3 of 9"}}}}}
 	}
