@@ -4,7 +4,7 @@
 
 \chapter{Coverage and reading conventions}
 
-This inventory includes 310 of 695 tracked Go files: every non-test Go file, 81,599 of 160,094 Go source lines (51.0\% by lines). It also includes all 46 tracked Scheme files (6,657 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
+This inventory includes 291 of 656 tracked Go files: every non-test Go file, 77,911 of 153,227 Go source lines (50.8\% by lines). It also includes all 46 tracked Scheme files (6,657 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
 
 Each file is printed in full from the checkout at build time, including build constraints, imports and comments. The navigation map in Part~\ref{part:source-map} supplies routes through these listings. Some Unicode symbols are rendered with equivalent typesetting glyphs; consult the source file for exact bytes.
 
@@ -162,9 +162,9 @@ Begin with \src{cmd/nodwyn/main.go} and its command dispatch. The mode files ass
 
 \sourcefile{cmd/nodwyn/trust.go}{Go}
 
-\sourcefile{cmd/nodwyn/tui.go}{Go}
-
 \sourcefile{cmd/nodwyn/ui.go}{Go}
+
+\sourcefile{cmd/nodwyn/unlock.go}{Go}
 
 \sourcefile{cmd/nodwyn/versions.go}{Go}
 
@@ -590,7 +590,7 @@ This package defines frontend events and prompt data. Compare events derived fro
 
 \chapter{The people-facing surfaces}
 
-The subdirectories are independent entry routes to core. Plain implements line-oriented interaction; TUI maintains a terminal view; run supervises longer work; RPC owns daemon peers and methods; web bridges allowed methods to browser clients. Within RPC start with types, protocol, server and peer before feature handlers. Within TUI start with model, backend and events before individual widgets. Browser assets are outside this Go catalogue and require their own browser checks.
+The subdirectories are independent entry routes to core. Plain implements line-oriented interaction; run supervises longer work; RPC owns daemon peers and methods; web bridges allowed methods to browser clients. Within RPC start with types, protocol, server and peer before feature handlers. Browser assets are outside this Go catalogue and require their own browser checks.
 
 \sourcefile{internal/frontend/plain/chat.go}{Go}
 
@@ -677,44 +677,6 @@ The subdirectories are independent entry routes to core. Plain implements line-o
 \sourcefile{internal/frontend/run/run.go}{Go}
 
 \sourcefile{internal/frontend/termvt/termvt.go}{Go}
-
-\sourcefile{internal/frontend/tui/backend.go}{Go}
-
-\sourcefile{internal/frontend/tui/box.go}{Go}
-
-\sourcefile{internal/frontend/tui/composer.go}{Go}
-
-\sourcefile{internal/frontend/tui/events.go}{Go}
-
-\sourcefile{internal/frontend/tui/gauge.go}{Go}
-
-\sourcefile{internal/frontend/tui/inspect.go}{Go}
-
-\sourcefile{internal/frontend/tui/inspect_backend.go}{Go}
-
-\sourcefile{internal/frontend/tui/judges.go}{Go}
-
-\sourcefile{internal/frontend/tui/model.go}{Go}
-
-\sourcefile{internal/frontend/tui/models.go}{Go}
-
-\sourcefile{internal/frontend/tui/plan_budget.go}{Go}
-
-\sourcefile{internal/frontend/tui/prompts.go}{Go}
-
-\sourcefile{internal/frontend/tui/remote.go}{Go}
-
-\sourcefile{internal/frontend/tui/retrieval.go}{Go}
-
-\sourcefile{internal/frontend/tui/run.go}{Go}
-
-\sourcefile{internal/frontend/tui/style.go}{Go}
-
-\sourcefile{internal/frontend/tui/tool_calls.go}{Go}
-
-\sourcefile{internal/frontend/tui/tools.go}{Go}
-
-\sourcefile{internal/frontend/tui/workflows.go}{Go}
 
 \sourcefile{internal/frontend/web/devices.go}{Go}
 

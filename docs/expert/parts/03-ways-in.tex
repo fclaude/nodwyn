@@ -8,8 +8,8 @@ task in one and answer it from another.
 \section{The daemon underneath}
 
 \code{nodwyn daemon} is a small server that owns sessions and speaks a
-JSON-RPC protocol over a private Unix socket. The browser console, the
-terminal client and \code{nodwyn run} are all clients of it. You rarely start
+JSON-RPC protocol over a private Unix socket. The browser console, line
+mode and \code{nodwyn run} are all clients of it. You rarely start
 it by hand: the app starts one inside itself when none is running.
 Ctrl+Q quits the Linux native window, as closing it does.
 
@@ -21,7 +21,6 @@ Ctrl+Q quits the Linux native window, as closing it does.
 \code{nodwyn} & a line-mode session in the current folder; attaches to a running daemon or runs its own \\
 \code{nodwyn app} & a window (or your browser) with the console; attaches to a running daemon or runs its own \\
 \code{nodwyn ui} & the console in your browser, attached to a running daemon \\
-\code{nodwyn tui} & a full-screen terminal client; attaches to a running daemon or runs its own \\
 \code{nodwyn daemon} & the session server in the foreground \\
 \code{nodwyn run \ldots} & carry a task to its end with no conversation, for scripts and benchmarks \\
 \code{nodwyn repl}, \code{nodwyn eval} & the Scheme interpreter on its own, no session \\
@@ -72,26 +71,6 @@ writes succeeded: approval precedes execution, and the tool result records
 success or failure. Older records without previews are not reconstructed. If a panel has no
 source for something, it says so instead of guessing.
 \end{tip}
-
-\section{The terminal client}
-
-\code{nodwyn tui} shows the same conversation full-screen, with a multi-line
-composer (\key{Alt+Enter} or \key{Ctrl+J} for a newline, \key{Enter} to
-send), and inspectors behind colon commands: \code{:plan}, \code{:budget},
-\code{:tools NAME} (a tool's input schema), \code{:bindings},
-\code{:replay}, \code{:log [n] [kind]}. \code{:model} shows the
-conversation's model and the choices, and \code{:model NAME [EFFORT]} moves
-it from its next turn; \code{:attach PATH} adds a file. In a git
-repository's top folder the chooser offers a new session in a worktree of its
-own first, and \code{-{}-worktree} opens one directly. \key{Ctrl+C} aborts busy
-work or an attachment, \key{Ctrl+Q} detaches, \key{Ctrl+R} reconnects, and
-\code{:close} closes the task. While a turn runs, \key{Enter} keeps your draft;
-\key{Ctrl+O} queues it to run when the turn ends and \key{Ctrl+S} stops the
-turn and sends it next. The TUI is a client of the daemon, as the
-console is: it uses the one running, or starts one in its own process (then
-quitting ends its tasks), and asks for a locked keychain's passphrase before
-its full screen opens. A task open in it stays open to the console and runs
-on its schedule.
 
 \section{Runs, for scripts and benchmarks}
 

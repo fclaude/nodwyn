@@ -10,8 +10,8 @@ import (
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
-// Line mode's :eval goes through the session's recorded entry, as the TUI's
-// and the console's do, so the log holds the Scheme the person ran and what
+// Line mode's :eval goes through the session's recorded entry, as the
+// console's does, so the log holds the Scheme the person ran and what
 // it gave (P2-041). It used to call the unrecorded Session.Eval.
 func TestLineModeEvalIsRecorded(t *testing.T) {
 	srv := fake.NewT(t)

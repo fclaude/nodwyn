@@ -233,8 +233,8 @@ local exit aborts and closes. Plain mode remains the default.
 The client consumes a fixed catch-up prefix before live events and deduplicates
 prompt IDs. Connection failure never retries an operation. Terminal control
 sequences are stripped from rendered content. The boundary lint now also covers
-Bubble Tea v2's `charm.land` imports. [The TUI guide](../tui.md) records current
-controls and limits. This is partial P9, not U3 or U4 completion.
+Bubble Tea v2's `charm.land` imports. The TUI guide recorded its
+controls and limits until the TUI was removed (ADR 67). This is partial P9, not U3 or U4 completion.
 
 
 ## P9 inspector slice — 2026-09-22

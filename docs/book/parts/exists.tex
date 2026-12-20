@@ -26,7 +26,6 @@ Package & Owns \\
 \code{internal/event}, \code{internal/log} & what a front-end sees; the append-only log and its typed payloads \\
 \code{internal/config}, \code{internal/policyfile} & paths and settings files; locked, atomic policy-file writes \\
 \code{internal/frontend/plain} & line mode, the Scheme REPL, replay \\
-\code{internal/frontend/tui} & the full-screen terminal client \\
 \code{internal/frontend/rpc} & the daemon, its protocol and sessions \\
 \code{internal/frontend/web} & the browser console and its bridge \\
 \code{internal/frontend/run} & the driver of \code{nodwyn run}: a task carried to its end with no conversation, for scripts and benchmarks \\
@@ -45,7 +44,6 @@ Package & Owns \\
 nodwyn                        chat in the current directory (line mode)
 nodwyn --repo DIR             pin to another directory
 nodwyn --resume ID            continue a session in its recorded directory
-nodwyn tui                    full-screen terminal client, over the daemon
 nodwyn daemon                 serve sessions over a private Unix socket
 nodwyn ui                     the browser console for a running daemon
 nodwyn ui --listen ADDR       also for other devices, paired by invitation

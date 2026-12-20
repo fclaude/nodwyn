@@ -636,7 +636,7 @@ after a touch of it.
 **Attaching.** The paperclip in either composer attaches files to the next
 message (at most 20 MB each): text formats, `.docx`, `.xlsx`, `.pptx`, PDF
 when `pdftotext` is installed, and images (PNG, JPEG, GIF, WebP; at most
-10 MB) when the control model takes them; the TUI and line mode attach
+10 MB) when the control model takes them; line mode attaches
 nothing. Each file is copied into the folder's
 `.nodwyn/attachments/`, its text redacted and capped, and shown to the
 model as data. The conversation shows a chip per file with how many
@@ -932,7 +932,7 @@ line in a row ("Steps 1, 2 of 5 marked done"), their notes behind its fold.
 All of these sit inside their stretch's **Activity** row. A read-style wrapper
 that runs a shell command keeps the guard's recorded, redacted command in its
 call row without changing the read group into a run of commands.
-The model's thinking is hidden, as in the TUI without `:thinking`, unless
+The model's thinking is hidden, as in line mode without `--show-thinking`, unless
 Settings › This browser › The model's thinking is **Shown** (kept in this
 browser); shown, a reply that only thinks and calls tools puts its thinking
 in the group or run its calls join, between the calls, under the thought's
@@ -1062,8 +1062,8 @@ The session view buttons open fixed snapshots:
 - **Tools** shows the model's current tool catalog and input schemas.
 - There is no Friction entry: `docs/friction.md` is nodwyn's own development log
   and only its repository has the file, so the console does not offer a read that
-  fails everywhere else. `session.friction` and the TUI's `:friction` remain as
-  developer commands.
+  fails everywhere else. `session.friction` remains as a
+  developer method.
 
 Every inspector names its log watermark. Live transcript events keep arriving but
 an open inspector stays fixed until Refresh view reloads history and metadata.

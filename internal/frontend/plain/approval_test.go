@@ -16,7 +16,7 @@ import (
 )
 
 // The question lists the answers the guard offers, each independently, as
-// the TUI does: a prompt with a binding proposal offers the binding, and a
+// the console does: a prompt with a binding proposal offers the binding, and a
 // command no standing answer (ADR 65, amended 2026-12-10).
 func TestApprovalQuestionListsWhatTheGuardOffers(t *testing.T) {
 	row := binding.Binding{Class: "service", Dest: "api.test", Methods: []string{"POST"}, Positions: []string{"body"}}

@@ -81,11 +81,10 @@ create the keychain and keeps the key there.
 If you'd rather stay in the terminal:
 
 ```sh
-nodwyn tui          # full-screen client
 nodwyn              # plain chat in the current repository
 ```
 
-For the terminal clients, set a control model in `~/.config/nodwyn/config.toml`.
+For line mode, set a control model in `~/.config/nodwyn/config.toml`.
 This example needs Ollama running locally with `qwen3:8b` already pulled:
 
 ```toml

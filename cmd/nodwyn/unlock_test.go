@@ -13,13 +13,12 @@ import (
 	"github.com/fclaude/nodwyn/test/fakes/must"
 )
 
-// The TUI unlocks the keychain of a daemon that started with it locked, as
-// nodwyn app's starts and as one the TUI starts does, over the socket: an
-// empty answer leaves it locked, a wrong one is said and asked again, and
-// an unlocked keychain is not asked for. Attached to such a daemon the TUI
-// used to say only "Unlock the keychain first".
-func TestTUIUnlocksTheDaemonsKeychain(t *testing.T) {
-	dir, err := os.MkdirTemp("/tmp", "nodwyn-tui-")
+// Line mode unlocks the keychain of a daemon that started with it locked,
+// as nodwyn app's starts and as one line mode starts does, over the socket:
+// an empty answer leaves it locked, a wrong one is said and asked again,
+// and an unlocked keychain is not asked for.
+func TestLineModeUnlocksTheDaemonsKeychain(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "nodwyn-unlock-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +30,7 @@ func TestTUIUnlocksTheDaemonsKeychain(t *testing.T) {
 	}
 	socket := filepath.Join(dir, "sock")
 	ctx, cancel := context.WithCancel(context.Background())
-	owned, done, err := ensureDaemon(ctx, paths, socket, "tui")
+	owned, done, err := ensureDaemon(ctx, paths, socket, "chat")
 	if err != nil || !owned {
 		t.Fatalf("no daemon started: %v", err)
 	}

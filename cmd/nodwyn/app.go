@@ -116,7 +116,7 @@ func runApp(paths config.Paths, socket string, forceBrowser, noOpen bool, remote
 }
 
 // ensureDaemon attaches to a daemon that answers on socket, or starts one
-// in this process, for nodwyn app, nodwyn tui and line mode (command, which
+// in this process, for nodwyn app and line mode (command, which
 // its messages begin with). rpc.Listen removes a socket file nobody listens
 // on, which a crash leaves. A daemon that listens but cannot be used (an
 // older protocol, a hello it refuses, a slow answer) is still running its
@@ -154,7 +154,7 @@ func ensureDaemon(ctx context.Context, paths config.Paths, socket, command strin
 		listener.Close()
 		return false, nil, err
 	}
-	// The keychain starts locked, and the console, the TUI or line mode asks
+	// The keychain starts locked, and the console or line mode asks
 	// for the passphrase; one without a passphrase is opened now. Its tasks
 	// are named by the model from their first message, as the daemon's are.
 	options := core.Options{Config: cfg, Paths: paths, Version: versionString(), Titles: true}

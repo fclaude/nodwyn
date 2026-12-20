@@ -52,7 +52,7 @@ func (c *Chat) follow(ctx context.Context) {
 
 \code{/compact} and \code{/optimize} are not front-end commands. They
 reach the session as ordinary messages, and the Scheme strategy recognises
-them, so every client (terminal, TUI, console) gets them without code of
+them, so every client (line mode, console, phone) gets them without code of
 its own.
 
 \section{The session starts a turn}
@@ -1779,7 +1779,7 @@ keeps re-encode to the file's own prefix, and returns
 \code{ErrTruncated} so the caller can say so.
 
 Resume is \file{internal/core/resume.go}, reached with
-\code{nodwyn --resume ID}, from the TUI, or through the daemon. It reopens
+\code{nodwyn --resume ID}, from the console, or through the daemon. It reopens
 the log, redacts the recorded history again as it loads it into memory,
 and builds a fresh runtime from today's configuration and
 \file{init.scm}. Session-only approvals, pending prompts and Scheme

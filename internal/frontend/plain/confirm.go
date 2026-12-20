@@ -9,7 +9,6 @@ import (
 )
 
 // EgressSummary names the guard's call facts without inferring missing scope.
-// The TUI uses the same text and applies its terminal-safety filter afterwards.
 func EgressSummary(scope *guard.EgressScope) string {
 	if scope == nil {
 		return ""

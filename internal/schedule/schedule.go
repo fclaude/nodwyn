@@ -414,7 +414,7 @@ func (d Definition) Due(cursor, now time.Time, loc *time.Location) (first, last 
 	return first, last, n - 1
 }
 
-// Label is a time as the console and the TUI print it: the weekday, the
+// Label is a time as the console and the CLI print it: the weekday, the
 // date, the year when it is not now's, and the minute, in the time's own
 // zone.
 func Label(t, now time.Time) string {

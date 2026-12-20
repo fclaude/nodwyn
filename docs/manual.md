@@ -73,10 +73,9 @@ and a recorded result.
 | `internal/log` | the append-only log | `log.go` `Append`, `Replay` |
 | `internal/config` | XDG paths, config.toml and allow.toml | `Default`, `Validate` |
 | `internal/frontend/plain` | line mode and replay | `chat.go` `show` |
-| `internal/frontend/tui` | the terminal client ([docs/tui.md](tui.md)) | `model.go` |
 | `internal/frontend/rpc` | local daemon sessions, turns and events | `server.go`, `sessions.go`, `events.go` |
 | `internal/frontend/run` | supervised and unattended runs ([docs/runs.md](runs.md)) | `run.go` `Driver` |
-| `internal/frontend/workflows` | the daemon's workflows and held answers, laid out and acted on by reference, shared by `nodwyn workflows`, `nodwyn outbox` and the TUI | `workflows.go` |
+| `internal/frontend/workflows` | the daemon's workflows and held answers, laid out and acted on by reference, used by `nodwyn workflows` and `nodwyn outbox` | `workflows.go` |
 | `internal/frontend/web` | the browser console: its bridge to the daemon and its pages ([docs/browser.md](browser.md)) | `server.go`, `assets/app.js` |
 | `cmd/nodwyn` | flags → core → front-end; nothing else | `main.go` |
 | `cmd/nodwyn-schema` | generates `docs/protocol.schema.json` | `main.go` |
@@ -140,7 +139,7 @@ Every turn of every task leaves a card: what was asked, how it ended, its
 plan and the marks made, the files written, the commands run and how they
 ended, errors, and the start of the answer. When the model searches its
 conversation with `index-search`, or a folder's earlier tasks once you let
-it (the folder's editor on Workspaces, or `:earlier on` in the TUI; ADR 50),
+it (the folder's editor on Workspaces; ADR 50),
 it sees each event it found under its turn's card in one line: how the turn
 ended, how long it took, what it cost and what it asked. `recall` of a
 turn's first message shows the whole card and the seq of every event in the
@@ -181,7 +180,7 @@ it is always safe, and deleting the session deletes it. Resuming a task
 reads its index and the end of its log: the session holds the events from
 where its window, its last few requests and an unfinished plan need them,
 so a task that has run for months resumes as fast as one that ran today.
-`nodwyn --resume` and the TUI still show the whole conversation, read from
+`nodwyn --resume` still shows the whole conversation, read from
 the log.
 `guard.decision` lines carry `origin` (user, model, or harness for the loop
 strategy and plan gate), `decision`, `checker`,
@@ -227,7 +226,6 @@ servers (W3b) live.
 | P5 Jev + plan gate | `internal/loop/plan.scm`; `internal/prim/judge.go`; `log.KindGatePlan` |
 | P6 taint | `Value.Taint`, propagated in `taintResult`; `guard.Taint` runs before L1 |
 | P7 redaction | `Session.Record` sanitizes payloads; the log writer enforces redaction; `window.Build` derives context from written events |
-| P9 TUI | `internal/frontend/tui` over the daemon's protocol (ADR 30, amended 2026-10-17), no core change |
 | P10 memory | summaries in `internal/window` (`summary.go`) and `log.KindSummary`; `index-grep` ([docs/memory.md](memory.md)) |
 | P8 L3 (optional, not started) | the residual L1 marks as unknown entropy (`l1.Scanner`'s `isUnknownEntropy`); a checker after `guard.TextSecret` |
 | W3b contained local MCP servers | `internal/container` runs a server in podman or docker, `internal/egress` (`cmd/nodwyn-egress`) is the allowlisting proxy, `core/contained.go` connects it to a session; `internal/mcp` speaks to it over stdio |
@@ -293,7 +291,7 @@ Commands at the `you>` prompt:
 | Ctrl-C | abort the running turn; at the prompt, exit |
 
 Two messages run a command instead of a turn, in every client (line mode,
-the TUI, the console and a paired phone):
+the console and a paired phone):
 
 | | |
 |---|---|
@@ -311,9 +309,7 @@ whichever device queued it, and a message queued on the computer shows on
 the phone too. An empty reply cannot be sent, and a pending approval must be
 answered first.
 
-The TUI keeps its explicit shortcuts: Ctrl+O queues, Ctrl+S steers, and an
-ordinary send while busy is refused with the draft kept; it lists only the
-messages it queued itself. Line mode reads
+Line mode reads
 no line while the turn runs. Stop (**Stop**, Ctrl+C) discards the queue
 along with the turn. A model chosen while the turn ran is applied before
 a queued message runs, so the model you chose answers it. Nothing is
@@ -323,7 +319,7 @@ run drives the task, and an `:eval` is never queued. On the wire it is
 
 Flags go before the command (`nodwyn --show-thinking replay ID`); a command
 refuses the ones it does not read, and a command with flags of its own, such
-as `tui` or `run`, takes them after its name. `--plain` is an old flag that
+as `run`, takes them after its name. `--plain` is an old flag that
 does nothing. The flags are `--repo DIR`, `--resume ID` (go on with a task;
 it keeps its folder, and a `--repo` beside it must name that folder),
 `--model NAME` (a `[models.NAME]`, or a model on `[control]`'s server),
@@ -380,18 +376,16 @@ passphrase, a provider or a model (each its own form) and This browser act at
 once. Tasks started afterwards get the new values; open ones keep theirs
 ([the browser view](browser.md), "Settings").
 
-Line mode is one client of several: `nodwyn tui` is a full-screen terminal
-client ([the TUI](tui.md)), `nodwyn app` and `nodwyn ui` show the console in
+Line mode is one client of several: `nodwyn app` and `nodwyn ui` show the console in
 a window or a browser ([the app](app.md), [the browser view](browser.md)),
 and `nodwyn run` carries a task to its end with no conversation, a batch
 tool for scripts and benchmarks ([runs](runs.md)). All of them reach tasks
 through a daemon, so a task open in one is open in the others and runs on
-its schedule. Line mode, `nodwyn tui` and `nodwyn app` use the daemon that
+its schedule. Line mode and `nodwyn app` use the daemon that
 is running, or start one in their own process (line mode says which on its
 error output), and a daemon a process started ends its tasks when that
 process quits. Quitting line mode closes the task it opened, as it always
-has, and leaves open one another client had open; quitting the TUI
-detaches, and `:close` closes. A message or a scheduled run that another
+has, and leaves open one another client had open. A message or a scheduled run that another
 client starts while line mode waits for a line is shown when the next line
 is read. A script that sets `XDG_CONFIG_HOME` or `XDG_DATA_HOME` sets
 `XDG_RUNTIME_DIR` too: line mode refuses a daemon that keeps its tasks in
@@ -524,10 +518,7 @@ worktree** beside a git workspace on Home is checked by default, starting a task
 in a git worktree of its own (ADR 34):
 `<repo>/.nodwyn/worktrees/<id>` on a new branch `nodwyn/<id>`, from the
 repository's `HEAD`. Uncheck it to start in the folder itself; this choice
-is kept per git workspace for its next task, by nodwyn, in every window. In the TUI, the chooser's first row in
-a repository's top folder is "New task in a new worktree of" it, and
-`nodwyn tui --worktree` opens one directly; the title shows the branch
-([the TUI](tui.md)). The task's tools, commands and
+is kept per git workspace for its next task, by nodwyn, in every window. The task's tools, commands and
 `.nodwyn/` settings are the worktree's, exactly as if you had checked the
 branch out there; the notes, MCP servers and session history are the
 repository's, and the task is listed under it. The folder ignores itself
@@ -571,9 +562,7 @@ outlast it.
 Committing through `shell-exec` (`git commit`) still asks, as everywhere.
 
 **Reviewing a task's changes.** In the console, a task in a worktree has a
-**Review** button beside its conversation (the TUI has none, by decision: run
-`git diff` in the worktree, whose path the conversation gives, and write
-comments to the task as a message; ADR 34). It opens in the centre panel; Home's **Recently
+**Review** button beside its conversation (ADR 34). It opens in the centre panel; Home's **Recently
 finished** also has a **Review** link beside each worktree task. Review shows
 every file changed since it branched (committed or not, untracked files too),
 with its status (added, modified, deleted) and the comparison commit.
@@ -629,7 +618,7 @@ conversation in the sidebar: **Close** for an open task, **Archive** or
 folders, the folder with the latest activity first ([the browser
 view](browser.md), "Tasks, folders and files"; ADR 39). The names and the
 archive are records in each session's log, so they last across restarts and
-every console reads them; `nodwyn sessions` and the TUI still list first
+every console reads them; `nodwyn sessions` still lists first
 messages.
 
 The console batches streamed text and thinking for the next display frame,
@@ -791,7 +780,7 @@ network = "ask"               # the default: you; "judge": the judge first
 ```
 
 The console's **Workspaces** page lists the hosts you allowed each folder,
-with **Remove** beside each; so do the TUI's `:hosts` and `nodwyn hosts --repo PATH`, and
+with **Remove** beside each; so does `nodwyn hosts --repo PATH`, and
 `nodwyn hosts --repo PATH --remove HOST` takes one off.
 
 **A container instead.** For a server, or a clone you do not trust with
@@ -827,8 +816,7 @@ git, under `refs/nodwyn/turns/`, without touching your index or branches.
 folder back as it was: files changed since are written back, files added
 since are removed, and what git ignores (build output, `node_modules`) is
 left alone. What the folder held just before the undo is kept too. This is
-why nothing asks before a command deletes a file. In the TUI, `:undo` undoes
-the latest turn. Checkpoints older than two weeks are removed when a task in
+why nothing asks before a command deletes a file. Checkpoints older than two weeks are removed when a task in
 the repository first keeps one.
 
 **Processes.** `ps` sees nothing of the box on macOS; the model has
@@ -893,7 +881,7 @@ applied, and the header shows the call in Scheme's positional form,
 `fs-edit ("x.go" "" "" #f ((("old" . "…") ("new" . "…")) …))`. Nothing is
 written unless every edit applies.
 
-The question lists the answers that prompt offers, the same as the TUI's (a
+The question lists the answers that prompt offers, the same as the console's (a
 security prompt or a protected path offers only `y` and `N`); typing one it
 does not offer declines.
 
@@ -1071,7 +1059,7 @@ takes ("A task's limits" above), each turn's time as `--turn-wall`; a
 `--budget-cost USD` is the whole run's spend, and reaching it ends the run
 `limited`. `--yolo` answers the
 tool confirms inside each turn; going on to the next turn still waits for a
-yes at the run checkpoint, from the browser or the terminal client, unless
+yes at the run checkpoint, from the browser or line mode, unless
 the run is `--unattended`.
 
 ### Sandbox mode: a disposable machine
@@ -1272,8 +1260,7 @@ you.
 **Each task's judge.** A task asks the judge chosen for it, which is
 `[judge]`'s unless it was opened with another or moved to one (ADR 47): the
 New task window and a conversation have a **Judge** select beside the model
-and effort, with **No judge** first, and the TUI has `:judge NAME` and
-`:judge none`. A judge is moved while the task is idle, from its next
+and effort, with **No judge** first. A judge is moved while the task is idle, from its next
 question; a refused choice keeps the task's judge and its configuration as
 they were. The log records each successful choice as `session.judge`, and a resumed task
 asks the judge it chose. A task opened before any judge was set up, or before
@@ -1301,8 +1288,7 @@ of the files you attached, which the judge is not sent. If it needs a plan, the 
 the judge scores it against the ask (up to three revisions), and the plan goes
 into the task block the model sees. Its thresholds and prompts are Scheme definitions a
 project may redefine. As the model works it marks the plan's steps done or
-skipped with the `plan-step` tool, and the plan pinned under the console's conversation (`:plan` in
-the TUI) shows its progress; a mark is the model's word, and the transcript
+skipped with the `plan-step` tool, and the plan pinned under the console's conversation shows its progress; a mark is the model's word, and the transcript
 is the evidence. A plan the model writes again keeps the marks of the steps
 it keeps word for word. Without a plan from the gate, the model writes its own with
 `plan-write`, which pins it the same way: its thinking comes back to it
@@ -1432,8 +1418,7 @@ Every client shows each judge request as one line
 (`[judge choice: 318→34 tok · ≈$0.0002]` in the terminal; behind
 **Activity** in the console). They also show the judge's
 running total when it has been asked: in the console's side panel ("Judge,
-this task"), and in the TUI's `:budget` (this turn
-and this session). Settings › Judge holds all of it: the judges, the default,
+this task"). Settings › Judge holds all of it: the judges, the default,
 what it sees, when it allows a command, how long it waits, and under a fold
 the default judge's own prices. Judge tokens are not model
 tokens, so the token budget leaves them out, but a spend limit counts their
@@ -1600,9 +1585,7 @@ only trim, and send `/compact` to compact whenever you like
 client, with what set it off and the context's size before and after
 (`compacted (past ~58,983 tokens): context ~59,210 → ~4,100 tokens, handover
 note 812 tokens`), and one that gave up is a warning. How full the context
-is shows as you go: the TUI's title (`context ~45k of ~61k`), its `:budget`
-(the estimate beside what the provider counted, and the compactions so far)
-and the console's Context meter. While the explorer, the planner or a
+is shows as you go in the console's Context meter. While the explorer, the planner or a
 sub-agent asks in a context of its own, they follow that context and name
 it (`context ~52k of ~691k (explorer)`, *Context · explorer*), and show the
 conversation's again once it folds. Those sizes are nodwyn's estimates, the
@@ -1652,7 +1635,7 @@ nodwyn keychain passphrase --remove     # leave it without one (not recommended)
 ```
 
 A passphrase is asked for when a daemon starts, at the terminal; the app's
-console asks for it instead, and so do the TUI and line mode, at their
+console asks for it instead, and so does line mode, at its
 start, for the daemon they use when that daemon's keychain is locked (line
 mode whose input is a script asks on the terminal only with
 `--keychain-tty`). On Home, a locked keychain
@@ -2534,10 +2517,10 @@ On the wire this is `session.open` with `name`, or `server` and `model`, and
 model the conversation is on changes the effort alone. `session.info` reports
 the model the conversation talks to now, the efforts it takes, a choice that
 is queued and why one could not be applied. The console's picker is above.
-In the TUI, `:model` shows the same list and `:model NAME [EFFORT]` chooses
-([the TUI](tui.md)). Line mode has no command for it.
+Line mode has no command for it; `--model NAME` picks one when it opens a
+task.
 
-**What a request cost.** After each reply the TUI, line mode and the
+**What a request cost.** After each reply line mode and the
 console show its tokens, and when the provider says so, how much of the
 prompt came from its cache and what the request cost:
 `12,400→800 tok · 78% cached · $0.012`, with the reasoning share of the
@@ -2578,7 +2561,7 @@ a quarter more for them) and a prompt past a provider's tier (OpenAI's past
 272,000 tokens) at their own rates while the entry types no price; once it
 types one, a cache write costs the input price and a long prompt no more
 than a short one. A reported cost always wins. Ollama reports neither, and its line reads as before; so does an older
-log. The TUI's `:budget` adds the turn's spend over every model request (the
+log. The console's Statistics tab adds the turn's spend over every model request (the
 planner's, sub-agents' and compaction's included) and the judge's requests
 apart (priced by `[judge] price_*`, else its provider's, "The judge" above). The
 token budget counts a prompt token the provider read from its cache as a
@@ -2776,10 +2759,9 @@ it): pause or resume either kind, `check` polls a source now, `run` starts a
 timetable's run now. `nodwyn outbox` lists the answers held to be posted, each
 with the start of the answer, and `nodwyn outbox post REF` or `discard REF`
 decides one: the daemon posts a review comment, or saves a draft reply in the
-thread (never sent), with a key bound for exactly that call. The TUI has the
-same as `:workflows` and `:outbox`. A terminal makes and changes no workflow
+thread (never sent), with a key bound for exactly that call. A terminal makes and changes no workflow
 and edits no answer: those are the console's, since the cards, the live test
-and the editor are its. They need a running daemon (`nodwyn app`, `nodwyn tui`
+and the editor are its. They need a running daemon (`nodwyn app`, `nodwyn chat`
 or `nodwyn daemon`; `nodwyn startup on` keeps one).
 
 ### A workflow that watches pull requests, email or a command
@@ -3147,8 +3129,7 @@ seed = 42
 ```
 
 **Images.** Files are attached from the console's composer
-([the browser view](browser.md), "Attaching") or with `:attach PATH` in the
-TUI ([the TUI](tui.md)). An image can be attached
+([the browser view](browser.md), "Attaching"). An image can be attached
 when the conversation's model takes images. Ollama says whether a model does
 (`ollama show MODEL` lists `vision` among its capabilities), and nodwyn asks it
 once per session. A chat-completions server does not say, so for a model on
@@ -3197,7 +3178,7 @@ replaces in the list with its settings.
 
 The line-mode `nodwyn` refuses to start without it, printing the table to
 add, and checks at start that an Ollama control server answers. A daemon
-session (console, TUI, runs) opens without it, to replay or evaluate; its
+session (console, runs) opens without it, to replay or evaluate; its
 first model request fails with that table, and is not retried. A key that is missing or not
 bound fails the same way.
 
@@ -3331,7 +3312,7 @@ attachments, file versions and MCP servers. See [the protocol guide](protocol.md
 permissions and reconnect semantics. `nodwyn app` starts one itself when none
 is running ([the app](app.md)).
 
-A daemon that `nodwyn app`, `nodwyn tui` or line mode started stops when
+A daemon that `nodwyn app` or line mode started stops when
 its window or terminal closes, and with it the scheduled runs. To keep it running, have it start at login: `nodwyn startup
 on` (or Settings › General › **While you're away** › **Start at login**)
 writes a systemd user unit (`~/.config/systemd/user/nodwyn.service`, wanted by
@@ -3507,7 +3488,7 @@ Revoking the laptop there ends the link, and Hosts says the server refuses
 it; **Unlink** on the laptop forgets the link and asks the server to forget
 the laptop too, saying when it could not. The laptop reaches the server
 through its own nodwyn, so the server's tasks show while the laptop's nodwyn
-runs. The TUI and line mode show this computer's tasks only. A phone that
+runs. Line mode shows this computer's tasks only. A phone that
 reaches every host through the server is not built yet.
 
 ## Downloadable builds and books
@@ -3546,14 +3527,11 @@ ones are gone. The choice is kept with the folder's name in
 `workspaces.toml` on this computer, never in the folder, and only this
 computer can change it, not a paired device. It counts from a task's next
 call, open tasks included; untick it to turn it off. Off, the model is told
-it is off and where you would turn it on, so it can ask you. In the TUI,
-`:earlier on` and `:earlier off` do the same for the task's folder, and
-`:earlier` says which it is.
+it is off and where you would turn it on, so it can ask you.
 
 The repository's index shows on the same page: a folder's row says how many
 files it holds, its size and when it last changed, with **Forget the
-index**, and a task's **Workspace** tab says the same for its folder (in the
-TUI, `:index` and `:index forget`). Forgetting loses nothing but the time
+index**, and a task's **Workspace** tab says the same for its folder. Forgetting loses nothing but the time
 the next search takes to build it again.
 
 ## Forgetting a folder in the console

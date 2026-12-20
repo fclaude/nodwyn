@@ -104,8 +104,7 @@ func (c *Chat) subscribe() (history []log.Event, pending []rpc.ClientEvent, err 
 	return history, sub.Pending, err
 }
 
-// history is the task's whole log as it stands, as the TUI's :log reads it,
-// so a resumed task shows the events of the runs before this one too.
+// history is the task's whole log as it stands, so a resumed task shows the events of the runs before this one too.
 func (c *Chat) history() ([]log.Event, error) {
 	var first core.LogPage
 	if err := c.call("log.read", map[string]any{"limit": 1000}, &first); err != nil {

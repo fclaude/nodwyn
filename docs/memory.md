@@ -43,7 +43,7 @@ use that sequence with `--drop`. Inspection lists every summary and its status:
 `active`, `recent`, `dropped`, `stale`, or `superseded`. Text passes the same
 mandatory redaction boundary as other log content. Operations append `summary`
 or `summary.drop`; neither rewrites original events or creates another database.
-Transcript replay and the TUI show those records without reapplying an edit.
+Transcript replay shows those records without reapplying an edit.
 
 The window replaces an eligible older span with one assistant message labeled
 as a revocable summary, never with a system instruction. The latest two user
@@ -260,8 +260,8 @@ With the person's leave for a project, `index-search` with scope
 ```
 
 The leave is `earlier_tasks` on the project's entry in `workspaces.toml`,
-which only the console and the TUI on this computer write (the folder's
-editor on Workspaces, `:earlier on`) and no model or repository can reach; it is read at
+which only the console on this computer writes (the folder's
+editor on Workspaces) and no model or repository can reach; it is read at
 every call, so turning it on or off counts at once, and off is the default.
 Which tasks: those whose project (`SessionInfo.Project()`) is this
 session's, so a worktree's tasks are its repository's; archived tasks are

@@ -1,9 +1,9 @@
-// Package workflows is what the terminal clients (the TUI's :workflows and
-// :outbox, and nodwyn workflows and nodwyn outbox) share of ADR 53: reading
+// Package workflows is what the command line (nodwyn workflows and nodwyn
+// outbox) takes of ADR 53: reading
 // the daemon's workflows (timetables, which are scheduled tasks, and those that
 // watch a source) and the answers they hold, saying them in words, and acting
 // on them by a short reference. The daemon says the sentences and statuses;
-// this only lays them out, so the console, the TUI and the CLI tell the same
+// this only lays them out, so the console and the CLI tell the same
 // story.
 package workflows
 

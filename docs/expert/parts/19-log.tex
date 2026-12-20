@@ -178,7 +178,7 @@ session before editing its summaries.
 \code{control model \ldots\ unreachable} & the \code{url}; for Ollama, \code{curl URL/api/version} \\
 first turn takes 10--60 s & a cold prompt cache, or another client holds the model server \\
 every request is slow & the prefix cache misses: look for trims (the \code{elided} count jumping) or folds in \code{:log} \\
-a hosted model costs more than expected & the usage line's cached share (a low one is the same cache miss) and \code{:budget} in the terminal client; prices in the model's table if no cost shows \\
+a hosted model costs more than expected & the usage line's cached share (a low one is the same cache miss) and the console's Statistics tab; prices in the model's table if no cost shows \\
 the model loops on a denied call & the progress guard will stop it; read the \code{guard.decision}s first \\
 \code{hard stop: tool\_calls budget reached} & the turn ended; ask for something smaller, or raise \code{-{}-max-tool-calls} \\
 a tool call errored & \code{:log 20}: the \code{tool.result} has the exact error the model saw \\

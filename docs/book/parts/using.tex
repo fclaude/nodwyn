@@ -239,13 +239,6 @@ provider that cannot read one refuses that request, and the turn says so
   that is running or one it starts in its own process; quitting closes the
   task it opened. Scriptable; \code{--no-confirm} answers every confirm
   with no without reading a line.
-\item[\code{nodwyn tui}] The full-screen terminal client. It talks to the
-  daemon that is running, or starts one in its own process as
-  \code{nodwyn app} does, and asks for a locked keychain's passphrase;
-  Ctrl+Q detaches and \code{:close} closes the task. In a git
-  repository it offers a session in a worktree of its own first
-  (\code{--worktree} opens one directly); \code{:model} moves the
-  conversation to another model, and \code{:attach PATH} adds a file.
 \item[\code{nodwyn daemon}] Owns sessions over a private Unix socket, so
   they outlive the client that started them. Everything below talks to it.
 \item[\code{nodwyn ui}] The browser console for a running daemon: tasks,
@@ -484,10 +477,10 @@ to another waits while \code{approval.network} is asked: you
 (\code{"ask"}, the default), whose yes adds the host to the project's list
 for later tasks too, or the judge first (\code{"judge"}), whose yes lasts
 for the task. A task nobody watches is refused a new host. The console's
-Workspaces page, the TUI's \code{:hosts} and \code{nodwyn hosts} list a
+Workspaces page and \code{nodwyn hosts} list a
 project's hosts and remove one. Each turn in a git work tree starts by
 keeping the folder in git under \file{refs/nodwyn/turns/}, and \textbf{Undo
-this turn} (the TUI's \code{:undo}) puts it back, which is why nothing asks
+this turn} puts it back, which is why nothing asks
 before a command deletes a file. \code{shell-ps} lists the box's processes.
 With \code{[box] backend = "container"} the box is instead a container of
 \code{[box] image} (pinned by digest, already pulled), reaching the hosts
@@ -1157,8 +1150,7 @@ and the daemon posts it, with a key you allowed for POST at that forge, never
 the run itself. A queued review keeps its original destination when you edit the workflow. A workflow can also watch a Gmail search: each new email opens a
 task titled by its subject, the mail attached as data, and the answer can be
 saved as a draft reply in the thread, to the sender, which is never sent.
-\texttt{nodwyn workflows} and \texttt{nodwyn outbox}, and \texttt{:workflows}
-and \texttt{:outbox} in the terminal client, list them and the held answers in the
+\texttt{nodwyn workflows} and \texttt{nodwyn outbox} list them and the held answers in the
 daemon's words and pause, resume, check, post or discard by a reference in
 brackets.
 The task opens immediately, without sending until due. On a task,

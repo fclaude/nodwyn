@@ -8,7 +8,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/log"
 )
 
-// Retrieval's lines (ADR 50), shared by line mode and the TUI as the
+// Retrieval's lines (ADR 50), said by line mode as the
 // console's transcript.js says them.
 
 // searched says where a search with a scope looked.

@@ -9,7 +9,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/log"
 )
 
-// UsageLine is one model request's usage as the TUI and line mode show it:
+// UsageLine is one model request's usage as line mode shows it:
 // "12,400→800 tok · 78% cached · $0.012 · 3.2s". The cache hit rate and the
 // cost appear only when known: the provider's reported share, or, when it
 // reports none (older Ollama servers), the estimate from its prompt-eval time, and the

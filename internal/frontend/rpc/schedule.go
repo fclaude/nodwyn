@@ -37,7 +37,7 @@ type schedulePauseParams struct {
 }
 
 // scheduleState is a schedule as clients show it. The daemon says it in
-// words, so that the console and the TUI print the same: the rule in a
+// words, so that the console and the CLI print the same: the rule in a
 // sentence, each next time as a label, and each recent time with what came of
 // it. History, newest first, stands in for the folded one, oldest first.
 type scheduleState struct {

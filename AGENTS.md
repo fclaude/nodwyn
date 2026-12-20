@@ -87,7 +87,7 @@ below are faster for a focused change.
   site/build.py`, which fails on a broken link. A change to how the console
   looks wants `scripts/screenshots.sh` run and `docs/images` committed, and a
   behaviour the guide in `site/content` describes wants the guide changed (ADR 59).
-- **What a client can do** (the console, the TUI, line mode, a CLI
+- **What a client can do** (the console, line mode, a CLI
   command): its row in `docs/clients.md` changes in the same commit.
 - **RPC types** (`internal/frontend/rpc`): `go generate ./internal/frontend/rpc`
   rewrites `docs/protocol.schema.json` (`TestWireSchemaMatchesContract` fails

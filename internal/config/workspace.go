@@ -15,7 +15,7 @@ import (
 // A workspace (ADR 22 §1) is a root directory plus a mount table: the
 // folders outside it a session there may use. The table is the person's,
 // kept with the workspace's name in workspaces.toml in the config directory,
-// which only the console and the TUI on this computer write and no model
+// which only the console on this computer writes and no model
 // can reach: a folder holds no settings of its own, so a repository someone
 // else commits cannot widen what a session there may read or write (ADR 22,
 // amended 2026-10-03). A folder nobody named has no mounts.

@@ -341,8 +341,7 @@ A conversation whose recorded model, or effort, \code{config.toml} no longer
 offers opens as \code{unavailable} and asks no turn until a model is chosen: it
 is never handed to another model, which would send its content to a provider
 nobody chose for it. All of it is this computer's act, not a paired
-device's. The terminal client offers the same list: \code{:model} shows it
-with the conversation's model, and \code{:model NAME [EFFORT]} chooses.
+device's.
 
 A conversation may be moved to another model between turns
 (\adr{40}). The choice names a \code{[models.NAME]} entry, config.toml's
@@ -459,9 +458,6 @@ Where you see it:
     Changes' approval previews and recovery stay separate; narrow screens
     stack normally, with split diffs scrolling inside their body rather than
     widening the page;
-  \item \code{:budget} in the terminal client: the latest turn's spend over
-    all its model requests and the share of prompt tokens from cache, or
-    why the spend is unknown;
   \item in the log, \code{llm.resp}'s \code{usage} (Chapter~\ref{ch:log}),
     and in Scheme, \code{model-turn}'s \code{cached-tokens} and
     \code{cost} (Chapter~\ref{ch:turn}).
@@ -785,7 +781,7 @@ a change, and writes a draft reply whose headers are built from the sender's
 address, parsed, and values with their line breaks removed. The terminal
 clients decode the daemon's views as rpc.WorkflowView and rpc.OutboxView and
 lay them out with one package, internal/frontend/workflows, so the command line
-and the TUI say what the console says.
+says what the console says.
 
 A successful turn that added more than a quarter-window since its last note
 asks compact-note for a handover focused on the scheduled request. It keeps

@@ -551,7 +551,7 @@ func (c *Chat) confirm(p event.Confirm) {
 	if !ok {
 		line = "n"
 	}
-	// The wider answers are the explicit scope operations the TUI uses, only
+	// The wider answers are the explicit scope operations the console uses, only
 	// for what the guard offered; anything else, however typed, declines.
 	// The daemon records who answered: this connection's person.
 	var err error
@@ -599,7 +599,7 @@ func offered(ok bool) error {
 }
 
 // approvalQuestion is the confirm's question, listing the answers the guard
-// offers beyond y and n (guard.Prompt.ApprovalOptions), as the TUI does.
+// offers beyond y and n (guard.Prompt.ApprovalOptions), as the console does.
 func approvalQuestion(o guard.ApprovalOptions) string {
 	choices := "y/N"
 	if o.Binding {
@@ -658,7 +658,7 @@ func (c *Chat) command(line string) (quit bool) {
 				return false
 			}
 		}
-		// The durable log, as the TUI's :log reads it, so a resumed session
+		// The durable log, so a resumed session
 		// shows the events of the runs before this one too.
 		history, err := c.history()
 		if err != nil {
@@ -674,7 +674,7 @@ func (c *Chat) command(line string) (quit bool) {
 		}
 	case ":eval":
 		src := strings.TrimSpace(strings.TrimPrefix(line, ":eval"))
-		// The same recorded, serialized path as the TUI and the console, so
+		// The same recorded, serialized path as the console, so
 		// the log shows what ran; following its events shows a prompt it
 		// raises (credential-register's masked input, a confirm) and answers
 		// it instead of waiting for a reply read only afterwards.

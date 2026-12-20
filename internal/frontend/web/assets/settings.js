@@ -39,7 +39,7 @@ export function applyTheme(mode) {
 
 // ---------- the model's thinking (a per-browser convenience; hidden unless chosen) ----------
 // Most of the time nobody reads it, and a row per reply buries the work, so
-// the transcript keeps it out of sight, as the TUI does without :thinking.
+// the transcript keeps it out of sight, as line mode does without --show-thinking.
 // Shown or hidden is a class on the page, so it applies to what is already
 // drawn without drawing it again.
 export function storedThinking() {

@@ -34,9 +34,6 @@ func TestSharedFlagsAreRefusedWhereTheyDoNothing(t *testing.T) {
 		{[]string{"replay", "ID", "--show-thinking"}, "replay: put --show-thinking before replay"},
 		{[]string{"chat", "--repo", "/tmp"}, "chat: put --repo before chat"},
 		{[]string{"chat", "garbage"}, `chat: unexpected argument "garbage"`},
-		// The message names the command that takes pipes, not a flag that
-		// selects nothing.
-		{[]string{"tui"}, "use nodwyn chat (line mode) for pipes"},
 	} {
 		out, err := run(c.args...)
 		if err == nil || !strings.Contains(out, c.want) {
@@ -68,7 +65,7 @@ func TestHelpVersionAndAMisplacedRunFlagAnswerAsTheySay(t *testing.T) {
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	for _, args := range [][]string{{"tui", "--help"}, {"run", "--help"}, {"run", "status", "-h"}} {
+	for _, args := range [][]string{{"run", "--help"}, {"run", "status", "-h"}} {
 		out, err := run(args...)
 		if err != nil || strings.Contains(out, "help requested") || !strings.Contains(out, "Usage of nodwyn") {
 			t.Errorf("%v: %v\n%s", args, err, out)

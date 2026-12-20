@@ -97,7 +97,7 @@ func workflowsCommand(args []string, name string, do func(context.Context, *rpc.
 	defer cancel()
 	client, err := rpc.Dial(ctx, *socket)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s needs a running nodwyn daemon: nodwyn app, nodwyn tui or nodwyn daemon starts one\n", name)
+		fmt.Fprintf(os.Stderr, "%s needs a running nodwyn daemon: nodwyn app, nodwyn chat or nodwyn daemon starts one\n", name)
 		return err
 	}
 	defer client.Close()

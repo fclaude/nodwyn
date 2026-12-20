@@ -29,9 +29,9 @@ first. This table groups the packages by what they do:
 | `startup` | Write the login item that starts the daemon, only when asked. |
 | `termemu`, `frontend/termvt` | Give the terminal primitives an emulator behind an interface, with the Charm library only under `frontend`. |
 | `mcp`, `extract` | Talk to remote MCP servers (pinned manifests, bound keys); turn attached documents into redacted text, check attached images by their content, and read all a document carries before it is sent. |
-| `frontend/workflows` | Read the daemon's workflows and held answers, say them in words and act on them, for the command line and the TUI alike. |
+| `frontend/workflows` | Read the daemon's workflows and held answers, say them in words and act on them, for the command line. |
 | `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that marked a plan step done or skipped. |
-| `frontend/plain`, `frontend/tui`, `frontend/web`, `frontend/rpc`, `config`, `cmd/nodwyn` | Render and answer events; own local RPC connections and sessions; load settings; wire the application together. |
+| `frontend/plain`, `frontend/web`, `frontend/rpc`, `config`, `cmd/nodwyn` | Render and answer events; own local RPC connections and sessions; load settings; wire the application together. |
 
 **A user message:** the front-end calls `Session.Send`. The session records
 and redacts the message, and calls the Scheme procedure `nodwyn-turn`, which
@@ -104,7 +104,6 @@ a project, its earlier tasks. See
 
 ```
 bin/nodwyn daemon               # local sessions, turns and event delivery
-bin/nodwyn tui                  # opt-in full-screen terminal client
 bin/nodwyn app                  # the whole thing in one program: a window, and a daemon if none runs
 bin/nodwyn ui                   # the browser console for a running daemon
 bin/nodwyn ui --listen IP:7777  # also for other devices, which pair with `nodwyn devices invite`
@@ -231,8 +230,8 @@ and shown, and their cost, priced by `[judge] price_input` and
 After each reply the front-ends show its tokens, the share read from the
 provider's prompt cache and its cost, each only when known; a model's
 `price_input`, `price_cached_input` and `price_output` (USD per million
-tokens) estimate the cost when the provider does not report it. The TUI's
-`:budget` shows the task's limits and the latest turn's spend.
+tokens) estimate the cost when the provider does not report it. The console's
+Statistics tab shows the task's limits and the latest turn's spend.
 
 A spend limit counts what the whole task's model requests cost, not one
 turn's: every turn of a session or a run, a resumed session's history
@@ -273,30 +272,9 @@ See [the protocol guide](protocol.md) for startup, methods, catch-up cursors,
 queue limits and ownership.
 
 
-### Terminal client
+### Clients
 
-`nodwyn tui --repo /path/to/project` starts the full-screen client locally;
-`nodwyn tui --socket /path/to/sock` attaches to a daemon. Choose or resume a
-session, follow the conversation, inspect scrollable approval diffs, and reply
-to budget or masked credential prompts. Tool calls group their arguments,
-recorded guard decisions and full results or errors. Ctrl+C aborts busy work;
-Ctrl+Q quits.
-Quitting a daemon client detaches without stopping its session; Ctrl+R reconnects
-and recovers history without resending operations. Plain mode remains the default.
-Use `:tools` to list model-facing tools, or `:tools NAME` for an input schema.
-`:plan` shows the latest message’s recorded planning outcome and the steps the
-model marked done or skipped; `:budget` shows configured limits, the latest
-turn’s checkpoint snapshots and its spend.
-Use `:log`, `:bindings` (also `:allow`), `:replay` and `:friction` for read-only inspection;
-Esc returns to the conversation and `r` refreshes a snapshot.
-`:model` shows the conversation's model and the choices, and `:model NAME
-[EFFORT]` moves it from its next turn; `:attach PATH` adds a file. In a git
-repository the chooser offers a session in a worktree of its own first, and
-`--worktree` opens one directly.
-Enter sends the whole draft; Alt+Enter or Ctrl+J adds a newline. Bracketed paste
-preserves line breaks without sending. Prompts keep their own single-line input.
-See [the TUI guide](tui.md) for controls, ownership and the acceptance coverage,
-and [the clients](clients.md) for what each front-end can do.
+See [the clients](clients.md) for what each front-end can do.
 
 See [session memory](memory.md) for exact request replay, summary creation
 and revocation, and retrieval.
@@ -334,7 +312,7 @@ nodwyn run stop SESSION
 nodwyn run resume SESSION
 ```
 
-Attach the browser or terminal client to the daemon to answer tool prompts and
+Attach the console or line mode to the daemon to answer tool prompts and
 between-turn checkpoints. Disconnecting the client leaves the run owned by the
 daemon. A run's deadline (`--budget-wall`) and turn count (`--max-turns`) are
 optional, as its task's limits are (`--max-tool-calls`, `--budget-tokens`,

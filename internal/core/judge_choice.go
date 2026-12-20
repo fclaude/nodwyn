@@ -64,8 +64,8 @@ func CheckJudge(c config.Config, store *keychain.Store, server string) error {
 		return err
 	}
 	// Another OpenAI-compatible server has no Decisions API (ADR 46 §6):
-	// Settings lists only OpenAI's own, but the TUI's :judge and
-	// session.judge.set took any, and every question then failed (a
+	// Settings lists only OpenAI's own, but session.judge.set, which
+	// the TUI then called, took any, and every question then failed (a
 	// review, 2026-11-21). The server [judge] names is the person's own
 	// choice in config.toml, as Settings shows it whatever its address.
 	if host := prim.JudgeHost(prim.JudgeOptions{URL: spec.URL}); spec.Provider == "openai" && host != "api.openai.com" && server != c.Judge.Server {

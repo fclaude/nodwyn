@@ -40,8 +40,7 @@ writes files, runs programs, talks to the models you configured, calls
 tools on the MCP servers you connected or run in containers, sends keyed
 requests to APIs you bound, asks a judge about plans and about the
 commands it would otherwise ask you to allow, and writes documents, which
-it may upload to Google Docs. You reach it from a terminal, a
-full-screen terminal client, a browser, a desktop window or a paired phone,
+it may upload to Google Docs. You reach it from a terminal, a browser, a desktop window or a paired phone,
 and you can attach documents and images to a conversation. Chapter~\ref{ch:io} lists
 every one of these channels, what crosses it, and what decides whether it
 may.
@@ -365,8 +364,7 @@ task and the plan with the call.
 \section{You}
 
 You reach a session through a front-end, and every front-end talks to the
-same core. A daemon owns the sessions, every front-end's, line mode's and
-the full-screen terminal client's too, and serves a JSON-RPC protocol on a Unix socket readable only by you; every
+same core. A daemon owns the sessions, every front-end's, line mode's too, and serves a JSON-RPC protocol on a Unix socket readable only by you; every
 answer to a prompt is recorded with the kernel's identity of the process that
 sent it. The browser console is a bridge from that socket to a page on the
 loopback address, paired by a code or a one-time ticket; \code{nodwyn app}

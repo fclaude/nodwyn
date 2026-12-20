@@ -59,7 +59,6 @@ commands:
   devices authorise NAME  grant an existing computer link owner access
   devices invite [--tasks-only]  print an owner invitation, or restrict it to tasks
                        a browser can also register a passkey over https
-  tui [--socket PATH]   interactive terminal client, over the daemon (starts one if none runs)
   repl                 interactive Scheme REPL (reads stdin)
   eval FILE...         evaluate Scheme files
   eval -e EXPR         evaluate an expression and print its value

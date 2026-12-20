@@ -1074,8 +1074,8 @@ including final event delivery, before closing the channel and writer.
 `identity*.go` reads platform peer credentials; `approvals.go` passes attributed
 replies to the core facade. It owns neither pending prompts nor policy changes.
 `schema.go` derives documentation from wire types. U2's local Unix transport is
-implemented; its clients are the TUI (P9), the browser console and app window
-(U3), and `nodwyn run` (U4). Optional TCP remains future work.
+implemented; its clients are line mode, the browser console and app window
+(U3), the iPhone app, and `nodwyn run` (U4). Optional TCP remains future work.
 
 
 ## Persistent binding approval
@@ -1583,7 +1583,7 @@ for POST.
 The views these methods answer with are exported from the Go package as
 `WorkflowView` (`workflow.list`, `workflow.read`, `workflow.write`,
 `workflow.pause`, `workflow.check`), `FireView` (its `recent` events) and
-`OutboxView` (`outbox.list`), so the terminal clients decode what the daemon
+`OutboxView` (`outbox.list`), so the command line decodes what the daemon
 sends rather than a copy of it; the generated schema names them so. The shapes
 are those described above.
 

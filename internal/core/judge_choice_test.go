@@ -205,7 +205,7 @@ func TestResumedTaskKeepsItsJudge(t *testing.T) {
 
 // Only OpenAI at its own address has the Decisions API (ADR 46 §6), and
 // Settings offers only that, but a task's judge could be chosen on any
-// openai-provider server through the TUI or session.judge.set, and every
+// openai-provider server through session.judge.set, and every
 // question then failed. Such a server is refused unless it is the one
 // [judge] names.
 func TestAJudgeIsOnlyOpenAIsOwnOpenAIServer(t *testing.T) {

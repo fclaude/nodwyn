@@ -42,7 +42,6 @@ var commands = map[string]func(*cli) error{
 	"devices":    (*cli).devices,
 	"versions":   (*cli).versions,
 	"undo":       (*cli).undo,
-	"tui":        (*cli).tui,
 	"run":        (*cli).runTask,
 	"daemon":     (*cli).daemon,
 	"replay":     (*cli).replay,
@@ -179,13 +178,6 @@ func (c *cli) ui() error {
 		return err
 	}
 	return runUI(c.paths, c.rest())
-}
-
-func (c *cli) tui() error {
-	if err := c.rejectGlobals("tui: put --%s after tui"); err != nil {
-		return err
-	}
-	return runTUI(c.paths, c.rest())
 }
 
 func (c *cli) runTask() error {

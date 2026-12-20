@@ -56,7 +56,7 @@ GROUPS = [
     ("internal/event", "What frontends observe",
      r"This package defines frontend events and prompt data. Compare events derived from log records with ephemeral notifications. Consumers must not infer durable history solely from a notification channel; catch-up reads the session log."),
     ("internal/frontend", "The people-facing surfaces",
-     r"The subdirectories are independent entry routes to core. Plain implements line-oriented interaction; TUI maintains a terminal view; run supervises longer work; RPC owns daemon peers and methods; web bridges allowed methods to browser clients. Within RPC start with types, protocol, server and peer before feature handlers. Within TUI start with model, backend and events before individual widgets. Browser assets are outside this Go catalogue and require their own browser checks."),
+     r"The subdirectories are independent entry routes to core. Plain implements line-oriented interaction; run supervises longer work; RPC owns daemon peers and methods; web bridges allowed methods to browser clients. Within RPC start with types, protocol, server and peer before feature handlers. Browser assets are outside this Go catalogue and require their own browser checks."),
     ("internal/mcp", "Calling MCP servers",
      r"Start with the client API and tool descriptions, then follow either HTTP or stdio transport. The session registers the resulting tools in core. Read tests for failed calls, startup and transport behaviour, and compare the separate container layer when the server itself must be confined."),
     ("internal/container", "Running a contained server",

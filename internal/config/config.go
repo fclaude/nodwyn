@@ -226,7 +226,7 @@ type Experimental struct {
 }
 
 // Approval is what a session a person can answer does without asking
-// them: the console's, the TUI's, the plain front-end's and a supervised
+// them: the console's, the plain front-end's and a supervised
 // run's (ADR 35). nodwyn run's flags and --no-confirm replace it for their
 // own sessions; writes applies to every session.
 // Neither setting waives a security confirm or relaxes a deny.

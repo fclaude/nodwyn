@@ -71,7 +71,7 @@ func TestResumeReplaysTheWholeConversation(t *testing.T) {
 }
 
 // :log reads the durable log, so a resumed session shows the runs before
-// this one, as the TUI's :log does; it showed only what this process had
+// this one; it showed only what this process had
 // seen.
 func TestLogCommandReadsTheWholeLogOfAResumedSession(t *testing.T) {
 	var out bytes.Buffer

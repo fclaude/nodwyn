@@ -15,7 +15,7 @@ What it does depends on what it finds:
 - If a daemon is already running, for example one started at login, the app attaches to it. Closing the window leaves its tasks running.
 - If there's none, the app serves tasks itself on the standard socket. Closing it ends those tasks. Their conversations are kept, and they resume later like any task after a shutdown.
 
-While the app runs, `nodwyn tui` and `nodwyn ui` can attach to it, since it listens on the same socket a daemon would.
+While the app runs, line mode and `nodwyn ui` can attach to it, since it listens on the same socket a daemon would.
 
 The page the app opens pairs itself with a one-time ticket carried in the address after the `#`. It never goes to a server, it's removed from the address bar at once, and it's valid for a minute. On a computer other people log in to, pair with the code the app prints to its log instead, using `nodwyn ui --no-open`, because another user could read the ticket in the process list for the moment the browser starts.
 
@@ -25,7 +25,7 @@ A webview build, `make build-webview` or the macOS app from `make app`, opens it
 
 ## Keeping it running
 
-A daemon that the app, `nodwyn tui` or line mode started stops when its window or terminal closes, and your scheduled tasks stop with it. To keep one running, have it start when you log in:
+A daemon that the app or line mode started stops when its window or terminal closes, and your scheduled tasks stop with it. To keep one running, have it start when you log in:
 
 ```sh
 nodwyn startup on       # or Settings › General › While you're away › Start at login
