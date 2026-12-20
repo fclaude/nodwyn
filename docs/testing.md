@@ -60,7 +60,29 @@ the other (`scripts/live-models.sh`). It does nothing until the provider and
 the models are set. Its report is kept as the job's `nodwyn-live-report` artifact for 30
 days. `make live` runs it anywhere the same variables are set;
 [test/live/README.md](../test/live/README.md) says what each scenario checks.
-No other check uses a real model.
+No other check uses a real model; the benchmark below does, and only when you run it.
+
+### The benchmark
+
+`make bench` runs the benchmark (`test/bench`, ADR 69): `nodwyn run` on a
+manifest of tasks, this repository's own commits replayed (commit-bench) or
+SWE-bench Verified instances, each graded by the commit's tests or by
+SWE-bench's evaluation, against the model endpoint `NODWYN_BENCH_PROVIDER`,
+`NODWYN_BENCH_URL`, `NODWYN_BENCH_MODEL` and `NODWYN_BENCH_KEY` name in the
+environment:
+
+```sh
+make bench BENCH_FLAGS="--tasks test/bench/tasks/commit-bench-10.txt --out ~/bench --label baseline"
+go run ./test/bench compare ~/bench/baseline/results.jsonl ~/bench/variant/results.jsonl
+```
+
+Each attempt is a line of `OUT/LABEL/results.jsonl` (resolved, cost,
+requests, tool calls, tokens, how the run ended) and an arm ends with
+`summary.md`; `compare` sets two arms side by side, task by task, with an
+exact sign test. A run costs what the endpoint charges, so nothing runs it but
+you; its own tests (`go test ./test/bench/`, part of `make test`) use the
+fakes. [test/bench/README.md](../test/bench/README.md) lists the variables,
+the flags and how to leave a working rule out.
 
 ## GitHub Actions
 

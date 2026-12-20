@@ -1,0 +1,78 @@
+# commit-bench: commits of this repository replayed as tasks (test/bench, ADR 69).
+# Each commit's parent is the checkout, its message the task, and the Go tests
+# it changed the grade. The 73 commits of 2026-09-22 to 2026-10-10 the earlier
+# harness took from main: one parent, a Go test changed, a test that fails at
+# the parent and passes at the commit.
+commit:ecce9d1e11c8  # The argv trigger asks what a command does with a path, not only whether it names one
+commit:f60ae29ed821  # validate leaves the books to the release flow
+commit:41d3388f65a5  # A ChatGPT plan's requests name their session by Codex's session headers
+commit:79595f4d70b1  # A streamed Responses reply whose final output is empty is the items the stream finished
+commit:74973aa189e1  # A Responses reply is read as a stream unless it opens as a JSON object
+commit:ee612e50ba67  # The Responses dialect sends the system prompt as instructions, not as an input message
+commit:d7926727d51b  # A failing last test run is told, and empty replies and wrapped arguments are handled
+commit:301c032e032e  # Standing approvals reject unsafe command arguments
+commit:39456d00620b  # grep-repo reads Perl-compatible expressions and says when nothing matched
+commit:a5743faf9577  # Findings come out in order, and the guard judges every credential in a text
+commit:ffcd4365ea14  # The model keeps the project notes with a tool it is told when to use
+commit:38ad9ec4b194  # A plan written again keeps the marks of the steps it keeps word for word
+commit:f7812260ebe7  # The plan gate's explorer and planner read the agent's last answer and the attachments' names
+commit:a007ac2cc0d8  # The prompts compare a failure with a copy of the last commit, never a stash
+commit:240bc7c35714  # The prompts ask for calls that do not depend on each other in one reply
+commit:c8adf5832e2c  # A worktree session lands its work with git-land: commit, rebase, push to main and move the local main, in one step
+commit:701ea6be7d42  # A standing approval names the program a shell line runs, never the shell
+commit:da38052c19d9  # Model providers are keyed by name, so one URL can carry several servers
+commit:5b56ecaf56be  # The explorer's rounds and the reading reminder's count are tables by model family, and gpt-6-luna and the muse-spark, glm, qwen and deepseek families get a longer explorer
+commit:cade3afdaf3b  # Baseten is a provider to choose in Settings, and a session's key is also sent as the X-Session-Affinity header it routes by
+commit:44c2e09de683  # The Changes tab shows each file's approved preview, and History compares a kept version with the current file
+commit:f335c8582520  # The judge's status says its key is ready only when it is stored, unlocked and allowed for the judge's host
+commit:4f354e8bd52c  # A model's or the judge's price set alone is kept, the other taken from what the provider publishes
+commit:1fe691c57d73  # The side panel counts only pairs the log answered
+commit:1f636985a25e  # The Don't ask switch's record names the ask it answered
+commit:348b10bd23d0  # A new message or a plan keeps the conversation's cached prefix
+commit:3f1f71d2847e  # Plans give each step a short name before its detail
+commit:814310bf1321  # The plan's marks are asked for as the work happens
+commit:0f2b29fa19c4  # A task's worktree goes once its branch lands, and making one holds up nothing else
+commit:84da295d42d2  # A workspace is one entry in the list however its path is spelled
+commit:71cecf17bf50  # A workspace's mounts are kept in the workspace list, and a folder has no kind
+commit:24f5f7f56711  # A session closed while a command starts can be resumed at once
+commit:92672507c7bc  # A piped command reports its failure, and shell-exec leaves nothing running
+commit:6efe6671a6fd  # fs-edit takes several edits to one file in one call
+commit:3c6df23e92df  # Plans name their tests and their docs
+commit:a31b1e44b7c6  # A chat answers a question, or says a feature was never built, before building
+commit:349e93998e74  # A model that only reads for twelve rounds is told to write down what it found
+commit:6f6d38313816  # What three runs of one UI task showed: six fixes in the harness
+commit:7b82526cb31e  # Scratch follows the configured data directory; index-grep searches it
+commit:3cae7b45d3d8  # The scratch directory is usable with nodwyn's default data directory
+commit:83b20911c835  # A session that does not open leaves no log behind
+commit:4df11822bdd6  # The evidence loop counts the check script and asks git what changed
+commit:7cf90da36f44  # doc-export keeps raw content as text and HTML pages without remote images
+commit:62afaaf30870  # The judge answers an unattended run's confirms when asked to
+commit:4b06d6e8b6a1  # Keyed and model requests follow no redirect
+commit:da782bd57eba  # MCP arguments are payloads for L1 and L2; results are external:mcp
+commit:c29a07582bfe  # Task-root refusal resolves links in directories that do not exist yet
+commit:bb0b9bca8f7b  # Fixes the scheme.md audit found in the code
+commit:f3bb198dba69  # Revoking a device closes its open console; a wildcard --listen needs --name
+commit:be46b29fbd5e  # Read-only git-status and git-diff for the model in git work trees
+commit:90a74197e0ef  # Guard: a register-check predicate matches with any true value
+commit:3f66a29fd473  # Scheme: do runs its body before the steps; quasiquote evaluates an unquoted tail
+commit:38edf940b7fd  # Docs workspaces are not a special case (ADR 22 amended)
+commit:6b3e3a33d315  # Options by name: a skipped optional argument gets its empty value
+commit:f7cec1a33761  # fs-edit: replace_all, and a not-found error that quotes the file
+commit:3c2cc530b957  # fs-read: an optional line range
+commit:439d03759d4c  # scheme: optional trailing parameters for Go primitives (ADR 29)
+commit:ab9115b06078  # plan: ask again when the planner returns an empty plan (Scheme gate)
+commit:76d664d2fc61  # Give each session a scratch directory outside the repository
+commit:9d051641d7ac  # detect: judge the entropy residual a segment at a time, and want a digit
+commit:586007bfea80  # run: judge completion by the reply the conversation still shows
+commit:431536706acc  # guard: writes to protected paths are security confirms; --yolo refuses them
+commit:a04300fef6fe  # plan: ask again when the planner returns an empty plan
+commit:fa92fbf4158a  # Remove Go the Scheme loop and prompts replaced
+commit:bc9090c43ab4  # loop: context compaction as user code
+commit:22000645913c  # detect: take only encoded-JSON tokens for JWTs
+commit:5dfe82fae856  # shell-exec: say how to split a command line sent as cmd
+commit:a42d21ee808f  # Add credential and add-message: a plan cycle is now user code
+commit:05eaeeab4206  # Add raw strings and an unattended approval mode
+commit:d1b24b4fe8ae  # Add browser approval diffs and masked prompt replies
+commit:fbe932f6940c  # Complete TUI approval audit and line-mode flow acceptance
+commit:c4fc0183e264  # Match resumed tool results to the latest reused call ID
+commit:2efe04e2c174  # plain: prefix thinking once per line, not once per streamed fragment

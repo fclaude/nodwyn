@@ -4,7 +4,7 @@ MODULE  := github.com/fclaude/nodwyn
 VERSION := $(shell git describe --always --dirty --abbrev=12 --exclude='*' 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build build-webview egress app test test-race test-runner test-unsharded test-race-unsharded lint exfil browser accept validate check demo selfcheck smoke live book expert clean
+.PHONY: build build-webview egress app test test-race test-runner test-unsharded test-race-unsharded lint exfil browser accept validate check demo selfcheck smoke live bench book expert clean
 
 build: egress
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/nodwyn ./cmd/nodwyn
@@ -82,6 +82,11 @@ smoke:
 ## live: the live suite against the endpoint NODWYN_LIVE_* names (test/live, ADR 63; the Gitea runner's, never CI)
 live:
 	go test -tags live -count=1 -p 1 -timeout 140m ./test/live/
+
+## bench: the benchmark (test/bench, ADR 69) against the endpoint NODWYN_BENCH_* names, with
+## BENCH_FLAGS="--tasks FILE --out DIR [--label NAME] ..."; it costs what the endpoint charges
+bench:
+	go run ./test/bench run $(BENCH_FLAGS)
 
 ## book: docs/book/nodwyn.pdf (needs texlive)
 book:

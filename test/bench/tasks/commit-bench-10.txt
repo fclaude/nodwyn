@@ -1,0 +1,12 @@
+# commit-bench's ten: the short list of commit-bench.txt the earlier harness
+# ran when a whole run was too long (test/bench, ADR 69).
+commit:24f5f7f56711  # A session closed while a command starts can be resumed at once
+commit:f60ae29ed821  # validate leaves the books to the release flow
+commit:1f636985a25e  # The Don't ask switch's record names the ask it answered
+commit:f335c8582520  # The judge's status says its key is ready only when it is stored, unlocked and allowed for the judge's host
+commit:74973aa189e1  # A Responses reply is read as a stream unless it opens as a JSON object
+commit:c29a07582bfe  # Task-root refusal resolves links in directories that do not exist yet
+commit:a5743faf9577  # Findings come out in order, and the guard judges every credential in a text
+commit:0f2b29fa19c4  # A task's worktree goes once its branch lands, and making one holds up nothing else
+commit:ecce9d1e11c8  # The argv trigger asks what a command does with a path, not only whether it names one
+commit:38ad9ec4b194  # A plan written again keeps the marks of the steps it keeps word for word

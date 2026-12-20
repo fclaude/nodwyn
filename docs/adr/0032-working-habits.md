@@ -3193,3 +3193,14 @@ run had no plan). It now records the one-line plan again, and carries the
 run's plan while a step of it is unmarked. The explorer, the planner and the
 finish review are still defined, switched off; a project brings one back by
 redefining its switch in `init.scm`.
+
+## Amendment 2026-12-19: the measurements can be run again
+
+The benchmark runs this ADR's amendments cite were made with harnesses kept
+outside the repository. `test/bench` (ADR 69) is now in it: commit-bench and
+SWE-bench Verified tasks, run with `nodwyn run`, graded, and written as one
+JSON line an attempt with a summary. The leave-one-out ablation the
+Consequences above queued is two arms of it: the baseline, and a variant
+whose `--scheme` file redefines one switch (`(define lean-empty-reminders
+0)`), compared task by task with `go run ./test/bench compare`. A rule added
+with a benchmark claim can now name the manifest and the command.

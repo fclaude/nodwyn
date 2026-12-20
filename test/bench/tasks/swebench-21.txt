@@ -1,0 +1,25 @@
+# Twenty-one SWE-bench Verified instances (test/bench, ADR 69): the twelve of
+# a mixed set and the nine harder ones the earlier harness ran nodwyn on. The
+# dataset itself is read at run time from its public source
+# (princeton-nlp/SWE-bench_Verified), never kept here.
+swebench:django__django-15916
+swebench:pytest-dev__pytest-7205
+swebench:pydata__xarray-6599
+swebench:django__django-16938
+swebench:matplotlib__matplotlib-25960
+swebench:sympy__sympy-18698
+swebench:django__django-11790
+swebench:scikit-learn__scikit-learn-12973
+swebench:pydata__xarray-3993
+swebench:django__django-14534
+swebench:pytest-dev__pytest-5787
+swebench:django__django-16877
+swebench:django__django-14376
+swebench:sympy__sympy-18763
+swebench:pydata__xarray-4687
+swebench:django__django-11848
+swebench:django__django-11400
+swebench:astropy__astropy-13977
+swebench:django__django-13512
+swebench:sympy__sympy-20916
+swebench:django__django-13513
