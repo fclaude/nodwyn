@@ -4,7 +4,7 @@ MODULE  := github.com/fclaude/nodwyn
 VERSION := $(shell git describe --always --dirty --abbrev=12 --exclude='*' 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build build-webview egress app test test-race test-runner test-unsharded test-race-unsharded lint exfil browser accept validate selfcheck smoke live book expert clean
+.PHONY: build build-webview egress app test test-race test-runner test-unsharded test-race-unsharded lint exfil browser accept validate check demo selfcheck smoke live book expert clean
 
 build: egress
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/nodwyn ./cmd/nodwyn
@@ -58,6 +58,14 @@ browser:
 
 ## accept: lint, the race suite and the exfiltration suite, as CI runs them (ADR 13)
 accept: lint test-race exfil
+
+## check: the fast gate while working: build, gofmt, vet and the changed packages' tests, no race (ADR 37)
+check:
+	scripts/check.sh
+
+## demo: the console against a scripted model on temporary directories, with tasks in every view; prints its URL
+demo:
+	go run ./test/browser/demo -seed
 
 ## validate: the checks what changed since upstream needs, before work is called done (ADR 37)
 validate:

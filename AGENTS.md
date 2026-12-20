@@ -31,7 +31,9 @@ against the unchanged code, and checks the house rules a diff can show. Fix what
 its summary in your answer, answering each warning: a test that passes on
 the unchanged code is fixed or explained. A failure the unchanged code has
 too is not yours: say so. Never change `scripts/validate`, the `Makefile`
-or `.nodwyn/init.scm` to make it pass. While you work, `make test` runs the
+or `.nodwyn/init.scm` to make it pass. While you work, `make check` builds,
+runs `gofmt` and `go vet`, and tests the packages your change touches,
+without the race detector: the fast gate between edits. `make test` runs the
 complete non-race suite with automatic
 platform sharding and timing weights. `make test-race` runs the same suite
 with the race detector. Before a push, run `make validate`; it and
@@ -81,7 +83,7 @@ below are faster for a focused change.
   `BROWSER=webkit bash test/browser/run.sh` (`screens`, `approve`, `tasks`)
   when Playwright's WebKit is installed (`npx playwright install webkit`); it
   says so and runs nothing when it is not.
-  To look by hand: `go run ./test/browser/demo -seed` prints a launch URL.
+  To look by hand: `make demo` (`go run ./test/browser/demo -seed`) prints a launch URL.
 - **The website** (`site/`, or a page the site converts: `docs/*.md`, `SPEC.md`,
   `plan.md`, the ADRs): `pip install -r site/requirements.txt && python3
   site/build.py`, which fails on a broken link. A change to how the console

@@ -126,11 +126,7 @@ it is built.
    residual L1 leaves, which feeds the decision with binding and never
    decides alone (SPEC.md). Until it exists the text layers are L1 alone.
 
-Smaller gaps, in no order: `TestTheSchemeToolDoesNotGoRoundTheGuard`
-(`internal/core`) fails on main when run on its own (2026-10-17), since its
-probe under `/tmp` is made: an unattended lean session may now write to
-`/tmp` (aaa0a76), so either the probe or that rule needs another look, and
-`validate` passed past it; MCP's own authorization discovery and dynamic
+Smaller gaps, in no order: MCP's own authorization discovery and dynamic
 client registration (ADR 24); Google Docs beyond creating one (ADR 22, W5);
 `AGENTS.md` files below the root (ADR 36); whether syntax and lint checks
 belong in `.nodwyn/allow.toml`, so that a `node --check` need not ask. Dated:

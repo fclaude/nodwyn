@@ -78,7 +78,9 @@ make build      # bin/nodwyn, and bin/nodwyn-egress (the proxy of contained MCP 
 make build-webview  # bin/nodwyn whose `nodwyn app` opens its own window (app.md)
 make test       # go test -race ./...
 make lint       # vet, staticcheck, boundary and ingress lints
+make check      # the fast gate while working: build, gofmt, vet, the changed packages' tests
 make accept     # lint, the race suite and the exfiltration suite: what CI runs
+make demo       # the console against a scripted model, with tasks in every view
 make smoke      # manual two-turn session against the real control plane
 make selfcheck  # the candidate proves itself (ADR 13)
 ```

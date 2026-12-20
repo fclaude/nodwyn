@@ -476,3 +476,26 @@ validate's step, its test (`TestTheBookInventoryIsCheckedWithNewFiles`),
 the release build's `--check` and the finish check's "an old source
 catalogue" line go with them. The 2026-10-15 amendment's measurement stands
 as history: it measured a rule that no longer has a subject.
+
+## Amendment 2026-12-19: make check, the fast gate between edits
+
+validate is the gate before work is called done, and it costs about six
+minutes for any Go change (the race suite, the exfiltration suite, the
+browser checks, each changed test against the unchanged code). Between edits
+nothing smaller had a name, and AGENTS.md's list of focused commands had to
+be assembled by hand each time. `make check` (`scripts/check.sh`) builds,
+runs `gofmt` and `go vet`, parses changed console scripts and runs the tests
+of the packages the change touches without the race detector (a loop's
+Scheme file tests `internal/loop` and `internal/core`, the repository's
+init the validate package): a focused change checks in about a minute. It
+replaces none of validate's steps, and says so when it passes.
+
+The proposal also named the core suite's speed: its timing weights sum to
+3,275 s of race tests on darwin against 495 s on Linux. Those are tests run
+in parallel, each slowed by the others; alone, the slowest
+(`TestAReplyThatQuotesNothingIsNoAnswerYet`, weight 77 s) takes 3 s under
+the race detector, and validate's whole sharded race suite takes 1 m 32 s.
+No toolchain was faked for it. `make demo` starts the console against the
+scripted model (`go run ./test/browser/demo -seed`), and
+`TestTheSchemeToolDoesNotGoRoundTheGuard`, which plan.md said failed alone,
+passes alone since its probe moved to `/var/tmp`; the note is gone.

@@ -5,6 +5,7 @@ release). From the repository root:
 
 | Command | Purpose |
 | --- | --- |
+| `make check` | The fast gate between edits: build, `gofmt`, `go vet`, and the tests of the packages the change touches (the loop's Scheme tests `internal/loop` and `internal/core`), without the race detector |
 | `make test` | The complete Go suite without race instrumentation, for iteration |
 | `make test-race` | The complete Go suite with the race detector |
 | `make accept` | Lint, the race suite, then the separate exfiltration gate |
