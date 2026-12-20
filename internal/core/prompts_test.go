@@ -11,6 +11,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/window"
+	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -148,6 +149,46 @@ func TestAgentsFileJoinsTheSystemPrompt(t *testing.T) {
 			strings.Contains(system, "You work unattended") != unattended {
 			t.Fatalf("unattended=%v: system prompt:\n%s", unattended, system)
 		}
+	}
+}
+
+// A repository with CLAUDE.md and no AGENTS.md has that carried, saying so;
+// the folders below the root with an AGENTS.md of their own are named, not
+// carried; and the person's own AGENTS.md in nodwyn's configuration
+// directory comes first, under a heading of its own (ADR 36, amended
+// 2026-12-19).
+func TestClaudeFileNestedFilesAndThePersonsOwnJoinThePrompt(t *testing.T) {
+	t.Parallel()
+	repo := t.TempDir()
+	must.WriteFile(t, filepath.Join(repo, "CLAUDE.md"), []byte("- Run make check.\n"), 0o644)
+	must.MkdirAll(t, filepath.Join(repo, "web", "app"), 0o755)
+	must.MkdirAll(t, filepath.Join(repo, "node_modules", "pkg"), 0o755)
+	must.WriteFile(t, filepath.Join(repo, "web", "app", "AGENTS.md"), []byte("- Use npm test here.\n"), 0o644)
+	must.WriteFile(t, filepath.Join(repo, "node_modules", "pkg", "AGENTS.md"), []byte("- vendored\n"), 0o644)
+	paths := config.PathsUnder(filepath.Join(t.TempDir(), "config"), filepath.Join(t.TempDir(), "data"))
+	must.MkdirAll(t, paths.ConfigDir, 0o700)
+	must.WriteFile(t, filepath.Join(paths.ConfigDir, "AGENTS.md"), []byte("- Answer in British English.\n"), 0o600)
+	srv := fake.NewT(t)
+	defer srv.Close()
+	cfg := config.Default()
+	cfg.Control.URL = srv.URL
+	s, err := New(Options{Config: cfg, Paths: paths, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: &bytes.Buffer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	system := s.loop.WindowContext().System
+	s.Close()
+	mine := strings.Index(system, "\n\nInstructions from the person you work for, kept for every repository.")
+	theirs := strings.Index(system, "\n\nInstructions from the repository's AGENTS.md")
+	if mine < 0 || theirs < mine || !strings.Contains(system[mine:theirs], "- Answer in British English.") {
+		t.Fatalf("the person's own instructions are not first:\n%s", system)
+	}
+	if !strings.Contains(system[theirs:], "(The repository keeps these in CLAUDE.md.)\n- Run make check.") {
+		t.Fatalf("CLAUDE.md was not carried, saying so:\n%s", system)
+	}
+	if !strings.Contains(system, "read the one for a folder before you change files in it: web/app/AGENTS.md.") ||
+		strings.Contains(system, "Use npm test here") || strings.Contains(system, "node_modules") {
+		t.Fatalf("the nested AGENTS.md is not named alone, or its text was carried:\n%s", system)
 	}
 }
 

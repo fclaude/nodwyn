@@ -657,7 +657,8 @@ Primitive & What it does \\
 \code{(scratch-dir)}, \code{(repository)}, \code{(workspace)} & the session's scratch directory; the repository's root; its mounted folders \\
 \code{(project-notes)}, \code{(project-notes-save text)} & this repository's notes kept across sessions; the second is also the model's tool \\
 \code{(name-task title)} & the model's name for the task, from its first request, recorded as \code{session.title} (actor \code{model}); a tool in the daemon's sessions only (\adr{39}) \\
-\code{(project-instructions)} & the repository's \file{AGENTS.md}, its instructions for coding agents, which the system prompt carries \\
+\code{(project-instructions)} & the repository's \file{AGENTS.md} (or \file{CLAUDE.md}), its instructions for coding agents, with the folders below the root that have one of their own, which the system prompt carries \\
+\code{(user-instructions)} & the person's own \file{AGENTS.md} in nodwyn's configuration directory, for every session \\
 \code{(worktree)} & \code{\#f}, or the git worktree made for this session: its repository, branch, base branch and base commit (\adr{34}) \\
 \code{(git-land message)} & in a worktree session only: commit, rebase onto the newest base, push by fast-forward and move the local base branch, in one irreversible step; uses the person's configured Git SSH command \\
 \code{(turn-plan)} & the loop's, not the model's: the plan this turn recorded, with its marks, as \code{run-plan} gives a run's; a compaction that cannot give the plan back as the message after the note records it again in the new context, where the window shows it \\
@@ -1209,7 +1210,7 @@ Git          git-status git-diff                   (in a git work tree)
 Processes    shell-exec shell-start shell-read shell-send shell-stop shell-ps
 Documents    doc-export; google-doc-upload             (with a google credential)
 Session      scratch-dir repository workspace project-notes project-notes-save
-             project-instructions name-task
+             project-instructions user-instructions name-task
 Keys         credential; with a keychain, credential-register http-request
 Judge        judge-yes-no judge-score judge-choice   (where a judge can be asked;
              judge-available?                     the model's at judge.content = "full")

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,6 +27,10 @@ type Options struct {
 	Root      string // repository root; every path is pinned under it
 	Scratch   string // the session's scratch directory, outside Root; "" for none
 	NotesFile string // this repository\'s notes kept across sessions, outside Root; "" for none
+	// UserInstructions is the person's own instructions for every session,
+	// AGENTS.md in nodwyn's configuration directory, which no repository
+	// and no model can write; "" for none.
+	UserInstructions string
 	// Workspace (ADR 22): the folders outside Root it may use, and the
 	// version store that keeps a file's previous content before a write where
 	// git is not the undo.
@@ -187,7 +192,7 @@ func Register(in *scheme.Interp, o Options) error {
 			return err
 		}
 	}
-	for _, p := range []*scheme.Prim{policyRead(o), policyWrite(o), credential(o.Credentials), scratchDir(o), shellCommandsPrim(), readData(), requestNamesPrim(), editSupportPrim(), repository(o), workspace(o), worktree(o), projectNotes(o), projectNotesSave(o), projectInstructions(o), keepPassing(o)} {
+	for _, p := range []*scheme.Prim{policyRead(o), policyWrite(o), credential(o.Credentials), scratchDir(o), shellCommandsPrim(), readData(), requestNamesPrim(), editSupportPrim(), repository(o), workspace(o), worktree(o), projectNotes(o), projectNotesSave(o), projectInstructions(o), userInstructions(o), keepPassing(o)} {
 		if err := in.Register(p); err != nil {
 			return err
 		}
@@ -422,8 +427,17 @@ func projectNotes(o Options) *scheme.Prim {
 
 // instructionFiles are the names a repository's instructions for coding
 // agents go by, in the order they are looked for: AGENTS.md, as the
-// convention spells it, then in lower case.
-var instructionFiles = []string{"AGENTS.md", "agents.md"}
+// convention spells it, then in lower case, then CLAUDE.md, which a
+// repository written for Claude Code keeps instead (2026-12-19).
+var instructionFiles = []string{"AGENTS.md", "agents.md", "CLAUDE.md"}
+
+// maxNestedInstructions is how many folders below the root with an
+// AGENTS.md of their own the instructions name, and nestedDepth how deep
+// they are looked for.
+const (
+	maxNestedInstructions = 20
+	nestedDepth           = 4
+)
 
 // maxProjectInstructions caps what of AGENTS.md rides in every session's
 // system prompt; the rest stays in the file for fs-read.
@@ -467,9 +481,76 @@ func projectInstructions(o Options) *scheme.Prim {
 					}
 					text = strings.ToValidUTF8(text[:cut], "") + "\n[" + name + " is longer: read the rest with fs-read]"
 				}
-				return scheme.Str(redact.Redact(text, nil).Text), nil
+				if name == "CLAUDE.md" {
+					text = "(The repository keeps these in CLAUDE.md.)\n" + text
+				}
+				return scheme.Str(redact.Redact(text+nestedInstructions(o), nil).Text), nil
 			}
-			return scheme.Str(""), nil
+			return scheme.Str(redact.Redact(strings.TrimPrefix(nestedInstructions(o), "\n\n"), nil).Text), nil
+		},
+	}
+}
+
+// nestedInstructions names the folders below the root that have an
+// AGENTS.md of their own, for the model to read before it changes files in
+// one (ADR 36, amended 2026-12-19): their text is not carried, since a
+// monorepo may have dozens and most tasks touch one. It looks nestedDepth
+// folders deep, past hidden folders and the usual vendored trees, names at
+// most maxNestedInstructions, and leaves out what the pin or the denylist
+// refuses; "" when there are none.
+func nestedInstructions(o Options) string {
+	pin, deny := guard.RepoPin{Root: o.Root}, denylist(o)
+	var found []string
+	skip := map[string]bool{"node_modules": true, "vendor": true, "third_party": true, "dist": true, "build": true, "target": true}
+	_ = filepath.WalkDir(o.Root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || len(found) >= maxNestedInstructions {
+			return filepath.SkipDir
+		}
+		rel, _ := filepath.Rel(o.Root, path)
+		if d.IsDir() {
+			if rel != "." && (strings.HasPrefix(d.Name(), ".") || skip[d.Name()] || strings.Count(rel, string(filepath.Separator)) >= nestedDepth) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if rel == d.Name() || d.Name() != "AGENTS.md" || !d.Type().IsRegular() || pin.Resolve(path) == "" || deny.Denies(path) != "" {
+			return nil
+		}
+		found = append(found, filepath.ToSlash(rel))
+		return nil
+	})
+	if len(found) == 0 {
+		return ""
+	}
+	return "\n\nFolders below the root have instructions of their own: read the one for a folder before you change files in it: " + strings.Join(found, ", ") + "."
+}
+
+// userInstructions builds (user-instructions): the person's own
+// instructions for every session, AGENTS.md in nodwyn's configuration
+// directory (ADR 36, amended 2026-12-19), "" when there is none. The file
+// is the person's, in a directory no repository and no model can write, so
+// it is read as it is, but capped and redacted as the repository's is,
+// since it goes to the model with every request.
+func userInstructions(o Options) *scheme.Prim {
+	return &scheme.Prim{
+		Name: "user-instructions",
+		Meta: scheme.Meta{Doc: "The person's own instructions for every session, AGENTS.md in nodwyn's configuration directory (at most 32 KiB; secrets are redacted), \"\" when there is none.", Hidden: true},
+		Handler: func(*scheme.Call) (scheme.Value, error) {
+			if o.UserInstructions == "" {
+				return scheme.Str(""), nil
+			}
+			b, err := os.ReadFile(o.UserInstructions)
+			if errors.Is(err, fs.ErrNotExist) {
+				return scheme.Str(""), nil
+			}
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			text := strings.ToValidUTF8(string(b), "")
+			if len(text) > maxProjectInstructions {
+				text = strings.ToValidUTF8(text[:maxProjectInstructions], "") + "\n[your AGENTS.md is longer: only its start is read]"
+			}
+			return scheme.Str(redact.Redact(text, nil).Text), nil
 		},
 	}
 }

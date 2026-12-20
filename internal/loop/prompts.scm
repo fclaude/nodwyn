@@ -178,10 +178,15 @@
 ;; the rest of the system prompt, so an edit to it shows in the next
 ;; session. The request wins where the two differ.
 (define (project-instructions-section)
-  (let ((text (guard (e (else "")) (string-trim (project-instructions)))))
-    (if (string-empty? text)
-        ""
-        (string-append "\n\nInstructions from the repository's AGENTS.md, written by its maintainers for coding agents. Follow them where they apply; where the request says otherwise, follow the request.\n" text))))
+  (let ((text (guard (e (else "")) (string-trim (project-instructions))))
+        (mine (guard (e (else "")) (string-trim (user-instructions)))))
+    (string-append
+     (if (string-empty? mine)
+         ""
+         (string-append "\n\nInstructions from the person you work for, kept for every repository. Follow them where they apply; where the request or the repository's instructions say otherwise, follow those.\n" mine))
+     (if (string-empty? text)
+         ""
+         (string-append "\n\nInstructions from the repository's AGENTS.md, written by its maintainers for coding agents. Follow them where they apply; where the request says otherwise, follow the request.\n" text)))))
 
 ;; The repository's notes from earlier sessions, or "" when there are none.
 ;; They are the agent's own notes (how tests run, where things are,

@@ -45,7 +45,7 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0033](./0033-go-126-base.md) — Go 1.26 is the base
 - [0034](./0034-sessions-in-git-worktrees.md) — Sessions in git worktrees (partly implemented: a session in a worktree from the console)
 - [0035](./0035-chat-is-the-way-to-work.md) — A chat is the way to work, and it asks less (amends 17, 18, 30; amended: `approval.commands = "judge-auto"` lets the judge answer security confirms about commands; who answers commands answers all of them, and each task chooses its own)
-- [0036](./0036-agents-md-in-the-system-prompt.md) — A repository's AGENTS.md joins the system prompt (amended: the lean prompt carries it too)
+- [0036](./0036-agents-md-in-the-system-prompt.md) — A repository's AGENTS.md joins the system prompt (amended: the lean prompt carries it too; amended 2026-12-19: CLAUDE.md, nested files named, the person's own AGENTS.md)
 - [0037](./0037-validate-before-done.md) — Work on nodwyn is validated before it is called done
 - [0038](./0038-several-edits-in-one-call.md) — fs-edit takes several edits to one file in one call
 - [0039](./0039-named-archived-deleted-tasks.md) — Tasks are named, archived and deleted, and listed by folder, named by the model in its first reply (amends 2; amended 2026-10-23)

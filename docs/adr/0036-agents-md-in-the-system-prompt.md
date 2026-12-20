@@ -69,3 +69,27 @@ repository without the file gets the lean prompt unchanged. The cap, the
 redaction, the reading rules and a project's redefinition of the section
 apply as above. The lean prompt still has no project notes: those are the
 agent's own, not the maintainers' word (ADR 32, amended 2026-10-18).
+
+## Amendment 2026-12-19: CLAUDE.md, nested files, and the person's own
+
+Three gaps a daily user met, two of them open in plan.md since ADR 36:
+
+- A repository written for Claude Code keeps its instructions in
+  `CLAUDE.md`. With no `AGENTS.md` (or `agents.md`), `(project-instructions)`
+  reads `CLAUDE.md` under the same checks, and its text begins with a line
+  that says so.
+- `AGENTS.md` files below the root were not read. Their text is still not
+  carried, since a monorepo may have dozens and most tasks touch one folder;
+  `(project-instructions)` ends with a sentence naming them (four folders
+  deep, at most 20, past hidden folders, `node_modules`, `vendor`,
+  `third_party`, `dist`, `build` and `target`, and past what the pin or the
+  denylist refuses), for the model to read the one for a folder before it
+  changes files there.
+- The person had nowhere to put instructions for every repository.
+  `AGENTS.md` in nodwyn's configuration directory is read by a new hidden
+  primitive, `(user-instructions)`, and `project-instructions-section`
+  carries it first, under a heading that says the request and the
+  repository's instructions win where they differ. The directory is the
+  person's (ADR 17's reasoning for config.toml), so no repository and no
+  model writes it; it is capped at 32 KiB and redacted as the repository's
+  file is.

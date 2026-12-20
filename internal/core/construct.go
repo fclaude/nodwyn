@@ -315,6 +315,9 @@ func (s *Session) primitiveOptions() prim.Options {
 	// Notes are the project's, so a worktree's session shares them with
 	// the repository's (ADR 34).
 	po.NotesFile = notesFile(o.Paths.DataDir, s.project())
+	if o.Paths.ConfigDir != "" {
+		po.UserInstructions = filepath.Join(o.Paths.ConfigDir, "AGENTS.md")
+	}
 	if w := s.worktree; w != nil {
 		po.Worktree = &prim.Worktree{Repository: w.Repository, Branch: w.Branch, Base: w.Base, BaseCommit: w.BaseCommit}
 	}

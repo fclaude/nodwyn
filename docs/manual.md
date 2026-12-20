@@ -718,9 +718,20 @@ rules and before the project notes, and the lean prompt's at its end,
 after its fixed sentences (ADR 32, amended 2026-10-18).
 It is read when a session starts, so an edit shows in the next session;
 at most 32 KiB of it, redacted. A link that leads outside the repository or
-to a file on the credential denylist reads as no file. A project that
-wants it left out redefines `(project-instructions-section)` in
-`.nodwyn/init.scm`.
+to a file on the credential denylist reads as no file. A repository with no `AGENTS.md` but a `CLAUDE.md`, as one written for
+Claude Code keeps, has that carried instead, and the prompt says which file
+it came from. The folders below the root that have an `AGENTS.md` of their
+own (four folders deep, at most twenty, past hidden and vendored trees) are
+named after it, for the model to read the one for a folder before it changes
+files there; their text is not carried, since a monorepo may have dozens.
+
+Your own instructions for every repository go in `AGENTS.md` in nodwyn's
+configuration directory (`~/.config/nodwyn/AGENTS.md`): every system prompt
+carries them first, under a heading that says the request and the
+repository's own instructions win where they differ, capped and redacted as
+the repository's are. No repository and no model can write that file. A
+project that wants either left out redefines `(project-instructions-section)`
+in `.nodwyn/init.scm` (ADR 36, amended 2026-12-19).
 
 ### The work box
 
