@@ -95,9 +95,10 @@ below are faster for a focused change.
   rewrites `docs/protocol.schema.json` (`TestWireSchemaMatchesContract` fails
   until you do); new methods and fields go in `docs/protocol.md`.
 - **Scheme primitives:** each is documented in `docs/scheme.md`
-  (`TestSessionPrimitivesAreDocumented`), and the primitive tables in
-  `docs/book/parts/scheme.tex` and `docs/expert/parts/09-primitives.tex`
-  list it.
+  (`TestSessionPrimitivesAreDocumented`). The books' table is made from the
+  primitives' own doc strings: regenerate it with `go test ./internal/core
+  -run TestTheBooksPrimitiveTableIsCurrent -update-primitives`, which fails
+  until you do.
 - **Prompts and the default loop** (`internal/loop/*.scm`): the
   `internal/core` tests. The working rules were measured on a benchmark
   (ADR 32): a rule you add says, in a comment and an ADR 32 amendment, the

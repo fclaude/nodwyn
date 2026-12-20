@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -194,7 +193,6 @@ func docRules(base string, changed []string) []result {
 	if has("docs/protocol.schema.json") && !has("docs/protocol.md") {
 		out = append(out, result{status: "WARN", name: "protocol", detail: "the wire schema changed and docs/protocol.md did not: new methods and fields are described there"})
 	}
-	out = append(out, primitiveTables(base, changed)...)
 	code, tests, console, consoleCheck := false, false, false, false
 	for _, p := range changed {
 		console = console || (strings.HasPrefix(p, "internal/frontend/web/assets/") && fileExists(p))
@@ -214,34 +212,4 @@ func docRules(base string, changed []string) []result {
 	}
 	out = append(out, weakened(base, changed)...)
 	return append(out, uncheckedSetup(base, changed)...)
-}
-
-// primitiveTables fails when a primitive the change adds is missing from
-// the tables in the book and the expert guide; docs/scheme.md is checked by
-// TestSessionPrimitivesAreDocumented.
-func primitiveTables(base string, changed []string) []result {
-	names, err := newPrimitives(base, changed)
-	if err != nil {
-		return []result{{status: "FAIL", name: "primitive tables", detail: err.Error()}}
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	var missing []string
-	for _, table := range []string{"docs/book/parts/scheme.tex", "docs/expert/parts/09-primitives.tex"} {
-		raw, err := os.ReadFile(table)
-		if err != nil {
-			return []result{{status: "FAIL", name: "primitive tables", detail: err.Error()}}
-		}
-		for _, n := range names {
-			listed := regexp.MustCompile(`\\code\{\(?` + regexp.QuoteMeta(n) + `[ )},]`)
-			if !listed.Match(raw) {
-				missing = append(missing, n+" in "+table)
-			}
-		}
-	}
-	if len(missing) > 0 {
-		return []result{{status: "FAIL", name: "primitive tables", detail: "new primitives missing: " + strings.Join(missing, "; ")}}
-	}
-	return []result{{status: "PASS", name: "primitive tables", detail: "listed: " + strings.Join(names, " ")}}
 }

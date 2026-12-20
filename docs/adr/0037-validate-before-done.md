@@ -499,3 +499,10 @@ No toolchain was faked for it. `make demo` starts the console against the
 scripted model (`go run ./test/browser/demo -seed`), and
 `TestTheSchemeToolDoesNotGoRoundTheGuard`, which plan.md said failed alone,
 passes alone since its probe moved to `/var/tmp`; the note is gone.
+
+## Amendment 2026-12-19: no primitive tables check
+
+The check that a primitive the change adds is in both books' primitive
+tables is removed, with the hand-written tables it read: the books include
+one table made from the primitives' doc strings, and the test that makes it
+fails while it is stale (ADR 68, amended 2026-12-19).

@@ -54,7 +54,7 @@ func TestPlanFollowsTheChangedFiles(t *testing.T) {
 		{[]string{"test/browser/checks/screens.js"}, []string{"node --check", "browser checks"}},
 		{[]string{"internal/frontend/rpc/sessions.go"}, []string{"gofmt", "make accept", "browser checks"}},
 		{[]string{"internal/frontend/rpc/server_test.go"}, []string{"gofmt", "make accept"}},
-		{[]string{"docs/book/parts/scheme.tex", "docs/expert/parts/09-primitives.tex"}, nil},
+		{[]string{"docs/book/parts/scheme.tex", "docs/expert/parts/09-primitives.tex", "docs/book/source/primitives.tex"}, nil},
 		{[]string{"internal/core/deleted.go"}, []string{"make accept", "browser checks"}},
 		{[]string{"scripts/release.py"}, []string{"release tests", "make accept"}},
 		{[]string{"test/release/test_release.py"}, []string{"release tests", "make accept"}},
@@ -326,35 +326,6 @@ func TestDoubleIsNotNegative(t *testing.T) {
 	}
 	if strings.Contains(byStatus["PASS"]+byStatus["WARN"]+byStatus["SKIP"], "TestUntouched") {
 		t.Errorf("a test the change did not touch was run: %v", results)
-	}
-}
-
-// A primitive the change adds is listed in the book's and the expert
-// guide's tables: on 2026-10-03 (worktree) was added to neither.
-func TestNewPrimitivesAreInTheTables(t *testing.T) {
-	tables := map[string]string{
-		"docs/book/parts/scheme.tex":          "\\code{(old)} & old \\\\\n",
-		"docs/expert/parts/09-primitives.tex": "\\code{(old)} & old \\\\\n",
-	}
-	files := map[string]string{"internal/prim/p.go": "package prim\n\nvar a = &scheme.Prim{Name: \"old\"}\n"}
-	for p, b := range tables {
-		files[p] = b
-	}
-	repo := fixture(t, files)
-	writeAll(t, repo, map[string]string{"internal/prim/p.go": "package prim\n\nvar a = &scheme.Prim{Name: \"old\"}\n\nvar b = []*scheme.Prim{{Name: \"fresh\"}, {Name: \"fresh-too\"}}\n"})
-	t.Chdir(repo)
-	base, _, _ := baseCommit()
-	changed, _ := changedFiles(base)
-	got := primitiveTables(base, changed)
-	if len(got) != 1 || got[0].status != "FAIL" || !strings.Contains(got[0].detail, "fresh in docs/book/parts/scheme.tex") ||
-		!strings.Contains(got[0].detail, "fresh-too in docs/expert/parts/09-primitives.tex") || strings.Contains(got[0].detail, "old in") {
-		t.Fatalf("missing primitives: %+v", got)
-	}
-	for p, b := range tables {
-		writeAll(t, repo, map[string]string{p: b + "\\code{(fresh)}, \\code{fresh-too} & new \\\\\n"})
-	}
-	if got := primitiveTables(base, changed); len(got) != 1 || got[0].status != "PASS" {
-		t.Fatalf("listed primitives: %+v", got)
 	}
 }
 

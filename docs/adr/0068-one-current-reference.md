@@ -31,10 +31,9 @@ touched exactly one ADR, as a changelog would.
 - An ADR amendment records a decision. A change that decides nothing says
   why in its commit message and touches no ADR (AGENTS.md).
 
-Not built: generating the primitive tables of `docs/scheme.md` and both
-books from the code. The books' tables are written descriptions, not the
-primitives' doc strings, and generating them would lose that; validate's
-"primitive tables" check still asks for a new primitive in both.
+The books' primitive tables were left hand-written at first, since their
+entries were written descriptions and generating them would replace those
+with the primitives' doc strings (see the amendment below).
 
 ## Consequences
 
@@ -42,3 +41,24 @@ primitives' doc strings, and generating them would lose that; validate's
   abilities change, the protocol or Scheme reference when those change, and
   the books where they describe it; `docs/history/` is never one of them.
 - The site lists the history documents under History.
+
+## Amendment 2026-12-19: the books' primitive table is generated
+
+The owner accepted losing the books' own wording for the primitives. Both
+books now include one table, `docs/book/source/primitives.tex`, made from
+the primitives the sessions register, each with its parameters and its doc
+string (`TestTheBooksPrimitiveTableIsCurrent` in
+`internal/core/primtable_test.go`; `-update-primitives` rewrites it, and the
+test fails while it is stale, as the protocol schema's does). Its sessions
+have every switch on that registers more primitives: the judge and the held
+store, the terminal, the browser, a keychain with a Google credential, a
+worktree of a git repository with titles, a data directory, and a session
+nobody approves for the lean tools; `shell-ps` and `browser-upload`, which
+need a work box not every machine can make, are named in a sentence beside
+it instead, so the table is the same wherever it is made. The builtins keep
+their own section. A new primitive is now written once by hand, in
+`docs/scheme.md`, which `TestSessionPrimitivesAreDocumented` checks against
+the code. validate's "primitive tables" check, which looked for a new
+primitive in the two hand-written tables, is removed with them
+(`TestNewPrimitivesAreInTheTables`, `scripts/validate/prims.go`): the golden
+test, which `make accept` runs, fails first.

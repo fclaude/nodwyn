@@ -53,9 +53,9 @@ A change should come with everything that belongs to it:
 - If you changed `internal/frontend/rpc`, run `go generate ./internal/frontend/rpc`
   to rewrite `docs/protocol.schema.json`, and describe new methods in
   `docs/protocol.md`.
-- A new Scheme primitive is documented in `docs/scheme.md`, and listed in the
-  primitive tables of `docs/book/parts/scheme.tex` and
-  `docs/expert/parts/09-primitives.tex`.
+- A new Scheme primitive is documented in `docs/scheme.md`; the books' table
+  of primitives is regenerated from its doc string with `go test
+  ./internal/core -run TestTheBooksPrimitiveTableIsCurrent -update-primitives`.
 - A change to the prompts or the default loop (`internal/loop/*.scm`) runs the
   `internal/core` tests. The loop has a lean and a full profile (AGENTS.md
   explains them), and a rule you add says in a comment which failure it comes

@@ -606,75 +606,13 @@ group.
 
 These exist only in a session.
 
-% A longtable, so the rows past a page go on to the next one: as a tabular
-% the table ran off the bottom of its page and the rows past it were lost.
-\begingroup
-\small
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{8.4cm}@{}}
-\toprule
-Primitive & What it does \\
-\midrule
-\endhead
-\code{(fs-read path [start [count]])} & a whole file (at most 1\,MiB), or \code{count} lines (default 200) from line \code{start} under a \code{[lines A-B of N]} header a fourth argument, \code{symbol}, reads one definition \\
-\code{(fs-write path content)} & create or replace a file; irreversible, its diff logged and shown at any confirm \\
-\code{(fs-edit path old new [replace\_all])} & replace exactly one occurrence of \code{old}, or with \code{\#t} every one; irreversible; a credential in the file is matched as the \code{[REDACTED \textit{class}]} placeholder the model reads, and the placeholder in \code{new} keeps it (\adr{43}) \\
-\code{(fs-edit path "" "" \#f edits)} & several such changes to one file, in order, from a list of objects with \code{old}, \code{new} and \code{replace\_all}; nothing is written unless all apply (\adr{38}) \\
-\code{(fs-list path)} & a directory's names, sorted; directories end in \code{/} \\
-\code{(fs-find path glob)} & file names under a directory matching a glob, at most 500 \\
-\code{(outline path)} & the shape of a source file without its text: its classes, functions, methods and variables, nested, each with the lines it spans, its signature and the first line of its documentation \\
-\code{(tests-for path)} & the test files that exercise a source file, the rarest names it shares counting most, and the command that runs each \\
-\code{(scheme code)} & run a small Scheme program that calls the other tools as procedures, to do several reads, searches, edits or commands in one call; every tool it calls goes through the guard as a call of its own does \\
-\code{(index-grep path pattern [glob [context]])} & search contents with an RE2 regular expression, walked and matched in Go \\
-\code{(index-search query scope [limit [path]])} & search by words, best match first: \code{scope} \code{"repo"} ranks chunks of the files git lists from an index kept in nodwyn's data directory, read again through \code{fs-read}; \code{"conversation"} the session's messages, replies, calls and results, those the window elided or folded included, read from the log; \code{"earlier"} the project's other tasks, when the person allows it (\adr{50}); events are shown under the turns that hold them, each turn in a line from its card (\adr{51}) \\
-\code{(index-update [path])} & bring the repository's index up to date, or add a directory git ignores, and say what it holds (\adr{50}) \\
-\code{(recall seq [start [count [task]]])} & one event of the conversation, or of an earlier task, by its seq, the \code{N} of \code{[elided seq=N]}, as the log recorded it, in lines as a ranged \code{fs-read} reads a file (\adr{50}); a turn's first message with what the turn did and the events it holds (\adr{51}) \\
-\code{(git-status)}, \code{(git-diff [path [staged [against]]])}, \code{(git-head)} & in a git work tree only: status, and the changes since the last commit or since \code{against}; the commit HEAD is on; read-only, no approval \\
-\code{(git-content-state)} & hidden host primitive: fingerprint workspace contents independently of commits; unknown on errors or size limits \\
-\code{(keep-passing)} & keep the changes as a test run passed on them, for a turn nobody reads that a hard limit or the progress guard stops; the core then puts the files back to it and saves what they held \\
-\code{(check-without cmd args)} & run a check again with each part of the change taken out in turn, putting each back; a part the check still passes without is one it does not test \\
-\code{(change-removals request)} & what the change takes away that its check cannot show: the definitions gone from their package, and the cases, assertions, \code{want} values and phrase checks of existing tests removed or rewritten \\
-\code{(edit-support lines request reply)} & read the reply to the question on an edited test against the request: for each line, whether the reply quotes a sentence of the request that shares a distinctive word with it \\
-\code{(original-tests cmd args paths)} & run the check again with the test files the change edited as the last commit had them (any language, named from the run's output), and name the tests that fail there and pass on the last commit \\
-\code{(change-claims request runs edits declared)} & the lines the change adds to documents and comments that state what nothing in the turn showed: a run's result or figures, an amendment date, a paragraph pasted twice, entries added by hand to a generated file \\
-\code{(change-dropped-conditions request)} & the operands of an old \code{\&\&} or \code{||}, and the guards, that a rewritten Go function no longer checks \\
-\code{(read-data text)} & every datum in \code{text} as data, unevaluated: the forms, strings, symbols and numbers it holds; an error names where \code{text} stops being readable. A plan written as forms is read with it \\
-\code{(request-names text)} & the names a request gives, in order, each once: spans in backquotes without a space, and words that read as names (\code{session-id}, \code{cache\_key}, \code{readResponses}); not links, issue numbers, versions, words in capitals or capitalised words with no separator \\
-\code{(plan-evidence names paths)} & a plan set against the uncommitted change as git shows it: \code{missing}, the names the change does not add, found whole and in any case (\code{session-id} is not in \code{X-Session-Id}), leaving out phrases and names HEAD already has; and \code{unchanged}, the paths it does not change, a directory met by a change to a file in it \\
-\code{(test-before path cmd args)} & run a test on the code as it was before the change: a copy of HEAD in the scratch directory with the working tree's \code{path} and the change's other test files and test support put in, the command run there within 3 minutes and judged by the guard as any command; its exit status \\
-\code{(head-has-name name)} & whether a file of HEAD holds \code{name} whole and in any case: a name the code already has, which a plan uses rather than produces \\
-\code{(docs-mentioning names [packages])} & the documents of HEAD (Markdown, LaTeX, reStructuredText, AsciiDoc) that hold one of \code{names} whole, and the ADRs whose file name has a word starting with one of \code{packages}, most names first, at most 4; a name in more than 8 documents, or shorter than 4 characters, is left out \\
-\code{(git-intend paths)} & mark the new files of \code{paths} (untracked, inside the repository, not ignored) for the next commit with \code{git add -N}, so what lists the tracked files sees them; nothing is staged \\
-\code{(shell-commands cmd args)} & the simple commands a command line runs, each as its words from the program on: a shell's \code{-c} line read as the shell reads it (a here-document's body, a quoted pattern and a redirection's target are no command; a substitution's commands are left out), any other line as one command; \code{()} for a line that does not parse \\
-\code{(shell-exec cmd args)} & run a program and wait for it; irreversible \\
-\code{(shell-start cmd args)} & start a program that keeps running, in the background; irreversible \\
-\code{(shell-read id [wait])}, \code{(shell-stop id)} & its new output and state; stop it \\
-\code{(shell-ps)} & the processes in the work box (ADR 65); \code{shell-stop} takes one's id \\
-\code{(shell-send id text)} & type into it; a confirm on every call \\
-\code{(term-open cmd args [cols rows])}, \code{(term-type id text)}, \code{(term-keys id keys)} & \emph{experimental, temporary, off unless \code{[experimental] terminal} is set (\adr{48})}: run a program on a pseudo-terminal; type text into it; press keys (\code{Enter}, \code{Escape}, \code{C-w}, \dots). \code{term-open} asks once; nothing typed afterwards is checked \\
-\code{(term-screen id [offset])}, \code{(term-wait id [seconds [until]])}, \code{(term-close id)} & the terminal's screen as numbered text, scrolled back by \code{offset} lines; wait for a pattern on it, for quiet or an exit; hang up \\
-\code{(doc-export source target)} & Markdown or LaTeX to \file{.docx}, \file{.odt} or \file{.html} with pandoc, which reads the source sandboxed; a write of \code{target}, with a preview \\
-\code{(google-doc-upload path [title])} & send a document to Google Drive as a new Google Doc; only with a stored \code{google} credential, and asks or not as \code{docs.google\_upload} says (unset: the first call asks which) \\
-\code{(scratch-dir)}, \code{(repository)}, \code{(workspace)} & the session's scratch directory; the repository's root; its mounted folders \\
-\code{(project-notes)}, \code{(project-notes-save text)} & this repository's notes kept across sessions; the second is also the model's tool \\
-\code{(name-task title)} & the model's name for the task, from its first request, recorded as \code{session.title} (actor \code{model}); a tool in the daemon's sessions only (\adr{39}) \\
-\code{(project-instructions)} & the repository's \file{AGENTS.md} (or \file{CLAUDE.md}), its instructions for coding agents, with the folders below the root that have one of their own, which the system prompt carries \\
-\code{(user-instructions)} & the person's own \file{AGENTS.md} in nodwyn's configuration directory, for every session \\
-\code{(worktree)} & \code{\#f}, or the git worktree made for this session: its repository, branch, base branch and base commit (\adr{34}) \\
-\code{(git-land message)} & in a worktree session only: commit, rebase onto the newest base, push by fast-forward and move the local base branch, in one irreversible step; uses the person's configured Git SSH command \\
-\code{(turn-plan)} & the loop's, not the model's: the plan this turn recorded, with its marks, as \code{run-plan} gives a run's; a compaction that cannot give the plan back as the message after the note records it again in the new context, where the window shows it \\
-\code{(credential class)}, \code{(credential-register class)} & the handle of a stored key, or \code{\#f}; store a new key (Section~\ref{sch:keys}) \\
-\code{(http-request cred url method position headers body)} & a keyed request, checked against the binding table and credential transport policy \\
-\code{(judge-yes-no ...)}, \code{(judge-score ...)}, \code{(judge-choice ...)} & ask the task's judge, Jev or OpenAI's Decisions API, a question about a text; Go supplies the stored key of the judge's server; the model's tools only at \code{judge.content = "full"} \\
-\code{(hold tool args)}, \code{(held-check id [question [options]])}, \code{(held-read id [start [count]])} & \adr{66}: run a tool call and keep its result aside unread, by id; have the judge screen it for text that tries to direct an agent, or answer a question about it, without the model reading it; read it, unless the screen flagged it, with the tool's taint; offered with the judge's tools \\
-\code{(judge-available?)} & whether the task has a judge now whose key is stored, which the plan gate asks \\
-\code{(policy-read name)}, \code{(policy-write name revision content)} & read or replace the bindings or approvals file; user only \\
-\code{(browser-navigate url [snapshot])}, \code{(browser-snapshot)}, \code{(browser-text)} & only with \code{[browser] sites} (\adr{62}): open a listed page in the task's headless browser and read it as text, with a reference such as \code{e12} on each element that can be acted on; tagged \code{external:web} \\
-\code{(browser-click ref [double [right [snapshot]]])}, \code{(browser-type ref text [replace [slowly [snapshot [submit]]]])}, \code{(browser-press key [snapshot])}, \code{(browser-select option ref [snapshot])} & act on the page; each asks every call, naming the page and the element, but in the work box (\adr{65}); what is typed or chosen is an egress payload, so a key in it is refused unless bound for every listed site \\
-\code{(browser-upload ref path)} & in the work box only: put a file of the folder that holds no key into a file input \\
-\code{(browser-hover ref [snapshot])}, \code{(browser-scroll [dx [dy [snapshot]]])}, \code{(browser-back [snapshot])}, \code{(browser-forward [snapshot])}, \code{(browser-reload [snapshot])}, \code{(browser-wait [seconds [snapshot [text]]])}, \code{(browser-tabs [action [index [url]]])}, \code{(browser-console)} & move over and scroll the page, its history, waiting for text, its tabs and its console \\
-\bottomrule
-\end{longtable}
-\endgroup
+% The table is made from the primitives a session registers, with their own
+% doc strings (internal/core/primtable_test.go); edit those, not the table.
+\input{source/primitives}
+
+Two more exist only in the work box (\adr{65}): \code{(shell-ps)}, the
+processes in the box, and \code{(browser-upload ref path)}, which puts a file
+of the folder into a page's file input.
 
 The model is offered the file, git, process and document primitives, the
 \code{judge} tools when the session has them, the tools the default loop
