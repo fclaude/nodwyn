@@ -453,3 +453,99 @@ func TestTmuxIsTheBoxsOwn(t *testing.T) {
 		t.Fatalf("the box's tmux did not run its command: %q", got)
 	}
 }
+
+// A box apart (a local MCP server's, ADR 23 amended 2026-12-19) writes no
+// git directory above its own, reaches its proxy and no other loopback
+// port, opened before it started or after, and on macOS does not share
+// /tmp with the task's box and the person.
+func TestABoxApartMeetsNothingOfTheTasks(t *testing.T) {
+	need(t, "curl")
+	root := t.TempDir()
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
+	repo := filepath.Join(root, "repo")
+	work := filepath.Join(repo, "server")
+	if err := os.MkdirAll(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	git := exec.Command("git", "init", "-q", repo)
+	git.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1")
+	if out, err := git.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	shared, err := os.MkdirTemp("/tmp", "nodwyn-apart-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(shared)
+	if err := os.WriteFile(filepath.Join(shared, "note"), []byte("the task's"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer before.Close()
+	asked := make(chan string, 4)
+	proxy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked <- r.Host
+		http.Error(w, "refused by the test's proxy", http.StatusForbidden)
+	})
+	b, err := Open(Policy{ID: fmt.Sprintf("apart-%d", time.Now().UnixNano()), Work: work, Tmp: filepath.Join(root, "tmp"), Cache: filepath.Join(root, "cache"), Proxy: proxy, Apart: true})
+	if err != nil {
+		t.Skipf("no work box here: %v", err)
+	}
+	defer b.Close()
+	after, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer after.Close()
+	for _, l := range []net.Listener{before, after} {
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				io.WriteString(c, "HTTP/1.0 200 OK\r\n\r\nreached")
+				c.Close()
+			}
+		}()
+	}
+	f := &fixture{box: b, work: work}
+	if code, out := f.run(t, "echo x > made && cat made"); code != 0 || out != "x\n" {
+		t.Fatalf("its own directory: status %d, output %q", code, out)
+	}
+	// What counts is what reached the real directories: on Linux the box's
+	// view above its workspace is its own, so a write there succeeds and
+	// lands nowhere outside the box; on macOS it is refused.
+	f.run(t, "echo x > ../.git/planted; echo y > ../outside")
+	if _, err := os.Stat(filepath.Join(repo, ".git", "planted")); err == nil {
+		t.Fatal("wrote the git directory above its own")
+	}
+	if _, err := os.Stat(filepath.Join(repo, "outside")); err == nil {
+		t.Fatal("wrote the directory above its own")
+	}
+	for _, l := range []net.Listener{before, after} {
+		port := l.Addr().(*net.TCPAddr).Port
+		if code, out := f.run(t, fmt.Sprintf("curl -s --max-time 5 --noproxy '*' http://127.0.0.1:%d/", port)); strings.Contains(out, "reached") {
+			t.Fatalf("reached loopback port %d: status %d, output %q", port, code, out)
+		}
+	}
+	if code, out := f.run(t, "curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://example.invalid/"); out != "403" {
+		t.Fatalf("through the proxy: status %d, output %q", code, out)
+	}
+	if host := <-asked; host != "example.invalid" {
+		t.Fatalf("the proxy was asked for %q", host)
+	}
+	if runtime.GOOS == "darwin" {
+		if code, out := f.run(t, "cat "+filepath.Join(shared, "note")+"; echo x > "+filepath.Join(shared, "planted")); strings.Contains(out, "the task's") {
+			t.Fatalf("read /tmp: status %d, output %q", code, out)
+		}
+		if _, err := os.Stat(filepath.Join(shared, "planted")); err == nil {
+			t.Fatal("wrote /tmp")
+		}
+	}
+}

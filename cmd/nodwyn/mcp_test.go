@@ -42,8 +42,8 @@ func TestMain(m *testing.M) {
 }
 
 // nodwyn mcp lists servers and pulls a contained server's image by its
-// digest, with the runtime config.toml names; a remote server has nothing
-// to pull.
+// digest, with the runtime config.toml names; a remote server, and a boxed
+// one, have nothing to pull.
 func TestCLIMCPPull(t *testing.T) {
 	fake := fakecontainer.New(t, "podman")
 	dir := t.TempDir()
@@ -51,7 +51,8 @@ func TestCLIMCPPull(t *testing.T) {
 	os.MkdirAll(paths.ConfigDir, 0o700)
 	os.WriteFile(paths.ConfigFile, []byte("[mcp]\nruntime = \"podman\"\n"), 0o600)
 	image := "ghcr.io/example/mcp-notes@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	for _, s := range []config.MCPServer{{Name: "notes", Transport: config.TransportContainer, Image: image}, {Name: "chat", URL: "https://mcp.example.com/mcp"}} {
+	for _, s := range []config.MCPServer{{Name: "notes", Transport: config.TransportContainer, Image: image}, {Name: "chat", URL: "https://mcp.example.com/mcp"},
+		{Name: "files", Transport: config.TransportBox, Command: "uvx", Args: []string{"mcp-files"}}} {
 		if err := config.SaveMCPServer(config.MCPFile(paths), s); err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +65,7 @@ func TestCLIMCPPull(t *testing.T) {
 		return string(out), err
 	}
 	out, err := run("mcp")
-	if err != nil || !strings.Contains(out, "image not pulled: nodwyn mcp pull notes") || !strings.Contains(out, "remote") {
+	if err != nil || !strings.Contains(out, "image not pulled: nodwyn mcp pull notes") || !strings.Contains(out, "remote") || !strings.Contains(out, "boxed      uvx mcp-files") {
 		t.Fatalf("list: %v\n%s", err, out)
 	}
 	if out, err := run("mcp", "pull", "notes"); err != nil || !strings.Contains(out, "notes is on this computer") || !fake.HasImage(image) {
@@ -75,5 +76,8 @@ func TestCLIMCPPull(t *testing.T) {
 	}
 	if out, err := run("mcp", "pull", "chat"); err == nil || !strings.Contains(out, "remote server") {
 		t.Fatalf("pulled a remote server: %v\n%s", err, out)
+	}
+	if out, err := run("mcp", "pull", "files"); err == nil || !strings.Contains(out, "boxed server") {
+		t.Fatalf("pulled a boxed server: %v\n%s", err, out)
 	}
 }

@@ -488,3 +488,28 @@ struct, which the proposal named. The two rules above are where they
 disagreed; the rest already agree (the box hides nodwyn's directories and the
 home directory but the seeds; the denylist's directories are in the home
 directory). ADR 55's `--sandbox` is unchanged.
+
+## Amendment 2026-12-19: a box apart, and the environments macOS lets a box read
+
+`sandbox.Policy.Apart` opens a box for a program that runs beside the task's
+work and is not part of it: a local MCP server (ADR 23, amended the same
+day). Its workspace is a directory of its own, so no git directory is looked
+for above it; it connects to no loopback port but its proxy's and listens on
+none; and on macOS it neither reads nor writes `/tmp`. Decision 1's box for
+the task's commands is unchanged, and nothing is added inside a task's
+workspace. `TestABoxApartMeetsNothingOfTheTasks` is the box's side.
+
+Found while building it, and not fixed: on macOS a process reads the
+environment any other process of the person's account started with
+(`kern.procargs2`), unless that is one of the system's own programs, and
+Seatbelt does not mediate it. A command in the task's box read a variable
+of a program started outside it, with `(deny sysctl-read)` and `(deny
+process-info* (target others))` in the profile and without; the system's
+`ps` is refused, a few lines of Python are not. So on macOS a command in the
+box can read nodwyn's own environment and that of the person's other
+programs, and a key someone keeps there is within its reach; the trial of
+2026-12-10 did not try it. On Linux the box sees no process outside its PID
+namespace. A fix wants nodwyn's own environment, and the environment of
+what it starts outside the box, to hold no secret, or a box that cannot see
+other processes (a virtual machine, as the container backend's is on
+macOS).

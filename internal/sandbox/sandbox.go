@@ -93,6 +93,15 @@ type Policy struct {
 	// system's own sandbox (container.go); its proxy is the container's
 	// own, and Proxy is not used.
 	Container *ContainerOptions
+	// Apart makes a box for a program that runs beside the task's work
+	// and is not part of it: a local MCP server (ADR 23, amended
+	// 2026-12-19). Its Work is a directory of its own, so no git directory
+	// is looked for above it or written; it connects to no loopback port
+	// but its proxy's and listens on none; and on macOS it neither reads
+	// nor writes /tmp, which the task's box shares with the person. So it
+	// meets the task's box nowhere but through nodwyn: on Linux every box
+	// has a loopback and a /tmp of its own anyway.
+	Apart bool
 }
 
 // homeSeeds are the places under the home directory a box may read: the
@@ -194,7 +203,10 @@ func Open(p Policy) (*Box, error) {
 	if h, err := filepath.EvalSymlinks(p.Home); err == nil {
 		p.Home = h
 	}
-	b := &Box{policy: p, gitDirs: gitDirs(p.Work)}
+	b := &Box{policy: p}
+	if !p.Apart {
+		b.gitDirs = gitDirs(p.Work)
+	}
 	open := openPlatform
 	if p.Container != nil {
 		open = openContainer

@@ -18,8 +18,9 @@ import (
 )
 
 // MCP servers (ADR 22 §4, ADR 23): at construction the session connects to
-// each configured server offered in this workspace (a contained one it
-// starts first, contained.go), checks its manifest against the approved
+// each configured server offered in this workspace (a local one it starts
+// first, in its container, contained.go, or its box, boxed.go), checks its
+// manifest against the approved
 // one, and registers the tools the person turned on as primitives named
 // server__tool. The tool list is then frozen with the rest (ADR 9). A
 // server that is unreachable, unavailable, unapproved or changed offers
@@ -28,10 +29,10 @@ import (
 // MCPServer is what a session made of one configured server.
 type MCPServer struct {
 	Name string `json:"name"`
-	// Host is a remote server's host, or mcp:NAME for a contained one (ADR 22 §4).
+	// Host is a remote server's host, or mcp:NAME for a local one (ADR 22 §4).
 	Host      string   `json:"host"`
-	Transport string   `json:"transport,omitempty"` // "container" for a contained server
-	Network   []string `json:"network,omitempty"`   // the hosts a contained server can reach
+	Transport string   `json:"transport,omitempty"` // "container" or "box" for a local server
+	Network   []string `json:"network,omitempty"`   // the hosts a local server can reach
 	State     string   `json:"state"`               // ready | unapproved | changed | unavailable | error
 	Detail    string   `json:"detail,omitempty"`
 	Tools     []string `json:"tools"`    // offered to the model, server__tool
@@ -93,8 +94,8 @@ func (s *Session) connectMCP() {
 }
 
 func (s *Session) connectServer(server config.MCPServer) mcpConnection {
-	if server.Contained() {
-		return s.connectContained(server)
+	if server.Local() {
+		return s.connectLocal(server)
 	}
 	status := MCPServer{Name: server.Name, Host: server.Host(), Tools: []string{}}
 	fail := func(err error) mcpConnection {
@@ -183,9 +184,9 @@ func (s *Session) offer(ctx context.Context, server config.MCPServer, client *mc
 // class the guard checks against the binding table like any other. The
 // person approved the server in mcp.toml, so its destination is a named
 // one for L2 even when there is no credential and so no binding row.
-// A contained server's destination is its container, from which the
-// arguments may go on to the hosts of its network list (and only there):
-// a key in them must be bound for every one. Its credential went in when
+// A local server's destination is the server, in its container or its box,
+// from which the arguments may go on to the hosts of its network list (and
+// only there): a key in them must be bound for every one. Its credential went in when
 // it started, so a call carries none; before (the binding check again)
 // runs first. Results are tagged external:mcp.
 func mcpPrim(server config.MCPServer, tool mcp.Tool, declared config.MCPTool, client *mcp.Client, before func() error) *scheme.Prim {
@@ -197,14 +198,14 @@ func mcpPrim(server config.MCPServer, tool mcp.Tool, declared config.MCPTool, cl
 	shown := server.Name + "/" + tool.Name
 	via := "the MCP server " + server.Name + " at " + server.Host()
 	where := "at " + server.Host()
-	if server.Contained() {
-		via = containedPhrase(server)
+	if server.Local() {
+		via = localPhrase(server)
 		where = "through " + via
 	}
 	effect := "undeclared: treated as sending out and irreversible"
 	reason := shown + " has not said what it does to the world, so nodwyn treats it as sending out and irreversible"
-	if server.Contained() {
-		reason += "; it runs in " + via
+	if server.Local() {
+		reason += "; it runs as " + via
 	}
 	switch declared.Effect {
 	case config.EffectRead:
@@ -229,8 +230,8 @@ func mcpPrim(server config.MCPServer, tool mcp.Tool, declared config.MCPTool, cl
 		ConfirmReason:  reason,
 		Preview:        func(args []scheme.Value) string { return previewArgs(params, args) },
 	}
-	if server.Contained() {
-		meta.EgressHost, meta.EgressMethod, meta.EgressPosition, meta.EgressClass = containedDest(server), "", "", ""
+	if server.Local() {
+		meta.EgressHost, meta.EgressMethod, meta.EgressPosition, meta.EgressClass = localDest(server), "", "", ""
 		meta.EgressContained, meta.EgressOnward = true, server.NetworkHosts()
 	}
 	return &scheme.Prim{
@@ -383,13 +384,13 @@ func (s *Session) markStarted() {
 }
 
 // InspectMCP connects to a server outside any session, to show its tools
-// and manifest for review; a contained one is started for the purpose and
-// removed after. A credential is injected only where the binding table
+// and manifest for review; a local one is started for the purpose, in its
+// container or its box, and stopped after. A credential is injected only where the binding table
 // allows it, as in a session; nothing is recorded (there is no session
 // log), and nothing is registered.
 func InspectMCP(o Options, server config.MCPServer) ([]mcp.Tool, string, error) {
-	if server.Contained() {
-		return inspectContained(o, server)
+	if server.Local() {
+		return inspectLocal(o, server)
 	}
 	var authorize func(*http.Request) error
 	if server.Credential != "" {

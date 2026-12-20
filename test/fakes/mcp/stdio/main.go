@@ -1,12 +1,14 @@
-// Command stdio is a fake MCP server over stdio for the opt-in tests that
-// run a contained server with a real container runtime (ADR 23 W3b). Built
-// static for Linux, it runs in any image, and its tools probe the
-// isolation from inside:
+// Command stdio is a fake MCP server over stdio for the tests that run a
+// local server for real: in a container with a real runtime (ADR 23 W3b,
+// opt-in), built static for Linux so it runs in any image, or in a work box
+// of its own (ADR 23, amended 2026-12-19). Its tools probe the isolation
+// from inside:
 //
 //	fetch    an HTTP GET through the environment's proxy, as most clients do
 //	dial     a TCP connection that ignores any proxy
 //	resolve  a DNS lookup
 //	env      whether a variable is set (never its value)
+//	read     a file
 //	write    a file
 //
 // Every tool answers in text, an error included, so a probe that fails is
@@ -68,6 +70,13 @@ func main() {
 				return "set", false
 			}
 			return "unset", false
+		}},
+		{Name: "read", Description: "Read a file", Schema: schema("path"), Reply: func(args map[string]any) (string, bool) {
+			raw, err := os.ReadFile(arg(args, "path"))
+			if err != nil {
+				return "error: " + err.Error(), false
+			}
+			return "read: " + string(raw), false
 		}},
 		{Name: "write", Description: "Write a file", Schema: schema("path", "text"), Reply: func(args map[string]any) (string, bool) {
 			if err := os.WriteFile(arg(args, "path"), []byte(arg(args, "text")), 0o644); err != nil {

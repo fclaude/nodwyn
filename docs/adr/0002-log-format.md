@@ -344,3 +344,9 @@ keeps the workspace as it was before the turn. "Undo this turn" puts it back
 (`session.undo_turn`), and records a note saying what it changed and where
 the workspace before the undo is kept.
 
+
+## Amendment 2026-12-19: `mcp.egress` from a boxed server
+
+A boxed MCP server (ADR 23, amended 2026-12-19) reaches the network through
+a proxy of its own in nodwyn's process, and its attempts are recorded as
+`mcp.egress`, with the same fields and limit as a contained server's.

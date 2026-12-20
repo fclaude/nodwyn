@@ -65,6 +65,16 @@ func makeScratch(dataDir, id string) (string, error) {
 	if legacy := legacyScratchRoot(dataDir); legacy != "" {
 		sweepScratch(legacy)
 	}
+	return makeScratchIn(root, id)
+}
+
+// makeScratchIn makes a scratch directory in root, which exists, held
+// until removeScratch: the session's in the system's temporary directory,
+// a boxed MCP server's in its cache folder (boxed.go).
+func makeScratchIn(root, id string) (string, error) {
+	if id == "" || strings.ContainsAny(id, `/\`) || strings.HasPrefix(id, ".") {
+		return "", fmt.Errorf("core: scratch: bad session id %q", id)
+	}
 	dir, err := os.MkdirTemp(root, "nodwyn-scratch-"+id+"-")
 	if err != nil {
 		return "", fmt.Errorf("core: scratch: %w", err)

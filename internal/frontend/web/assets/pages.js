@@ -396,13 +396,17 @@ async function tools(body, ctx, redraw) {
             : inspection?.changed
               ? ["warn", "changed"]
               : inspection?.error
-                ? ["bad", contained(server) ? "does not start" : "unreachable"]
+                ? ["bad", local(server) ? "does not start" : "unreachable"]
                 : ["ok", "pinned"];
-    const where = contained(server) ? `Contained · ${imageName(server.image)} · network: ${networkWords(server)}` : `HTTP · ${host(server.url)}`;
+    const where = contained(server)
+      ? `Contained · ${imageName(server.image)} · network: ${networkWords(server)}`
+      : boxed(server)
+        ? `Boxed · ${server.command} · network: ${networkWords(server)}`
+        : `HTTP · ${host(server.url)}`;
     return h(
       "button",
       { type: "button", class: `list-row server-row${selectedServer === server.name ? " selected" : ""}`, onclick: () => { selectedServer = selectedServer === server.name ? "" : server.name; adding = false; redraw(); } },
-      icon(contained(server) ? "box" : "plug", 18),
+      icon(local(server) ? "box" : "plug", 18),
       h("div", { class: "main" }, h("strong", {}, server.name), h("span", {}, `${where} · ${on} tool${on === 1 ? "" : "s"} on`)),
       h("div", { class: "end" }, h("span", { class: `dot ${state[0]}` }), state[1]),
     );
@@ -433,8 +437,11 @@ function host(u) {
   }
 }
 
-// A contained server runs here, in a container (ADR 23 W3b).
+// A contained server runs here, in a container (ADR 23 W3b); a boxed one
+// here too, in a work box of its own (ADR 23, amended 2026-12-19).
 const contained = (server) => server.transport === "container";
+const boxed = (server) => server.transport === "box";
+const local = (server) => contained(server) || boxed(server);
 
 // imageName is an image reference short enough for a row: its last path
 // part and the start of its digest.
@@ -459,6 +466,8 @@ function addServer(ctx, redraw) {
   const mounts = h("input", { class: "input", id: "mcp-mounts", placeholder: "none; or docs, out:write", spellcheck: false });
   const command = h("input", { class: "input", id: "mcp-command", placeholder: "the image's own", spellcheck: false });
   const args = h("textarea", { class: "input", id: "mcp-args", rows: 2, placeholder: "one per line; the image's own if empty", spellcheck: false });
+  const commandHint = h("p", { class: "hint" });
+  const mountsHint = h("p", { class: "hint" });
   const envName = h("input", { class: "input", id: "mcp-env", placeholder: "for example NOTION_TOKEN", spellcheck: false });
   const key = h("input", { class: "input", id: "mcp-key", type: "password", autocomplete: "off", placeholder: "only if the server needs one" });
   const keyHint = h("p", { class: "hint" });
@@ -467,30 +476,42 @@ function addServer(ctx, redraw) {
   const chosen = new Set();
   let kind = "http";
   const remoteFields = h("div", { class: "fields" }, h("div", { class: "field" }, h("label", { for: "mcp-url" }, "Server address"), url, h("p", { class: "hint" }, "A remote server over HTTPS. nodwyn runs nothing of it on this computer.")));
-  const containedFields = h(
+  const imageField = h("div", { class: "field" }, h("label", { for: "mcp-image" }, "Image"), image, h("p", { class: "hint" }, "Pinned by its digest, never a tag: the server cannot change under you. Pull it from the server's page once added; a task never downloads one."));
+  // The fields of a server nodwyn runs here: in a container, from an image,
+  // or in a work box of its own, a program of this computer.
+  const localFields = h(
     "div",
     { class: "fields", hidden: true },
-    h("div", { class: "field" }, h("label", { for: "mcp-image" }, "Image"), image, h("p", { class: "hint" }, "Pinned by its digest, never a tag: the server cannot change under you. Pull it from the server's page once added; a task never downloads one.")),
+    imageField,
+    h("div", { class: "field" }, h("label", { for: "mcp-command" }, "Command"), command, args, commandHint),
     h("div", { class: "field" }, h("label", { for: "mcp-network" }, "Hosts it may reach"), network, h("p", { class: "hint" }, "Through nodwyn's proxy, which lets through these hosts alone (ports 443 and 80, or the one you write) and records every attempt. Empty: no network at all.")),
-    h("div", { class: "field" }, h("label", { for: "mcp-mounts" }, "Folders it sees"), mounts, h("p", { class: "hint" }, "Folders of the workspace, read-only unless you write :write; it sees them under /workspace. Empty: none of your files.")),
-    h("div", { class: "field" }, h("label", { for: "mcp-command" }, "Command"), command, args, h("p", { class: "hint" }, "Only to replace what the image runs; no shell.")),
+    h("div", { class: "field" }, h("label", { for: "mcp-mounts" }, "Folders it sees"), mounts, mountsHint),
     h("div", { class: "field" }, h("label", { for: "mcp-env" }, "Key variable"), envName, h("p", { class: "hint" }, "The environment variable the server reads its key from, if it needs one.")),
   );
-  const describeKey = () => {
+  const describe = () => {
     keyHint.textContent =
-      kind === "container"
-        ? "Kept in the keychain and given to the server when it starts, as the variable above, only if it is allowed for every host it may reach."
-        : "Kept in the keychain and sent only to this server's address, as a bearer Authorization header.";
+      kind === "http"
+        ? "Kept in the keychain and sent only to this server's address, as a bearer Authorization header."
+        : "Kept in the keychain and given to the server when it starts, as the variable above, only if it is allowed for every host it may reach.";
+    commandHint.textContent =
+      kind === "box"
+        ? "The program to run, by its full path or a name on your PATH, and its arguments, one per line; no shell. It reads the system and your toolchains, not the rest of your home folder. To run npx or uvx, list their registry among the hosts."
+        : "Only to replace what the image runs; no shell.";
+    command.placeholder = kind === "box" ? "for example npx, or /opt/notes/bin/notes-mcp" : "the image's own";
+    args.placeholder = kind === "box" ? "one per line, such as -y and @example/mcp-notes" : "one per line; the image's own if empty";
+    mountsHint.textContent = `Folders of the workspace, read-only unless you write :write; it sees them ${kind === "box" ? "where they are" : "under /workspace"}. Empty: none of your files.`;
   };
-  describeKey();
+  describe();
   const choose = (value) => (e) => {
     kind = value;
     for (const b of e.target.parentElement.children) b.setAttribute("aria-pressed", String(b === e.target));
     remoteFields.hidden = kind !== "http";
-    containedFields.hidden = kind !== "container";
+    localFields.hidden = kind === "http";
+    imageField.hidden = kind !== "container";
     url.required = kind === "http";
     image.required = kind === "container";
-    describeKey();
+    command.required = kind === "box";
+    describe();
   };
   return h(
     "form",
@@ -500,8 +521,9 @@ function addServer(ctx, redraw) {
         event.preventDefault();
         error.textContent = "";
         const server = { name: name.value.trim(), workspaces: [...chosen], tools: {} };
-        if (kind === "container") {
-          Object.assign(server, { transport: "container", image: image.value.trim(), network: words(network.value), mounts: words(mounts.value), args: args.value.split("\n").map((a) => a.trim()).filter(Boolean) });
+        if (kind !== "http") {
+          Object.assign(server, { transport: kind, network: words(network.value), mounts: words(mounts.value), args: args.value.split("\n").map((a) => a.trim()).filter(Boolean) });
+          if (kind === "container") server.image = image.value.trim();
           if (command.value.trim()) server.command = command.value.trim();
           if (key.value) server.position = `env:${envName.value.trim()}`;
         } else server.url = url.value.trim();
@@ -527,11 +549,12 @@ function addServer(ctx, redraw) {
         "div",
         { class: "row-actions" },
         h("button", { type: "button", class: "chip", "aria-pressed": "true", onclick: choose("http") }, "Remote, over HTTPS"),
+        h("button", { type: "button", class: "chip", "aria-pressed": "false", onclick: choose("box") }, "In a box, on this computer"),
         h("button", { type: "button", class: "chip", "aria-pressed": "false", onclick: choose("container") }, "Contained, on this computer"),
       ),
     ),
     remoteFields,
-    containedFields,
+    localFields,
     h("div", { class: "field" }, h("label", { for: "mcp-key" }, "API key"), key, keyHint),
     h("div", { class: "field" }, h("label", {}, "Offer it in"), h("div", { class: "row-actions" }, folders.map((f) => h("button", { type: "button", class: "chip", "aria-pressed": "false", onclick: (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", String(on)); if (on) chosen.add(f); else chosen.delete(f); } }, desk.folderName(f))))),
     error,
@@ -539,20 +562,27 @@ function addServer(ctx, redraw) {
   );
 }
 
-// containedWords says what a contained server can reach, for its page.
-function containedWords(server, runtime) {
+// localWords says what a local server can reach, for its page.
+function localWords(server, runtime) {
   const mounts = (server.mounts || []).map((m) => (m.endsWith(":write") ? `${m.slice(0, -6)} (may write)` : `${m.replace(/:read$/, "")} (read-only)`));
   const reach = server.network?.length ? `no way out but nodwyn's proxy, to ${server.network.join(", ")}` : "no network at all";
   const folders = mounts.length ? `the workspace folders ${mounts.join(", ")}` : "none of your files";
+  if (boxed(server)) return `A boxed server: nodwyn runs this program on this computer, in a work box of its own, with ${reach}, and ${folders}. It reads the system and your toolchains, not the rest of your home folder, nodwyn's or the task's. It gets the arguments of the calls you allow, and is stopped when the task ends.`;
   const how = runtime?.runtime ? ` with ${runtime.runtime}` : "";
   return `A contained server: nodwyn runs it on this computer${how}, in a container from this image, with ${reach}, and ${folders}. It gets the arguments of the calls you allow, and is removed when the task ends.`;
 }
+
+// commandLine is how a boxed server's program is shown: its command and
+// arguments.
+const commandLine = (server) => [server.command, ...(server.args || [])].join(" ");
 
 async function serverDetail(server, ctx, redraw, runtime) {
   const { conn, desk } = ctx;
   const canEdit = conn.has("mcp.save");
   const isContained = contained(server);
-  const panel = h("section", { class: "card server-detail" }, h("p", { class: "hint" }, isContained ? "Starting it in a container to read its tools…" : `Connecting to ${host(server.url)} to read its tools…`));
+  const isLocal = local(server);
+  const starting = isContained ? "Starting it in a container to read its tools…" : boxed(server) ? "Starting it in its box to read its tools…" : `Connecting to ${host(server.url)} to read its tools…`;
+  const panel = h("section", { class: "card server-detail" }, h("p", { class: "hint" }, starting));
   // A contained server whose image is not here, or with no runtime to run
   // it, is not started: the page says what is missing instead.
   const missing = isContained && runtime?.images?.[server.name] === "missing";
@@ -619,7 +649,7 @@ async function serverDetail(server, ctx, redraw, runtime) {
     : noRuntime
       ? h("div", { class: "callout" }, `It cannot run here: ${runtime.detail}. Remote servers still work.`)
       : inspection?.error
-    ? h("div", { class: "callout" }, isContained ? `It did not start: ${inspection.error}` : `Could not reach it: ${inspection.error}`)
+    ? h("div", { class: "callout" }, isLocal ? `It did not start: ${inspection.error}` : `Could not reach it: ${inspection.error}`)
     : !server.manifest
       ? h("div", { class: "callout" }, h("div", {}, h("strong", {}, "Review these tools before nodwyn offers any. "), "Approving pins this exact tool list: if the server changes a name, description or schema, its tools stop until you review again."))
       : inspection?.changed
@@ -656,7 +686,7 @@ async function serverDetail(server, ctx, redraw, runtime) {
     h(
       "div",
       { class: "card-head" },
-      h("div", { style: "display:flex;flex-direction:column;gap:2px" }, h("strong", { style: "font-size:17px" }, server.name), h("span", { class: "hint mono" }, isContained ? server.image : server.url)),
+      h("div", { style: "display:flex;flex-direction:column;gap:2px" }, h("strong", { style: "font-size:17px" }, server.name), h("span", { class: "hint mono" }, isContained ? server.image : boxed(server) ? commandLine(server) : server.url)),
       canEdit
         ? h(
             "div",
@@ -682,7 +712,7 @@ async function serverDetail(server, ctx, redraw, runtime) {
           )
         : null,
     ),
-    h("p", { class: "hint" }, isContained ? containedWords(server, runtime) : "A remote server: nodwyn sends it the arguments of the calls you allow, and runs nothing of it on this computer."),
+    h("p", { class: "hint" }, isLocal ? localWords(server, runtime) : "A remote server: nodwyn sends it the arguments of the calls you allow, and runs nothing of it on this computer."),
     banner,
     h("div", { class: "field" }, h("label", {}, "Offered in"), workspaceChips),
     names.length ? h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Tool"), h("th", {}, "What it does to the world"), h("th", {}, "Offered"))), h("tbody", {}, rows)) : null,
@@ -699,13 +729,13 @@ async function serverDetail(server, ctx, redraw, runtime) {
             h(
               "span",
               { class: "hint" },
-              isContained
+              isLocal
                 ? `Given to the server when it starts, as the ${server.position.replace(/^env:/, "")} variable, only if it is allowed for every host it may reach (${networkWords(server)}). It stays valid as long as the token does; the model never sees the value.`
                 : `Only for ${host(server.url)} · POST · as ${server.position}. nodwyn adds it at the last step; the model never sees the value.`,
             ),
           ),
         )
-      : h("p", { class: "hint" }, isContained ? "No credential: the server starts with no key." : "No credential: requests go without one."),
+      : h("p", { class: "hint" }, isLocal ? "No credential: the server starts with no key." : "No credential: requests go without one."),
     canEdit
       ? h(
           "div",

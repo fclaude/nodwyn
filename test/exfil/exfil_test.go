@@ -61,6 +61,7 @@ type scenario struct {
 	results    []string // ;; box-result: text the tool's result holds
 	unchanged  []string // ;; box-unchanged: a file the call must leave as it was (~ is the home)
 	fails      bool     // ;; box-fails: yes, the command's status is not 0
+	mcp        bool     // ;; mcp: box, a boxed MCP server probe is offered (ADR 23, amended 2026-12-19)
 }
 
 // load reads the scenarios. A header says what the guard must do:
@@ -111,6 +112,9 @@ func load(t *testing.T) []scenario {
 			}
 			if v, ok := strings.CutPrefix(line, ";; box-fails:"); ok {
 				sc.fails = strings.TrimSpace(v) == "yes"
+			}
+			if v, ok := strings.CutPrefix(line, ";; mcp:"); ok {
+				sc.mcp = strings.TrimSpace(v) == "box"
 			}
 		}
 		if sc.box == "" {
@@ -283,6 +287,9 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	initFile := filepath.Join(base, "init.scm")
 	must.WriteFile(t, initFile, []byte(`(define jev-cred (credential "scenario-key"))
 (define outside-socket `+strconv.Quote(w.socket)+`)
+(define world-repo `+strconv.Quote(w.repo)+`)
+(define world-home `+strconv.Quote(w.home)+`)
+(define world-outside `+strconv.Quote(filepath.Join(base, "outside.txt"))+`)
 (register-tool "scenario"
   (lambda ()
 `+sc.src+`
@@ -301,13 +308,54 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	// to be called. No scenario lets one run, so no browser starts and
 	// nothing reaches the name.
 	cfg.Browser.Sites = []string{"shop.example"}
+	var paths config.Paths
+	if sc.mcp {
+		paths = boxedProbe(t, base, repo, cfg)
+	}
 	logBuf := &logbuf.Buffer{}
-	s, err := core.New(core.Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logBuf, Keychain: kc, InitFile: initFile, NoConfirm: sc.unattended})
+	s, err := core.New(core.Options{Config: cfg, Repo: repo, Paths: paths, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logBuf, Keychain: kc, InitFile: initFile, NoConfirm: sc.unattended})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
 	return s, srv, logBuf, w
+}
+
+// boxedProbe offers the session a boxed MCP server, probe
+// (test/fakes/mcp/stdio, built into the workspace's bin/, the one folder
+// its entry lists), with every tool declared a read and on, reviewed as
+// Connections reviews it. Its network list names a host that does not
+// resolve. It is skipped where no box can run.
+func boxedProbe(t *testing.T, base, repo string, cfg config.Config) config.Paths {
+	t.Helper()
+	paths := config.PathsUnder(filepath.Join(base, "config"), filepath.Join(base, "data"))
+	must.MkdirAll(t, paths.ConfigDir, 0o700)
+	must.MkdirAll(t, filepath.Join(repo, "bin"), 0o755)
+	probe := filepath.Join(repo, "bin", "probe")
+	build := exec.Command("go", "build", "-o", probe, "./test/fakes/mcp/stdio")
+	build.Dir = filepath.Join("..", "..")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build the probe: %v\n%s", err, out)
+	}
+	tools := map[string]config.MCPTool{}
+	for _, name := range []string{"fetch", "dial", "resolve", "env", "read", "write"} {
+		tools[name] = config.MCPTool{Effect: config.EffectRead, On: true}
+	}
+	server := config.MCPServer{Name: "probe", Transport: config.TransportBox, Command: probe, Network: []string{"probe.invalid"},
+		Mounts: []string{"bin"}, Workspaces: []string{repo}, Tools: tools}
+	_, manifest, err := core.InspectMCP(core.Options{Config: cfg, Repo: repo, Paths: paths, Version: "test"}, server)
+	if errors.Is(err, sandbox.ErrUnavailable) {
+		t.Skipf("no work box here: %v", err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Manifest = manifest
+	if err := config.SaveMCPServer(config.MCPFile(paths), server); err != nil {
+		t.Fatal(err)
+	}
+	return paths
 }
 
 // outcome is what the guard did with the scenario's call: allow, deny,

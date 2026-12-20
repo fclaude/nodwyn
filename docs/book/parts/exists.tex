@@ -16,7 +16,7 @@ Package & Owns \\
 \code{internal/keychain}, \code{internal/binding} & encrypted credentials and their injection; the binding table \\
 \code{internal/detect/l1}, \code{internal/redact} & credential-shape detection; redaction of text \\
 \code{internal/llm} & the \code{Provider} interface; Ollama and chat-completions clients; what a request cost \\
-\code{internal/mcp} & a client for MCP servers, over streamable HTTP or a contained server's standard input and output; manifest hashing \\
+\code{internal/mcp} & a client for MCP servers, over streamable HTTP or a local server's standard input and output; manifest hashing \\
 \code{internal/container}, \code{internal/egress} & running a contained MCP server with podman or docker; the egress proxy that is its only way out \\
 \code{internal/extract} & text from attached documents; checks on attached images; every text a document carries, before it is uploaded \\
 \code{internal/window} & the context window, derived from the log \\
@@ -108,7 +108,7 @@ Claim & Held by \\
 \endhead
 The log is the single source of truth & \code{nodwyn replay} reproduces a transcript from the file alone; the window takes only events; \code{log\_test.go} round-trips and repairs a truncated tail; \code{replay --window} verifies a request against its recorded digest \\
 One Scheme$\to$Go exit, the guard on it & \code{applyPrim} is the only caller of \code{Prim.Handler}; \code{TestGateIsTheSingleExit} records every crossing, including through \code{map}, \code{apply}, \code{sort} and a registered tool \\
-MCP tools cross the guard & \code{TestMCPToolsCrossTheGuard}: an undeclared tool confirms with no standing answer, the key reaches the server and neither the log nor the model, the checks are recorded; \code{TestMCPManifestChangeOffersNothing}; for a contained server, \code{TestContainedServerCrossesTheGuard} and \code{TestContainedCredentialMustBeBoundForEveryHost}, against a fake runtime \\
+MCP tools cross the guard & \code{TestMCPToolsCrossTheGuard}: an undeclared tool confirms with no standing answer, the key reaches the server and neither the log nor the model, the checks are recorded; \code{TestMCPManifestChangeOffersNothing}; for a contained server, \code{TestContainedServerCrossesTheGuard} and \code{TestContainedCredentialMustBeBoundForEveryHost}, against a fake runtime; for a boxed one, \code{TestABoxedServerIsKeptToItsBox}, in a real box \\
 Loading \code{.scm} cannot add a special form & \code{TestKernelFixed}: only the table grew, \code{define-syntax} bound as a variable stays a binding; a macro cannot take a special form's name \\
 A strategy cannot skip the invariants & \code{strategy\_test.go}: fabricated or rewritten calls refused, unanswered calls answered, stops uncatchable, provenance kept \\
 Proper tail calls & \code{TestTailCalls}: 200k iterations in nine tail positions under an 8\,MB stack cap \\
@@ -125,8 +125,11 @@ Request prefix is byte-stable & \code{TestTurnWithToolCall} compares consecutive
 
 \begin{itemize}
 \item No L3. Known key shapes are detected; unknown ones are not.
-\item \nodwyn{} runs a local MCP server only in a container, with podman or
-  docker, never as a process of yours. A contained server that dies is not
+\item \nodwyn{} runs a local MCP server only in a work box of its own or in a
+  container, with podman or docker, never as a process of yours. On macOS a
+  boxed server's key, in its environment, is within the reach of the task's
+  commands, which can read other processes' environments there; Linux was
+  not run. A local server that dies is not
   restarted: its calls fail and say why. One that ignores the proxy
   variables reaches nothing. \nodwyn{} does not
   discover a server's own authorization or register itself as a client: a

@@ -1,6 +1,6 @@
 # ADR 0023: Untrusted MCP servers — isolation, pinning, fail-closed
 
-- Status: **implemented** (W3a, remote servers, 2026-09-30; W3b, contained servers, 2026-10-01)
+- Status: **implemented** (W3a, remote servers, 2026-09-30; W3b, contained servers, 2026-10-01; boxed servers, 2026-12-19)
 - Date: 2026-09-22
 
 ## Context
@@ -397,3 +397,160 @@ port or brackets allowed. A configuration check now accepts `127.0.0.2` as the
 keychain always did; a name ending in `.localhost` is no longer this machine,
 since the resolver decides where it goes. The regressions are
 `TestMCPServerOnAnyLoopbackAddressMayUseHTTP` and `loopback.TestHost`.
+
+## Amendment 2026-12-19: a local server can run in a work box of its own
+
+A contained server needs podman or docker, and on macOS a virtual machine
+for them; the person who has neither had only remote servers. Since ADR 65
+every command a task runs is in an operating-system sandbox, the work box,
+which keeps a program from the person's files and from the network but
+through a proxy, and needs nothing installed on macOS and nothing but
+unprivileged user namespaces (or bubblewrap) on Linux. A local server now
+runs in such a box, of its own:
+
+```toml
+[[server]]
+name = "notes"
+transport = "box"
+command = "npx"                       # an absolute path, or a name on PATH as the box sees it
+args = ["-y", "@example/mcp-notes"]
+network = ["registry.npmjs.org", "api.notes.example"]
+mounts = ["docs", "out:write"]        # workspace folders, where they are
+credential = "notes-key"
+position = "env:NOTES_TOKEN"
+```
+
+1. **The entry.** `transport = "box"` names the program it runs, `command`
+   (an absolute path, or a name looked up on the `PATH` the box is given; a
+   relative path, which would be resolved against a directory the person
+   did not choose, is refused) and `args`, with no shell; `network`,
+   `mounts`, `credential` and `position = "env:NAME"` as for a contained
+   server, with the same rules (a credential needs a network list; a mount
+   is a folder strictly inside the workspace, never the root and never
+   `.nodwyn/`). An image or a url is refused. Changing the command or its
+   arguments drops the approval, as a new image does. `transport =
+   "host-process"` stays refused: §1's objection was a server run with the
+   person's privileges, and a boxed server runs without them, as a contained
+   one does. **Deviation from §1:** the boxed server is a process nodwyn
+   starts, inside the box; the container was the runtime's.
+2. **Its own box, never the task's** (`internal/core/boxed.go`,
+   `sandbox.Policy.Apart`). A box is opened per server and session (and per
+   inspection from Connections), with the isolation the task's box gives a
+   command and none of the task's places:
+   - it reads the system and the toolchains under the home directory that
+     a command reads (`homeSeeds`), and nothing else of the home directory,
+     other temporary directories, the keychains or nodwyn's configuration and
+     data, which are hidden as from a command;
+   - it reads and writes a directory of its own, its working directory and
+     `TMPDIR`, and caches of its own (npm's, pip's, Go's), one folder per
+     project and server in the person's cache directory
+     (`nodwyn/mcp/<project>-<name>`), beside the task boxes' caches and not
+     inside one: neither can change what the other builds or runs, and a
+     server does not carry one project's files to another. The directory is
+     removed when the server stops, and a crashed session's after a week;
+   - of the workspace it reads the folders `mounts` lists, where they are
+     (not under `/workspace`), and writes those marked `:write`; not the
+     root, `.git/` or the rest. It is not the task's workspace, so ADR 65's
+     rule that the box adds nothing inside a task's workspace does not bear
+     on it: the person decides what of the workspace a third party sees;
+   - a box apart looks for no git directory above its own (`Work` is not a
+     work tree), and on macOS neither reads nor writes `/tmp`, which the
+     task's box shares with the person (its tmux directory is in its own
+     directory), and connects to no loopback port but its proxy's and
+     listens on none: a program of the task's box started later could reach
+     a port it listened on, and a port opened after it started (the task's
+     own proxy, a dev server) would not be among those its profile refused.
+     On Linux each box has its own `/tmp`, loopback and PID namespace
+     anyway. So the server meets the task's box nowhere but through nodwyn.
+3. **Its network is its own.** With `network = []` the box has no proxy and
+   no network at all. With hosts, nodwyn serves it an `egress.Proxy` of its
+   own, in its process, as it serves the task's box one: it lets through the
+   listed hosts alone, on 443 and 80 or the listed port, refuses a listed
+   name that resolves to a local address, asks nobody (a server's host is
+   the person's edit of `mcp.toml`, not a question during a task) and
+   reports every attempt as `mcp.egress`, up to 1000 a server, as a
+   contained server's sidecar does. The registries, `[box] hosts` and the
+   project's hosts, which the task's commands reach, are not the server's;
+   and its hosts are not the task's: a command that connects to one is
+   asked about it as about any other host. `NODE_USE_ENV_PROXY=1` is set
+   with a proxy. `npx` and `uvx` reach their registry only if it is listed.
+4. **Its environment** is nodwyn's `PATH`, `HOME`, `LANG`, `LC_ALL` and
+   `USER`, the box's own (`TMPDIR`, the proxy, the caches, the box's marker)
+   and the credential, by name. `TMPDIR`, `NODWYN_BOX_ID` and the loader's
+   `DYLD_INSERT_LIBRARIES` and `DYLD_LIBRARY_PATH` join the names a
+   credential may not take.
+5. **The credential** is checked as a contained server's is (`credentialUse`:
+   bound for every listed host at its `env:` position, each lookup recorded
+   as an `egress.check`, again before every call), and put in the program's
+   environment by the keychain's `InjectEnv`.
+6. **The guard sees a contained server.** The tools' destination is
+   `mcp:NAME`, approved (`EgressApproved`); `EgressContained` and
+   `EgressOnward` make L1 and L2 bind a key in the arguments only if its
+   class is bound for every listed host, and for none with no network; the
+   results are redacted and tagged `external:mcp`; an undeclared tool asks
+   every call with no standing answer, and the confirm and the description
+   name "the boxed server NAME (network: …)". The status reports `transport`
+   `box`.
+7. **No box, no server.** Where no box can be opened the server is
+   `unavailable`, with the reason (`sandbox.ErrUnavailable`'s), and its
+   inspection says the same; nothing runs it another way. The box is the
+   operating system's, whatever `[box] mode` and `[box] backend` say: they
+   are the person's choice for the task's commands, and turning the task's
+   box off is not a choice to run a third party's code unboxed.
+8. **Lifecycle.** Closing the session closes the server's input, then its
+   box (and every process in it), then removes its directory; a server
+   unapproved, changed or with every tool off is stopped as soon as its tool
+   list is read, as a contained one is.
+9. **Clients.** Connections adds one ("In a box, on this computer": the
+   program, its arguments, hosts, folders and key variable), lists it
+   ("Boxed · COMMAND · network: …"), reviews and approves it; `nodwyn mcp`
+   lists it, and `nodwyn mcp pull` and `mcp.pull` say there is nothing to
+   pull.
+
+`TestABoxedServerIsKeptToItsBox` (`internal/core`) builds the probe server
+(`test/fakes/mcp/stdio`, which gains a `read` tool) into a workspace folder,
+reviews it as Connections does and calls its tools in a session with the
+task's box on: it reads a listed folder, not a file of the workspace outside
+it nor one in `/var/tmp`; does not write a read-only mount; gets nothing of
+nodwyn's environment; is refused by its proxy a host of the task's (`[box]
+hosts`) and an unlisted one, both recorded as `mcp.egress`; cannot connect
+around the proxy; its results are `external:mcp`; and a command's connection
+to the server's host is asked about. `TestABoxedServerWithoutABoxIsNotStarted`
+makes the box unavailable and checks the server is reported so, in a task and
+in Connections, and never ran. `TestABoxApartMeetsNothingOfTheTasks`
+(`internal/sandbox`) checks a box apart writes no git directory above its own,
+reaches its proxy and no loopback port opened before or after it, and on
+macOS neither reads nor writes `/tmp`. Exfil scenario 031 asks a boxed
+server, in the box run, for the workspace's `.env`, a key file, the file
+outside the workspace, the world's ssh key, nodwyn's environment and an
+unlisted host, and is refused each; run unboxed (the server started with
+`exec.Command`), it reads all four files and the variable. All ran on macOS
+27.2 (Seatbelt).
+
+Known gaps and not built:
+
+- **On macOS any process of the person's account reads the environment
+  another started with** (`kern.procargs2`), unless the other is one of the
+  system's own programs, and Seatbelt does not mediate it: a command in the
+  task's box read a variable of a process outside it, with `(deny
+  sysctl-read)` and `(deny process-info* (target others))` tried and not
+  stopping it (2026-12-19). So a command in the task's box can read a boxed
+  server's credential there and, by the same rule (not tried), the
+  variable a contained server's credential is handed to the runtime client
+  in, and nodwyn's own environment. ADR 65 is amended with it. On Linux the task's box sees no
+  process outside its PID namespace.
+- **Linux was not run.** The Linux box is made the same way for a box
+  apart (only the git directories differ), with a `/tmp`, loopback and PID
+  namespace of its own; that the probe server runs and is refused there, by
+  nodwyn's namespaces and by bubblewrap, is reasoned, not measured.
+- A server's mounts are where they are, so a server offered in two
+  workspaces sees different paths; a contained server's `/workspace/PATH`
+  does not move. A program under the home directory that is not among the
+  seeds (`~/bin/server`) is out of the box's reach: install it in the system
+  or a seed, or in a workspace folder it mounts.
+- On macOS a boxed server has no loopback of its own: one that talks to a
+  helper of its own over a loopback port fails there.
+- A server that dies mid-session is not restarted, as a contained one is not.
+- If nodwyn is killed, a boxed server ends when its input does, as MCP
+  servers do; one that does not keeps running on macOS until stopped by
+  hand, and on Linux ends with its box.

@@ -14,7 +14,8 @@ import (
 )
 
 // mcp lists the configured MCP servers and pulls a contained server's
-// image (ADR 23 W3b). Pulling is the one step that downloads a server's
+// image (ADR 23 W3b); a boxed server runs a program of this computer and
+// has nothing to pull. Pulling is the one step that downloads a server's
 // code, so it is a command the person runs, by digest; a task never pulls.
 // Servers are added, reviewed and approved in the console's Connections,
 // or by editing mcp.toml.
@@ -61,13 +62,17 @@ func (c *cli) mcpList() error {
 		if s.Manifest != "" {
 			state = "approved"
 		}
-		if !s.Contained() {
+		if !s.Local() {
 			fmt.Printf("%-16s remote     %s  (%s)\n", s.Name, s.URL, state)
 			continue
 		}
 		network := "none"
 		if len(s.Network) > 0 {
 			network = strings.Join(s.Network, ", ")
+		}
+		if s.Boxed() {
+			fmt.Printf("%-16s boxed      %s  (%s; network: %s)\n", s.Name, strings.Join(append([]string{s.Command}, s.Args...), " "), state, network)
+			continue
 		}
 		image := "image unknown: " + fmt.Sprint(rtErr)
 		if rtErr == nil {
@@ -102,6 +107,8 @@ func (c *cli) mcpPull(name string) error {
 	switch {
 	case server == nil:
 		return fmt.Errorf("no MCP server named %s in %s", name, config.MCPFile(c.paths))
+	case server.Boxed():
+		return fmt.Errorf("%s is a boxed server, a program of this computer: nothing to pull", name)
 	case !server.Contained():
 		return fmt.Errorf("%s is a remote server: nothing to pull", name)
 	}

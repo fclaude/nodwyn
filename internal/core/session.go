@@ -174,12 +174,12 @@ type Session struct {
 	worktree *log.Worktree
 	// MCP servers this session connected to (mcp.go); checks made while the
 	// session was being built wait for session.start.
-	mcpMu     sync.Mutex
-	mcp       []MCPServer
-	remote    []*mcp.Client     // remote servers' clients, whose sessions Close ends
-	contained []containedServer // running contained servers, stopped by Close
-	started   bool
-	held      []heldRecord
+	mcpMu   sync.Mutex
+	mcp     []MCPServer
+	remote  []*mcp.Client // remote servers' clients, whose sessions Close ends
+	local   []localServer // running local servers, stopped by Close
+	started bool
+	held    []heldRecord
 
 	// P3 credential prompts: pending masked-secret prompts.
 	secrets   map[string]pendingSecret

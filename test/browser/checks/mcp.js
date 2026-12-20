@@ -1,6 +1,7 @@
 // Connections adds, reviews and approves an MCP server; an undeclared tool
 // asks every call, without a standing answer; a read tool is gathered
-// silently.
+// silently. A server run in a box of its own is added by its program, and
+// its page says what it can reach.
 const assert = require("assert");
 const { out, line, requests, shows, step, ready, desk, check } = require("../lib");
 
@@ -88,4 +89,35 @@ check(async () => {
   await page.waitForSelector("h1:text-is('Workspaces')");
   assert.strictEqual(await page.evaluate(() => location.hash), "#/workspaces");
   step("Disconnect asks first; the tabs that duplicated other pages went to them");
+
+  // A boxed server: the program and its arguments, the hosts and folders,
+  // sent as the entry; its page says it runs in a box of its own, and a
+  // program that is not there does not start, which the page says.
+  await page.evaluate(() => (location.hash = "#/connections"));
+  await page.click("button:has-text('Add a server')");
+  await page.click("form.card button.chip:has-text('In a box, on this computer')");
+  assert.strictEqual(await page.isVisible("#mcp-image"), false, "a boxed server asks for no image");
+  assert.strictEqual(await page.isVisible("#mcp-url"), false, "a boxed server asks for no address");
+  await page.fill("#mcp-name", "notes");
+  await page.fill("#mcp-command", "nodwyn-no-such-server");
+  await page.fill("#mcp-args", "--stdio\n--quiet");
+  await page.fill("#mcp-network", "api.notes.example");
+  await page.fill("#mcp-mounts", "docs, out:write");
+  await page.click("form.card button.chip:has-text('receipts')");
+  await page.click("button:has-text('Add and review its tools')");
+  await page.waitForSelector(".server-detail .callout", { timeout: 20000 });
+  const boxedSave = sent.of("mcp.save").at(-1);
+  assert.deepStrictEqual(
+    boxedSave,
+    { server: { name: "notes", workspaces: [receipts], tools: {}, transport: "box", network: ["api.notes.example"], mounts: ["docs", "out:write"], args: ["--stdio", "--quiet"], command: "nodwyn-no-such-server" } },
+    "the boxed server added",
+  );
+  await shows(page, ".server-detail", "nodwyn-no-such-server --stdio --quiet", "A boxed server: nodwyn runs this program on this computer, in a work box of its own", "api.notes.example", "It did not start");
+  await shows(page, ".server-row:has-text('notes')", "Boxed · nodwyn-no-such-server · network: api.notes.example", "not reviewed");
+  await page.screenshot({ path: `${out}/mcp-boxed.png` });
+  await page.click(".server-detail button:text-is('Disconnect')");
+  await page.click(".server-detail button:text-is('Disconnect')");
+  await page.waitForSelector(".server-row", { state: "detached", timeout: 10000 });
+  assert.deepStrictEqual(sent.of("mcp.remove").at(-1), { name: "notes" });
+  step("a boxed server is added by its program, and says it did not start");
 });

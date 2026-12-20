@@ -673,6 +673,16 @@ starts it in a container and removes it after. A confirm for one of its
 tools says it sends to the contained server and what that can reach; a
 connection its proxy refused shows in the task.
 
+Or **in a box, on this computer** (ADR 23, amended 2026-12-19): the program
+to run (a full path or a name on your `PATH`) and its arguments, the hosts
+it may reach, the workspace folders it sees (where they are), and the key
+variable. nodwyn runs it in a work box of its own, as it runs a task's
+commands, with a proxy of its own for its hosts and nothing of your home
+folder but your toolchains; there is no image and nothing to pull. Its row
+reads "Boxed · COMMAND · network: …", and its page says what it can reach;
+reviewing its tools starts it in its box and stops it after, and where no
+box can run the page says why it did not start.
+
 ## Credentials
 
 **Connections › Credentials** (`#/connections/credentials`, or Settings ›

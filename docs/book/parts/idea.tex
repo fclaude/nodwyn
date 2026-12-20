@@ -135,7 +135,7 @@ Channel & What crosses & Who decides & Recorded as \\
 \midrule
 \endhead
 Models & out: the window (the conversation, or a narrowed part of it); in: text, thinking, tool calls & you, by configuring the model; for a keyed model, the binding table, on every request & \code{llm.req}, \code{llm.resp}, \code{egress.check} \\
-MCP servers & at session start: the server's tool list; per call: arguments out, a result in; from a contained server, its connections through the proxy & you, in \file{mcp.toml}: which servers, which tools, in which workspaces, which hosts a contained one reaches; the pinned manifest; the guard, per call & \code{egress.check}, \code{guard.decision}, \code{tool.call}, \code{tool.result}, \code{mcp.egress} \\
+MCP servers & at session start: the server's tool list; per call: arguments out, a result in; from a local server, its connections through its proxy & you, in \file{mcp.toml}: which servers, which tools, in which workspaces, which hosts a local one reaches; the pinned manifest; the guard, per call & \code{egress.check}, \code{guard.decision}, \code{tool.call}, \code{tool.result}, \code{mcp.egress} \\
 The web browser & per call: an address, typed text or a choice out to a listed site, the page's text in; every request the page makes & you, in \file{config.toml}'s \code{[browser] sites}; the request filter and the proxy, per request; the guard, per call, with a confirm for every action on a page & \code{guard.decision}, \code{browser.egress} \\
 Keyed HTTP & a request with a credential injected at a bound position, and its response; the model reaches it only through a tool you registered & the binding table; the guard's L1 and L2 checkers & \code{egress.check}, \code{guard.decision}, \code{cred.refresh} for an OAuth2 credential \\
 The judge & what a strategy or, at \code{full}, the model sends with the \code{judge} tools, a held result it is asked to screen; all redacted & the binding table; the judge's provider, \code{[judge] server}; the content level \code{judge.content} & \code{jev.req} \\
@@ -222,7 +222,7 @@ for the session. The tool descriptions are text the server wrote, and they
 reach the model: pinning makes them stable and reviewed, not true.
 
 \paragraph{Per call.} An MCP primitive is always egress: to the server's
-host, or for a contained server to its container.
+host, or for a local server to its container or its box.
 Its \emph{effect} is your declaration, not the server's: MCP describes what
 a tool takes, not what it does to the world, and the server's own hints are
 part of the manifest you approve but never trusted.
@@ -277,6 +277,18 @@ listed host at that \code{env:} position; each check is an
 \code{egress.check}, and the check runs again before every call. The
 confirm names the contained server and what it can reach. A container is
 not a virtual machine: a kernel escape is out of scope.
+
+\paragraph{A boxed server} (\code{transport = "box"}, \adr{23} amended
+2026-12-19) is a program of this computer run in a work box of its own: the
+operating system's sandbox a task's commands run in, opened apart from the
+task's. It reads the system and the toolchains, its own folder and caches,
+and only the workspace folders its entry lists; its only way out is a proxy
+of its own that lets through its \code{network} hosts and asks nobody, and
+the task's hosts are not its, nor its hosts the task's. The guard treats it
+as a contained server: its calls go to \code{mcp:NAME}, its key is checked
+for every listed host. Where no box can run it is not started. On macOS a
+program of your account can read the environment another one started with,
+so its key there is within the reach of the task's commands.
 
 \section{Keyed HTTP and the judge}
 

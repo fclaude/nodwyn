@@ -15,8 +15,8 @@ import (
 
 // MCP servers for the Connections page (ADR 22 §4, ADR 23). The list is
 // the configuration; inspecting connects without a session to show the
-// live tools and whether they match what was approved (a contained server
-// is started for it and removed after). mcp.runtime says whether contained
+// live tools and whether they match what was approved (a local server is
+// started for it, in its container or its box, and stopped after). mcp.runtime says whether contained
 // servers can run here and whose image is present; mcp.pull downloads one,
 // by digest, which nothing else does.
 
@@ -27,7 +27,7 @@ type mcpSaveParams struct {
 	Server config.MCPServer `json:"server"`
 	// APIKey, when set, is stored in the keychain under the server's
 	// credential class with binding rows: for a remote server one, its
-	// host, POST, its position; for a contained one, one per host on its
+	// host, POST, its position; for a local one, one per host on its
 	// network list, at its env: position (any method: the server makes
 	// the requests).
 	APIKey string `json:"api_key,omitempty"`
@@ -154,6 +154,9 @@ func (s *server) mcpMethod(req request, _ *peer) (any, *rpcError) {
 		if rerr != nil {
 			return nil, rerr
 		}
+		if server.Boxed() {
+			return nil, failure(-32602, server.Name+" is a boxed server, a program of this computer: nothing to pull")
+		}
 		if !server.Contained() {
 			return nil, failure(-32602, server.Name+" is a remote server: nothing to pull")
 		}
@@ -172,16 +175,16 @@ func (s *server) mcpMethod(req request, _ *peer) (any, *rpcError) {
 	server := p.Server
 	// Approval is mcp.approve's alone, after a live re-read: a save keeps
 	// the approved manifest only for the same program, the same address or
-	// the same image, entrypoint and arguments (other code is another
-	// program, whatever tools it lists). The credential stays with a remote
-	// server's address, and with a contained server whatever its image:
-	// its bindings name the hosts.
+	// the same image, entrypoint and arguments, or the same program and
+	// arguments (other code is another program, whatever tools it lists).
+	// The credential stays with a remote server's address, and with a
+	// local server whatever it runs: its bindings name the hosts.
 	server.Manifest = ""
 	if old, rerr := s.mcpFind(server.Name); rerr == nil {
 		if sameProgram(old, server) {
 			server.Manifest = old.Manifest
 		}
-		keep := old.Contained() == server.Contained() && (server.Contained() || old.URL == server.URL)
+		keep := old.Local() == server.Local() && (server.Local() || old.URL == server.URL)
 		if keep && server.Credential == "" && len(key) == 0 {
 			server.Credential, server.Position = old.Credential, old.Position
 		}
@@ -195,7 +198,7 @@ func (s *server) mcpMethod(req request, _ *peer) (any, *rpcError) {
 		}
 		var rows []binding.Binding
 		server.Credential = s.freeClass(server.Name + "-key")
-		if server.Contained() {
+		if server.Local() {
 			if config.EnvName(server.Position) == "" {
 				return nil, failure(-32602, "name the environment variable the server reads its key from, such as NOTION_TOKEN")
 			}
@@ -244,12 +247,12 @@ func (s *server) mcpMethod(req request, _ *peer) (any, *rpcError) {
 
 // sameProgram reports whether two entries of a server name the same thing
 // to talk to: the address of a remote one, the image, entrypoint and
-// arguments of a contained one.
+// arguments of a contained one, the program and arguments of a boxed one.
 func sameProgram(a, b config.MCPServer) bool {
-	if a.Contained() != b.Contained() {
+	if a.Local() != b.Local() || a.Boxed() != b.Boxed() {
 		return false
 	}
-	if !a.Contained() {
+	if !a.Local() {
 		return a.URL == b.URL
 	}
 	return a.Image == b.Image && a.Command == b.Command && slices.Equal(a.Args, b.Args)

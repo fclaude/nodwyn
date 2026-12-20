@@ -565,10 +565,11 @@ counts against a spend limit.
 MCP servers offer tools. \nodwyn{} treats a server as a destination it
 does not trust. In the console, \textbf{Connections \(\rightarrow\)
 Tools} adds one, remote (HTTPS only; a key goes to the keychain, bound to
-that host only) or contained on this computer (below), lists its tools for
-review, and records in \file{mcp.toml} what you decided, including the
-workspaces it is offered in. \nodwyn{} never runs a local server as a
-program of its own: only in a container.
+that host only), boxed or contained on this computer (below), lists its
+tools for review, and records in \file{mcp.toml} what you decided,
+including the workspaces it is offered in. \nodwyn{} never runs a local
+server as a program of yours: only in a work box of its own or a
+container.
 
 \begin{itemize}
   \item \textbf{A pinned manifest.} You approve the exact tool list: every
@@ -623,6 +624,18 @@ capability, a read-only root, none of your environment, and the container
 is removed when the task ends. A confirm names ``the contained server NAME
 (network: \ldots)''. An HTTP client in the server that ignores
 \code{HTTPS\_PROXY} reaches nothing.
+
+A server that is a program of this computer runs instead in a work box of
+its own (\code{transport = "box"}, ADR 23 amended 2026-12-19): no image, a
+\code{command} (a full path or a name on \code{PATH}) and \code{args}, and
+the same \code{network}, \code{mounts} and key. It reads the system and
+your toolchains, writes a folder and caches of its own, sees the listed
+folders where they are, and reaches its hosts through a proxy of its own
+that asks nobody; your tasks' hosts are not its, and its hosts are not your
+tasks'. Where no box can run it does not start. A confirm names ``the boxed
+server NAME (network: \ldots)''. On macOS any program of your account can
+read the environment another started with, a command in the task's box
+among them, so the key in its variable is within their reach there.
 
 \subsection*{The web browser}
 

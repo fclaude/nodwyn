@@ -67,7 +67,7 @@ and a recorded result.
 | `internal/policyfile` | atomic writes of the policy files the console edits | `update.go` |
 | `internal/keychain` | encrypted credentials, opaque handles and injection; OAuth2 token sets, refresh and acquisition | `store.go`, `oauth.go`, `acquire.go` |
 | `internal/binding` | binding loading and authorization lookup | `binding.go` `Lookup`; Scheme call decoding lives in `guard/egress_facts.go` |
-| `internal/mcp` | the MCP client, over streamable HTTP or a contained server's stdio; it starts no process itself, and a contained server is run by `internal/container` | `client.go`, `stdio.go`; sessions use it from `core/mcp.go` |
+| `internal/mcp` | the MCP client, over streamable HTTP or a local server's stdio; it starts no process itself: a contained server is run by `internal/container`, a boxed one by `core/boxed.go` in a box of `internal/sandbox` | `client.go`, `stdio.go`; sessions use it from `core/mcp.go` |
 | `internal/container`, `internal/egress` | running a contained MCP server with podman or docker; the allowlisting proxy it reaches the network through (`cmd/nodwyn-egress`) | `server.go` `Start`, `proxy.go` |
 | `internal/redact`, `internal/detect/l1` | text redaction and credential-shape detection | `redact.go`, `l1.go` |
 | `internal/event` | what a front-end sees | `event.go` |
@@ -284,6 +284,7 @@ servers (W3b) live.
 | P10 memory | summaries in `internal/window` (`summary.go`, read from older logs only since 2026-12-19) and `log.KindSummary`; `index-grep` ([docs/memory.md](memory.md)) |
 | P8 L3 (optional, not started) | the residual L1 marks as unknown entropy (`l1.Scanner`'s `isUnknownEntropy`); a checker after `guard.TextSecret` |
 | W3b contained local MCP servers | `internal/container` runs a server in podman or docker, `internal/egress` (`cmd/nodwyn-egress`) is the allowlisting proxy, `core/contained.go` connects it to a session; `internal/mcp` speaks to it over stdio |
+| Boxed local MCP servers (ADR 23, amended 2026-12-19) | `core/boxed.go` runs a server's program in a box of `internal/sandbox` of its own (`Policy.Apart`), with an `internal/egress` proxy in nodwyn's process; the rest is a contained server's path in `core/contained.go` and `core/mcp.go` |
 
 ---
 
@@ -1578,8 +1579,8 @@ Every call crosses the guard: its
 arguments are payloads that leave the machine, a tool that changes things
 asks, and an undeclared one asks every call with no standing answer.
 
-A server on this computer runs only in a container nodwyn controls (W3b,
-ADR 23); "MCP servers" below says how.
+A server on this computer runs only in a work box of its own or in a
+container nodwyn controls (ADR 23); "MCP servers" below says how.
 
 ### Reading the web
 
@@ -2015,8 +2016,10 @@ withholds its tools until you review it again. Each tool is a primitive
 asks every call.
 
 A remote server is a URL; nodwyn sends it the arguments of the calls you
-allow. A local server is never run as a process of yours: nodwyn runs it in
-a container, from an image pinned by digest, with podman or docker:
+allow. A local server is never run as a process of yours, with your
+privileges: nodwyn runs it in a work box of its own (a program of this
+computer, `transport = "box"`, below) or in a container, from an image
+pinned by digest, with podman or docker:
 
 ```toml
 # ~/.config/nodwyn/mcp.toml
@@ -2084,8 +2087,9 @@ variable cannot be refreshed later, so an OAuth2 token is refreshed just
 before the server starts and the server gets the token valid then. With no
 network a credential has nowhere to go, and is refused.
 
-A contained server's calls go to `mcp:NAME`; a confirm names it and what it
-can reach (`the contained server notion (network: api.notion.com)`). A key
+A local server's calls go to `mcp:NAME`; a confirm names it and what it
+can reach (`the contained server notion (network: api.notion.com)`, or
+`the boxed server notes (…)`). A key
 written into the arguments is refused unless its class is bound for every
 host on the list. The containers stop when the task closes. If nodwyn is
 killed instead, their input ends: the proxy stops, and so does a server
@@ -2093,6 +2097,55 @@ that ends with its input, as MCP servers do; anything left shows in
 `podman ps --filter label=nodwyn.mcp`, and the networks remain until
 `podman network prune --filter label=nodwyn.mcp`. `transport =
 "host-process"` is refused.
+
+#### A server in a box of its own
+
+A server that is a program of this computer, `npx` or `uvx` or one you
+installed, runs in a work box of its own, the sandbox every command of a
+task runs in ([ADR 65](adr/0065-work-runs-in-boxes.md)), with no container
+runtime:
+
+```toml
+[[server]]
+name = "notes"
+transport = "box"
+command = "npx"                       # an absolute path, or a name on PATH
+args = ["-y", "@example/mcp-notes"]
+network = ["registry.npmjs.org", "api.notes.example"]
+mounts = ["docs", "out:write"]        # workspace folders, where they are
+credential = "notes-key"
+position = "env:NOTES_TOKEN"
+workspaces = ["/home/me/notes"]
+```
+
+It is not the task's box: the server reads the system and your toolchains
+(`~/.nvm`, `~/.cargo/bin`, `~/.local/bin` and the others a command reads),
+and nothing else of your home folder, nodwyn's folders or the task's
+workspace but the folders `mounts` lists, which it sees where they are and
+writes only where they say `:write`. It writes a temporary folder of its
+own, its working directory, and caches of its own, one folder per project
+and server under your cache directory (`nodwyn/mcp/`), so `npx` does not
+download again every task. It gets `PATH`, `HOME`, `LANG`, `LC_ALL` and
+`USER` of nodwyn's environment, and the key by its variable as a contained
+server does, bound for every host on its list.
+
+Its only way out is a proxy of its own, which lets through the hosts of its
+`network` list alone, asks nobody, and records every attempt as
+`mcp.egress`; with `network = []` it has no network at all. The hosts your
+tasks' commands may reach (the registries, `[box] hosts`, the project's) are
+not the server's, so `npx -y` and `uvx` need their registry listed; and the
+server's hosts are not the task's: a command that connects to one is asked
+about it. On macOS it reaches no loopback port and does not share `/tmp`.
+Where no box can run (no bubblewrap and no user namespaces on Linux, or
+nodwyn itself in a sandbox) the server is unavailable and says why; it is
+never started without its box, whatever `[box] mode` says for commands. It
+stops, with everything it started, when the task closes; there is nothing
+to pull.
+
+On macOS a program of your account can read the environment another one
+started with, a command in the task's box among them, so a boxed server's
+key in its variable is within the reach of the task's commands there (ADR
+65, amended 2026-12-19); on Linux it is not.
 
 ### The web browser
 

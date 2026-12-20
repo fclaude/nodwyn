@@ -1995,7 +1995,8 @@ export class TaskView {
     if (!servers.length) return null;
     const builtin = (this.info.tools || []).filter((t) => !t.name.includes("__")).length;
     const words = { ready: (s) => `${s.tools.length} tool${s.tools.length === 1 ? "" : "s"}`, unapproved: () => "not reviewed", changed: () => "changed: off", unavailable: () => "unavailable", error: () => "unavailable" };
-    const where = (s) => (s.transport === "container" ? `contained · network: ${s.network?.length ? s.network.join(", ") : "none"}` : `HTTP · ${s.host}`);
+    const local = { container: "contained", box: "boxed" };
+    const where = (s) => (local[s.transport] ? `${local[s.transport]} · network: ${s.network?.length ? s.network.join(", ") : "none"}` : `HTTP · ${s.host}`);
     return h(
       "section",
       { class: "panel" },

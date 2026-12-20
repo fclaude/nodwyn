@@ -66,7 +66,13 @@ func openPlatform(b *Box) (platform, string, error) {
 		return nil, "", fmt.Errorf("%w: sandbox-exec cannot apply a profile here (%s): is nodwyn itself running in a sandbox?", ErrUnavailable, strings.TrimSpace(string(out)+" "+err.Error()))
 	}
 	s := &seatbelt{b: b}
-	tmux, err := os.MkdirTemp("/private/tmp", "nodwyn-box-")
+	// A box apart does not reach /tmp, where the task's box could reach
+	// its tmux directory too: its own is in its temporary directory.
+	tmuxRoot := "/private/tmp"
+	if b.policy.Apart {
+		tmuxRoot = b.policy.Tmp
+	}
+	tmux, err := os.MkdirTemp(tmuxRoot, "nodwyn-box-")
 	if err != nil {
 		return nil, "", fmt.Errorf("sandbox: %w", err)
 	}
@@ -123,6 +129,9 @@ func (s *seatbelt) build() string {
 	line("(allow file-read-metadata)")
 	line(`(allow file-read* (subpath "/"))`)
 	line("(deny file-read* %s)", paths("subpath", deniedReads))
+	if p.Apart {
+		line("(deny file-read* %s)", paths("subpath", []string{"/private/tmp"}))
+	}
 	line("(allow file-read-metadata)")
 	var seeds, seedFiles []string
 	for _, x := range s.b.seeds() {
@@ -137,7 +146,10 @@ func (s *seatbelt) build() string {
 	}
 	// The box's own places. /tmp is shared, as on any Mac; its sockets
 	// (tmux's, launchd's) are refused by the socket rule below.
-	own := []string{"/private/tmp", p.Work, p.Tmp, p.Cache, s.tmux}
+	own := []string{p.Work, p.Tmp, p.Cache, s.tmux}
+	if !p.Apart {
+		own = append(own, "/private/tmp")
+	}
 	own = append(own, s.b.gitDirs...)
 	var readOnlyMounts []string
 	for _, m := range p.Mounts {
@@ -160,10 +172,16 @@ func (s *seatbelt) build() string {
 		line("(deny file-read* file-write* %s)", paths("subpath", p.Hidden))
 	}
 	// Network: the box's own servers on loopback, and the proxy. Each
-	// program adds a refusal of the ports others listen on (command).
-	line(`(allow network-bind (local ip "localhost:*"))`)
-	line(`(allow network-inbound (local ip "localhost:*"))`)
-	line(`(allow network-outbound (remote ip "localhost:*"))`)
+	// program adds a refusal of the ports others listen on (command). A
+	// box apart has the proxy alone (command): a port it listened on
+	// could be reached by a program of the task's box started later, and
+	// one opened after it started (the task's own proxy, a dev server)
+	// would not be among the ports it was refused.
+	if !p.Apart {
+		line(`(allow network-bind (local ip "localhost:*"))`)
+		line(`(allow network-inbound (local ip "localhost:*"))`)
+		line(`(allow network-outbound (remote ip "localhost:*"))`)
+	}
 	// Unix sockets: only those in the box's own places.
 	// A unix-socket filter takes one path: a second is ignored.
 	for _, dir := range []string{p.Work, p.Tmp, p.Cache, s.tmux} {
@@ -179,7 +197,12 @@ func (s *seatbelt) command(cmd *exec.Cmd, name string, args []string) error {
 	}
 	var w strings.Builder
 	w.WriteString(s.profile)
-	if ports := s.othersPorts(); len(ports) == 1 && ports[0] == -1 {
+	// A box apart is allowed nothing on loopback for this to refuse again.
+	var ports []int
+	if !s.b.policy.Apart {
+		ports = s.othersPorts()
+	}
+	if len(ports) == 1 && ports[0] == -1 {
 		w.WriteString("(deny network-outbound (remote ip \"localhost:*\"))\n")
 	} else if len(ports) > 0 {
 		w.WriteString("(deny network-outbound")
@@ -216,7 +239,7 @@ func (s *seatbelt) unreadable(dir string) bool {
 			return true
 		}
 	}
-	denied := false
+	denied := p.Apart && within("/private/tmp", dir)
 	for _, d := range deniedReads {
 		denied = denied || within(d, dir)
 	}

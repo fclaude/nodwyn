@@ -817,6 +817,27 @@ in only if it is bound for every one of those hosts, as the variable named
 contained server and what it can reach. The containers are removed when the
 task closes.
 
+A server that is a program of this computer, \code{npx}, \code{uvx} or one
+you installed, can instead run in a work box of its own, the sandbox a
+task's commands run in, with no container runtime (\code{transport =
+"box"}, \adr{23} amended 2026-12-19):
+
+\begin{txt}
+[[server]]
+name = "notes"
+transport = "box"
+command = "npx"                       # a full path, or a name on PATH
+args = ["-y", "@example/mcp-notes"]
+network = ["registry.npmjs.org", "api.notes.example"]
+mounts = ["docs", "out:write"]        # where they are
+\end{txt}
+
+It reads the system and your toolchains, writes a folder and caches of its
+own, and sees of the workspace only the folders listed. Its way out is a
+proxy of its own for its hosts alone: the hosts your tasks' commands reach
+are not its, and its hosts are not theirs. Where no box can run, it does not
+start, and says why. A confirm names the boxed server and what it can reach.
+
 \section{The web browser}
 
 A task can read and use web pages on the sites you list, and on no others

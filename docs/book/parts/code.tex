@@ -920,8 +920,10 @@ effect = "read"
 \code{Validate} requires an \code{https} URL (\code{http} only on
 loopback), a position whenever there is a credential, and an effect that is
 \code{read}, \code{write} or absent; for a contained server, an image
-pinned by digest, a credential only with a \code{network} list and at an
-\code{env:} position; and it refuses \code{transport = "host-process"}.
+pinned by digest, for a boxed one a command (an absolute path or a name on
+\code{PATH}) and no image, and for both a credential only with a
+\code{network} list and at an \code{env:} position; and it refuses
+\code{transport = "host-process"}.
 The effect is the person's
 declaration, not the server's: MCP describes what a tool takes, not what it
 does to the world, and the server's own hints (\code{readOnlyHint},
@@ -953,8 +955,8 @@ methods = ["POST"]
 \file{internal/core/mcp.go}. \code{connectMCP} runs inside the session's
 \code{initialize} (\file{construct.go}), after the guard is installed and
 before the loop, \file{init.scm} and \code{Freeze}. For each server offered
-in this workspace, \code{connectServer} opens a client (a contained server
-is started first, in \code{connectContained}; see the last section), and
+in this workspace, \code{connectServer} opens a client (a local server
+is started first, in \code{connectLocal}; see the last section), and
 \code{offer} runs the MCP handshake, lists the tools, hashes the list and
 compares the hash with the approved one. Only on a match does each tool
 that is turned on become a primitive:
@@ -1042,7 +1044,7 @@ description's wording and the reason a confirm will give:
 shown := server.Name + "/" + tool.Name
 via := "the MCP server " + server.Name + " at " + server.Host()
 where := "at " + server.Host()
-// ... a contained server: via is "the contained server NAME (network: ...)"
+// ... a local server: via is "the contained (or boxed) server NAME (network: ...)"
 effect := "undeclared: treated as sending out and irreversible"
 reason := shown + " has not said what it does to the world, so nodwyn treats it as sending out and irreversible"
 // ...
@@ -1435,7 +1437,7 @@ reaches the server.
 
 A server \nodwyn{} runs on this computer (\code{transport = "container"},
 \adr{23} W3b) takes the same path from \code{offer} on; what differs is how
-it is reached and where its arguments can go. \code{connectContained}
+it is reached and where its arguments can go. \code{connectLocal}
 (\file{internal/core/contained.go}) checks a credential first: its class
 must be bound for every host on the server's \code{network} list at the
 \code{env:NAME} position, each lookup recorded as an \code{egress.check};
@@ -1508,6 +1510,33 @@ bindings, that the key is only in the runtime's environment, and that the
 proxy's reports reach the log; \code{TestContainedWithPodman} runs a
 server with the real podman or docker when asked to.
 \end{sloppypar}
+
+A boxed server (\code{transport = "box"}, \adr{23} amended 2026-12-19)
+takes the same path, with \code{startBoxed}
+(\file{internal/core/boxed.go}) in place of \code{Runtime.Start}. It opens
+a work box of the server's own with \code{sandbox.Open}, the call the
+task's box is opened with, and runs the server's program in it:
+
+\begin{go}
+b.box, err = openServerBox(sandbox.Policy{
+    ID: "mcp-" + server.Name + "-" + o.id, Work: tmp, Tmp: tmp, Cache: cache, Mounts: mounts,
+    Hidden: privateDirs(o.paths), Proxy: proxy, Apart: true,
+})
+\end{go}
+
+\code{Work} and \code{Tmp} are a directory of its own in its cache folder,
+one per project and server; \code{Mounts} are the workspace folders its
+entry lists, resolved as a contained server's are; \code{Proxy} is an
+\code{egress.Proxy} for its \code{network} list alone, with no
+\code{Ask}, reporting to the same recorder as a sidecar's (nil, and so no
+network, for an empty list); \code{Apart} keeps the box from looking for a
+git directory above its own and, on macOS, from \code{/tmp} and every
+loopback port but its proxy's. An unavailable box makes the server
+\code{unavailable}; nothing starts it otherwise. In the guard it is a
+contained server: \code{mcpPrim} sets the same facts for both.
+\code{TestABoxedServerIsKeptToItsBox} runs the probe server
+(\file{test/fakes/mcp/stdio}) in its box and checks what it reads, what it
+reaches and what the task's commands may reach of its hosts.
 
 \section{The task's browser}
 
@@ -1667,7 +1696,7 @@ Context & \code{context.narrow}, \code{context.widen}, \code{context.fold}, \cod
 Authority & \code{guard.decision}, \code{egress.check}, \code{approval.change}, \code{binding.change}, \code{cred.register}, \code{cred.refresh}, \code{redact.event} \\
 Plan gate and judge & \code{gate.plan}, \code{plan.step}, \code{jev.req} \\
 Runs & \code{run.state}, \code{run.turn}, \code{run.checkpoint} \\
-Other & \code{eval.req}, \code{eval.result} (Scheme you evaluated), \code{file.version} (a kept previous version), \code{doc.upload} (a document sent out), \code{mcp.egress} (a contained server's connection through its proxy), \code{browser.egress} (the task's browser's refused requests and its proxy's connections), \code{note} \\
+Other & \code{eval.req}, \code{eval.result} (Scheme you evaluated), \code{file.version} (a kept previous version), \code{doc.upload} (a document sent out), \code{mcp.egress} (a local server's connection through its proxy), \code{browser.egress} (the task's browser's refused requests and its proxy's connections), \code{note} \\
 \bottomrule
 \end{longtable}}
 
@@ -1801,7 +1830,7 @@ Field & What it means, and who reads it \\
 \code{EgressHost}, \code{EgressMethod}, \code{EgressPosition} & fixed egress facts for a primitive whose arguments do not carry them (the \code{judge-*} primitives, \code{google-doc-upload}, MCP) \\
 \code{EgressClass} & the credential class a host integration injects itself; makes the call credential-bearing for E3 (\code{judge-*}, \code{google-doc-upload}, a keyed remote MCP server) \\
 \code{EgressApproved} & the person named \code{EgressHost} outside the binding table; L2 counts it as a named destination for this primitive (MCP) \\
-\code{EgressContained}, \code{EgressOnward} & a contained MCP server's tool, and the hosts its container may send on to; L1 and L2 bind a key in its arguments only if its class is bound for every one \\
+\code{EgressContained}, \code{EgressOnward} & a local MCP server's tool, and the hosts its container or box may send on to; L1 and L2 bind a key in its arguments only if its class is bound for every one \\
 \code{ConfirmReason} & why an irreversible call asks, in the integration's words \\
 \code{Preview} & renders what the call would do (a diff, the arguments) for the confirm \\
 \code{Origin} & \code{builtin}, or \code{scheme} for a tool registered from Scheme \\

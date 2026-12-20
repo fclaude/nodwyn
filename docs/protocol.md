@@ -235,8 +235,8 @@ the session may use, from the workspace list in the config directory),
 `git` (whether the root is a git work tree) and
 `mcp` (each MCP server offered in this workspace, with whether its tools are
 offered or why they are withheld: `state` is `ready`, `unapproved`,
-`changed`, `unavailable` or `error`; a contained server has `transport`
-`container`, `host` `mcp:NAME` and its `network` hosts), and, for a session
+`changed`, `unavailable` or `error`; a local server has `transport`
+`container` or `box`, `host` `mcp:NAME` and its `network` hosts), and, for a session
 in a git worktree of its own, `worktree`: `repository`, `path` (the same as
 `repo`), `branch`, `base` (the branch the repository had checked out, `""`
 when its `HEAD` was detached) and `base_commit`.
@@ -616,8 +616,9 @@ for an automatic one, `focus`, and the note's reply: `note_seq`,
 `llm.resp` `usage` with `unreported` true had no token counts from the
 server: its zeros are not counts.
 
-An `mcp.egress` event records one attempt of a contained MCP server to reach
-a host through its egress proxy (ADR 23 W3b): `server`, `method`, `host`,
+An `mcp.egress` event records one attempt of a local MCP server to reach a
+host through its egress proxy (ADR 23 W3b; a boxed server's own proxy since
+2026-12-19): `server`, `method`, `host`,
 `port`, `allowed` and `reason`; never a path. After 1000 for one server, a
 last one carries the count left out as `dropped`. A client shows the
 refused ones; the rest are routine.
@@ -907,18 +908,21 @@ method, and refuses one before it with code -32030.
 | `session.undo_turn` | `{"id","turn"}` | `{operation_id}`; puts the task's workspace back as it was before the turn that began at the `user.msg` numbered `turn`, which a `turn.snapshot` names (ADR 65): files changed since are written back, files added since removed, what git ignores left alone; the workspace before the undo is kept as a checkpoint too. Refused during a turn. Its `policy.result` is named `undo` |
 | `session.attach` | `{"id","path","name"?}` | The attachment's receipt; `path` is absolute (the web console stages uploads itself). An image returns once its security confirm is answered (see below) |
 | `mcp.list` | `{}` | The configured MCP servers and their state |
-| `mcp.inspect` | `{"name"}` | `{tools, manifest, approved, changed}`: the server's live tools and whether they differ from what was approved; a contained server is started for it and removed |
-| `mcp.save` | `{"server", "api_key"?}` | The saved server; a key goes to the keychain with binding rows: for a remote server one, its host, POST, its position; for a contained one, one per `network` host at its `env:NAME` position, method `*` |
+| `mcp.inspect` | `{"name"}` | `{tools, manifest, approved, changed}`: the server's live tools and whether they differ from what was approved; a local server is started for it, in its container or its box, and stopped |
+| `mcp.save` | `{"server", "api_key"?}` | The saved server; a key goes to the keychain with binding rows: for a remote server one, its host, POST, its position; for a local one, one per `network` host at its `env:NAME` position, method `*` |
 | `mcp.approve` | `{"name","manifest"}` | The server with its manifest pinned; refused if the live manifest changed since it was inspected |
 | `mcp.remove` | `{"name"}` | `{}` |
 | `mcp.runtime` | `{}` | `{runtime, detail?, egress?, images}`: the container runtime (`podman`, `docker`, or `""` with why in `detail`), why a server with a network list cannot run (`egress`, when `nodwyn-egress` is missing), and per contained server `present`, `missing` or why the runtime could not say |
-| `mcp.pull` | `{"name"}` | `{image, present}`: downloads a contained server's image by its digest; nothing else downloads one |
+| `mcp.pull` | `{"name"}` | `{image, present}`: downloads a contained server's image by its digest; nothing else downloads one. A remote or boxed server is refused: nothing to pull |
 
-A server in `mcp.save` is remote (`url`) or contained (`transport:
+A server in `mcp.save` is remote (`url`), contained (`transport:
 "container"`, `image` pinned by digest, `network`, `mounts`, optional
-`command` and `args`, `position: "env:NAME"` with a key). An entry for the
-same image, entrypoint and arguments (the same `url` for a remote one) keeps
-its approved manifest; any other change needs approval again.
+`command` and `args`, `position: "env:NAME"` with a key) or boxed
+(`transport: "box"`, `command`, an absolute path or a name on `PATH`, and
+`args`, with `network`, `mounts` and `position` as a contained one; no
+`image`). An entry for the same image, entrypoint and arguments (the same
+program and arguments for a boxed one, the same `url` for a remote one)
+keeps its approved manifest; any other change needs approval again.
 
 `settings.control.write`, `settings.provider.write`, `settings.provider.remove`,
 `settings.model.write`, `settings.model.remove`, `models.test`,
@@ -945,10 +949,13 @@ one now (ADR 49 §12, ADR 53 §9). A device signed in with a
 passkey is the person's and may call them, the setup ones after a touch.
 
 An MCP server is remote (its `url` HTTPS, or plain HTTP to this machine
-only) or contained (ADR 23 W3b): the daemon runs it in podman or docker from
+only), contained (ADR 23 W3b): the daemon runs it in podman or docker from
 an image pinned by digest, speaking MCP over the container's standard input
 and output, with no network or only the hosts its egress proxy lets
-through. The daemon starts no MCP server as a process of its own.
+through; or boxed (ADR 23, amended 2026-12-19): the daemon runs its program
+in a work box of its own, with no network or only the hosts its own proxy
+lets through, and only the workspace folders it is given. The daemon starts
+no MCP server outside a container or a box.
 
 An image (PNG, JPEG, GIF or WebP by content; ADR 22, amended 2026-10-01) is
 attached only after the person says yes to its own confirm, which reaches

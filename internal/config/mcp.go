@@ -17,7 +17,7 @@ import (
 )
 
 // MCP servers (ADR 22 §4, ADR 23): mcp.toml in the config directory lists
-// servers, remote or contained, what each tool does to the world as the
+// servers, remote, contained or boxed, what each tool does to the world as the
 // person declared it, which tools are on, the manifest the person approved,
 // and the workspaces where the server is offered. Nothing is on until
 // chosen.
@@ -33,6 +33,7 @@ const (
 const (
 	TransportHTTP      = "http"      // a remote server over streamable HTTP
 	TransportContainer = "container" // a local server nodwyn runs in a container (ADR 23 W3b)
+	TransportBox       = "box"       // a local server nodwyn runs in a work box of its own (ADR 23, amended 2026-12-19)
 	// transportHostProcess is a third-party server run on this computer
 	// with the person's privileges: refused (ADR 23 §1).
 	transportHostProcess = "host-process"
@@ -44,25 +45,29 @@ type MCPTool struct {
 	On     bool   `toml:"on" json:"on"`
 }
 
-// MCPServer is one server: remote (URL), or contained (Image and the
-// isolation it runs with).
+// MCPServer is one server: remote (URL), or local, which nodwyn runs on
+// this computer: contained (Image and the isolation it runs with) or boxed
+// (Command, run in a work box of its own).
 type MCPServer struct {
 	Name      string `toml:"name" json:"name"`
-	Transport string `toml:"transport,omitempty" json:"transport,omitempty"` // "" or "http" (remote), "container"
+	Transport string `toml:"transport,omitempty" json:"transport,omitempty"` // "" or "http" (remote), "container", "box"
 	URL       string `toml:"url,omitempty" json:"url"`
 	// Image is a contained server's image, pinned by digest
 	// (name@sha256:…): updating it is a deliberate edit.
 	Image string `toml:"image,omitempty" json:"image,omitempty"`
-	// Command and Args replace the image's entrypoint and its arguments,
-	// as an argument list: no shell. Empty keeps the image's own.
+	// Command and Args replace a contained server's entrypoint and its
+	// arguments, as an argument list: no shell. Empty keeps the image's
+	// own. A boxed server's Command is what runs: an absolute path, or a
+	// name looked up on PATH as the box sees it.
 	Command string   `toml:"command,omitempty" json:"command,omitempty"`
 	Args    []string `toml:"args,omitempty" json:"args,omitempty"`
-	// Network lists the hosts a contained server may reach, through
-	// nodwyn's egress proxy (host for ports 443 and 80, or host:port).
-	// Empty: no network at all.
+	// Network lists the hosts a local server may reach, through nodwyn's
+	// egress proxy (host for ports 443 and 80, or host:port). Empty: no
+	// network at all.
 	Network []string `toml:"network,omitempty" json:"network,omitempty"`
-	// Mounts are workspace folders the server sees under /workspace:
-	// "path" or "path:read" read-only, "path:write" writable. Empty: none.
+	// Mounts are workspace folders the server sees: "path" or "path:read"
+	// read-only, "path:write" writable. A contained server sees them under
+	// /workspace, a boxed one where they are. Empty: none.
 	Mounts     []string           `toml:"mounts,omitempty" json:"mounts,omitempty"`
 	Credential string             `toml:"credential,omitempty" json:"credential,omitempty"`
 	Position   string             `toml:"position,omitempty" json:"position,omitempty"`
@@ -71,9 +76,9 @@ type MCPServer struct {
 	Tools      map[string]MCPTool `toml:"tool,omitempty" json:"tools"`
 }
 
-// Host is a remote server's hostname; "" for a contained one.
+// Host is a remote server's hostname; "" for a local one.
 func (s MCPServer) Host() string {
-	if s.Contained() {
+	if s.Local() {
 		return ""
 	}
 	u, _ := url.Parse(s.URL)
@@ -83,7 +88,15 @@ func (s MCPServer) Host() string {
 // Contained reports whether nodwyn runs the server in a container.
 func (s MCPServer) Contained() bool { return s.Transport == TransportContainer }
 
-// NetworkHosts are the hosts of a contained server's network list,
+// Boxed reports whether nodwyn runs the server in a work box of its own.
+func (s MCPServer) Boxed() bool { return s.Transport == TransportBox }
+
+// Local reports whether nodwyn runs the server on this computer, contained
+// or boxed: what it is sent goes to the server, and from there only to the
+// hosts of its network list.
+func (s MCPServer) Local() bool { return s.Contained() || s.Boxed() }
+
+// NetworkHosts are the hosts of a local server's network list,
 // lower-case, each once: where what it is sent may go next.
 func (s MCPServer) NetworkHosts() []string {
 	var hosts []string
@@ -96,7 +109,7 @@ func (s MCPServer) NetworkHosts() []string {
 	return hosts
 }
 
-// MCPMount is one workspace folder a contained server sees.
+// MCPMount is one workspace folder a local server sees.
 type MCPMount struct {
 	Path  string // workspace-relative, cleaned
 	Write bool
@@ -148,9 +161,10 @@ func EnvName(position string) string {
 
 var envVar = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 
-// reservedEnv are variables nodwyn sets in a contained server itself, or
-// that decide what runs: a credential may not take their place.
-var reservedEnv = []string{"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "NODE_USE_ENV_PROXY", "PATH", "HOME", "LD_PRELOAD", "LD_LIBRARY_PATH"}
+// reservedEnv are variables nodwyn sets in a local server itself, or that
+// decide what runs: a credential may not take their place.
+var reservedEnv = []string{"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "NODE_USE_ENV_PROXY", "PATH", "HOME", "TMPDIR", "NODWYN_BOX_ID",
+	"LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH"}
 
 // imageRef is a digest-pinned image reference without a tag: an optional
 // registry (a host, perhaps with :port), a path, then @sha256: and 64 hex
@@ -225,14 +239,14 @@ func (s MCPServer) Validate() error {
 		if err := s.validateRemote(); err != nil {
 			return err
 		}
-	case TransportContainer:
-		if err := s.validateContained(); err != nil {
+	case TransportContainer, TransportBox:
+		if err := s.validateLocal(); err != nil {
 			return err
 		}
 	case transportHostProcess:
-		return fmt.Errorf("mcp: server %s: transport host-process would run a third-party server on this computer with your privileges, which nodwyn does not do (ADR 23 §1): use transport = \"container\"", s.Name)
+		return fmt.Errorf("mcp: server %s: transport host-process would run a third-party server on this computer with your privileges, which nodwyn does not do (ADR 23 §1): use transport = \"box\" or \"container\"", s.Name)
 	default:
-		return fmt.Errorf("mcp: server %s: transport must be http or container, not %q", s.Name, s.Transport)
+		return fmt.Errorf("mcp: server %s: transport must be http, box or container, not %q", s.Name, s.Transport)
 	}
 	for name, t := range s.Tools {
 		if t.Effect != "" && t.Effect != EffectRead && t.Effect != EffectWrite {
@@ -253,29 +267,41 @@ func (s MCPServer) validateRemote() error {
 		return fmt.Errorf("mcp: server %s: url must be https (http only on this computer)", s.Name)
 	}
 	if s.Image != "" || s.Command != "" || len(s.Args) > 0 || len(s.Network) > 0 || len(s.Mounts) > 0 {
-		return fmt.Errorf("mcp: server %s: image, command, args, network and mounts are for transport = \"container\"", s.Name)
+		return fmt.Errorf("mcp: server %s: image, command, args, network and mounts are for a local server (transport = \"box\" or \"container\")", s.Name)
 	}
 	if s.Credential != "" && s.Position == "" {
 		return fmt.Errorf("mcp: server %s: a credential needs a position, such as header:Authorization:Bearer", s.Name)
 	}
 	if EnvName(s.Position) != "" {
-		return fmt.Errorf("mcp: server %s: an env: position is for a contained server; a remote one takes its key in a header or the query", s.Name)
+		return fmt.Errorf("mcp: server %s: an env: position is for a local server; a remote one takes its key in a header or the query", s.Name)
 	}
 	return nil
 }
 
-// validateContained checks a contained server's isolation policy: an image
-// pinned by digest, network entries, workspace mounts, and a credential
-// only where it has somewhere to go.
-func (s MCPServer) validateContained() error {
+// validateLocal checks a local server's isolation policy: for a contained
+// one an image pinned by digest, for a boxed one the program it runs; for
+// both network entries, workspace mounts, and a credential only where it
+// has somewhere to go.
+func (s MCPServer) validateLocal() error {
 	if s.URL != "" {
-		return fmt.Errorf("mcp: server %s: a contained server has no url: nodwyn talks to it over its standard input and output", s.Name)
+		return fmt.Errorf("mcp: server %s: a local server has no url: nodwyn talks to it over its standard input and output", s.Name)
 	}
-	if !strings.Contains(s.Image, "@sha256:") {
-		return fmt.Errorf("mcp: server %s: image must be pinned by digest (name@sha256:…), not a tag: a tag can name different code tomorrow", s.Name)
-	}
-	if !imageRef.MatchString(s.Image) {
-		return fmt.Errorf("mcp: server %s: image %q is not name@sha256: and 64 hex characters (a tag beside the digest is refused too)", s.Name, s.Image)
+	if s.Boxed() {
+		if s.Image != "" {
+			return fmt.Errorf("mcp: server %s: a boxed server runs a program of this computer, not an image: use transport = \"container\" for one", s.Name)
+		}
+		// A relative path would be resolved against a directory the
+		// person did not choose: the box's own.
+		if s.Command == "" || (strings.Contains(s.Command, "/") && !filepath.IsAbs(s.Command)) {
+			return fmt.Errorf("mcp: server %s: a boxed server's command is the program it runs: an absolute path, or a name on PATH", s.Name)
+		}
+	} else {
+		if !strings.Contains(s.Image, "@sha256:") {
+			return fmt.Errorf("mcp: server %s: image must be pinned by digest (name@sha256:…), not a tag: a tag can name different code tomorrow", s.Name)
+		}
+		if !imageRef.MatchString(s.Image) {
+			return fmt.Errorf("mcp: server %s: image %q is not name@sha256: and 64 hex characters (a tag beside the digest is refused too)", s.Name, s.Image)
+		}
 	}
 	if strings.HasPrefix(s.Command, "[") || strings.ContainsRune(s.Command, 0) {
 		return fmt.Errorf("mcp: server %s: command is one executable; its arguments go in args", s.Name)
@@ -306,7 +332,7 @@ func (s MCPServer) validateContained() error {
 	}
 	name := EnvName(s.Position)
 	if !envVar.MatchString(name) {
-		return fmt.Errorf("mcp: server %s: a contained server's credential goes in an environment variable: position = \"env:NAME\"", s.Name)
+		return fmt.Errorf("mcp: server %s: a local server's credential goes in an environment variable: position = \"env:NAME\"", s.Name)
 	}
 	if slices.Contains(reservedEnv, strings.ToUpper(name)) {
 		return fmt.Errorf("mcp: server %s: %s is not for a credential; name another variable", s.Name, name)
@@ -344,12 +370,16 @@ func RemoveMCPServer(path, name string) error {
 func writeMCP(path string, list []MCPServer) error {
 	var b strings.Builder
 	b.WriteString("# MCP servers nodwyn may use (ADR 22, 23). A tool without an effect is treated as\n")
-	b.WriteString("# sending out and irreversible. manifest is the tool list you approved. A contained\n")
-	b.WriteString("# server reaches only its network hosts, through nodwyn's proxy; [] is none.\n")
+	b.WriteString("# sending out and irreversible. manifest is the tool list you approved. A local\n")
+	b.WriteString("# server (box or container) reaches only its network hosts, through nodwyn's proxy;\n")
+	b.WriteString("# [] is none.\n")
 	for _, s := range list {
 		fmt.Fprintf(&b, "\n[[server]]\nname = %s\n", quote(s.Name))
-		if s.Contained() {
-			fmt.Fprintf(&b, "transport = %s\nimage = %s\n", quote(s.Transport), quote(s.Image))
+		if s.Local() {
+			fmt.Fprintf(&b, "transport = %s\n", quote(s.Transport))
+			if s.Image != "" {
+				fmt.Fprintf(&b, "image = %s\n", quote(s.Image))
+			}
 			if s.Command != "" {
 				fmt.Fprintf(&b, "command = %s\n", quote(s.Command))
 			}
