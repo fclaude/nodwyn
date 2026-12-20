@@ -90,9 +90,6 @@ func TestApproveAllAnswersOrdinaryWritesAndCommands(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(r.repo, "a.txt")); err != nil || string(b) != "a" {
 		t.Fatalf("a.txt: %q %v", b, err)
 	}
-	if len(r.s.AllowedWrites()) != 0 {
-		t.Fatalf("installed %v", r.s.AllowedWrites())
-	}
 	answered := 0
 	for _, ev := range r.s.EventsSoFar() {
 		var d log.GuardDecision
@@ -193,9 +190,6 @@ func TestApproveAllAnswersWhatIsWaiting(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the waiting write was not answered")
-	}
-	if len(r.s.AllowedWrites()) != 0 {
-		t.Fatalf("installed %v", r.s.AllowedWrites())
 	}
 	// The switch's record names the question whose wait it ended, as every
 	// log event that resolves a prompt does: the console's clocks read

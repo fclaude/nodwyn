@@ -42,13 +42,7 @@ Every answer is logged with who gave it: the terminal, this browser, or a named 
 
 ## Approving ahead of time
 
-Write folders you trust can go in `.nodwyn/allow.toml` in the project, so writes there never ask when writes are set to ask. A project's own file is only read after you've reviewed it with `nodwyn trust`, because anyone who can commit to a repository can write that file.
-
-```toml
-writes = ["internal/", "docs/"]
-```
-
-The file used to list commands too; nothing reads them now that commands run in the box.
+There is nothing to approve ahead of time any more. Commands run in the box and aren't asked about, a write in the folder goes ahead (or, with writes set to ask, is answered once), and a keyed request to a new place can save its binding when you allow it. A project's old `.nodwyn/allow.toml` isn't read.
 
 ## Don't ask
 

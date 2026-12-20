@@ -607,3 +607,28 @@ the box cannot write. `.nodwyn/init.scm` and `allow.toml` are guarded by
 the review of their revision (`nodwyn trust`), not by a question about
 each write.
 
+
+## Amendment 2026-12-19: no standing approval for a write either
+
+A review on 2026-12-19 found the last standing approvals answering a question
+that is rarely asked. `approval.writes` has been `"allow"` by default since
+ADR 35: a write in the folder goes ahead, its diff logged, its previous
+content kept, and the turn's checkpoint puts the workspace back (ADR 65). So
+a write prefix in `policy.allow_writes` or `allow.toml`'s `writes`, the "a"
+answer (always under this folder, for the session) and the "t" answer (every
+write until the turn ends) only mattered to a person who chose
+`writes = "ask"`, and then shortened the questions they had asked for.
+
+Removed: `guard.WriteAllow` and `guard.DirPrefix`, the session's turn trust,
+`core.Session.CreateApproval`, `AllowedWrites` and `TurnApproval`, the
+`session.approval.create` method, `session.info`'s `allowed_writes`,
+`turn_writes` and `turn_actor`, a prompt's `options.session`, `turn`,
+`target` and `kind` (only `binding` is left), the console's **For this
+turn** and **Always under** answers and line mode's `a` and `t`, and the
+policy editor's `approvals` file. With `writes = "ask"` each write is
+answered once. `policy.allow_writes` still loads (`config/retired.go`), and
+nothing reads it. A repository's `allow.toml` is not read either, and a task
+whose file lists commands or writes says so when it starts; the file still
+counts in the project's trust revision (ADR 45), so trust given before stays
+given. Saving an exact binding (`session.binding.create`) is the one answer
+that lasts beyond its call.

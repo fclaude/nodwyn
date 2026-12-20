@@ -12,8 +12,11 @@ var retiredLimits = map[string]bool{
 	"budget.cost_soft": true, "budget.cost_hard": true,
 	"loop.max_tool_calls": true,
 	// Standing approvals of command prefixes, which nothing reads since
-	// commands run in the work box (ADR 65, amended 2026-12-10).
+	// commands run in the work box (ADR 65, amended 2026-12-10), and of
+	// write prefixes, since a write is answered once (ADR 17, amended
+	// 2026-12-19).
 	"policy.allow_commands": true,
+	"policy.allow_writes":   true,
 }
 
 // retiredLimit reports whether k is one of retiredLimits, which a file

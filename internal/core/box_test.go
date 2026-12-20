@@ -81,8 +81,8 @@ func TestBoxedCommandsAskNothing(t *testing.T) {
 	if strings.Contains(logText, "PRIVATE KEY") || !strings.Contains(logText, "refused-by-the-box") {
 		t.Fatalf("the box let the command read a file outside it:\n%s", logText)
 	}
-	if !strings.Contains(logText, "contained by the work box; advisory") {
-		t.Fatalf("the guard's advisory reason was not recorded:\n%s", logText)
+	if !strings.Contains(logText, `"reason":"contained by the work box"`) || strings.Contains(logText, "advisory") {
+		t.Fatalf("the guard did not record that the box contained the call, or still read its line:\n%s", logText)
 	}
 }
 

@@ -2099,8 +2099,6 @@ export class TaskView {
     // person turns on for the folder on Workspaces.
     if (this.index) rows.push(h("div", { class: "kv" }, h("span", {}, "Search index"), h("span", {}, this.index.files ? `${this.index.files} files · ${sizeOf(this.index.bytes)} · ${ago(this.index.updated)}` : "built at the first search")));
     rows.push(h("div", { class: "kv", title: "Whether the model may search this folder's other tasks: turn it on or off for the folder on Workspaces." }, h("span", {}, "Earlier tasks"), h("span", { class: "earlier-tasks" }, named?.earlier_tasks ? "searched by the model" : "not searched")));
-    if (this.info?.allowed_writes?.length) rows.push(h("div", { class: "kv" }, h("span", {}, "Writes without asking"), h("span", { class: "mono" }, this.info.allowed_writes.join(", "))));
-    if (this.info?.allowed_commands?.length) rows.push(h("div", { class: "kv" }, h("span", {}, "Commands without asking"), h("span", {}, `${this.info.allowed_commands.length} prefixes`)));
     const w = item.worktree;
     if (w) {
       rows.push(h("div", { class: "kv" }, h("span", {}, "Branch"), h("span", { class: "mono" }, w.branch)));

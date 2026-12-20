@@ -3,11 +3,8 @@ package core
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/event"
@@ -75,61 +72,10 @@ func TestCanceledPromptsRejectRepliesBeforeCleanup(t *testing.T) {
 	if s.AnswerFrom("p1", "y", "test-actor") == nil {
 		t.Fatal("answered canceled prompt")
 	}
-	if s.CreateApproval("p1", "turn", "test-actor") == nil {
-		t.Fatal("granted canceled scope")
-	}
 	if s.SecretReplyFrom("s2", []byte("canary"), "test-actor") == nil {
 		t.Fatal("answered canceled secret prompt")
 	}
 	if len(s.prompts["p1"].reply) != 0 || len(s.secrets["s2"].reply) != 0 {
 		t.Fatal("queued canceled reply")
-	}
-}
-
-func TestTurnApprovalCannotWaiveSecurityConfirmation(t *testing.T) {
-	t.Parallel()
-	r := newAskingRig(t)
-	source := `(begin (fs-write "ordinary.txt" "ordinary") (fs-write "secret.txt" "sk-ant-abcdefgh1234"))`
-	if err := r.s.StartEval(source, "test-actor"); err != nil {
-		t.Fatal(err)
-	}
-	count := 0
-	timeout := time.After(5 * time.Second)
-	for {
-		select {
-		case ev := <-r.s.Events():
-			switch ev.Kind {
-			case event.PromptConfirm:
-				p := ev.Payload.(event.Confirm)
-				count++
-				if count == 1 {
-					if err := r.s.CreateApproval(p.ID, "turn", "test-actor"); err != nil {
-						t.Fatal(err)
-					}
-				} else {
-					if !p.Prompt.Security {
-						t.Fatal("missing security confirmation")
-					}
-					if err := r.s.AnswerFrom(p.ID, "n", "test-actor"); err != nil {
-						t.Fatal(err)
-					}
-				}
-			case event.Status:
-				if ev.Payload.(event.StatusInfo).State == "idle" {
-					if count != 2 {
-						t.Fatalf("got %d prompts, want ordinary then security", count)
-					}
-					if _, err := os.Stat(filepath.Join(r.repo, "secret.txt")); !os.IsNotExist(err) {
-						t.Fatal("denied secret write ran")
-					}
-					if trust, _ := r.s.TurnApproval(); trust {
-						t.Fatal("turn approval survived turn")
-					}
-					return
-				}
-			}
-		case <-timeout:
-			t.Fatal("turn did not finish")
-		}
 	}
 }

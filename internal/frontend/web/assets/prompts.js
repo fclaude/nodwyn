@@ -189,20 +189,12 @@ export function askCard(event, { methods, reply, readOnly, since, who }) {
     if (enabled) {
       const options = p.Options || {};
       choice("Allow once", "Y", "accent", "session.answer", { reply: "y" });
-      if (options.turn && methods.has("session.approval.create")) {
-        choice("For this turn", "T", "", "session.approval.create", { scope: "turn" });
-        fine.append(h("p", {}, "For this turn covers ordinary file writes until this turn ends. Protected paths and security confirmations still ask."));
-      }
-      if (options.session && methods.has("session.approval.create")) {
-        choice("", "A", "", "session.approval.create", { scope: "session" }, h("span", {}, "Always under ", h("span", { class: "mono" }, options.target)));
-        fine.append(h("p", {}, `Always covers the ${options.kind} prefix ${options.target} until this task is closed.`));
-      }
       if (options.binding && prompt.Binding && methods.has("session.binding.create")) {
         choice("Save this binding and allow", "B", "", "session.binding.create", {});
         fine.append(h("p", {}, "The binding is kept beyond this task and allows this call. Other checks still apply."));
       }
       choice("Deny", "N", "danger", "session.answer", { reply: "n" });
-      if (!options.turn && !options.session && !options.binding)
+      if (!options.binding)
         fine.append(h("p", {}, prompt.Security ? "Security confirmations are answered one call at a time." : "No standing answer is offered for this call: it asks every time."));
     }
   } else if (event.kind === "prompt.secret") {

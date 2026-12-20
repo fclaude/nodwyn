@@ -42,7 +42,7 @@ func policyDone(t *testing.T, s *Session, answer func(event.Confirm)) event.Poli
 
 func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"bindings", "approvals"} {
+	for _, name := range []string{"bindings"} {
 		for _, mode := range []string{"allow", "deny", "abort", "stale"} {
 			t.Run(name+"/"+mode, func(t *testing.T) {
 				o := diskOptions(t)
@@ -52,11 +52,6 @@ func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer s.Close()
-				// These grants must not waive a policy confirmation.
-				s.writes.Add(".")
-				s.mu.Lock()
-				s.turnTrust = true
-				s.mu.Unlock()
 				id, err := s.ReadPolicy(name, "test:editor")
 				if err != nil {
 					t.Fatal(err)
@@ -67,10 +62,6 @@ func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 				}
 				path := o.Paths.Bindings
 				content := "[[bind]]\nclass='service'\ndest='example.test'\nmethods=['POST']\npositions=['body']\n"
-				if name == "approvals" {
-					path = filepath.Join(o.Repo, ".nodwyn", "allow.toml")
-					content = "writes=['notes/']\n"
-				}
 				// An environment definition cannot replace the host primitive used by core.
 				if _, err := s.Eval(context.Background(), `(define policy-write (lambda args (error "hijacked")))`); err != nil {
 					t.Fatal(err)
@@ -85,7 +76,7 @@ func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 					if p.Prompt.Prim != "policy-write" || !strings.Contains(p.Prompt.Detail, "+++ "+name) {
 						t.Fatal(p)
 					}
-					if s.CreateApproval(p.ID, "session", "test:editor") == nil || s.CreateApproval(p.ID, "turn", "test:editor") == nil {
+					if s.CreateBinding(p.ID, "test:editor") == nil {
 						t.Fatal("policy received wider approval")
 					}
 					if mode == "stale" {
@@ -120,11 +111,6 @@ func TestPolicyWritesRequireOneTimeReviewAndCurrentRevision(t *testing.T) {
 						}
 						if len(s.Bindings()) != 1 {
 							t.Fatal("bindings did not reload")
-						}
-					}
-					if name == "approvals" {
-						if strings.Contains(strings.Join(s.AllowedWrites(), ","), "notes/") {
-							t.Fatal("save silently mutated existing grants")
 						}
 					}
 				} else {

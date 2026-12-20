@@ -1513,25 +1513,9 @@
       "properties": {
         "binding": {
           "type": "boolean"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "session": {
-          "type": "boolean"
-        },
-        "target": {
-          "type": "string"
-        },
-        "turn": {
-          "type": "boolean"
         }
       },
       "required": [
-        "session",
-        "target",
-        "kind",
-        "turn",
         "binding"
       ],
       "type": "object"
@@ -4020,9 +4004,6 @@
           "$ref": "#/$defs/request.session.answer"
         },
         {
-          "$ref": "#/$defs/request.session.approval.create"
-        },
-        {
           "$ref": "#/$defs/request.session.approve_all"
         },
         {
@@ -5834,37 +5815,6 @@
           "allOf": [
             {
               "$ref": "#/$defs/rpc.answerParams"
-            }
-          ],
-          "unevaluatedProperties": false
-        }
-      },
-      "required": [
-        "jsonrpc",
-        "method",
-        "params"
-      ],
-      "type": "object"
-    },
-    "request.session.approval.create": {
-      "properties": {
-        "id": {
-          "type": [
-            "string",
-            "number",
-            "null"
-          ]
-        },
-        "jsonrpc": {
-          "const": "2.0"
-        },
-        "method": {
-          "const": "session.approval.create"
-        },
-        "params": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/rpc.approvalParams"
             }
           ],
           "unevaluatedProperties": false
@@ -7918,11 +7868,6 @@
       "required": [],
       "type": "object"
     },
-    "result.session.approval.create": {
-      "properties": {},
-      "required": [],
-      "type": "object"
-    },
     "result.session.approve_all": {
       "properties": {},
       "required": [],
@@ -8409,29 +8354,6 @@
         "id",
         "prompt_id",
         "reply"
-      ],
-      "type": "object"
-    },
-    "rpc.approvalParams": {
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "prompt_id": {
-          "type": "string"
-        },
-        "scope": {
-          "enum": [
-            "session",
-            "turn"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "prompt_id",
-        "scope"
       ],
       "type": "object"
     },
@@ -10667,15 +10589,6 @@
     },
     "rpc.sessionDetails": {
       "properties": {
-        "allowed_writes": {
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
         "answering": {
           "$ref": "#/$defs/rpc.commandsState"
         },
@@ -10758,12 +10671,6 @@
             "null"
           ]
         },
-        "turn_actor": {
-          "type": "string"
-        },
-        "turn_writes": {
-          "type": "boolean"
-        },
         "workspace": {
           "$ref": "#/$defs/config.Workspace"
         },
@@ -10786,8 +10693,6 @@
         "tools",
         "budgets",
         "model",
-        "allowed_writes",
-        "turn_writes",
         "approve_all",
         "approve_all_offered",
         "workspace",

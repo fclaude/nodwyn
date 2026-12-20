@@ -751,9 +751,8 @@ func (w Window) ReplyCap(context, maxOutput int) int {
 
 // Policy holds the guard's user-settable defaults (ADR 6).
 type Policy struct {
-	AllowInsecureHTTP bool     `toml:"allow_insecure_http"` // permit credentials over remote cleartext HTTP; default false
-	Unbound           string   `toml:"unbound"`             // "deny" (default) or "confirm" for unbound secret-bearing egress
-	AllowWrites       []string `toml:"allow_writes"`        // standing approvals: repository-relative path prefixes writable without a confirm
+	AllowInsecureHTTP bool   `toml:"allow_insecure_http"` // permit credentials over remote cleartext HTTP; default false
+	Unbound           string `toml:"unbound"`             // "deny" (default) or "confirm" for unbound secret-bearing egress
 
 	// L1 is the secret-scanner policy (Phase 4).
 	L1 L1 `toml:"l1"`
@@ -771,29 +770,21 @@ type L1 struct {
 	AllowValues []string `toml:"allow_values"`
 }
 
-// RepoAllow is <repo>/.nodwyn/allow.toml: standing write approvals for one
-// repository, merged with policy.allow_writes only after project trust.
-type RepoAllow struct {
-	Writes []string `toml:"writes"`
-	// Commands says the file still lists commands, which nothing reads since
-	// commands run in the work box (ADR 65, amended 2026-12-10): a session
-	// says so, and the file loads.
-	Commands bool `toml:"-"`
-}
-
-// ParseRepoAllow validates proposed standing approvals with the loading rules.
-func ParseRepoAllow(raw []byte) (RepoAllow, error) {
-	var r RepoAllow
-	md, err := toml.Decode(string(raw), &r)
-	if err != nil {
-		return RepoAllow{}, fmt.Errorf("allow: %w", err)
+// RepoAllowListsApprovals reports whether <repo>/.nodwyn/allow.toml still
+// lists standing approvals of commands or writes, which nothing reads since
+// commands run in the work box (ADR 65, amended 2026-12-10) and writes are
+// answered once (ADR 17, amended 2026-12-19): a session says so. The file
+// is still part of the project's trust (trust.go), so trust given before
+// stays given.
+func RepoAllowListsApprovals(raw []byte) bool {
+	var r struct {
+		Commands []string `toml:"commands"`
+		Writes   []string `toml:"writes"`
 	}
-	r.Commands = md.IsDefined("commands")
-	undec := slices.DeleteFunc(md.Undecoded(), func(k toml.Key) bool { return k.String() == "commands" })
-	if len(undec) > 0 {
-		return RepoAllow{}, fmt.Errorf("allow: unknown keys: %v", undec)
+	if _, err := toml.Decode(string(raw), &r); err != nil {
+		return len(raw) > 0
 	}
-	return r, nil
+	return len(r.Commands)+len(r.Writes) > 0
 }
 
 // Default is the configuration nodwyn runs with when no config.toml exists.

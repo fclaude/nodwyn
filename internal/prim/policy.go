@@ -3,12 +3,9 @@ package prim
 import (
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 
 	"github.com/fclaude/brote/scheme"
 	"github.com/fclaude/nodwyn/internal/binding"
-	"github.com/fclaude/nodwyn/internal/config"
-	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/policyfile"
 	"github.com/fclaude/nodwyn/internal/redact"
 )
@@ -31,11 +28,6 @@ func policyPath(o Options, name string) (string, error) {
 		if o.BindingsPath != "" {
 			return o.BindingsPath, nil
 		}
-	case "approvals":
-		path := (guard.RepoPin{Root: o.Root}).Resolve(filepath.Join(".nodwyn", "allow.toml"))
-		if path != "" {
-			return path, nil
-		}
 	}
 	return "", fmt.Errorf("policy: unavailable policy %q", name)
 }
@@ -52,9 +44,6 @@ func ValidatePolicy(name, content string) error {
 	switch name {
 	case "bindings":
 		_, err := binding.Parse([]byte(content))
-		return err
-	case "approvals":
-		_, err := config.ParseRepoAllow([]byte(content))
 		return err
 	default:
 		return fmt.Errorf("policy: unknown policy %q", name)
@@ -79,7 +68,7 @@ func readPolicy(o Options, name string) (PolicyDocument, error) {
 func policyRead(o Options) *scheme.Prim {
 	return &scheme.Prim{
 		Name: "policy-read",
-		Meta: scheme.Meta{Doc: "Read one configured policy file (bindings or approvals); user only.", Params: []scheme.Param{{Name: "policy", Type: "string"}}, Host: true, Hidden: true, Audited: true, TaintSource: scheme.TagFile},
+		Meta: scheme.Meta{Doc: "Read the configured policy file (bindings); user only.", Params: []scheme.Param{{Name: "policy", Type: "string"}}, Host: true, Hidden: true, Audited: true, TaintSource: scheme.TagFile},
 		Handler: func(c *scheme.Call) (scheme.Value, error) {
 			if c.Origin != scheme.OriginUser {
 				return scheme.Void, fmt.Errorf("policy reads require user origin")
@@ -104,7 +93,7 @@ func policyRead(o Options) *scheme.Prim {
 func policyWrite(o Options) *scheme.Prim {
 	return &scheme.Prim{
 		Name: "policy-write",
-		// Policy selectors are not paths. The host maps these two names to its own
+		// Policy selectors are not paths. The host maps the name to its own
 		// configured files; no user-supplied filesystem path or standing grant applies.
 		Meta: scheme.Meta{Doc: "Replace one configured policy file after revision comparison and confirmation; user only.",
 			Params: []scheme.Param{{Name: "policy", Type: "string"}, {Name: "revision", Type: "string"}, {Name: "content", Type: "string", Role: "payload"}},
@@ -117,11 +106,7 @@ func policyWrite(o Options) *scheme.Prim {
 				if err != nil {
 					return "Cannot load policy preview: " + err.Error()
 				}
-				scope := "Shared credential bindings; applies before the next egress operation."
-				if args[0].S == "approvals" {
-					scope = "Repository standing approvals; review the saved revision with nodwyn trust before newly opened or resumed sessions load it. Existing sessions retain their current approvals."
-				}
-				return scope + "\n" + Unified(args[0].S, doc.Content, args[2].S, 3)
+				return "Shared credential bindings; applies before the next egress operation.\n" + Unified(args[0].S, doc.Content, args[2].S, 3)
 			},
 		},
 		Handler: func(c *scheme.Call) (scheme.Value, error) {

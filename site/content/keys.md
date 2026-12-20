@@ -22,7 +22,7 @@ So the choices that matter are yours:
 
 - Approve a command for one call unless you know the program well, and be careful with the ones that run whatever they're handed (shells, interpreters, `ssh`).
 - Keep **Don't ask** off, and turn it on only in a task you're watching.
-- Review a project's `.nodwyn/init.scm` and `allow.toml` with `nodwyn trust` before they're read. Anyone who can commit to a repository can write them.
+- Review a project's `.nodwyn/init.scm` with `nodwyn trust` before it's read. Anyone who can commit to a repository can write it.
 - Give the keychain a passphrase. A keychain without one is still encrypted, but its key comes from the empty passphrase, so it protects nothing the file's permissions don't.
 - Run unattended tasks on a machine or in a container you can throw away.
 

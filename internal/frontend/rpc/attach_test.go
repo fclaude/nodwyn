@@ -155,7 +155,7 @@ func TestImageAttachWaitsForItsConfirm(t *testing.T) {
 	}
 	// The lifecycle lock is not held while the confirm waits.
 	watcher.ok("session.info", map[string]any{"id": id})
-	if r := watcher.call("session.approval.create", map[string]any{"id": id, "prompt_id": asked.ID, "scope": "session"}); r.Error == nil {
+	if r := watcher.call("session.binding.create", map[string]any{"id": id, "prompt_id": asked.ID}); r.Error == nil {
 		t.Fatal("a security confirm took a standing answer")
 	}
 	watcher.ok("session.answer", map[string]any{"id": id, "prompt_id": asked.ID, "reply": "y"})

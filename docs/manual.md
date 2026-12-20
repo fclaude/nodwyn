@@ -71,7 +71,7 @@ and a recorded result.
 | `internal/redact`, `internal/detect/l1` | text redaction and credential-shape detection | `redact.go`, `l1.go` |
 | `internal/event` | what a front-end sees | `event.go` |
 | `internal/log` | the append-only log | `log.go` `Append`, `Replay` |
-| `internal/config` | XDG paths, config.toml and allow.toml | `Default`, `Validate` |
+| `internal/config` | XDG paths, config.toml and project trust | `Default`, `Validate` |
 | `internal/frontend/plain` | line mode and replay | `chat.go` `show` |
 | `internal/frontend/rpc` | local daemon sessions, turns and events | `server.go`, `sessions.go`, `events.go` |
 | `internal/frontend/run` | supervised and unattended runs ([docs/runs.md](runs.md)) | `run.go` `Driver` |
@@ -595,9 +595,7 @@ review. A change of direction is not a comment: close review and write it to
 the task as a message.
 Not built yet: `--worktree` for the plain CLI and `nodwyn run`, and
 `--worktree-base`;
-`nodwyn worktree list` and `remove`; and a list of push destinations in
-`.nodwyn/allow.toml` that would let git-land push without asking (ADR 34,
-amended 2026-10-05).
+`nodwyn worktree list` and `remove`.
 
 ### Naming, archiving and deleting tasks
 
@@ -750,7 +748,7 @@ to other programs (Ubuntu 24.04 allows them to bubblewrap: install the
   nodwyn's own state in the folder (`.nodwyn/worktrees/`, the folder's
   other tasks, and `.nodwyn/versions/`); on Linux one of those two that
   does not exist when the task starts can be created. A changed
-  `.nodwyn/init.scm` or `allow.toml` is not loaded until you have reviewed
+  `.nodwyn/init.scm` is not loaded until you have reviewed
   it ("Reviewing project startup" below);
 - it keeps caches of its own for each project (Go's, npm's, pip's, cargo's),
   in `nodwyn/box/` in your cache directory, and reads your own as a seed, so
@@ -887,12 +885,6 @@ does not offer declines.
 
 - `y` — once. `N` or anything else — no; the model is told `denied: not
   confirmed by the user` and moves on.
-- `a` — writes only: yes, and a **standing approval for this session** of
-  the file's directory (`internal/guard/`). Not persisted. A command has no
-  standing answer.
-- `t` — writes only: yes, and approve every further write **until this
-  turn ends** (with `writes = "ask"`). The diff of each auto-approved write
-  is logged and shown dimmed as it happens.
 - `b` — keyed requests only: yes, and save this exact binding (class, host,
   method, position) to `bindings.toml`. It is offered only with
   `policy.unbound = "confirm"`; by default a keyed request no binding covers
@@ -1161,39 +1153,23 @@ file the guard had refused and rebased the person's checkout, none of it
 asked; switch it on only in a task you are watching. Choosing **Not
 offered** again turns the switch off in every open task.
 
-Commands have no standing approvals: in the work box nothing asks about a
-command, and with the box off each is answered once (ADR 65, amended
-2026-12-10). `policy.allow_commands` in `config.toml` and `commands` in a
-repository's `.nodwyn/allow.toml` still load, and nothing reads them; a task
-whose `allow.toml` lists commands says so when it starts.
-
-Write prefixes you want to approve ahead of time, with `writes = "ask"`, go in
-one of two files:
-
-```toml
-# ~/.config/nodwyn/config.toml
-[policy]
-allow_writes = ["internal/", "docs/"]
-```
-
-```toml
-# <repo>/.nodwyn/allow.toml   (tracked with the repository)
-writes = ["internal/", "docs/"]     # write prefixes that never prompt, with writes = "ask"
-```
-
-A repository allow file takes effect only after its current revision is
-trusted (see “Reviewing project startup” below).
+Commands and writes have no standing approvals: in the work box nothing asks
+about a command, and with the box off each is answered once (ADR 65, amended
+2026-12-10); a write in the folder goes ahead, or with `writes = "ask"` each is
+answered once (ADR 17, amended 2026-12-19). `policy.allow_commands` and
+`policy.allow_writes` in `config.toml` still load, and nothing reads them; a
+repository's `.nodwyn/allow.toml` is not read either, and a task whose
+`allow.toml` lists commands or writes says so when it starts.
 
 `.git/` always prompts, whatever the list says: it holds code that later
 runs with your authority (git hooks, git's configuration), and so do
 nodwyn's own state folders, `.nodwyn/worktrees/` and `.nodwyn/versions/`.
-Each write there is a security confirm, so no standing or turn approval
-waives it and an unattended run refuses it. These are the paths the work
+Each write there is a security confirm, so nothing but a person answers it
+and an unattended run refuses it. These are the paths the work
 box refuses a command too. The rest of `.nodwyn/`, `.github/`, `.gitea/`,
 `scripts/` and the `Makefile` are the task's own files while its commands
 run in the work box, which writes them too: a write there is an ordinary
-one, though no entry of the list covers it, and a changed
-`.nodwyn/init.scm` or `allow.toml` is loaded only once you have reviewed
+one, and a changed `.nodwyn/init.scm` is loaded only once you have reviewed
 it. With the box off (`[box] mode = "off"`) they are security confirms as
 well. So does a write whose content looks like a
 credential (L1): that confirm names the class.
@@ -1508,8 +1484,9 @@ browser" below says how to turn it on.
 
 ### Reviewing project startup
 
-A cloned `.nodwyn/allow.toml` cannot grant its own approvals. Until reviewed, it
-and `.nodwyn/init.scm` are skipped. Run `nodwyn trust --repo PATH` to inspect the
+A cloned `.nodwyn/init.scm` does not run until reviewed: it is skipped. Its
+review also covers `.nodwyn/allow.toml`, which grants nothing now but
+counts in the revision, so trust given before stays given. Run `nodwyn trust --repo PATH` to inspect the
 files and their revision, then `nodwyn trust --repo PATH --accept REVISION` to
 accept exactly that revision. The record lives in user-owned
 `trusted-projects.json` beside config.toml. No Scheme primitive grants it.
@@ -1844,9 +1821,9 @@ format:
 
 It needs pandoc 2.15 or later on `PATH` (`dnf install pandoc`, `apt install
 pandoc`, `brew install pandoc`); without it the tool says what to install.
-The target is a write: the confirm shows source, target and formats, a
-standing write approval for its directory covers it, and replacing a file
-keeps its previous version. The source may come from a read-only mount.
+The target is a write: it goes ahead as any write in the folder does, the
+confirm (with `writes = "ask"`) shows source, target and formats, and
+replacing a file keeps its previous version. The source may come from a read-only mount.
 
 pandoc reads the document in its sandbox, so an `\input`, an include or a
 remote image in it reads nothing. In a `.docx` or `.odt`, images that are
@@ -1862,16 +1839,7 @@ pandoc's command line.
 **PDF.** `doc-export` does not write PDF. A TeX engine reads files and can
 run programs when a document asks, and no sandbox covers that, so a PDF is
 built as this repository builds its book (`make book` runs `latexmk`):
-through `shell-exec`, which asks every time unless you give it a standing
-approval:
-
-```toml
-# <repo>/.nodwyn/allow.toml
-commands = ["latexmk -pdf"]
-```
-
-The approval covers every command line that starts so, `-shell-escape`
-included: give it only where you would run any such line yourself.
+through `shell-exec`, which runs it in the work box like any command.
 
 **Google Docs.** `google-doc-upload` sends a `.docx`, `.odt`, `.html` or
 `.txt` (at most 5 MiB) to Google Drive, which makes it a new Google Doc, and
@@ -3306,7 +3274,7 @@ service manager can restart the daemon. A socket that still answers is never
 replaced: the second daemon refuses to start.
 The protocol supports session lifecycle, send/abort, subscriptions, paged
 log catch-up, answering prompts (`session.answer`, `session.secret`,
-`session.approval.create`, `session.binding.create`), runs, and what the
+`session.binding.create`), runs, and what the
 console needs besides: model and keychain setup, credentials, workspaces,
 attachments, file versions and MCP servers. See [the protocol guide](protocol.md) for the handshake, methods,
 permissions and reconnect semantics. `nodwyn app` starts one itself when none

@@ -14,6 +14,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -201,9 +202,8 @@ func TestDeniedCallsDoNotConsumeActionBudget(t *testing.T) {
 	t.Parallel()
 	o := diskOptions(t)
 	o.Limits = &LimitsChoice{Limits: budget.Task{Actions: 1}}
-	o.Config.Policy.AllowWrites = []string{"b"}
-	os.MkdirAll(filepath.Join(o.Repo, ".nodwyn"), 0700)
-	os.WriteFile(filepath.Join(o.Repo, ".nodwyn", "init.scm"), []byte(`
+	must.MkdirAll(t, filepath.Join(o.Repo, ".nodwyn"), 0700)
+	must.WriteFile(t, filepath.Join(o.Repo, ".nodwyn", "init.scm"), []byte(`
 (register-check "no-a" "deny" (lambda (name args) (and (equal? name "fs-write") (equal? (car args) "a"))))`), 0600)
 	srv := fake.NewT(t, fake.Turn{ToolCalls: []fake.ToolCall{{ID: "a", Name: "fs-write", Args: map[string]any{"path": "a", "content": "denied"}}, {ID: "b", Name: "fs-write", Args: map[string]any{"path": "b", "content": "allowed"}}}}, fake.Turn{Content: "done"})
 	defer srv.Close()

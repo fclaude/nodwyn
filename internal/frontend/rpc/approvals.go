@@ -7,11 +7,6 @@ type answerParams struct {
 	PromptID string `json:"prompt_id"`
 	Reply    string `json:"reply"`
 }
-type approvalParams struct {
-	ID       string `json:"id"`
-	PromptID string `json:"prompt_id"`
-	Scope    string `json:"scope"`
-}
 type bindingParams struct {
 	ID       string `json:"id"`
 	PromptID string `json:"prompt_id"`
@@ -40,13 +35,6 @@ func (s *server) answer(req request, client *peer) (any, *rpcError) {
 		}
 		id, prompt = p.ID, p.PromptID
 		apply = func() error { return s.sessions[id].session.AnswerFrom(prompt, p.Reply, client.actor) }
-	case "session.approval.create":
-		var p approvalParams
-		if err := params(req.Params, &p, "id", "prompt_id", "scope"); err != nil {
-			return nil, err
-		}
-		id, prompt = p.ID, p.PromptID
-		apply = func() error { return s.sessions[id].session.CreateApproval(prompt, p.Scope, client.actor) }
 	case "session.binding.create":
 		var p bindingParams
 		if err := params(req.Params, &p, "id", "prompt_id"); err != nil {

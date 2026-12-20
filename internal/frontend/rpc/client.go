@@ -67,7 +67,7 @@ func DialAs(ctx context.Context, socket, via, passkey string, owner bool) (*Clie
 		c.Close()
 		return nil, err
 	}
-	required := []string{"session.list", "session.open", "session.resume", "session.subscribe", "log.read", "session.send", "session.eval", "session.answer", "session.secret", "session.approval.create", "session.abort"}
+	required := []string{"session.list", "session.open", "session.resume", "session.subscribe", "log.read", "session.send", "session.eval", "session.answer", "session.secret", "session.abort"}
 	for _, name := range required {
 		found := false
 		for _, method := range hello.Methods {

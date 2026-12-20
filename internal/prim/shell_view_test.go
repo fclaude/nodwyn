@@ -63,7 +63,7 @@ func newViewRig(t *testing.T, mod ...func(*Options)) *viewRig {
 		h.prompts = append(h.prompts, p)
 		return true, nil
 	})
-	h.in.SetGate(guard.New(confirm, recorder{nlog.New(h.logBuf, "test")}, Checkers(o, nil)...))
+	h.in.SetGate(guard.New(confirm, recorder{nlog.New(h.logBuf, "test")}, Checkers(o)...))
 	// $TMPDIR in a command's arguments is the scratch directory, as the core
 	// has it (expandScratch).
 	h.in.SetExpand(func(s string) string {

@@ -84,7 +84,7 @@ clients ship, and a rename would break one that is not upgraded. The
 exceptions are `.set` (`session.model.set`, `session.judge.set`,
 `session.limits.set`, `schedule.set`), `.save` (`workspace.save`,
 `mcp.save`), `.add` and `.replace` (`credentials`), `.create`
-(`session.approval.create`, `session.binding.create`), `.delete` and
+(`session.binding.create`), `.delete` and
 `.forget` where the rest say `.remove` (`session.delete`, `index.forget`),
 `notes.read` beside `session.notes.write`, and `session.approve_all`, which
 has no verb. Prefer the rule over the nearest neighbour.
@@ -134,7 +134,6 @@ task's; this protocol does not expose live turn counters. A `hard` of 0 is
 none, and each `soft` is its `hard`: a turn stops at a limit without asking
 first. Details also include `limits`, the task's own limits as set (below),
 and
-`allowed_writes`, `turn_writes`, optional `turn_actor`,
 `approve_all` ("don't ask" is on), optional `approve_actor` (who turned it
 on) and `approve_all_offered` (Settings offers the switch,
 `approval.dont_ask`; until it does, `session.approve_all` will not turn it
@@ -483,13 +482,13 @@ queued on the connection.
 | Method | Named parameters | Result |
 |---|---|---|
 | `session.answer` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID","reply":"y"}` | `{}` when a one-time answer or budget choice is accepted |
-| `session.approval.create` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID","scope":"session"}` | `{}` when an explicit scope choice is accepted |
 | `session.binding.create` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID"}` | `{}` when an exact pending binding choice is accepted |
 | `session.approve_all` | `{"id":"SESSION_ID","on":true}` | `{}` when "don't ask" is turned on or off |
 | `session.secret` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID","secret":"VALUE"}` | `{}` when a credential reply is accepted |
 
 Ordinary `session.answer` accepts `y`/`yes` or `n`/`no`, case-insensitively.
-It rejects the terminal's `a`, `t` and `b` shortcuts. Budget prompts instead accept
+It rejects a longer answer such as the terminal's `b`, which is
+`session.binding.create`. Budget prompts instead accept
 the existing checkpoint choices: yes to double the soft limit, no to stop, or
 an absolute soft limit within the hard ceiling (durations for wall time).
 A budget choice never creates tool authority.
@@ -507,15 +506,10 @@ is recorded as a `setting.change` event: `actor`, `prompt_id`, `key`
 (`docs.google_upload`), `value`, `state` (`applied` or `failed`) and `error`.
 A `prompt.closed` follows it, as it follows every prompt.
 
-Standing approvals require `session.approval.create`, tied to a currently
-pending ordinary confirmation. `scope: "session"` derives the command prefix
-or write directory from that call; a file at the repository root grants only
-that file. A shell's `-c` line derives the prefix of the one command it runs;
-a line of several commands, or an interpreter, has none, and its prompt's
-`options.session` is false (ADR 17, amended 2026-10-05). `scope: "turn"` applies to ordinary writes until the turn ends.
-Clients cannot submit arbitrary prefixes. Security confirmations, protected
-paths and budget checkpoints cannot create standing approvals. Turn-wide and
-session approvals never waive security confirmations or denials.
+A command or a write has no standing answer: a prompt's `options` carries
+only `binding`, for an egress with an exact binding proposal (ADR 17,
+amended 2026-12-19). `session.approval.create`, which approved a write's
+directory for the session or every write for the turn, was removed then.
 
 `session.approve_all` turns "don't ask" on or off for an open session: while
 it is on, every confirmation a standing approval could answer (an ordinary
@@ -1084,8 +1078,8 @@ implemented; its clients are line mode, the browser console and app window
 fields or an actor. E3's optional `Prompt.Binding` contains a complete exact
 proposal corresponding to `Prompt.Egress`; the core removes proposals that are
 not eligible or whose display would be redacted. The method rejects checkpoint,
-ordinary non-egress, security, canceled and resolved prompts. It is separate
-from `session.approval.create` and does not extend that method's accepted scopes.
+ordinary non-egress, security, canceled and resolved prompts. It is the one
+answer that lasts beyond the call.
 
 The response acknowledges the choice, not completion of persistence. Follow
 `binding.change` events (`requested`, then `applied` or `failed`) and the guard

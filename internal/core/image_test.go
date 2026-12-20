@@ -149,7 +149,7 @@ func TestImageAttachedAfterItsConfirmReachesTheModel(t *testing.T) {
 		t.Fatal("no confirm was asked")
 	}
 	reasons := strings.Join(asked.Prompt.Reasons, "\n")
-	if !asked.Prompt.Security || asked.Prompt.Prim != "attach image" || asked.Prompt.Args != "shot.png" || asked.Options.Session || asked.Options.Turn {
+	if !asked.Prompt.Security || asked.Prompt.Prim != "attach image" || asked.Prompt.Args != "shot.png" || asked.Options.Binding {
 		t.Fatalf("confirm: %+v", asked)
 	}
 	for _, want := range []string{"shot.png is an image (PNG, 1200×800", "about 1,105 tokens", "cannot be redacted", "fake-vision at " + host + ", on this machine", "the judge never gets it"} {

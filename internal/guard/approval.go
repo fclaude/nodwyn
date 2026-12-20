@@ -37,32 +37,21 @@ func (g *Guard) confirm(ctx context.Context, p Prompt) (Approval, error) {
 	return Approval{Allowed: allowed}, err
 }
 
-// ApprovalOptions describes the wider scopes available for one confirmation.
-// It is display metadata, not a grant; core checks the still-pending prompt again.
+// ApprovalOptions describes the answers beyond "once" one confirmation may
+// offer. It is display metadata, not a grant; core checks the still-pending
+// prompt again.
 type ApprovalOptions struct {
-	Session bool   `json:"session"`
-	Target  string `json:"target"`
-	Kind    string `json:"kind"`
-	Turn    bool   `json:"turn"`
-	Binding bool   `json:"binding"`
+	Binding bool `json:"binding"`
 }
 
 // ApprovalOptions says which answers beyond "once" this prompt may offer:
-// saving the proposed binding, unless it is a security prompt; and, unless
-// it is a security prompt or touches a protected path, approving a write's
-// directory for the session or the rest of the turn. A command has no
-// standing answer: in the work box it is not asked about, and with the box
-// off each is answered once (ADR 65, amended 2026-12-10).
+// saving the proposed binding, unless it is a security prompt. A write or
+// a command has no standing answer: a write in the folder goes ahead
+// unless approval.writes asks, a command in the work box is not asked
+// about, and with the box off each is answered once (ADR 65, amended
+// 2026-12-10 and 2026-12-19).
 func (p Prompt) ApprovalOptions() ApprovalOptions {
-	options := ApprovalOptions{Binding: !p.Security && p.Binding != nil}
-	if p.Security || IsProtected(p.Path) {
-		return options
-	}
-	if p.Path != "" {
-		options.Turn, options.Session = true, true
-		options.Kind, options.Target = "write", DirPrefix(p.Path)
-	}
-	return options
+	return ApprovalOptions{Binding: !p.Security && p.Binding != nil}
 }
 
 // Ordinary reports whether p is an ordinary write or command: not a

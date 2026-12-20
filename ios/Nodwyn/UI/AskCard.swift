@@ -196,14 +196,6 @@ struct AskCard: View {
         }
         if enabled {
             Button("Allow once") { reply("session.answer", ["reply": "y"]) }.buttonStyle(PillButton(kind: .accent, big: true))
-            if options["turn"].bool && methods.contains("session.approval.create") {
-                Button("For this turn") { reply("session.approval.create", ["scope": "turn"]) }.buttonStyle(PillButton(big: true))
-            }
-            if options["session"].bool && methods.contains("session.approval.create") {
-                Button { reply("session.approval.create", ["scope": "session"]) } label: {
-                    Text("Always under ").font(Face.sans(17, .medium)) + Text(options["target"].str).font(Face.mono(16, .medium))
-                }.buttonStyle(PillButton(big: true))
-            }
             if options["binding"].bool && !binding.isNull && methods.contains("session.binding.create") {
                 Button("Save this binding and allow") { reply("session.binding.create", [:]) }.buttonStyle(PillButton(big: true))
             }
@@ -241,10 +233,8 @@ struct AskCard: View {
         VStack(alignment: .leading, spacing: 6) {
             if kind == "prompt.confirm" && enabled {
                 let o = p["Options"]
-                if o["turn"].bool && methods.contains("session.approval.create") { fineLine("For this turn covers ordinary file writes until this turn ends. Protected paths and security confirmations still ask.") }
-                if o["session"].bool && methods.contains("session.approval.create") { fineLine("Always covers the \(o["kind"].str) prefix \(o["target"].str) until this task is closed.") }
                 if o["binding"].bool { fineLine("The binding is kept beyond this task and allows this call. Other checks still apply.") }
-                if !o["turn"].bool && !o["session"].bool && !o["binding"].bool { fineLine(p["Prompt"]["Security"].bool ? "Security confirmations are answered one call at a time." : "No standing answer is offered for this call: it asks every time.") }
+                if !o["binding"].bool { fineLine(p["Prompt"]["Security"].bool ? "Security confirmations are answered one call at a time." : "No standing answer is offered for this call: it asks every time.") }
             }
             if kind == "prompt.choice" && enabled {
                 ForEach(Array(p["Choices"].array.enumerated()), id: \.offset) { _, o in

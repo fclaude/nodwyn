@@ -444,3 +444,15 @@ With the box off, and in sandbox mode (ADR 55), nothing changes.
 of that session unasked and is asked about a git hook and another task's
 worktree; `TestABoxedSessionsScriptsAreOrdinaryWrites` is the checker's
 side.
+
+## Amendment 2026-12-19: the advisory records end
+
+The metadata policy, the write preview of a browser action and Taint ran for
+the box's primitives as advice for a release after Decision 4 (2026-12-10 to
+2026-12-19), recorded as "contained by the work box; advisory: …" and
+deciding nothing. That release is over: `guard.Boxed` now leaves those
+checkers out for the primitives the box contains, and the decision is
+recorded as "contained by the work box" alone. `Decision.Advisory` is gone.
+The standing write approvals went the same day (ADR 17, amended
+2026-12-19).
+

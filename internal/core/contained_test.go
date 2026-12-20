@@ -216,7 +216,7 @@ func TestContainedServerCrossesTheGuard(t *testing.T) {
 	if !slices.ContainsFunc(confirms[0].Prompt.Reasons, func(r string) bool { return strings.Contains(r, "the contained server notes (network: none)") }) {
 		t.Fatalf("the confirm does not name the contained server: %q", confirms[0].Prompt.Reasons)
 	}
-	if o := confirms[0].Options; o == nil || o.Session || o.Turn {
+	if o := confirms[0].Options; o == nil || o.Binding {
 		t.Fatalf("an undeclared tool offered a standing answer: %+v", o)
 	}
 	runs := w.serverRuns()

@@ -264,7 +264,7 @@ func TestFsEditSchemaShowsEditFields(t *testing.T) {
 // The guard judges a call with edits as it judges one edit: each edit's
 // new is what is written, so a credential in the second is a security
 // confirm, while the old text an edit replaces is not written and is not
-// scanned; there is still one path, so standing write approvals and
+// scanned; there is still one path, so the folder's writes and
 // protected paths apply to it unchanged.
 func TestFsEditEditsGuard(t *testing.T) {
 	h := newHarness(t)
@@ -289,12 +289,8 @@ func TestFsEditEditsGuard(t *testing.T) {
 		t.Fatalf("a key only in the text an edit removes: %+v", d)
 	}
 	one := `,"edits":[{"old":"a","new":"b"},{"old":"b","new":"c"}]}`
-	writes := guard.NewWriteAllow("docs/")
-	if d := writes.Check(ctx, p, args(`{"path":"docs/a.md"`+one)); d.Verdict != guard.Allow || !d.Standing {
-		t.Fatalf("a standing write approval: %+v", d)
-	}
-	if d := writes.Check(ctx, p, args(`{"path":"src/a.md"`+one)); d.Standing {
-		t.Fatalf("approved outside its prefix: %+v", d)
+	if d := (guard.FolderWrites{}).Check(ctx, p, args(`{"path":"docs/a.md"`+one)); d.Verdict != guard.Allow || !d.Standing {
+		t.Fatalf("a write in the folder: %+v", d)
 	}
 	if d := (guard.ProtectedPaths{Root: h.root}).Check(ctx, p, args(`{"path":".git/hooks/pre-commit"`+one)); d.Verdict != guard.Confirm || !d.Security {
 		t.Fatalf("a protected path: %+v", d)

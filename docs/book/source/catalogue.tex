@@ -4,7 +4,7 @@
 
 \chapter{Coverage and reading conventions}
 
-This inventory includes 291 of 656 tracked Go files: every non-test Go file, 77,911 of 153,227 Go source lines (50.8\% by lines). It also includes all 46 tracked Scheme files (6,657 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
+This inventory includes 290 of 652 tracked Go files: every non-test Go file, 77,405 of 152,258 Go source lines (50.8\% by lines). It also includes all 46 tracked Scheme files (6,657 lines). Counts include comments and blank lines; Go test files are omitted, not silently shortened.
 
 Each file is printed in full from the checkout at build time, including build constraints, imports and comments. The navigation map in Part~\ref{part:source-map} supplies routes through these listings. Some Unicode symbols are rendered with equivalent typesetting glyphs; consult the source file for exact bytes.
 
@@ -266,8 +266,6 @@ Start with \src{internal/core/session.go} and \src{internal/core/construct.go}; 
 
 \sourcefile{internal/core/notes.go}{Go}
 
-\sourcefile{internal/core/notes_migration.go}{Go}
-
 \sourcefile{internal/core/pending.go}{Go}
 
 \sourcefile{internal/core/plan.go}{Go}
@@ -426,13 +424,13 @@ Read \src{internal/guard/guard.go} to see how decisions combine and when a confi
 
 \sourcefile{internal/guard/guard.go}{Go}
 
+\sourcefile{internal/guard/protected.go}{Go}
+
 \sourcefile{internal/guard/scriptwords.go}{Go}
 
 \sourcefile{internal/guard/taint.go}{Go}
 
 \sourcefile{internal/guard/textsecret.go}{Go}
-
-\sourcefile{internal/guard/writeallow.go}{Go}
 
 \chapter{Credentials bound to destinations}
 

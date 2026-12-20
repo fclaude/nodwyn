@@ -72,9 +72,6 @@ func Resume(o Options, id string) (_ *Session, err error) {
 			return nil, fmt.Errorf("core: session belongs to %s, not %s", info.Repo, requested)
 		}
 	}
-	if err := migrateNotes(o.Paths, info.Project()); err != nil {
-		return nil, err
-	}
 	o.Repo = info.Repo
 	// A conversation keeps the model it was switched to, and the effort it
 	// asked for (ADR 40, ADR 41): the log says which. A choice config.toml no

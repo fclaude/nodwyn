@@ -120,20 +120,17 @@ func checkBrowserScopes(t *testing.T, repo, id string, evaluate func(string), fi
 	if err := os.MkdirAll(filepath.Join(repo, "notes"), 0700); err != nil {
 		t.Fatal(err)
 	}
+	// A write has no standing answer (ADR 17, amended 2026-12-19): it is
+	// answered once, and the next one asks again.
 	evaluate(`(fs-write "notes/a" "first")`)
 	p := confirm()
-	if p.Options == nil || !p.Options.Session || p.Options.Target != "notes/" || !p.Options.Turn {
-		t.Fatal("wrong scope options")
+	if p.Options == nil || p.Options.Binding {
+		t.Fatal("a write offers a wider answer")
 	}
-	call("session.approval.create", map[string]any{"id": id, "prompt_id": p.ID, "scope": "session"}, nil, false)
+	call("session.binding.create", map[string]any{"id": id, "prompt_id": p.ID}, nil, true)
+	call("session.answer", map[string]any{"id": id, "prompt_id": p.ID, "reply": "y"}, nil, false)
 	finish()
-	evaluate(`(fs-write "notes/b" "standing")`)
-	finish()
-	evaluate(`(begin (fs-write "turn-a" "first") (fs-write "turn-b" "second"))`)
-	p = confirm()
-	call("session.approval.create", map[string]any{"id": id, "prompt_id": p.ID, "scope": "turn"}, nil, false)
-	finish()
-	evaluate(`(fs-write "turn-c" "new turn must ask")`)
+	evaluate(`(fs-write "notes/b" "asks again")`)
 	p = confirm()
 	call("session.answer", map[string]any{"id": id, "prompt_id": p.ID, "reply": "n"}, nil, false)
 	finish()
@@ -143,21 +140,17 @@ func checkBrowserScopes(t *testing.T, repo, id string, evaluate func(string), fi
 	for _, source := range []string{`(fs-write ".nodwyn/allow.toml" "test")`, `(fs-write "security.txt" "sk-ant-abcdefgh1234")`} {
 		evaluate(source)
 		p = confirm()
-		if p.Options == nil || p.Options.Session || p.Options.Turn || p.Options.Binding {
+		if p.Options == nil || p.Options.Binding {
 			t.Fatal("protected/security prompt offers widened scope")
 		}
-		for _, scope := range []string{"session", "turn"} {
-			call("session.approval.create", map[string]any{"id": id, "prompt_id": p.ID, "scope": scope}, nil, true)
-		}
+		call("session.binding.create", map[string]any{"id": id, "prompt_id": p.ID}, nil, true)
 		call("session.answer", map[string]any{"id": id, "prompt_id": p.ID, "reply": "n"}, nil, false)
 		finish()
 	}
-	for _, path := range []string{"notes/b", "turn-b"} {
-		if _, err := os.Stat(filepath.Join(repo, path)); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := os.Stat(filepath.Join(repo, "notes", "a")); err != nil {
+		t.Fatal(err)
 	}
-	for _, path := range []string{"turn-c", "security.txt", ".nodwyn/allow.toml"} {
+	for _, path := range []string{"notes/b", "security.txt", ".nodwyn/allow.toml"} {
 		if _, err := os.Stat(filepath.Join(repo, path)); !os.IsNotExist(err) {
 			t.Fatal("denied scope wrote a file")
 		}

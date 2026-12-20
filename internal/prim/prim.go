@@ -219,12 +219,12 @@ func Register(in *scheme.Interp, o Options) error {
 
 // Checkers returns the guard checkers the host primitives rely on, in the
 // order they should run: the envelope (metadata policy, repository pin, path
-// denylist), the write preview, and the person's standing write approvals
-// (nil for none). extra carries the phase-specific checkers — the E3 egress
-// checker from P3 — appended after the core ones. A command's line is not
-// read: in the work box it reaches only what the box lets it, and with the
-// box off every command is asked about (ADR 65, amended 2026-12-10).
-func Checkers(o Options, writes *guard.WriteAllow, extra ...guard.Checker) []guard.Checker {
+// denylist) and the write preview. extra carries the phase-specific
+// checkers — the E3 egress checker from P3 — appended after the core ones. A
+// command's line is not read: in the work box it reaches only what the box
+// lets it, and with the box off every command is asked about (ADR 65,
+// amended 2026-12-10).
+func Checkers(o Options, extra ...guard.Checker) []guard.Checker {
 	var meta, preview guard.Checker = guard.MetaPolicy{}, WritePreview{}
 	if o.Box != nil {
 		// The work box contains what a command does (ADR 65): that it is
@@ -239,9 +239,6 @@ func Checkers(o Options, writes *guard.WriteAllow, extra ...guard.Checker) []gua
 		guard.ProtectedPaths{Root: o.Root, Mounts: o.Mounts, Sandbox: o.Sandbox, Box: o.Box != nil},
 		guard.ScratchWrites{Dir: o.Scratch},
 		preview,
-	}
-	if writes != nil {
-		cs = append(cs, writes)
 	}
 	cs = append(cs, extra...)
 	return cs

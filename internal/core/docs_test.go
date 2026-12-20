@@ -211,7 +211,7 @@ func TestGoogleDocUploadSendsTheDocument(t *testing.T) {
 	if !strings.Contains(strings.Join(p.Reasons, "; "), "sends a file out of this machine") {
 		t.Fatalf("reasons: %v", p.Reasons)
 	}
-	if o := confirms[0].Options; o == nil || o.Session || o.Turn {
+	if o := confirms[0].Options; o == nil || o.Binding {
 		t.Fatalf("an upload offered a standing answer: %+v", o)
 	}
 	ups := drive.Uploads()

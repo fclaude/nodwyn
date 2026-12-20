@@ -110,7 +110,6 @@ output_reserve    = 16384   # the reply cap of a model with none set or publishe
 
 [policy]
 unbound        = "deny"     # or "confirm" for keyed egress no binding covers
-allow_writes   = []         # standing write approvals, global
 
 [approval]                  # what a session you answer does without asking
 writes   = "allow"          # or "ask"
@@ -569,32 +568,24 @@ Read the reason lines: they are the guard telling you what a \code{y}
 would do. A \emph{security} confirm\,---\,a write to \file{.git/} (and,
 with the work box off, to \file{.nodwyn/}, CI configuration,
 \file{scripts/} or the \file{Makefile}),
-content that looks like a key, an image to attach\,---\,offers only \code{y} and \code{N}. No standing
-approval and no \code{[approval]} setting answers it, and \code{-{}-yolo},
+content that looks like a key, an image to attach\,---\,offers only \code{y} and \code{N}. No
+\code{[approval]} setting answers it, and \code{-{}-yolo},
 a \code{-{}-judge} run and an unattended run all decline it.
 
-\section{Standing approvals}
+\section{No standing approvals}
 
-\begin{txt}
-# ~/.config/nodwyn/config.toml           (global)
-[policy]
-allow_writes = ["internal/", "docs/"]
-
-# <repo>/.nodwyn/allow.toml              (per repository, tracked)
-writes = ["internal/", "docs/"]
-\end{txt}
-
-Write approvals matter while \code{approval.writes} is \code{"ask"}; by
-default every write in the folder already goes ahead. Commands have no
-standing approvals since they run in the work box (\adr{65}, amended
-2026-12-10): \code{policy.allow\_commands} and \code{commands} in
-\file{allow.toml} still load, and nothing reads them.
+A confirm is answered once. Commands run in the work box and ask nothing
+(\adr{65}, amended 2026-12-10), and a write in the folder goes ahead, or with
+\code{approval.writes = "ask"} is answered once (\adr{17}, amended
+2026-12-19). \code{policy.allow\_commands} and \code{policy.allow\_writes}
+still load, and nothing reads them; a repository's \file{allow.toml} is not
+read. Saving an exact binding is the one answer that lasts.
 
 \section{Reviewing project authority}
 
-The repository's author supplies \file{.nodwyn/init.scm} and
-\file{.nodwyn/allow.toml}; their presence grants nothing. Until reviewed,
-a session skips both. Review them, and the Scheme and scripts they load:
+The repository's author supplies \file{.nodwyn/init.scm}; its presence
+grants nothing. Until reviewed, a session skips it. An old
+\file{.nodwyn/allow.toml} grants nothing either, but counts in the review. Review them, and the Scheme and scripts they load:
 
 \begin{sh}
 nodwyn trust --repo /path/to/project
@@ -920,8 +911,7 @@ The model's \code{doc-export} turns a Markdown or LaTeX file into Word
 extension. It needs pandoc 2.15 or later on \code{PATH}; without it the
 tool says what to install. The target is a write like any other: it goes
 ahead in the folder unless \code{approval.writes} is \code{"ask"}, when
-the confirm shows source, target and formats and a standing write approval
-covers it; where git is not the undo, the previous version is kept. pandoc
+the confirm shows source, target and formats; where git is not the undo, the previous version is kept. pandoc
 reads the source in its
 sandbox, so an include or a remote image in it reads nothing, and a
 \file{.docx} or \file{.odt} embeds only images that are files in the

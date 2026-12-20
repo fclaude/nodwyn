@@ -21,8 +21,8 @@ type pendingConfirmation struct {
 }
 
 // Answer is a one-time answer (y or n) or a budget choice, with no actor
-// recorded. Widening authority is always an explicit operation: CreateApproval
-// and CreateBinding, never a longer answer.
+// recorded. Widening authority is always an explicit operation,
+// CreateBinding, never a longer answer.
 func (s *Session) Answer(id, reply string) error { return s.answer(id, reply, "", "") }
 
 // AnswerFrom accepts only a one-time answer or a budget choice. Actor is set by
@@ -34,14 +34,6 @@ func (s *Session) AnswerFrom(id, reply, actor string) error {
 	return s.answer(id, reply, actor, "")
 }
 
-// CreateApproval widens a specific pending ordinary confirmation. There is no
-// arbitrary prefix setter: scope and target are derived from the actual call.
-func (s *Session) CreateApproval(id, scope, actor string) error {
-	if actor == "" || (scope != "session" && scope != "turn") {
-		return fmt.Errorf("core: actor and session or turn scope are required")
-	}
-	return s.answer(id, "y", actor, scope)
-}
 func (s *Session) answer(id, reply, actor, scope string) error {
 	s.promptMu.Lock()
 	defer s.promptMu.Unlock()
@@ -72,15 +64,10 @@ func (s *Session) answer(id, reply, actor, scope string) error {
 	if scope == "" && r != "y" && r != "yes" && r != "n" && r != "no" {
 		return fmt.Errorf("core: ordinary answers accept y or n; use explicit approval creation to widen scope")
 	}
-	options := p.ApprovalOptions()
-	if scope == "binding" {
-		if !options.Binding {
-			return fmt.Errorf("core: this prompt has no eligible binding proposal")
-		}
-	} else if scope != "" {
-		if !options.Session || (scope == "turn" && !options.Turn) {
-			return fmt.Errorf("core: this prompt is not eligible for that approval scope")
-		}
+	if scope == "binding" && !p.ApprovalOptions().Binding {
+		return fmt.Errorf("core: this prompt has no eligible binding proposal")
+	} else if scope != "" && scope != "binding" {
+		return fmt.Errorf("core: this prompt is not eligible for that approval scope")
 	}
 	if scope == "" {
 		scope = "once"
@@ -89,9 +76,6 @@ func (s *Session) answer(id, reply, actor, scope string) error {
 	pending.reply <- guard.Approval{Allowed: r == "y" || r == "yes", Actor: actor, PromptID: id, Scope: scope}
 	return nil
 }
-
-// AllowedWrites lists the write paths with a standing approval.
-func (s *Session) AllowedWrites() []string { return s.writes.List() }
 
 // ApproveAll reports whether "don't ask" is on, ordinary writes and
 // commands approved without a prompt, and who turned it on.
@@ -168,14 +152,6 @@ func (s *Session) SetApproveAll(on bool, actor string) error {
 	return nil
 }
 
-// TurnApproval reports whether ordinary writes are approved for the rest of
-// the current turn, and who approved them.
-func (s *Session) TurnApproval() (bool, string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.turnTrust, s.turnActor
-}
-
 // Confirm satisfies the existing boolean interface; Guard uses the attributed
 // extension below when available.
 func (s *Session) Confirm(ctx context.Context, p guard.Prompt) (bool, error) {
@@ -184,8 +160,8 @@ func (s *Session) Confirm(ctx context.Context, p guard.Prompt) (bool, error) {
 }
 
 // ConfirmApproval puts a guard prompt to the front-end and returns the
-// attributed answer: who answered, and whether for this call, this turn or
-// standing. Turn trust answers ordinary writes without asking.
+// attributed answer: who answered, and whether for this call or as a
+// binding saved for good.
 func (s *Session) ConfirmApproval(ctx context.Context, p guard.Prompt) (guard.Approval, error) {
 	if p.Prim == uploadPrim && s.uploadPolicy() == "" {
 		return s.chooseUploadPolicy(ctx, p)
@@ -198,15 +174,6 @@ func (s *Session) confirmPrompt(ctx context.Context, p guard.Prompt) (guard.Appr
 	// A proposal must be completely visible, exact, and derived from this call.
 	if !s.bindingEligible(p) {
 		p.Binding = nil
-	}
-	if p.Path != "" && !guard.IsProtected(p.Path) && !p.Security {
-		trust, actor := s.TurnApproval()
-		if trust {
-			if _, err := s.Record(log.KindNote, log.Note{Text: "write approved by turn trust: " + p.Prim + " " + p.Path + "\n" + p.Detail}); err != nil {
-				return guard.Approval{}, err
-			}
-			return guard.Approval{Allowed: true, Actor: actor, Scope: "turn"}, nil
-		}
 	}
 	// "Don't ask" answers an ordinary write or command, never a security
 	// confirm or a protected path.
@@ -231,9 +198,10 @@ func (s *Session) confirmPrompt(ctx context.Context, p guard.Prompt) (guard.Appr
 			return a, err
 		}
 		// An answer from "don't ask" (scope all) installs nothing: the
-		// switch itself is the approval.
-		if a.Allowed && a.Scope != "once" && a.Scope != "all" {
-			if err := s.installApproval(ctx, p, a); err != nil {
+		// switch itself is the approval. A binding is the one answer that
+		// lasts.
+		if a.Allowed && a.Scope == "binding" {
+			if err := s.installBinding(ctx, p, a); err != nil {
 				return a, err
 			}
 		}
@@ -241,33 +209,6 @@ func (s *Session) confirmPrompt(ctx context.Context, p guard.Prompt) (guard.Appr
 	case <-ctx.Done():
 		return guard.Approval{PromptID: id}, ctx.Err()
 	}
-}
-
-// The waiting execution goroutine installs a grant, after checking cancellation
-// and recording its issuer. Reply delivery itself never mutates permission.
-func (s *Session) installApproval(ctx context.Context, p guard.Prompt, a guard.Approval) error {
-	if a.Scope == "binding" {
-		return s.installBinding(ctx, p, a)
-	}
-	kind, prefix := "write", guard.DirPrefix(p.Path)
-	if a.Scope == "turn" {
-		prefix = "*"
-	}
-	if _, err := s.Record(log.KindApprovalChange, log.ApprovalChange{Actor: a.Actor, PromptID: a.PromptID, Scope: a.Scope, Kind: kind, Prefix: prefix}); err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if a.Scope == "turn" {
-		s.mu.Lock()
-		s.turnTrust = true
-		s.turnActor = a.Actor
-		s.mu.Unlock()
-	} else {
-		s.writes.Add(prefix)
-	}
-	return nil
 }
 
 // scheduledApproval may only revoke session-wide approval. Keeping that

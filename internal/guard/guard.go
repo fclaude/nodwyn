@@ -57,29 +57,27 @@ type Decision struct {
 	// Security marks a Confirm that a standing approval must not waive: the
 	// user has to see it every time (an L1 finding in a write, for example).
 	Security bool
-	// Advisory, on an Allow, is what a checker would have asked or refused
-	// about a call the session's work box contains (Boxed, ADR 65): it is
-	// recorded with the decision and decides nothing.
-	Advisory string
 }
 
-// Boxed runs a checker advisory for the primitives the session's work box
-// contains (ADR 65): what it would ask or refuse about one of them is
-// allowed, and recorded. The box, not a reading of the command line,
-// decides what a command can reach; the checkers that read command lines
-// run like this for a release, so their records show what the box made
-// unnecessary, before they are removed.
+// Boxed leaves out a checker for the primitives the session's work box
+// contains (ADR 65): the box, not a reading of the command line, decides
+// what a command can reach. The checkers ran for those primitives as
+// advice, recorded and deciding nothing, for a release after the box came
+// (2026-12-10 to 2026-12-19), so the records showed what the box made
+// unnecessary; that release is over.
 type Boxed struct {
 	Checker
 	Prims map[string]bool
 }
 
+// boxedReason is the reason a call the box contains is allowed with.
+const boxedReason = "contained by the work box"
+
 func (b Boxed) Check(ctx context.Context, p *scheme.Prim, args []scheme.Value) Decision {
-	d := b.Checker.Check(ctx, p, args)
-	if d.Verdict == Allow || !b.Prims[p.Name] {
-		return d
+	if b.Prims[p.Name] {
+		return Decision{Verdict: Allow, Reason: boxedReason}
 	}
-	return Decision{Verdict: Allow, Advisory: b.Checker.Name() + " would have " + map[Verdict]string{Confirm: "asked", Deny: "refused"}[d.Verdict] + ": " + d.Reason}
+	return b.Checker.Check(ctx, p, args)
 }
 
 // Checker inspects one primitive application.
@@ -260,7 +258,7 @@ type checkResult struct {
 	standing string
 	security bool
 	binding  *binding.Binding
-	advisory []string
+	boxed    bool
 }
 
 // evaluate runs in registration order and stops at the first denial.
@@ -270,8 +268,8 @@ func (g *Guard) evaluate(ctx context.Context, p *scheme.Prim, args []scheme.Valu
 	for _, c := range g.checkers {
 		d := c.Check(ctx, p, args)
 		if d.Verdict == Allow {
-			if d.Advisory != "" {
-				r.advisory = append(r.advisory, d.Advisory)
+			if d.Reason == boxedReason {
+				r.boxed = true
 			}
 			if d.Standing && r.standing == "" {
 				r.standing = d.Reason
@@ -330,8 +328,8 @@ func (g *Guard) Before(ctx context.Context, p *scheme.Prim, args []scheme.Value)
 	}
 	switch final.Verdict {
 	case Allow:
-		if len(result.advisory) > 0 && rec.Reason == "" {
-			rec.Reason = "contained by the work box; advisory: " + strings.Join(result.advisory, "; ")
+		if result.boxed && rec.Reason == "" {
+			rec.Reason = boxedReason
 		}
 		// Pure builtins (car, +, string-append ...) are allowed silently; a
 		// log line per arithmetic op would bury the decisions that matter.

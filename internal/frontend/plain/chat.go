@@ -551,8 +551,8 @@ func (c *Chat) confirm(p event.Confirm) {
 	if !ok {
 		line = "n"
 	}
-	// The wider answers are the explicit scope operations the console uses, only
-	// for what the guard offered; anything else, however typed, declines.
+	// The wider answer is the binding, only when the guard offered it;
+	// anything else, however typed, declines.
 	// The daemon records who answered: this connection's person.
 	var err error
 	switch strings.ToLower(strings.TrimSpace(line)) {
@@ -561,14 +561,6 @@ func (c *Chat) confirm(p event.Confirm) {
 	case "b":
 		if err = offered(options.Binding); err == nil {
 			err = c.call("session.binding.create", map[string]any{"prompt_id": p.ID}, nil)
-		}
-	case "a":
-		if err = offered(options.Session); err == nil {
-			err = c.call("session.approval.create", map[string]any{"prompt_id": p.ID, "scope": "session"}, nil)
-		}
-	case "t":
-		if err = offered(options.Turn); err == nil {
-			err = c.call("session.approval.create", map[string]any{"prompt_id": p.ID, "scope": "turn"}, nil)
 		}
 	default:
 		err = c.answer(p.ID, "n")
@@ -605,16 +597,6 @@ func approvalQuestion(o guard.ApprovalOptions) string {
 	if o.Binding {
 		choices += "/b=bind this exact scope persistently and allow"
 	}
-	if o.Session {
-		if o.Kind == "command" {
-			choices += fmt.Sprintf("/a=always %s this session", o.Target)
-		} else {
-			choices += fmt.Sprintf("/a=always under %s", o.Target)
-		}
-	}
-	if o.Turn {
-		choices += "/t=all writes this turn"
-	}
 	return "allow? [" + choices + "] "
 }
 
@@ -647,7 +629,7 @@ func (c *Chat) command(line string) (quit bool) {
   :tools         list the tools offered to the model
   :eval EXPR     evaluate Scheme with user origin
   :thinking      toggle showing the model's thinking
-  :allow         list standing command and write approvals in effect
+  :allow         list the credential bindings in effect
 `)
 	case ":log":
 		n := 20
@@ -689,8 +671,8 @@ func (c *Chat) command(line string) (quit bool) {
 			fmt.Fprintln(c.Out, "error:", redact.Redact(err.Error(), nil).Text)
 			return false
 		}
-		for _, a := range info.Writes {
-			fmt.Fprintln(c.Out, "write", a)
+		for _, b := range info.Bindings {
+			fmt.Fprintf(c.Out, "binding %s → %s %v %v\n", b.Class, b.Dest, b.Methods, b.Positions)
 		}
 	case ":thinking":
 		c.ShowThinking = !c.ShowThinking

@@ -10,9 +10,10 @@ every unknown, encoded or transformed secret.
 
 ## Repository startup is a trust decision
 
-A repository's author supplies `.nodwyn/init.scm` and `.nodwyn/allow.toml`. A clone
-cannot authorise either merely by containing those files. Ordinary startup skips
-both and reports how to review them. To enable a project's extensions:
+A repository's author supplies `.nodwyn/init.scm`, and may have an old
+`.nodwyn/allow.toml`, which grants nothing now (ADR 17, amended 2026-12-19) but
+still counts in the review. A clone cannot authorise its init.scm merely by
+containing it. Ordinary startup skips it and reports how to review it. To enable a project's extensions:
 
 ```sh
 nodwyn trust --repo /path/to/project

@@ -835,8 +835,7 @@ pairing and stops trying.
 
 A device that only answers (paired by a plain invitation, or over plain
 http, where browsers allow no passkeys) can read tasks, start and steer them,
-and answer approvals — one-time, for this turn, or for the session, as the
-core offers; it can also restore a kept file version, save project notes,
+and answer approvals once, as the core offers; it can also restore a kept file version, save project notes,
 read the policy files, see the credentials, stop a run and invite another
 device that only answers. Its tasks ask what Settings › General › Approvals
 says they ask. It cannot start or resume a run that answers its own requests
@@ -991,9 +990,8 @@ nodwyn cannot link to a read-only console.
 The interactive mode includes a pending-prompt panel with reasons, literal
 arguments, egress scope, and the existing write diff (additions/deletions colored
 without changing the diff algorithm). Allow once and Deny answer only that live
-prompt. Eligible ordinary calls also offer the displayed command/write prefix for
-this session, or ordinary writes for this turn. Security and protected-path
-confirmations remain one-time only; no grant overrides a denial. Under the
+prompt; a keyed request with an exact binding proposal also offers to save the
+binding. No grant overrides a denial. Under the
 composer, **Don't ask: approve writes and commands** answers every ordinary
 write and command in that task without asking (and a worktree task's git-land), and the question waiting when
 it is checked, until it is unchecked or the task closes; security and
@@ -1219,8 +1217,8 @@ snapshot refresh, current/saved session distinctions and prompt priority.
 The friction read is covered through core, RPC and the browser WebSocket, with
 allow/deny/custom-confirm/cancellation, concurrent-operation rejection and canary
 redaction.
-The policy editor completes the current U3 scope. Its two targets are shared
-`bindings.toml` and repository `.nodwyn/allow.toml`. Reads and writes use fixed host
+The policy editor completes the current U3 scope. Its target is the shared
+`bindings.toml`. Reads and writes use fixed host
 primitives through the interpreter and guard, with no arbitrary path or browser
 Scheme evaluation. The editor is unavailable through read-only bridges. Its
 buttons are the console's own (`.btn`), and **Reload file and discard edits**

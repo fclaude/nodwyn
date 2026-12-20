@@ -8,21 +8,15 @@ export function policyChoices(container, read) {
   container.append(
     h("h3", {}, "Edit policy files"),
     h("p", {}, "Each save requires a separate diff confirmation. Files contain permission scopes, never credential values."),
-    h("div", { class: "row-actions" }, button("Edit shared bindings", () => read("bindings")), button("Edit repository approvals", () => read("approvals"))),
+    h("div", { class: "row-actions" }, button("Edit shared bindings", () => read("bindings"))),
   );
 }
 
 export function renderPolicyEditor(container, state, read, save, close) {
   const again = () => renderPolicyEditor(container, state, read, save, close);
   const parts = [
-    h("h3", {}, state.name === "bindings" ? "Shared credential bindings" : "Repository standing approvals"),
-    h(
-      "p",
-      {},
-      state.name === "bindings"
-        ? "Persistent shared policy. Sessions reload bindings before egress."
-        : "Persistent repository policy. New or resumed sessions load this file; existing sessions retain their current approvals.",
-    ),
+    h("h3", {}, "Shared credential bindings"),
+    h("p", {}, "Persistent shared policy. Sessions reload bindings before egress."),
   ];
   if (state.error) parts.push(h("p", { class: "warning", role: "alert" }, state.error));
   if (state.saved) parts.push(h("p", {}, "Policy saved. Reload the file before another edit."));

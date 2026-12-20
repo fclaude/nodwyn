@@ -65,9 +65,12 @@ func TestProjectTrustExpiresWhenAuthorityFilesChange(t *testing.T) {
 	if v, err := open().Eval(context.Background(), "trusted-marker"); err != nil || v.S != "two" {
 		t.Fatalf("reviewed change: %v %v", v, err)
 	}
+	// allow.toml grants nothing now, but it still counts in the project's
+	// trust, so trust given before stays given: a change to it is reviewed
+	// again like a change to init.scm.
 	write(allow, `writes = ["src/"]`)
-	if got := open().AllowedWrites(); len(got) != 0 {
-		t.Fatalf("changed approvals took effect: %v", got)
+	if _, err := open().Eval(context.Background(), "trusted-marker"); err == nil {
+		t.Fatal("init loaded after allow.toml changed without review")
 	}
 	trust()
 	if err := config.TrustProject(context.Background(), paths, repo, ""); err != nil {

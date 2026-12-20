@@ -103,47 +103,12 @@ func TestApprovalRepliesUsePeerIdentityAndExplicitScope(t *testing.T) {
 	if !found {
 		t.Fatal("missing attributed decision")
 	}
-	eval(c, id, `(fs-write "notes/second.txt" "two")`)
-	p = prompt[event.Confirm](t, c, event.PromptConfirm)
-	c.ok("session.approval.create", map[string]any{"id": id, "prompt_id": p.ID, "scope": "session"})
-	if r := finishEval(t, c); r.Error != "" {
-		t.Fatal(r.Error)
-	}
-	var info sessionDetails
-	json.Unmarshal(c.ok("session.info", map[string]any{"id": id}), &info)
-	if len(info.Writes) != 1 {
-		t.Fatalf("standing writes: %+v", info.Writes)
-	}
-	eval(c, id, `(fs-write "notes/third.txt" "three")`)
-	// If standing approval is not installed, this blocks at a prompt and fails.
-	if r := finishEval(t, c); r.Error != "" {
-		t.Fatal(r.Error)
-	}
-	found = false
-	for _, e := range page(t, c, id, 0, 0, 1000).Events {
-		if e.Kind == log.KindApprovalChange {
-			var a log.ApprovalChange
-			json.Unmarshal(e.Payload, &a)
-			found = true
-			if a.Actor != actor || a.PromptID != p.ID || a.Scope != "session" || a.Kind != "write" {
-				t.Fatalf("grant: %+v", a)
-			}
-		}
-	}
-	if !found {
-		t.Fatal("missing grant audit")
-	}
-	// Reopening the log does not reinstate authority from audit records.
+	// Reopening the log starts a new lifetime of prompts.
 	c.ok("session.close", map[string]any{"id": id})
 	if n := c.notice(); n.Method != "session.closed" {
 		t.Fatal("missing close notification")
 	}
 	c.ok("session.resume", map[string]any{"id": id})
-	info = sessionDetails{}
-	json.Unmarshal(c.ok("session.info", map[string]any{"id": id}), &info)
-	if len(info.Writes) != 0 {
-		t.Fatal("resume restored transient authority")
-	}
 	subscribed(t, c, id, 0, 100)
 	eval(c, id, `(fs-write "first.txt" "resumed")`)
 	resumed := prompt[event.Confirm](t, c, event.PromptConfirm)
@@ -183,10 +148,8 @@ func TestSecurityAndProtectedPromptsCannotCreateStandingApproval(t *testing.T) {
 			if p.Prompt.Security != tc.security {
 				t.Fatalf("security flag: %+v", p.Prompt)
 			}
-			for _, scope := range []string{"turn", "session"} {
-				if r := c.call("session.approval.create", map[string]any{"id": id, "prompt_id": p.ID, "scope": scope}); r.Error == nil {
-					t.Fatal("widened protected/security approval")
-				}
+			if r := c.call("session.binding.create", map[string]any{"id": id, "prompt_id": p.ID}); r.Error == nil {
+				t.Fatal("widened protected/security approval")
 			}
 			c.ok("session.answer", map[string]any{"id": id, "prompt_id": p.ID, "reply": "n"})
 			if r := finishEval(t, c); r.Error == "" {

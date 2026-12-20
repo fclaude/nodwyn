@@ -3,94 +3,15 @@ package guard
 import (
 	"context"
 	"path/filepath"
-	"sort"
 	"strings"
-	"sync"
 
 	"github.com/fclaude/brote/scheme"
 )
 
-// WriteAllow holds standing approvals for writes by path prefix, the
-// counterpart of CommandAllow for fs-write/fs-edit (ADR 17, amended). A
-// prefix is a repository-relative directory ("internal/", "docs/") or file.
-// Entries come from config, the repository's .nodwyn/allow.toml, and "a"
-// answers at a write prompt (session only).
-//
-// Some paths are never covered by a standing approval, whatever the list
-// says: the ones that change policy or run in CI. Those always prompt.
-type WriteAllow struct {
-	// Root is the repository, where a path's links are followed to judge
-	// it: "" judges paths as written.
-	Root     string
-	mu       sync.RWMutex
-	prefixes []string
-}
-
-// Protected paths can never be standing-approved. .nibb/ is the per-folder
-// directory's former name (ADR 31), protected until it has moved.
-var Protected = []string{".nodwyn/", ".nibb/", ".github/", ".gitea/", "scripts/", "Makefile", ".git/"}
-
-// NewWriteAllow builds the checker.
-func NewWriteAllow(entries ...string) *WriteAllow {
-	w := &WriteAllow{}
-	for _, e := range entries {
-		w.Add(e)
-	}
-	return w
-}
-
-// Add registers a prefix ("" and protected paths are ignored).
-func (w *WriteAllow) Add(prefix string) {
-	p := strings.TrimSpace(prefix)
-	if p == "" || p == "." || p == "/" {
-		return
-	}
-	p = filepath.ToSlash(filepath.Clean(p))
-	if p == "." {
-		return
-	}
-	if strings.HasSuffix(prefix, "/") {
-		p += "/"
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for _, e := range w.prefixes {
-		if e == p {
-			return
-		}
-	}
-	w.prefixes = append(w.prefixes, p)
-}
-
-// List returns the entries, sorted.
-func (w *WriteAllow) List() []string {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	out := append([]string(nil), w.prefixes...)
-	sort.Strings(out)
-	return out
-}
-
-// Match returns the matching prefix for a repository-relative path, or "".
-// Protected paths never match.
-func (w *WriteAllow) Match(rel string) string {
-	rel = filepath.ToSlash(filepath.Clean(rel))
-	if IsProtected(rel) {
-		return ""
-	}
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	for _, p := range w.prefixes {
-		if strings.HasSuffix(p, "/") {
-			if strings.HasPrefix(rel, p) {
-				return p
-			}
-		} else if rel == p {
-			return p
-		}
-	}
-	return ""
-}
+// Protected paths hold code that later runs with the person's authority:
+// a write to one is a security confirm, which nothing answers but a
+// person.
+var Protected = []string{".nodwyn/", ".github/", ".gitea/", "scripts/", "Makefile", ".git/"}
 
 // IsProtected reports whether rel is one of the always-prompt paths. Case
 // is ignored: on a case-insensitive file system (macOS's default) .GIT/hooks
@@ -111,16 +32,11 @@ func IsProtected(rel string) bool {
 }
 
 // nodwynFolder reports whether rel, a protected path, is in nodwyn's own
-// folder of the repository, under its name or its former one. Case is
+// folder of the repository. Case is
 // ignored, as IsProtected ignores it.
 func nodwynFolder(rel string) bool {
 	rel = strings.ToLower(filepath.ToSlash(filepath.Clean(rel)))
-	for _, p := range []string{".nodwyn/", ".nibb/"} {
-		if strings.HasPrefix(rel, p) || rel+"/" == p {
-			return true
-		}
-	}
-	return false
+	return strings.HasPrefix(rel, ".nodwyn/") || rel == ".nodwyn"
 }
 
 // BoxKept are the paths of a workspace a command in the work box reads but
@@ -164,7 +80,7 @@ type ProtectedPaths struct {
 	Mounts []Mount
 	// Sandbox is sandbox mode (ADR 55): the machine is a disposable sandbox
 	// nobody's authority outlives, so of the protected paths only nodwyn's
-	// own folder (.nodwyn/, and .nibb/ until it has moved) still needs a
+	// own folder (.nodwyn/) still needs a
 	// person; a task's Makefile, scripts/ and .git/ are the task's.
 	Sandbox bool
 	// Box is a session whose commands run in a work box (ADR 65, amended
@@ -205,37 +121,6 @@ func (pp ProtectedPaths) Check(_ context.Context, p *scheme.Prim, args []scheme.
 		Reason: "protected path " + filepath.ToSlash(rel) + ": it holds code that later runs with your authority"}
 }
 
-func (*WriteAllow) Name() string { return "write-allow" }
-
-// Check turns a matching write into a standing Allow. Only irreversible
-// primitives with a path and a payload parameter (writes) are considered.
-func (w *WriteAllow) Check(_ context.Context, p *scheme.Prim, args []scheme.Value) Decision {
-	rel, ok := WritePath(p, args)
-	if !ok {
-		return Decision{Verdict: Allow}
-	}
-	if m := w.Match(rel); m != "" && w.matchesWhereItLeads(rel) {
-		return Decision{Verdict: Allow, Standing: true, Reason: "standing write approval: " + m}
-	}
-	return Decision{Verdict: Allow}
-}
-
-// matchesWhereItLeads says a write to rel, its links followed as the
-// repository pin follows them, also lands under an approved prefix: an
-// approval of docs/ covered docs/link/x.go when docs/link led to internal/
-// (a review, 2026-11-21). ProtectedPaths already judged where a path leads.
-func (w *WriteAllow) matchesWhereItLeads(rel string) bool {
-	if w.Root == "" {
-		return true
-	}
-	abs := (RepoPin{Root: w.Root}).Resolve(rel)
-	if abs == "" {
-		return false
-	}
-	real, err := filepath.Rel(resolveExisting(w.Root), resolveExisting(abs))
-	return err == nil && w.Match(real) != ""
-}
-
 // WritePath returns the repository-relative path of a write primitive
 // application, or ok=false. A write is irreversible, with a path role and
 // something to put there: a payload role (fs-write's content) or a source
@@ -257,17 +142,6 @@ func WritePath(p *scheme.Prim, args []scheme.Value) (string, bool) {
 		return "", false
 	}
 	return args[path].S, true
-}
-
-// DirPrefix suggests the standing-approval entry for a write: the file's
-// directory with a trailing slash, or the file itself at the root.
-func DirPrefix(rel string) string {
-	rel = filepath.ToSlash(filepath.Clean(rel))
-	dir := filepath.ToSlash(filepath.Dir(rel))
-	if dir == "." {
-		return rel
-	}
-	return dir + "/"
 }
 
 // ScratchWrites approves, as standing, every write inside the session's

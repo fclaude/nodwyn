@@ -91,7 +91,7 @@ it can see the thing but not change it.
 
 | | Console | Line mode | CLI |
 |---|---|---|---|
-| Answer a confirm once, for this turn, or for the session | yes | yes | — |
+| Answer a confirm once, or save its exact binding | yes | yes | — |
 | Save a binding (`session.binding.create`) | yes, on this computer | yes | `nodwyn credential` |
 | Masked secret prompts | yes | yes | — |
 | Budget checkpoints (an older log's; no limit asks before it stops now) | yes | yes | — |
@@ -101,7 +101,6 @@ it can see the thing but not change it.
 | A host a command in the work box reaches for the first time (ADR 65: `prompt.confirm` with `Prim` `network`; `approval.network`) | yes, as any confirm; a yes adds the host to the project's hosts | yes, as any confirm | `nodwyn run` refuses it unless the person is there to answer |
 | A project's hosts: list and remove (ADR 65: `hosts.project.list`, `hosts.project.remove`) | yes: Workspaces, a folder's line of hosts, each with **Remove** (removing is this computer's setup) | not built | `nodwyn hosts --repo PATH [--remove HOST]` |
 | The work box's mode and hosts every project reaches (`[box]`, ADR 65) | not built: no setting; a refused host and the first connection to each host are lines in the transcript (`box.egress`) | not built; the same lines in the transcript | edit `config.toml` (`[box] mode`, `[box] hosts`, `[box] backend` and `image`, `[approval] network`) |
-| Edit `allow.toml` (`session.policy.write`) | yes, the policy editor | — | — |
 
 ## Models (ADR 40, ADR 41)
 
@@ -257,7 +256,7 @@ the bridge grants the device it paired as; it offers a control only when
 | Answers waiting to be posted (ADR 53): post or discard | yes; editing the words is the console's |
 | Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
 | A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes |
-| Answer questions: confirm (once, for this turn, always under a prefix, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
+| Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
 | Send, steer, queue, stop, resume a closed task | yes; every queued message is listed, whichever client queued it |
 | The plan, spend, turn time, context | read |
 | A task's model and effort, judge, approvals, Don't ask, limits | yes, when the bridge offers each |

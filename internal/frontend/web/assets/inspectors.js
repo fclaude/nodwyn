@@ -150,19 +150,6 @@ export function renderInspector(
       );
     else container.append(h("p", {}, "No bindings loaded."));
     container.append(
-      h("h3", {}, "Current standing approvals"),
-      table(
-        ["Kind", "Prefixes"],
-        [
-          ["Commands", (info.allowed_commands || []).join(", ") || "None"],
-          ["Writes", (info.allowed_writes || []).join(", ") || "None"],
-        ],
-      ),
-      h("p", {}, `Ordinary writes approved this turn: ${info.turn_writes ? "yes" : "no"}`),
-    );
-    if (info.turn_actor)
-      container.append(h("p", {}, `Turn approval actor: ${info.turn_actor}`));
-    container.append(
       h("p", {}, "Policy was sampled from the open session at refresh. File edits require a separate review below when available. Recorded approval receipts do not restore authority on resume."),
     );
   } else if (kind === "tools") {

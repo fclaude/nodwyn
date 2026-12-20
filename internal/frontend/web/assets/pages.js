@@ -182,7 +182,7 @@ export function renderWorkspaces(root, ctx) {
     return h(
       "div",
       { class: "box ws-review", id: "trust-review" },
-      h("p", {}, "Trusting lets this project's Scheme run as you and use its standing approvals. Read what follows: it is the project's own, written by whoever can commit to it. Any change to either file needs another review; other code these load or run is not covered."),
+      h("p", {}, "Trusting lets this project's Scheme run as you. Read what follows: it is the project's own, written by whoever can commit to it. An old allow.toml grants nothing but is part of the review, so any change to either file needs another; other code these load or run is not covered."),
       state.reviewable
         ? [file(".nodwyn/init.scm", state.init), file(".nodwyn/allow.toml", state.allow)]
         : h("p", { class: "error" }, "These files are too large to read whole here. Review them with nodwyn trust on the computer nodwyn runs on."),

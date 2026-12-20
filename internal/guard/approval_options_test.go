@@ -27,10 +27,7 @@ func TestLandPromptIsOrdinary(t *testing.T) {
 			if got := tt.prompt.Ordinary(); got != tt.want {
 				t.Fatalf("Ordinary() = %v, want %v", got, tt.want)
 			}
-			if tt.prompt.Path != "" || len(tt.prompt.Argv) > 0 {
-				return
-			}
-			if o := tt.prompt.ApprovalOptions(); o.Session || o.Turn {
+			if o := tt.prompt.ApprovalOptions(); o.Binding {
 				t.Fatalf("offers a standing answer: %+v", o)
 			}
 		})
@@ -45,8 +42,8 @@ func TestApprovalOptionsMatchSupportedScopes(t *testing.T) {
 		want   ApprovalOptions
 	}{
 		{"none", Prompt{}, ApprovalOptions{}},
-		{"nested write", Prompt{Path: "notes/a.md"}, ApprovalOptions{Session: true, Target: "notes/", Kind: "write", Turn: true}},
-		{"root write", Prompt{Path: "a.md"}, ApprovalOptions{Session: true, Target: "a.md", Kind: "write", Turn: true}},
+		{"nested write", Prompt{Path: "notes/a.md"}, ApprovalOptions{}},
+		{"root write", Prompt{Path: "a.md"}, ApprovalOptions{}},
 		{"command", Prompt{Argv: []string{"go", "test", "./..."}}, ApprovalOptions{}},
 		{"protected", Prompt{Path: ".nodwyn/allow.toml"}, ApprovalOptions{}},
 		{"security", Prompt{Path: "notes/a.md", Security: true, Binding: row}, ApprovalOptions{}},
@@ -60,17 +57,21 @@ func TestApprovalOptionsMatchSupportedScopes(t *testing.T) {
 	}
 }
 
-// No command has a standing answer (ADR 65, amended 2026-12-10): in the
-// work box it is not asked about, and with the box off each is answered
-// once, whatever it runs.
-func TestNoCommandHasAStandingAnswer(t *testing.T) {
+// No command or write has a standing answer (ADR 65, amended 2026-12-10
+// and 2026-12-19): in the work box a command is not asked about, a write
+// in the folder goes ahead unless approval.writes asks, and what does ask
+// is answered once.
+func TestNoCommandOrWriteHasAStandingAnswer(t *testing.T) {
+	if o := (Prompt{Prim: "fs-write", Path: "notes/a.md"}).ApprovalOptions(); o.Binding {
+		t.Errorf("a write offers %+v", o)
+	}
 	for _, argv := range [][]string{
 		{"go", "test", "./..."},
 		{"git", "diff", "--stat"},
 		{"curl", "https://example.com"},
 		{"bash", "-c", "make"},
 	} {
-		if o := (Prompt{Argv: argv}).ApprovalOptions(); o.Session || o.Turn || o.Target != "" {
+		if o := (Prompt{Argv: argv}).ApprovalOptions(); o.Binding {
 			t.Errorf("%q offers %+v", argv, o)
 		}
 	}

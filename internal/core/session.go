@@ -16,7 +16,6 @@ import (
 	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/event"
-	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
@@ -157,11 +156,6 @@ type Session struct {
 	prompts         map[string]pendingConfirmation
 	promptMu        sync.Mutex
 
-	writes *guard.WriteAllow
-	// turnTrust: writes are approved without a prompt until the turn ends
-	// ("t" at a write prompt). Reset when the turn goes idle.
-	turnTrust bool
-	turnActor string
 	// approveAll: ordinary writes and commands are approved without a
 	// prompt until it is turned off or the session closes, as the person
 	// who turned it on (approveActor) chose. Go only: no primitive reads or
@@ -513,9 +507,6 @@ func (s *Session) endTurn() (continued bool) {
 			s.applyQueued(*queued)
 			continue
 		}
-		// What the turn was trusted with ends with it, the next one too.
-		s.turnTrust = false
-		s.turnActor = ""
 		if len(s.sends) == 0 {
 			s.busy = false
 			s.turnCancel = nil

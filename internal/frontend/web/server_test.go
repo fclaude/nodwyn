@@ -75,7 +75,7 @@ func TestBrowserAuthorityBoundary(t *testing.T) {
 			}
 		})
 	}
-	for _, method := range []string{"session.open", "session.resume", "session.send", "session.eval", "session.friction", "session.answer", "session.secret", "session.binding.create", "session.approval.create", "session.abort", "session.close", "keychain.unlock", "keychain.passphrase", "settings.control.write", "settings.docs.write", "settings.write", "devices.revoke",
+	for _, method := range []string{"session.open", "session.resume", "session.send", "session.eval", "session.friction", "session.answer", "session.secret", "session.binding.create", "session.abort", "session.close", "keychain.unlock", "keychain.passphrase", "settings.control.write", "settings.docs.write", "settings.write", "devices.revoke",
 		"credentials.add", "credentials.replace", "credentials.remove", "credentials.bind", "credentials.unbind", "credentials.authorize"} {
 		if readOnly(method) {
 			t.Fatal(method)
@@ -171,7 +171,7 @@ func TestWebSocketUsesDaemonAndRefusesMutations(t *testing.T) {
 	if raw := receive(); !strings.Contains(string(raw["error"]), "read-only") {
 		t.Fatal(raw)
 	}
-	for i, method := range []string{"session.answer", "session.secret", "session.approval.create", "session.binding.create", "session.friction", "session.policy.read", "session.policy.write"} {
+	for i, method := range []string{"session.answer", "session.secret", "session.binding.create", "session.friction", "session.policy.read", "session.policy.write"} {
 		send(uint64(20+i), method, map[string]any{"id": info.ID, "prompt_id": "not-a-prompt", "reply": "y", "secret": "synthetic"})
 		if raw := receive(); !strings.Contains(string(raw["error"]), "read-only") {
 			t.Fatal(raw)
@@ -373,14 +373,14 @@ func TestConversationLifecycleThroughBrowser(t *testing.T) {
 		}
 	}
 	call("session.info", p, &info, false)
-	if info.TurnWrites || len(info.Writes) != 1 {
+	if info.ApproveAll {
 		t.Fatal("a limit widened authority")
 	}
 	call("session.abort", p, nil, false)
 	call("session.close", p, nil, false)
 	call("session.info", p, nil, true)
 	call("session.resume", p, &info, false)
-	if info.Busy || len(info.Writes) != 0 || info.TurnWrites {
+	if info.Busy || info.ApproveAll {
 		t.Fatal("resume restored busy state or transient authority")
 	}
 	var page struct {
@@ -681,7 +681,7 @@ func TestRemoteDevicesPairByInvitationAndCannotWidenPolicy(t *testing.T) {
 	}
 	// A device may start a task in a worktree, as it may start one (ADR 34);
 	// a console that cannot reach worktree.open shows no way to ask for one.
-	for _, method := range []string{"session.answer", "session.approval.create", "session.approve_all", "session.send", "session.abort", "attention.list", "mcp.list", "mcp.runtime", "credentials.list", "session.rename", "session.archive", "session.open", "worktree.open", "worktree.diff", "worktree.review", "devices.invite"} {
+	for _, method := range []string{"session.answer", "session.approve_all", "session.send", "session.abort", "attention.list", "mcp.list", "mcp.runtime", "credentials.list", "session.rename", "session.archive", "session.open", "worktree.open", "worktree.diff", "worktree.review", "devices.invite"} {
 		if !s.b.allowed(method, device) {
 			t.Fatalf("a device may not call %s", method)
 		}

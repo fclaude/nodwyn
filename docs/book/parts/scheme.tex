@@ -926,13 +926,12 @@ in a procedure body is looked up when the procedure runs. The same holds
 across files, which share one global environment: the other tools in
 \file{dev/repo.scm} call \code{run} from \file{dev/go.scm}.
 
-\section{init.scm and allow.toml}\label{sch:init}
+\section{init.scm}\label{sch:init}
 
 \file{<repo>/.nodwyn/init.scm} is loaded after user trust when a session starts, after the
 prelude and after the default loop's Scheme, so it may redefine the loop,
 its settings and its prompts. It runs with user origin and with confirms
-denied (nobody is listening yet). Prefer definitions and registration; an
-applicable standing approval can still permit an action during startup. \code{load} is a host primitive, guarded like a read, and resolves
+denied (nobody is listening yet). Prefer definitions and registration. \code{load} is a host primitive, guarded like a read, and resolves
 relative paths against the repository root. \nodwyn's own \file{init.scm}
 loads three files:
 
@@ -942,36 +941,27 @@ loads three files:
 (load "dev/repo.scm")
 \end{scm}
 
-Use \code{nodwyn trust -{}-repo PATH} to review the init and allow files, then
+Use \code{nodwyn trust -{}-repo PATH} to review the init file (and an old
+\file{allow.toml}, which grants nothing now but counts in the revision), then
 accept the displayed revision. The user-owned trust registry is outside the
-repository. Changed or revoked trust refuses reload and makes startup skip both
-files; the optimiser keeps edits pending review. An explicit Go embedder's
+repository. Changed or revoked trust refuses reload and makes startup skip the
+init; the optimiser keeps edits pending review. An explicit Go embedder's
 \code{Options.InitFile} is host authorisation. See \adr{45}.
 
 After \file{init.scm} the tool list and the system prompt are fixed for the
 session. A changed \file{init.scm} is loaded only once you have reviewed
 its new revision with \code{nodwyn trust}, so the model cannot change it
 behind your back; with the work box off every write to \file{.nodwyn/} is
-a security confirm as well, which no standing approval, no
+a security confirm as well, which no
 \code{[approval]} setting and no \code{-{}-yolo} run can answer. Files
 loaded from elsewhere, such as \file{dev/}, are ordinary files: review
 changes to them as code, since the next session runs them with your
 authority.
 
-Pair each command-wrapping tool with a \emph{standing approval} in
-\file{.nodwyn/allow.toml}, or every call is a confirm, put by default to
-the judge and then to you. A command entry matches a command line that
-starts with its words (\code{"go test"} matches
-\code{go test -race ./...}, not \code{go build}); a write entry is a
-repository-relative prefix, which matters while \code{approval.writes} is
-\code{"ask"}: by default every write in the folder goes ahead. An excerpt
-of \nodwyn's own:
-
-\begin{txt}
-commands = ["go test", "go build", "go vet", "gofmt -l",
-            "git status", "git diff", "git log", "git grep"]
-writes   = ["internal/", "docs/", "test/", "dev/", "cmd/"]
-\end{txt}
+A command-wrapping tool needs no approval: its command runs in the work box
+and asks nothing (\adr{65}), and with the box off each call is answered
+once. There are no standing approvals of commands or writes (\adr{17},
+amended 2026-12-10 and 2026-12-19).
 
 \section{Keys: credential and http-request}\label{sch:keys}
 

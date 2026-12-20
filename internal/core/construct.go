@@ -283,13 +283,7 @@ func resolveOptions(o Options) (Options, error) {
 	if err != nil {
 		return Options{}, err
 	}
-	if err := migrateNotes(o.Paths, repo); err != nil {
-		return Options{}, err
-	}
 	o.Repo = config.CanonicalPath(repo)
-	if _, err := config.MigrateFolder(o.Repo); err != nil {
-		return Options{}, fmt.Errorf("core: moving .%s to %s: %w", config.LegacyName, config.FolderDir, err)
-	}
 	if o.EventBuffer == 0 {
 		o.EventBuffer = 256
 	}
@@ -418,24 +412,18 @@ func (s *Session) newGuard(po prim.Options) (*guard.Guard, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Standing write approvals: config, then the repository's
-	// .nodwyn/allow.toml.
 	files, err := s.trustedProject()
 	if err != nil {
 		return nil, err
 	}
 	s.initSource = files.Init
-	repoAllow, err := config.ParseRepoAllow(files.Allow)
-	if err != nil {
-		return nil, err
-	}
-	if repoAllow.Commands {
-		s.note("The commands .nodwyn/allow.toml lists are no longer read: commands run in the work box, and none is asked about there (ADR 65). Its writes still are.")
-	}
-	s.writes = guard.NewWriteAllow(o.Config.Policy.AllowWrites...)
-	s.writes.Root = o.Repo
-	for _, w := range repoAllow.Writes {
-		s.writes.Add(w)
+	// .nodwyn/allow.toml held standing approvals of commands and writes,
+	// which nothing reads now: commands run in the work box, and a write in
+	// the folder goes ahead unless approval.writes asks, each answered once
+	// (ADR 17, amended 2026-12-19). The file still counts in the project's
+	// trust, so trust given before stays given.
+	if config.RepoAllowListsApprovals(files.Allow) {
+		s.note("The approvals .nodwyn/allow.toml lists are no longer read: commands run in the work box, and a write in the folder goes ahead unless approval.writes asks (ADR 17, amended 2026-12-19).")
 	}
 	// P6 L2: provenance. The checker runs before L1 (and later L3): when
 	// L2 knows, the learned layer is not paid for (SPEC ladder principle).
@@ -462,7 +450,7 @@ func (s *Session) newGuard(po prim.Options) (*guard.Guard, error) {
 		egressCheckers = append(egressCheckers, guard.TextSecret{Table: s.bindings, Scanner: sc})
 	}
 	egressCheckers = append(egressCheckers, uploadChecker{s})
-	checkers := append([]guard.Checker{guard.BindingReload{Policy: s.bindings}}, prim.Checkers(po, s.writes, egressCheckers...)...)
+	checkers := append([]guard.Checker{guard.BindingReload{Policy: s.bindings}}, prim.Checkers(po, egressCheckers...)...)
 	if s.approval().Writes == config.ApproveAllow {
 		checkers = append(checkers, guard.FolderWrites{})
 	}

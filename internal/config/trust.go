@@ -86,9 +86,6 @@ func TrustProject(ctx context.Context, p Paths, project, revision string) error 
 		if !files.Present() || revision != files.Revision() {
 			return errors.New("project trust: files changed or are absent; review them again")
 		}
-		if _, err := ParseRepoAllow(files.Allow); err != nil {
-			return err
-		}
 	}
 	return policyfile.Update(ctx, trustFile(p), func(raw []byte) ([]byte, error) {
 		entries, err := parseTrust(raw)

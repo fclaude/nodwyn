@@ -354,92 +354,24 @@ func TestInitFileRegistersTools(t *testing.T) {
 	}
 }
 
-func TestTurnTrustAndStandingWrites(t *testing.T) {
-	t.Parallel()
-	w := func(id, path, content string) fake.Turn {
-		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-write", Args: map[string]any{"path": path, "content": content}}}}
-	}
-	r := newAskingRig(t,
-		w("1", "a/one.txt", "1"), w("2", "a/two.txt", "2"), w("3", "b/three.txt", "3"), fake.Turn{Content: "turn one done"},
-		w("4", "a/four.txt", "4"), w("5", ".nodwyn/allow.toml", "x"), fake.Turn{Content: "turn two done"},
-	)
-	// Turn 1: answer "t" at the first prompt; the next two writes must not prompt.
-	r.s.Send("write three files")
-	prompts := 0
-	var evs []event.Event
-	for ev := range r.s.Events() {
-		evs = append(evs, ev)
-		if ev.Kind == event.PromptConfirm {
-			prompts++
-			if err := r.s.CreateApproval(ev.Payload.(event.Confirm).ID, "turn", "test"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if ev.Kind == event.Status && ev.Payload.(event.StatusInfo).State == "idle" {
-			break
-		}
-	}
-	if prompts != 1 {
-		t.Fatalf("turn trust: %d prompts, want 1", prompts)
-	}
-	for _, f := range []string{"a/one.txt", "a/two.txt", "b/three.txt"} {
-		if _, err := os.Stat(filepath.Join(r.repo, f)); err != nil {
-			t.Fatalf("%s not written", f)
-		}
-	}
-	notes := 0
-	for _, e := range evs {
-		if e.Kind == "note" && strings.Contains(e.Payload.(log.Note).Text, "turn trust") {
-			notes++
-		}
-	}
-	if notes != 2 {
-		t.Fatalf("expected 2 turn-trust notes carrying diffs, got %d", notes)
-	}
-	// Turn 2: trust has expired; "a" at the a/ prompt makes a/ standing; the
-	// protected .nodwyn/ path still prompts.
-	r.s.Send("two more")
-	prompts = 0
-	for ev := range r.s.Events() {
-		if ev.Kind == event.PromptConfirm {
-			prompts++
-			// As a front end does: the wider scope where the prompt offers it,
-			// and the protected path is answered for this call only.
-			c := ev.Payload.(event.Confirm)
-			var err error
-			if c.Prompt.ApprovalOptions().Session {
-				err = r.s.CreateApproval(c.ID, "session", "test")
-			} else {
-				err = r.s.Answer(c.ID, "y")
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		if ev.Kind == event.Status && ev.Payload.(event.StatusInfo).State == "idle" {
-			break
-		}
-	}
-	if prompts != 2 {
-		t.Fatalf("turn two: %d prompts, want 2 (a/ then protected .nodwyn/)", prompts)
-	}
-	if got := strings.Join(r.s.AllowedWrites(), ","); got != "a/" {
-		t.Fatalf("standing writes: %q", got)
-	}
-}
-
 // A longer answer is not a way to widen authority: Answer takes y or n, and
-// a standing scope is the explicit CreateApproval. The loose terminal path
-// that read "a" and "t" is gone.
+// a write has no standing answer at all (ADR 17, amended 2026-12-19): the
+// second write asks again.
 func TestAnswerDoesNotWidenAuthority(t *testing.T) {
 	t.Parallel()
 	r := newAskingRig(t,
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "1", Name: "fs-write", Args: map[string]any{"path": "a/one.txt", "content": "1"}}}},
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "2", Name: "fs-write", Args: map[string]any{"path": "a/two.txt", "content": "2"}}}},
 		fake.Turn{Content: "done"})
-	r.s.Send("write a file")
+	r.s.Send("write two files")
+	prompts := 0
 	for ev := range r.s.Events() {
 		if ev.Kind == event.PromptConfirm {
+			prompts++
 			id := ev.Payload.(event.Confirm).ID
+			if err := r.s.CreateBinding(id, "test"); err == nil {
+				t.Fatal("a write took a binding")
+			}
 			for _, wider := range []string{"a", "always", "t", "turn"} {
 				if err := r.s.Answer(id, wider); err == nil {
 					t.Fatalf("Answer(%q) was accepted", wider)
@@ -453,8 +385,8 @@ func TestAnswerDoesNotWidenAuthority(t *testing.T) {
 			break
 		}
 	}
-	if got := r.s.AllowedWrites(); len(got) != 0 {
-		t.Fatalf("a standing approval was made: %v", got)
+	if prompts != 2 {
+		t.Fatalf("%d prompts, want one for each write", prompts)
 	}
 }
 

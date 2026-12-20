@@ -114,11 +114,11 @@ func TestSecretInRepoWriteIsSecurityConfirmNotWaivable(t *testing.T) {
 	if d.Verdict != guard.Confirm || !d.Security || !strings.Contains(d.Reason, "anthropic-key") {
 		t.Fatalf("write: %+v", d)
 	}
-	// Through the guard, with a standing write approval for the directory:
-	// the confirm still reaches the user.
+	// Through the guard, with writes in the folder going ahead
+	// (approval.writes): the confirm still reaches the user.
 	asked := 0
 	g := guard.New(guard.ConfirmFunc(func(context.Context, guard.Prompt) (bool, error) { asked++; return true, nil }), nil,
-		guard.MetaPolicy{}, guard.NewWriteAllow("fixtures/"), cs)
+		guard.MetaPolicy{}, guard.FolderWrites{}, cs)
 	if err := g.Before(context.Background(), writeP(), []scheme.Value{scheme.Str("fixtures/key.txt"), scheme.Str("KEY=" + anthropicKey)}); err != nil || asked != 1 {
 		t.Fatalf("security confirm was waived: err=%v asked=%d", err, asked)
 	}

@@ -8,7 +8,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime/debug"
 
 	"github.com/fclaude/nodwyn/internal/config"
@@ -102,21 +101,9 @@ func main() {
 	}
 }
 
-// defaultPaths resolves the config and data directories, first moving
-// ones kept under nodwyn's former name (ADR 31).
+// defaultPaths resolves the config and data directories.
 func defaultPaths() (config.Paths, error) {
-	paths, err := config.DefaultPaths()
-	if err != nil {
-		return config.Paths{}, err
-	}
-	moved, err := config.MigrateLegacy(paths)
-	for _, dir := range moved {
-		fmt.Fprintf(os.Stderr, "nodwyn: moved %s to %s (nodwyn was called %s)\n", filepath.Join(filepath.Dir(dir), config.LegacyName), dir, config.LegacyName)
-	}
-	if err != nil {
-		return config.Paths{}, fmt.Errorf("moving %s's folders: %w", config.LegacyName, err)
-	}
-	return paths, nil
+	return config.DefaultPaths()
 }
 
 func licenseText() string { return webui.Licenses() }

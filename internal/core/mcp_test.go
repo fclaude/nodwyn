@@ -131,7 +131,7 @@ func TestMCPToolsCrossTheGuard(t *testing.T) {
 	if len(confirms) != 1 || confirms[0].Prompt.Prim != "chat__post_message" || confirms[0].Prompt.Egress == nil || confirms[0].Prompt.Egress.Class != "chat-key" {
 		t.Fatalf("confirms: %+v", confirms)
 	}
-	if o := confirms[0].Options; o == nil || o.Session || o.Turn {
+	if o := confirms[0].Options; o == nil || o.Binding {
 		t.Fatalf("an undeclared tool offered a standing answer: %+v", o)
 	}
 	if d := confirms[0].Prompt.Detail; d != "text: Weekly status" {

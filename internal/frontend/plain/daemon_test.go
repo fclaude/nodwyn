@@ -238,7 +238,7 @@ func TestNoConfirmDeclinesWithoutReadingALine(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(o.Repo, "a.txt")); err == nil {
 		t.Fatalf("the write was allowed:\n%s", got)
 	}
-	if !strings.Contains(got, "allow? [y/N/a=always under a.txt/t=all writes this turn] n (--no-confirm)") || !strings.Contains(got, "the second message") {
+	if !strings.Contains(got, "allow? [y/N] n (--no-confirm)") || !strings.Contains(got, "the second message") {
 		t.Fatalf("the confirm read a line, or was not said:\n%s", got)
 	}
 }

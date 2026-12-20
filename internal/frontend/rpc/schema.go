@@ -82,7 +82,6 @@ func contracts() map[string]methodContract {
 		"log.runs":                     {runsParams{}, core.RunPage{}},
 		"session.answer":               {answerParams{}, struct{}{}},
 		"session.secret":               {secretParams{}, struct{}{}},
-		"session.approval.create":      {approvalParams{}, struct{}{}},
 		"session.binding.create":       {bindingParams{}, struct{}{}},
 		"session.approve_all":          {approveAllParams{}, struct{}{}},
 		"attention.list":               {struct{}{}, []attentionItem{}},
@@ -314,9 +313,6 @@ func (g *schemaBuilder) object(t reflect.Type) map[string]any {
 		p := g.typ(field.Type)
 		if t == reflect.TypeOf(helloParams{}) && name == "protocol" {
 			p["const"] = ProtocolVersion
-		}
-		if t == reflect.TypeOf(approvalParams{}) && name == "scope" {
-			p["enum"] = []string{"session", "turn"}
 		}
 		if writeOnly[t.Name()+"."+name] {
 			p["writeOnly"] = true
