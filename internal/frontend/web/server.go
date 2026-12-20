@@ -735,7 +735,7 @@ func (b *bridge) connect(w http.ResponseWriter, r *http.Request, device Device, 
 					// A setup method waiting for a touch is offered: the
 					// console asks for the passkey when it is used.
 					methods := []string{}
-					for _, method := range append(hello.Methods, "devices.list", "devices.revoke", "devices.invite", "devices.authorise", "devices.leave", "passkeys.list", "passkeys.remove") {
+					for _, method := range append(hello.Methods, bridgeMethods...) {
 						if b.access(method, c) != refused {
 							methods = append(methods, method)
 						}
@@ -1190,6 +1190,10 @@ func (b *bridge) attach(w http.ResponseWriter, r *http.Request, device Device) {
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(receipt)
 }
+
+// bridgeMethods are the console's own methods (deviceMethod), which hello
+// offers beside the daemon's.
+var bridgeMethods = []string{"devices.list", "devices.revoke", "devices.invite", "devices.authorise", "devices.leave", "passkeys.list", "passkeys.remove"}
 
 // deviceMethod answers the console's own methods, which the daemon does
 // not know: the devices paired with this console, invitations, and the

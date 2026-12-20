@@ -135,6 +135,16 @@ rules. Keep those rules visible at the call site.
 net JavaScript size may stay level in the first extraction. Measure import hops and
 ownership clarity alongside lines.
 
+**Done 2026-12-19, as a split by file:** `task.js` had grown to 2,761 lines and 105
+methods. Its conversation state and event application stay there (835 lines); the
+heading, the composer, the side panel, Changes, the figures, the plan, the review and
+the inspectors are eight modules (`task*.js`, 2,856 lines in all) whose methods are
+mixed into `TaskView`, so each panel is one import hop from `task.js`. The panels
+still share the view's fields rather than being passed only what they use: that
+second step, panel by panel, remains open. A name two modules define stops the
+console loading, and the browser checks passed unchanged, their screenshots
+differing from the old code's no more than two runs of the old code differ.
+
 ### 4. Separate primitive definitions by capability, not by arbitrary file size
 
 `loop/prims.go` is a good candidate for a few capability-specific registration

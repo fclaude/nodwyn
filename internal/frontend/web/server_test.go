@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"image/png"
 	"io"
 	"io/fs"
@@ -13,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -1200,6 +1204,87 @@ func TestEveryAdvertisedMethodIsClassifiedByTheBridge(t *testing.T) {
 			t.Errorf("%s is advertised by the daemon, but the bridge refuses it even on this computer: add it to readOnly or to allowed, or to terminalOnly here", method)
 		}
 	}
+	// The other way round: a method the bridge places that neither the
+	// daemon nor the bridge serves is a grant waiting for whatever method
+	// takes its name next, with the tier chosen for the old one. hello is
+	// the handshake, which the daemon answers before its table.
+	served := append(append([]string{"hello"}, hello.Methods...), bridgeMethods...)
+	for _, method := range classifiedMethods(t) {
+		if !slices.Contains(served, method) {
+			t.Errorf("the bridge places %s, which neither the daemon nor the bridge serves: remove it from server.go", method)
+		}
+	}
+	// Every method the daemon serves is in the protocol's reference, named
+	// in backticks as a row or in the text, so a client can learn it there.
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "protocol.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range append([]string{"hello"}, hello.Methods...) {
+		if !regexp.MustCompile("`" + regexp.QuoteMeta(method) + "[` ({]").Match(doc) {
+			t.Errorf("%s is served by the daemon, but docs/protocol.md does not name it: document it there", method)
+		}
+	}
+}
+
+// classifiedMethods is every method name server.go places: the cases of
+// readOnly and tierOf and the keys of the method sets beside them. They are
+// read from the source, since a switch cannot be listed at run time.
+func classifiedMethods(t *testing.T) []string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), "server.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	literal := func(expr ast.Expr) {
+		if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			name, err := strconv.Unquote(lit.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			names = append(names, name)
+		}
+	}
+	found := map[string]bool{}
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Name.Name != "readOnly" && d.Name.Name != "tierOf" {
+				continue
+			}
+			found[d.Name.Name] = true
+			ast.Inspect(d.Body, func(n ast.Node) bool {
+				if clause, ok := n.(*ast.CaseClause); ok {
+					for _, expr := range clause.List {
+						literal(expr)
+					}
+				}
+				return true
+			})
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				value, ok := spec.(*ast.ValueSpec)
+				if !ok || len(value.Names) != 1 || len(value.Values) != 1 {
+					continue
+				}
+				switch value.Names[0].Name {
+				case "settingsMethods", "linkSettings", "linkRefused":
+					found[value.Names[0].Name] = true
+					for _, elt := range value.Values[0].(*ast.CompositeLit).Elts {
+						literal(elt.(*ast.KeyValueExpr).Key)
+					}
+				}
+			}
+		}
+	}
+	// A renamed function or set would leave this test checking nothing.
+	for _, want := range []string{"readOnly", "tierOf", "settingsMethods", "linkSettings", "linkRefused"} {
+		if !found[want] {
+			t.Fatalf("server.go no longer has %s: say here where the bridge places methods now", want)
+		}
+	}
+	return names
 }
 
 // A proxy that ends TLS in front of the console (tailscale serve) makes the

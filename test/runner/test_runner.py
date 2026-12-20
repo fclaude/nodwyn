@@ -98,7 +98,11 @@ class RunnerTests(unittest.TestCase):
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              env=env, start_new_session=True)
         try:
-            text, _ = p.communicate(timeout=12)
+            # The bound catches a runner that hangs, not a slow one: a run
+            # that takes about a second alone went past 12 s while other
+            # suites loaded the machine (load average 21), and failed
+            # validate with nothing wrong.
+            text, _ = p.communicate(timeout=120)
             return p.returncode, text
         finally:
             if p.poll() is None:

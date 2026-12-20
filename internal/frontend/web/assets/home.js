@@ -7,7 +7,7 @@ import { summary } from "./prompts.js";
 import { keychainForm } from "./setup.js";
 import { firstModel } from "./models.js";
 import { Attachments, isImage } from "./attach.js";
-import { keepDraft } from "./task.js";
+import { keepDraft } from "./taskcomposer.js";
 import { ModelPicker, defaultSelection, choicesOf, blocked, defaultJudge, judgesOf } from "./modelpicker.js";
 import { hostState } from "./hosts.js";
 
