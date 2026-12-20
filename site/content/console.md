@@ -8,6 +8,8 @@ The sidebar is the same on every page. **New task** is at the top (⌘N on a Mac
 
 On a phone the sidebar is a drawer, and a pill in the top bar says how many tasks need you. Tap it and you land on the one that's waiting.
 
+A few keys work from anywhere, the message box included, since none of them types: ⌥⌘↓ opens the next task in the sidebar, ⌥⇧⌘↓ the next one that needs you, ⌘. stops what the task you're looking at is doing, and ⌘/ puts you back in the message box. Away from a Mac, ⌘ is Ctrl and ⌥ is Alt.
+
 ## Home
 
 Home is where you start things and see what's going on.
@@ -16,7 +18,7 @@ Home is where you start things and see what's going on.
 
 The box at the top starts a task. Under it are **Attach**, for files and images, **Options**, and the model picker. Options holds the choices most tasks don't need: whether to work in a worktree, whether the turn limits apply, which helper models the task may hand work to, and **Schedule…**, which turns the message into a recurring task. The count on Options tells you when something is off its default.
 
-Below the box are four lists. **Needs you** holds the approvals and questions waiting for an answer, with **Review** and **Allow once** right there. **Running** shows what the model is doing now, **Scheduled** what will start by itself, and **Recently finished** what's done, with a **Review** link beside each worktree task.
+Below the box are four lists. **Needs you** holds the approvals and questions waiting for an answer, with **Review** and **Allow once** right there. **Running** shows what the model is doing now, **Scheduled** what will start by itself, and **Recently finished** what's done, with a **Review** link beside each worktree task. Above them, **Spend** says what all your tasks cost today and in the last seven days, as far as their models are priced.
 
 ![Home with Options open](shot:home-options)
 

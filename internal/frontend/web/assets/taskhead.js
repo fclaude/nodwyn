@@ -46,7 +46,13 @@ export const headMethods = {
     // afterwards goes on with the task as a chat. A request waiting outside
     // a turn, an image's confirm, is stopped too: it is declined. It is shown
     // only while there is something to stop.
-    if (item.open && this.conn.has("session.abort") && (this.busy || this.activePrompt())) actions.append(button("Stop", "stop", () => this.act("session.abort", "Stopping…")));
+    if (this.canStop()) {
+      const stop = button("Stop", "stop", () => this.stop());
+      // ⌘. stops it too (app.js), as it cancels on a Mac.
+      Object.assign(stop, { title: "Stop (⌘.)" });
+      stop.setAttribute("aria-keyshortcuts", "Meta+. Control+.");
+      actions.append(stop);
+    }
     const keysLocked = !item.open && this.desk.keysLocked;
     if (!item.open && this.conn.has("session.resume")) {
       const resume = button("Resume", "up", () => this.resume(), "dark");
@@ -124,6 +130,16 @@ export const headMethods = {
       while (this.el.head.lastChild !== titles) this.el.head.lastChild.remove();
       this.el.head.append(...rest);
     } else this.el.head.replaceChildren(titles, ...rest);
+  },
+  // canStop is whether there is something to stop: a response, or a request
+  // waiting outside a turn.
+  canStop() {
+    return !!this.item?.open && this.conn.has("session.abort") && (this.busy || !!this.activePrompt());
+  },
+  // stop is the heading's Stop, and ⌘.'s (app.js).
+  stop() {
+    if (!this.canStop() || !this.conn.live || this.acting) return;
+    this.act("session.abort", "Stopping…");
   },
   startRename() {
     this.renaming = true;

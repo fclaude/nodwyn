@@ -536,6 +536,10 @@ check(async () => {
   // a task do more unasked.
   assert.strictEqual(await page.locator("[id='set-approval.writes-ask']").isDisabled(), false, "a link cannot choose how workshop asks before writes");
   assert.strictEqual(await page.locator("[id='set-docs.google_upload-allow']").isDisabled(), false, "a link cannot allow uploads to Google Docs at workshop");
+  // Where workshop's commands and browser reach widens what its tasks may
+  // do, as the policy does: changed in its own console.
+  assert.strictEqual(await page.locator("[id='set-box.hosts']").isDisabled(), true, "a link can change the hosts workshop's commands reach");
+  assert.strictEqual(await page.locator("[id='set-browser.sites']").isDisabled(), true, "a link can change the sites workshop's browser may use");
   await page.click("[id='set-approval.dont_ask-true']");
   await page.click("[id='set-docs.google_upload-allow']");
   await page.click(".save-bar .btn.accent");

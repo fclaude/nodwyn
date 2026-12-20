@@ -259,6 +259,14 @@ provider that cannot read one refuses that request, and the turn says so
   ends, and \textbf{Send review} sends current-file line or whole-file comments
   as one message once idle, clearing them only after acceptance. Old-only
   deletions offer file comments, not line comments; no file content is sent.
+  \textbf{Land on} the base sends the message that asks the task to land its
+  work, so the model calls \code{git-land}, which asks before it pushes, and
+  closes the review to show that question; it waits for unsent comments and a
+  working task. Home's \textbf{Spend} says what every task cost today and in
+  the last seven days, by the browser's clock. Option-Command-Down opens the
+  next task in the sidebar, with Shift the next that needs you, Command-.\
+  stops the task shown and Command-/ returns to the message box, each from
+  the message box too (Control and Alt away from a Mac).
   Switching back to an open task shows it
   as it was, without reading its conversation again.
   Streamed text and thinking are joined for the next display frame, keeping
@@ -469,7 +477,8 @@ of this computer's but its own. Inside it nothing asks you: the checks that
 read a command line are recorded with each call and decide nothing.
 
 What it asks about is a host. A command reaches the package registries,
-\code{[box] hosts} and the project's own hosts without asking; a connection
+\code{[box] hosts} (Settings › General › Reach writes it) and the project's
+own hosts without asking; a connection
 to another waits while you are asked, and your yes adds the host to the
 project's list for later tasks too. A task nobody watches is refused a new host. The console's
 Workspaces page and \code{nodwyn hosts} list a

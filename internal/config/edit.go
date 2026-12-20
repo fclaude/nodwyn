@@ -141,8 +141,8 @@ func SetKey(raw []byte, table, key, value string) ([]byte, Config, error) {
 	return Edit(raw, Change{Table: table, Key: key, Value: value})
 }
 
-// A Change sets Key in Table to Value: a string, bool, int64 or float64. A
-// nil Value removes the key, so its default applies.
+// A Change sets Key in Table to Value: a string, bool, int64, float64 or a
+// list of strings. A nil Value removes the key, so its default applies.
 type Change struct {
 	Table, Key string
 	Value      any
@@ -213,11 +213,14 @@ func edit(lines []string, c Change) ([]string, error) {
 			continue
 		}
 		if assign.MatchString(l) {
+			// A list written by hand over several lines is replaced or
+			// removed whole: replacing its first line alone would leave the
+			// rest to make the file one nodwyn refuses.
+			end := valueEnd(lines, i)
 			if line == "" {
-				return append(lines[:i:i], lines[i+1:]...), nil
+				return append(lines[:i:i], lines[end+1:]...), nil
 			}
-			lines[i] = line
-			return lines, nil
+			return append(lines[:i:i], append([]string{line}, lines[end+1:]...)...), nil
 		}
 		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "#") {
 			at = i + 1 // after the table's last setting
@@ -236,10 +239,57 @@ func edit(lines []string, c Change) ([]string, error) {
 	return lines, nil
 }
 
+// valueEnd is the line an assignment starting on line i ends on: i itself,
+// unless its value is an array whose closing bracket is on a later line.
+// Brackets inside strings and comments do not count; an array that never
+// closes ends on i, and the parse of the result refuses it.
+func valueEnd(lines []string, i int) int {
+	_, value, _ := strings.Cut(lines[i], "=")
+	if !strings.HasPrefix(strings.TrimSpace(value), "[") {
+		return i
+	}
+	depth := 0
+	for j := i; j < len(lines); j++ {
+		text := lines[j]
+		if j == i {
+			text = value
+		}
+		var in rune
+		for k := 0; k < len(text); k++ {
+			c := rune(text[k])
+			switch {
+			case in != 0:
+				if c == '\\' && in == '"' {
+					k++
+				} else if c == in {
+					in = 0
+				}
+			case c == '"' || c == '\'':
+				in = c
+			case c == '#':
+				k = len(text)
+			case c == '[':
+				depth++
+			case c == ']':
+				if depth--; depth == 0 {
+					return j
+				}
+			}
+		}
+	}
+	return i
+}
+
 // literal writes a TOML value. A float always has a decimal point, so it
 // reads back as a float.
 func literal(v any) (string, error) {
 	switch v := v.(type) {
+	case []string:
+		quoted := make([]string, len(v))
+		for i, item := range v {
+			quoted[i] = quote(item)
+		}
+		return "[" + strings.Join(quoted, ", ") + "]", nil
 	case string:
 		return quote(v), nil
 	case bool:
@@ -277,8 +327,8 @@ func Keys(raw []byte) (map[string]bool, error) {
 }
 
 // Value is setting key of table in c, as config.toml spells it: a string,
-// bool, int64 or float64, or nil for an optional setting left unset (such as
-// control.temperature). ok is false when c has no such setting.
+// bool, int64, float64 or list of strings, or nil for an optional setting
+// left unset (such as control.temperature). ok is false when c has no such setting.
 func (c Config) Value(table, key string) (value any, ok bool) {
 	v := reflect.ValueOf(c)
 	for _, name := range append(strings.Split(table, "."), key) {
@@ -306,6 +356,10 @@ func (c Config) Value(table, key string) (value any, ok bool) {
 		return v.Int(), true
 	case reflect.Float64:
 		return v.Float(), true
+	case reflect.Slice:
+		if list, ok := v.Interface().([]string); ok {
+			return list, true
+		}
 	}
 	return nil, false
 }

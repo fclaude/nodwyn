@@ -1,6 +1,6 @@
 // Entry point: pairing, the connection, the router and the shell. Views are
 // redrawn from the desk's state; the task view keeps its own conversation.
-import { $, h, icon, toastError } from "./dom.js";
+import { $, h, icon, toast, toastError } from "./dom.js";
 import { Connection, pair, takeTicket, takeInvite } from "./connection.js";
 import { pairing, passkeysHere, register, assert, confirmTouch } from "./passkey.js";
 import { Desk } from "./desk.js";
@@ -504,14 +504,51 @@ setInterval(() => {
 
 installDropdowns();
 
-// ⌘N / Ctrl+N: a new task, as the sidebar promises.
+// ⌘N / Ctrl+N: a new task, as the sidebar promises. The other shortcuts
+// (manual, Keyboard shortcuts) work from the message box too, so none types
+// a character, moves the caret or selects text there, and none is a
+// browser's or the Mac's: ⌥⌘↓ the next task in the sidebar, ⌥⇧⌘↓ the next
+// one that needs you, ⌘. Stop (the Mac's own cancel, and Safari's stop
+// loading) and ⌘/ the message box. Away from a Mac ⌘ is Ctrl and ⌥ is Alt;
+// arrows with Ctrl+Alt type nothing on a layout whose AltGr does.
 document.addEventListener("keydown", (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "n" && !event.shiftKey) {
+  if (!(event.metaKey || event.ctrlKey) || event.isComposing) return;
+  if (event.key.toLowerCase() === "n" && !event.shiftKey && !event.altKey) {
     event.preventDefault();
     navigate("#/");
     setTimeout(() => homeState?.focus(), 0);
+  } else if (event.key === "ArrowDown" && event.altKey) {
+    event.preventDefault();
+    nextTask(event.shiftKey);
+  } else if (event.key === "." && !event.shiftKey && !event.altKey) {
+    if (route.name !== "task" || !task?.root.isConnected) return;
+    event.preventDefault();
+    task.stop();
+  } else if (event.key === "/" && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    focusComposer();
   }
 });
+
+// nextTask opens the task after the one shown, in the sidebar's order, or
+// its first when none is shown; needsYou keeps to the tasks under Needs you.
+// Only what the sidebar shows counts: a folded folder's tasks are skipped,
+// as a person reading the list skips them.
+function nextTask(needsYou) {
+  const links = [...document.querySelectorAll(`#sidebar ${needsYou ? ".needs-you " : ".nav-tasks "}a.nav-task[href]:not(.search-row)`)];
+  if (!links.length) return toast(needsYou ? "Nothing needs you." : "There is no task to go to.");
+  const at = links.findIndex((link) => link.getAttribute("aria-current") === "page");
+  navigate(links[(at + 1) % links.length].getAttribute("href"));
+}
+
+// focusComposer puts the focus in the message box of the page shown: the
+// task's reply, or Home's new task.
+function focusComposer() {
+  if (route.name === "task") {
+    const reply = task?.el?.reply;
+    if (reply && !reply.disabled && !task.el.form.hidden) reply.focus();
+  } else if (route.name === "home") homeState?.focus();
+}
 
 // In the app window, links leave through the host: a web view opens no
 // second window of its own.

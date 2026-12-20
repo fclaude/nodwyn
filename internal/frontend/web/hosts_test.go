@@ -246,12 +246,12 @@ func TestALinkedHostIsReachedThroughThisComputersDaemon(t *testing.T) {
 	}
 	// What would widen what a task may do waits for a touch, which a link
 	// cannot give, even in a call that also holds a setting it may change.
-	for _, set := range []map[string]any{{"policy.allow_insecure_http": true}, {"judge.content": "full"}, {"judge.server": "local", "judge.timeout": "9s"}, {"loop.shell_timeout": "4m", "policy.allow_insecure_http": true}} {
+	for _, set := range []map[string]any{{"policy.allow_insecure_http": true}, {"judge.content": "full"}, {"judge.server": "local", "judge.timeout": "9s"}, {"loop.shell_timeout": "4m", "policy.allow_insecure_http": true}, {"box.hosts": []string{"git.example.com"}}, {"browser.sites": []string{"go.dev"}}} {
 		if err := call(conn, "settings.write", map[string]any{"set": set}, &settings); err == nil || !strings.Contains(err.Error(), "widens what this host's tasks may do") {
 			t.Errorf("the vouched link's settings.write of %v: %v", set, err)
 		}
 	}
-	if written, err := os.ReadFile(remotePaths.ConfigFile); err != nil || bytes.Contains(written, []byte("allow_insecure_http")) || bytes.Contains(written, []byte(`"4m"`)) {
+	if written, err := os.ReadFile(remotePaths.ConfigFile); err != nil || bytes.Contains(written, []byte("allow_insecure_http")) || bytes.Contains(written, []byte(`"4m"`)) || bytes.Contains(written, []byte("example.com")) || bytes.Contains(written, []byte("go.dev")) {
 		t.Fatalf("a refused write changed workshop's config.toml: %s %v", written, err)
 	}
 	// Never asking about an upload to Google Docs is the link's to choose, as
@@ -565,6 +565,11 @@ func TestLinkWidens(t *testing.T) {
 		{"the default judge", "settings.write", `{"set":{"judge.server":"jev"}}`, ""},
 		{"no default judge", "settings.write", `{"set":{"judge.server":null}}`, ""},
 		{"the default judge with its tuning", "settings.write", `{"set":{"judge.server":"jev","judge.content":"full"}}`, "judge.content"},
+		// Where boxed commands and the browser may reach widens a task as
+		// the policy does, emptied or not (ADR 54, amended 2026-12-19).
+		{"the box's hosts", "settings.write", `{"set":{"box.hosts":["git.example.com"]}}`, "box.hosts"},
+		{"the box's hosts emptied", "settings.write", `{"set":{"notify.desktop":true,"box.hosts":null}}`, "box.hosts"},
+		{"the browser's sites", "settings.write", `{"set":{"browser.sites":["go.dev"]}}`, "browser.sites"},
 		{"unreadable", "settings.write", `[]`, "its settings could not be read"},
 		{"uploads asked", "settings.docs.write", `{"google_upload":"ask"}`, ""},
 		{"uploads refused", "settings.docs.write", `{"google_upload":"deny"}`, ""},

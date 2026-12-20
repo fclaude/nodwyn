@@ -10,6 +10,7 @@ import { Attachments, isImage } from "./attach.js";
 import { keepDraft } from "./taskcomposer.js";
 import { ModelPicker, defaultSelection, choicesOf, blocked, defaultJudge, judgesOf } from "./modelpicker.js";
 import { hostState } from "./hosts.js";
+import { usd } from "./transcript.js";
 
 // The folder the next task starts in, for this tab. A tab that has not
 // picked yet starts in the folder picked last: this browser's, else the
@@ -240,6 +241,79 @@ export function forgetFolder(folder, host = "") {
   if (localStorage.getItem(keyFor(LAST_KEY, host)) === folder) localStorage.removeItem(keyFor(LAST_KEY, host));
 }
 
+// What every task cost today and in the last seven days, by this browser's
+// clock, on each host that can say (spend.read): the daemon adds its logs up
+// by the hour, and the day starts at this browser's midnight. Home is drawn
+// again at every change of the task list, so each host's answer is kept
+// here and read again at most every half minute.
+const spendRead = new Map(); // host name -> {at, since, result | error}
+const spendPending = new Set();
+const spendEvery = 30000;
+let spendDrawn = null; // what the section on the page was drawn from, to draw it again
+
+// midnight is the start of the day days before today, by this browser's clock.
+function midnight(days) {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - days);
+  return d;
+}
+
+// spendSection is Home's Spend: a line for each host that offers spend.read.
+function spendSection(live, hostChip) {
+  const offered = live.filter((e) => e.conn.has("spend.read"));
+  spendDrawn = { live, hostChip };
+  if (!offered.length) return null;
+  const today = midnight(0).getTime();
+  const since = midnight(6).getTime();
+  const section = h(
+    "section",
+    { class: "home-section home-spend", id: "home-spend", "aria-labelledby": "spend" },
+    h("h2", { class: "eyebrow", id: "spend" }, "Spend"),
+  );
+  for (const e of offered) {
+    const read = spendRead.get(e.name);
+    if (!read || read.since !== since || Date.now() - read.at > spendEvery) readSpend(e, since);
+    section.append(spendLine(read, today, hostChip(e.desk)));
+  }
+  return section;
+}
+
+// readSpend asks a host what its tasks cost since then, and draws the
+// section again with the answer.
+async function readSpend(e, since) {
+  if (spendPending.has(e.name)) return;
+  spendPending.add(e.name);
+  let read;
+  try {
+    read = { at: Date.now(), since, result: await e.conn.call("spend.read", { since: new Date(since).toISOString() }) };
+  } catch (error) {
+    read = { at: Date.now(), since, error: error.message };
+  } finally {
+    spendPending.delete(e.name);
+  }
+  spendRead.set(e.name, read);
+  const shown = document.getElementById("home-spend");
+  if (shown && spendDrawn) shown.replaceWith(spendSection(spendDrawn.live, spendDrawn.hostChip) || "");
+}
+
+// spendLine is one host's today and last seven days. A request nothing
+// priced, or a log that could not be read, makes a figure a lower bound.
+function spendLine(read, today, chip) {
+  if (!read) return h("p", { class: "empty-note" }, "Adding up what tasks cost…");
+  if (read.error) return h("p", { class: "empty-note" }, chip, `Could not add up what tasks cost: ${read.error}`);
+  const add = (hours) => hours.reduce((sum, hr) => ({ cost: sum.cost + hr.cost, unpriced: sum.unpriced + hr.unpriced, estimated: sum.estimated || hr.estimated }), { cost: 0, unpriced: 0, estimated: false });
+  const words = (sum) => (sum.unpriced && !sum.cost ? "unpriced" : `${sum.unpriced || read.result.unread ? "at least " : ""}${usd(sum.cost, sum.estimated)}`);
+  const hours = read.result.hours || [];
+  return h(
+    "div",
+    { class: "spend-line", title: "What every task's model and judge requests cost, as far as their logs price them, by this browser's clock. A request nothing priced makes a figure a lower bound." },
+    chip,
+    h("span", {}, "Today ", h("strong", { dataset: { spend: "today" } }, words(add(hours.filter((hr) => new Date(hr.start).getTime() >= today))))),
+    h("span", {}, "Last 7 days ", h("strong", { dataset: { spend: "week" } }, words(add(hours)))),
+  );
+}
+
 export function renderHome(root, ctx, openTimetable = false) {
   const { navigate, hosts } = ctx;
   // The host a new task starts on (ADR 54), and what the composer offers
@@ -411,7 +485,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   // part of Home is drawn again when the list changes; the top is not while
   // a passphrase is being typed.
   else if (live.some((e) => [...e.desk.sessions.values()].some((item) => item.schedule?.held && !item.archived))) schedules.querySelector("h2").after(h("p", { class: "hint warn", id: "schedules-held" }, "Your keys are locked, so scheduled runs wait until you unlock them, and then run once, late."));
-  const grid = h("div", { class: "home-grid" }, needs, h("div", {}, running, schedules, done));
+  const grid = h("div", { class: "home-grid" }, needs, h("div", {}, spendSection(live, hostChip), running, schedules, done));
   // The ask being typed survives updates: while focus is in the top half,
   // only the lists below are replaced. This is decided before the composer
   // is built, and the composer is built only for a full redraw: the form

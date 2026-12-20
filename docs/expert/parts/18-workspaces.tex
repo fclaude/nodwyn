@@ -266,7 +266,12 @@ aligns replacements with blanks for unmatched lines. Long lines wrap within
 the columns, and a phone scrolls the split diff rather than the page.
 
 \textbf{Send review} sends comments as one message (\code{worktree.review}),
-ordered by file and current-file line and carrying no file content. Old-only
+ordered by file and current-file line and carrying no file content.
+\textbf{Land on} the base sends, with \code{session.send}, the words a person
+would type to land the work, so the model calls \code{git-land}, which asks
+before it pushes; it adds no authority, waits for unsent comments and a
+working task, and closes the review so the question shows (ADR 34, amended
+2026-12-19). Opening a pull request is not built. Old-only
 deletions and explanatory notes have no line-comment control, but whole-file
 comments are available. Send waits while the task works; only acceptance
 clears comments and the overall note. Mode changes, redraws and closing/reopening

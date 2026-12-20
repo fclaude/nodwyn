@@ -2,7 +2,7 @@
 // changed since its base, and the reader's comments go to it as one message.
 // Its state is the view's `review` record, which outlives a reload of the
 // same task. Its methods are TaskView's (task.js mixes them in).
-import { h, icon, toast } from "./dom.js";
+import { h, icon, toast, toastError } from "./dom.js";
 import { parseDiff, splitDiff } from "./prompts.js";
 
 export const reviewMethods = {
@@ -44,7 +44,7 @@ export const reviewMethods = {
     // thousands of lines, a selection in it and the reading place are not
     // thrown away for an event that changed none of what it shows. A draft
     // being typed is not in the signature: its field keeps its own text.
-    const shown = JSON.stringify([state.filesId, state.base, state.omitted, state.mode, state.composing, state.comments, state.loading, state.error, state.sending, this.working(), this.item.open, this.item.worktree?.base, this.acting, this.desk.keysLocked]);
+    const shown = JSON.stringify([state.filesId, state.base, state.omitted, state.mode, state.composing, state.comments, state.loading, state.error, state.sending, state.landing, this.conn.live, this.working(), this.item.open, this.item.worktree?.base, this.acting, this.desk.keysLocked]);
     if (!focusDraft && shown === state.shown) return;
     state.shown = shown;
     this.rememberReview();
@@ -138,6 +138,50 @@ export const reviewMethods = {
     state.sending = false;
     this.aside();
   },
+  // land asks the task to land its work on its base branch with the message
+  // a person types for it, so the model calls git-land, which commits,
+  // rebases and pushes in one step and asks first, as any irreversible call
+  // does, unless Don't ask is on (ADR 34, amended 2026-10-05, 2026-10-23 and
+  // 2026-12-19). The review closes, so the question shows where it is asked:
+  // in the conversation.
+  async land() {
+    const state = this.review;
+    const item = this.item;
+    const w = item?.worktree;
+    if (!state || !w || state.landing || this.working() || state.comments.length) return;
+    const base = w.base || "its base branch";
+    state.landing = true;
+    this.aside();
+    try {
+      await this.conn.call("session.send", { id: item.id, text: `Land this work on ${base}: commit it and push it to ${base}.` });
+      if (this.item === item && this.inspecting === "review") this.closeInspector();
+      toast(`Asked the task to land its work on ${base}.`);
+    } catch (error) {
+      toastError(`${error.message} Nothing was retried; check the conversation before landing again.`);
+    } finally {
+      state.landing = false;
+      this.aside();
+    }
+  },
+  // landRow is the review's Land button, with why it waits when it does.
+  landRow(state) {
+    if (!this.conn.has("session.send")) return null;
+    const base = this.item.worktree.base;
+    const why = state.comments.length
+      ? "Send or remove the comments first: landing does not read them."
+      : this.working()
+        ? "The task is working: land it when it is idle."
+        : !state.files.length
+          ? "Nothing to land yet."
+          : `Asks the task to commit, rebase onto the newest ${base || "base"} and push it there, fast-forward only. It asks you before it pushes, unless Don't ask is on.`;
+    const disabled = state.landing || !this.conn.live || this.working() || !!state.comments.length || !state.files.length;
+    return h(
+      "div",
+      { class: "row-actions review-land" },
+      h("button", { type: "button", class: "btn small dark", "aria-label": "Land", disabled, onclick: () => this.land() }, state.landing ? "Asking…" : base ? `Land on ${base}` : "Land"),
+      h("span", { class: "hint" }, why),
+    );
+  },
   reviewPanel() {
     const item = this.item;
     const panel = h("section", { class: "panel review", "aria-label": "Worktree review" });
@@ -162,6 +206,7 @@ export const reviewMethods = {
     const w = item.worktree;
     const total = state.files.length + state.omitted;
     panel.append(h("p", { class: "hint" }, `${total} file${total === 1 ? "" : "s"} changed since ${w.base ? `${w.base} at ` : ""}${state.base.slice(0, 7)}.`, state.omitted ? ` ${state.omitted} not shown: there are more than a review can list.` : ""));
+    panel.append(this.landRow(state) || "");
     const statuses = { A: ["added", "ok"], M: ["modified", "plain"], D: ["deleted", "bad"] };
     // Diff content is session content: h() makes it text, never markup.
     const drawn = new Set();

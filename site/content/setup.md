@@ -6,7 +6,7 @@ Four pages hold what nodwyn knows about the world: Settings for models and choic
 
 Settings has five tabs. A choice you make waits in a bar at the foot of the page and is saved with the others, except keys, the passphrase and starting at login, which act at once, and the options under This browser, which apply at once to this browser alone.
 
-**General** has Approvals (see [Approvals](approvals.html)), the limits a task stops at, the context window, and **While you're away**: whether the daemon starts at login so scheduled tasks run with no window open, and whether it shows a desktop notice when a task needs you.
+**General** has Approvals (see [Approvals](approvals.html)), **Reach**: the hosts every project's commands reach without asking and the sites a task's web browser may open, the limits a task stops at, the context window, and **While you're away**: whether the daemon starts at login so scheduled tasks run with no window open, and whether it shows a desktop notice when a task needs you.
 
 **Models** is where providers and their models live.
 
@@ -32,7 +32,7 @@ Connections is for the keys nodwyn holds and the tools it's been given.
 
 **MCP servers** are tools other programs provide. A remote server is reached over HTTPS with a key you've bound to it. A local one runs on this computer in a box of its own, the sandbox a task's commands run in, given only the folders and hosts you list; or inside a container (podman or docker), with the network reachable only through the `nodwyn-egress` helper. Either way nodwyn pins what the server says it offers, so a server that changes its tools behind your back is refused until you look.
 
-**The web browser** isn't on this page yet: you turn it on in `config.toml`, by listing the sites a task may open under `[browser] sites`. A task then reads those pages as text, and every click, or anything it types, asks first, as a command does. The browser reaches the listed sites and nothing else, and each request it was refused shows in the task. [The manual](../reference/manual.html#the-web-browser) has the details.
+**The web browser** isn't on this page: you turn it on in Settings › General › **Reach**, by listing the sites a task may open (they are `[browser] sites` in `config.toml`). A task then reads those pages as text, and every click, or anything it types, asks first, as a command does. The browser reaches the listed sites and nothing else, and each request it was refused shows in the task. [The manual](../reference/manual.html#the-web-browser) has the details.
 
 ## Workspaces
 

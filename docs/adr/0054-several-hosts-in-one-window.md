@@ -527,3 +527,15 @@ keychain locked and Runs on kept as workshop, finds the passphrase form on
 Home, sees Runs on say that the keychain holds workshop back, and brings
 workshop back by unlocking without touching Runs on.
 
+
+## Amendment 2026-12-19: where a host's tasks reach stays behind the touch
+
+Settings now writes `box.hosts` (the hosts every project's boxed commands
+reach without asking, ADR 65) and `browser.sites` (the sites a task's
+browser may use, ADR 62). Each widens where the host's tasks may connect,
+as the policy does, so `linkWidens` refuses a link's `settings.write` that
+names either, emptied or not, and the window shows both disabled on a
+linked host's Settings; they are changed in the host's own console.
+`TestLinkWidens`, the vouched link's refused writes in
+`TestALinkedHostIsReachedThroughThisComputersDaemon`, and the `hosts`
+browser check.

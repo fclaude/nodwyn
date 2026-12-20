@@ -39,7 +39,8 @@ import (
 // log itself.
 
 // 10: the latest session.title is kept for a resume (keptChoices).
-const indexVersion = 10
+// 11: what the requests cost is kept by the hour too (totalsFold.Hours).
+const indexVersion = 11
 
 // markEvery is how many events apart the index notes where a line starts: a
 // page is read from the nearest mark before it, at most this many events

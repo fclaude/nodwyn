@@ -54,6 +54,7 @@ func contracts() map[string]methodContract {
 		"session.limits.set":           {limitsSetParams{}, budget.Task{}},
 		"session.info":                 {idParams{}, sessionDetails{}},
 		"session.totals":               {idParams{}, core.SessionTotals{}},
+		"spend.read":                   {spendParams{}, core.SpendSince{}},
 		"session.close":                {idParams{}, struct{}{}},
 		"session.rename":               {renameParams{}, struct{}{}},
 		"session.archive":              {archiveParams{}, struct{}{}},

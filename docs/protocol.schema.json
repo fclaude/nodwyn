@@ -1266,6 +1266,51 @@
       ],
       "type": "object"
     },
+    "core.SpendHour": {
+      "properties": {
+        "cost": {
+          "type": "number"
+        },
+        "estimated": {
+          "type": "boolean"
+        },
+        "start": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "unpriced": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "cost",
+        "unpriced",
+        "estimated"
+      ],
+      "type": "object"
+    },
+    "core.SpendSince": {
+      "properties": {
+        "hours": {
+          "items": {
+            "$ref": "#/$defs/core.SpendHour"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unread": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hours",
+        "unread"
+      ],
+      "type": "object"
+    },
     "event.Checkpoint": {
       "properties": {
         "Checkpoint": {
@@ -4071,6 +4116,9 @@
           "$ref": "#/$defs/request.settings.write"
         },
         {
+          "$ref": "#/$defs/request.spend.read"
+        },
+        {
           "$ref": "#/$defs/request.startup.read"
         },
         {
@@ -6759,6 +6807,37 @@
       ],
       "type": "object"
     },
+    "request.spend.read": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "spend.read"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.spendParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
     "request.startup.read": {
       "properties": {
         "id": {
@@ -7582,6 +7661,9 @@
     },
     "result.settings.write": {
       "$ref": "#/$defs/rpc.settingsResult"
+    },
+    "result.spend.read": {
+      "$ref": "#/$defs/core.SpendSince"
     },
     "result.startup.read": {
       "$ref": "#/$defs/rpc.startupState"
@@ -10219,6 +10301,18 @@
       },
       "required": [
         "set"
+      ],
+      "type": "object"
+    },
+    "rpc.spendParams": {
+      "properties": {
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "since"
       ],
       "type": "object"
     },

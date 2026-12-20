@@ -642,7 +642,8 @@ among them, so the key in its variable is within their reach there.
 The task's browser (ADR 62) is judged as a contained server is. Its tools,
 \code{browser-navigate}, \code{browser-type} and the rest, send to
 \code{browser}, which may pass what it is given on to the hosts of
-\code{[browser] sites} in \file{config.toml} and nowhere else: a key typed
+\code{[browser] sites} in \file{config.toml} (written by hand or by
+Settings › General › Reach, never by a linked host's link) and nowhere else: a key typed
 into a page is refused unless its class is bound for every listed host,
 and content from your files may go there, since you listed them. Every
 request a page makes is checked against the list, and the browser's only

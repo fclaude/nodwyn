@@ -92,17 +92,49 @@ type ClockTotals struct {
 // and their approval waits are counted once, whichever result arrives first.
 type totalsFold struct {
 	SessionTotals
-	Gap        int64            `json:"gap"`
-	GapWaited  bool             `json:"gap_waited"`
-	GapResumed bool             `json:"gap_resumed"`
-	RunTurn    bool             `json:"run_turn"`
-	SpeedOpen  int64            `json:"speed_open"`
-	Calls      map[string]int64 `json:"calls,omitempty"`
-	ToolSpans  []timeSpan       `json:"tool_spans,omitempty"`
-	Waits      []timeSpan       `json:"waits,omitempty"`
+	Gap        int64 `json:"gap"`
+	GapWaited  bool  `json:"gap_waited"`
+	GapResumed bool  `json:"gap_resumed"`
+	RunTurn    bool  `json:"run_turn"`
+	SpeedOpen  int64 `json:"speed_open"`
+	// Hours is what the requests cost by the UTC hour they were answered
+	// in, keyed by the hour's start in Unix seconds, as Cost, Unpriced and
+	// Estimated count the whole task: a client adds up a day or a week in
+	// its own time zone from them (Store.Spend).
+	Hours     map[int64]spendHour `json:"hours,omitempty"`
+	Calls     map[string]int64    `json:"calls,omitempty"`
+	ToolSpans []timeSpan          `json:"tool_spans,omitempty"`
+	Waits     []timeSpan          `json:"waits,omitempty"`
 }
 
 type timeSpan struct{ From, To int64 }
+
+// spendHour is what one hour's requests cost, as far as the log prices them.
+type spendHour struct {
+	Cost      float64 `json:"cost"`
+	Unpriced  int     `json:"unpriced,omitempty"`
+	Estimated bool    `json:"estimated,omitempty"`
+}
+
+// spent counts a request's cost, nil when nothing priced it, in the hour of
+// at; a record without a time has no hour to count in.
+func (t *totalsFold) spent(at time.Time, cost *float64, estimated bool) {
+	if at.IsZero() {
+		return
+	}
+	hour := at.Truncate(time.Hour).Unix()
+	if t.Hours == nil {
+		t.Hours = map[int64]spendHour{}
+	}
+	h := t.Hours[hour]
+	if cost == nil {
+		h.Unpriced++
+	} else {
+		h.Cost += *cost
+		h.Estimated = h.Estimated || estimated
+	}
+	t.Hours[hour] = h
+}
 
 // Totals is a read of the index, brought forward to the log's last complete
 // event. Legacy approval previews are redacted just as log.read redacts them.
@@ -232,6 +264,7 @@ func (t *totalsFold) observe(ev log.Event) {
 			} else {
 				t.Unpriced++
 			}
+			t.spent(ev.TS, u.Cost, u.CostEstimated)
 			if !u.Unreported && u.PromptTokens > 0 {
 				if u.CachedTokens != nil {
 					t.Cache.Prompt += int64(u.PromptTokens)
@@ -272,6 +305,7 @@ func (t *totalsFold) observe(ev log.Event) {
 					t.Cost += *u.Cost
 					t.Estimated = t.Estimated || *u.Cost > 0
 				}
+				t.spent(ev.TS, u.Cost, u.Cost != nil && *u.Cost > 0)
 			}
 		}
 	case log.KindToolCall:

@@ -104,6 +104,7 @@ changes a setting, as `.write` says. It was called `.set` for a day, after
 | `worktree.review` | `{"id","comments":[{"path","line"?,"text"}],"note"?}` | `{}`: sends the comments to the session as one message |
 | `session.resume` | `{"id":"SESSION_ID"}` | Open-session details |
 | `session.totals` | `{"id":"SESSION_ID"}` | Indexed totals and latest turn/run boundaries, for an open or closed session |
+| `spend.read` | `{"since":"2026-12-13T00:00:00+01:00"}` | `{hours: [{start, cost, unpriced, estimated}], unread}`: every task's model and judge spend by the hour from `since`, open and closed tasks alike |
 | `session.info` | `{"id":"SESSION_ID"}` | Details of a session owned by this daemon |
 | `session.model.set` | `{"id":"SESSION_ID","name":"coder"}`, or `"server"` and `"model"`, and `"effort"` | The model and effort the conversation talks to now, and the choice queued behind a running turn |
 | `session.judge.set` | `{"id":"SESSION_ID","judge":"jev"}`, or `"judge":""` for none | The judge the task asks now |
@@ -421,6 +422,18 @@ reported a prompt and carry an estimated cache share; `speed {out,ms,replies}` s
 output tokens and request wall time for replies with reported output usage.
 The rate is `out / (ms / 1000)`, unknown when `ms` is zero.
 `judge {calls,tokens,cost,unpriced}` keeps judge usage separately.
+
+`spend.read` adds every task's spend up by the hour, from the same indexes:
+`hours` are the UTC hours from the one holding `since` in which a model or
+judge request was answered, in order, each with `start` (the hour's start),
+`cost` (USD), `unpriced` (requests nothing priced, which make `cost` a lower
+bound) and `estimated` (some cost is an estimate). A client adds up a day or
+a week in its own time zone from them; in a zone a half hour off UTC, a
+request in the half hour around midnight counts on the neighbouring day.
+`unread` counts logs that could not be read, whose spend is in no hour. A
+task whose last record is older than the hour holding `since` is not read.
+`since` must be a time in the last 31 days. Home calls it for today and the
+six days before, by the browser's clock.
 
 `clock {total,work,model,tools,open,prev,open_model,open_tool}` uses milliseconds:
 the first four are accumulated durations, the rest Unix timestamps (zero means
@@ -819,7 +832,11 @@ and `loop.shell_timeout`, the `window.*` marks, `judge.server` (one of the
 configured providers, a `jev` server or an `openai` one with a key, never a
 ChatGPT plan's sign-in),
 `judge.content`, `judge.timeout`, `judge.model`,
-the judge prices and `mcp.runtime`,
+the judge prices and `mcp.runtime`, `box.hosts` (the hosts every
+project's boxed commands reach without asking, ADR 65) and `browser.sites`
+(the sites a task's browser may use, ADR 62), each a list of strings, a host
+or `host:port`, written as one TOML array (an empty list removes it, as
+`null` does; one written by hand over several lines is replaced whole),
 and `policy.allow_insecure_http` (boolean, default false). The latter permits
 credential injection on remote HTTP, taking effect in new/resumed tasks and in
 current provider setup, tests and model lists. It does not relax bindings, redirect
@@ -1005,7 +1022,8 @@ passkey touch, which it cannot give, but for `settings.write`,
 touch when it is the person's,
 unless the host's console was started with `--no-link-settings`. A
 `settings.write` that names a `policy.*` or `judge.*` setting other than
-`judge.server` is refused it with an error saying so, and
+`judge.server`, or `box.hosts` or `browser.sites`, is refused it with an
+error saying so, and
 `settings.provider.write` and `settings.provider.remove` are not offered it
 in `hello` (ADR 54, amended 2026-10-23 and 2026-10-30: the approvals and a
 `settings.docs.write` of `"allow"` are the link's). It never holds a touch, whatever it has changed; and any

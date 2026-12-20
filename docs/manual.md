@@ -695,6 +695,15 @@ are not stored beyond the page, so reloading loses them. Home's pending-approval
 **Review** links still open the conversation's request card, not worktree
 review. A change of direction is not a comment: close review and write it to
 the task as a message.
+**Land on BASE**, under the count of changed files, asks the task to land its
+work: it sends the message you would type ("Land this work on main: commit it
+and push it to main."), the model calls `git-land`, which commits, rebases
+onto the newest base and pushes there by fast-forward, and asks you first, as
+any irreversible call does, unless Don't ask is on. The review closes so that
+question shows in the conversation. Land waits while the task is working,
+while comments are unsent (landing does not read them) and while nothing has
+changed. Opening a pull request instead is not built: `git-land` pushes to the
+base branch, and nodwyn has no way to open one.
 Not built yet: `--worktree` for the plain CLI and `nodwyn run`, and
 `--worktree-base`;
 `nodwyn worktree list` and `remove`.
@@ -720,6 +729,30 @@ view](browser.md), "Tasks, folders and files"; ADR 39). The names and the
 archive are records in each session's log, so they last across restarts and
 every console reads them; `nodwyn sessions` still lists first
 messages.
+
+Home's **Spend** says what every task cost today and in the last seven days
+(today and the six days before it, by the browser's clock), each host's on a
+line of its own when the window shows several: what their model and judge
+requests cost as far as their logs price them, the accounting a spend limit
+counts, closed tasks included. A request nothing priced makes a figure "at
+least" that much; one with no price at all says **unpriced**. The daemon adds
+its logs up by the hour (`spend.read`), so in a time zone a half hour off UTC
+a request in the half hour around midnight counts on the neighbouring day.
+Home reads it again at most every half minute.
+
+**Keyboard shortcuts.** In the console, ⌘ is Ctrl and ⌥ is Alt away from a
+Mac. None of them types into the message box, so each works from it:
+
+| Keys | What it does |
+|---|---|
+| ⌘N | A new task: Home, with the focus in its box |
+| ⌥⌘↓ | The next task in the sidebar, in its order, from the first when no task is shown; a folded folder's tasks are skipped |
+| ⌥⇧⌘↓ | The next task under **Needs you** |
+| ⌘. | Stop what the task shown is doing (its **Stop**), the Mac's own "cancel" |
+| ⌘/ | The focus in the message box: the task's reply, or Home's box |
+
+A request card answers to its own letters (Y, T, A, B, N, and a question's
+numbers) while the focus is not in a text field.
 
 The console batches streamed text and thinking for the next display frame,
 keeping the heading and detail panels in place. Tasks kept off screen
@@ -890,6 +923,12 @@ and your yes adds the host to the project's list for its later tasks too.
 like any other. A task nobody watches is refused a host at once, and the
 model reads why. Each refused host, and the first connection to each host
 reached, is a line in the transcript (`box.egress`).
+
+Settings › General › **Reach** › **Hosts commands reach** writes `[box]
+hosts` (entries separated by commas or spaces), for tasks you start
+afterwards; a host with a wildcard or a path is refused whole. The mode is
+not a setting: it stays in `config.toml`. Another nodwyn linked to this one
+cannot change the list, as it cannot change the policy.
 
 ```toml
 [box]
@@ -2168,7 +2207,9 @@ sites = ["pkg.go.dev", "go.dev", "localhost:3000"]   # host, or host:port
 A host allows ports 443 and 80, `host:port` that port alone, and there is no
 wildcard: a site that loads its scripts from a CDN needs the CDN listed too.
 Unset or empty, the default, a task has no browser. The list is yours, in
-the config directory; nothing in a repository can add to it.
+the config directory; nothing in a repository can add to it. Settings ›
+General › **Reach** › **Sites the browser may use** writes it, for tasks you
+start afterwards; another nodwyn linked to this one cannot.
 
 The model gets the browser as tools named `browser-navigate`,
 `browser-snapshot`, `browser-click`, `browser-type` and so on

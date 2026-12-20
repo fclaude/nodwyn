@@ -642,3 +642,32 @@ tool, an upload) still ask, and the switch stays a person's: no Scheme turns
 it on. The judge and `approval.commands` already covered git-land.
 `TestLandPromptIsOrdinary` and `TestApproveAllAnswersGitLand` fail without it.
 The `push = [URL, ...]` list in `.nodwyn/allow.toml` is still not built.
+
+## Amendment 2026-12-19: Land from the review
+
+Landing a worktree task's work took a message typed to it ("land it"),
+after reading its changes in Review. Review now has **Land on BASE** under
+the count of changed files.
+
+- **The message, not a new method.** The button sends, with `session.send`,
+  the message a person would type: "Land this work on BASE: commit it and
+  push it to BASE." The model writes the commit message and calls
+  `git-land`, which asks first as any irreversible call does (unless Don't
+  ask answers it, amended 2026-10-23). The button adds no authority: any
+  client that can send a message could already ask for it, and the person
+  still approves the push. A direct call of `git-land` from the console was
+  not built: it would need a commit message the person writes in the
+  review, and the model, which has read the work, writes the one the
+  repository's history wants.
+- **The question shows where it is asked.** Review closes when the message
+  is accepted, so the approval card in the conversation is on screen.
+- **It waits** while the task is working (the daemon would queue the
+  message behind the response), while comments are unsent (landing does
+  not read them: send or remove them first), and while nothing has changed.
+- **Opening a pull request is not built.** `git-land` pushes to the base
+  branch by fast-forward; nodwyn has no primitive or method that opens a
+  pull request on any forge.
+
+The `worktrees` browser check clicks Land on an idle task with no comments,
+checks the message sent and that the conversation is shown with it, and
+checks that Land waits while a comment is unsent and the task works.

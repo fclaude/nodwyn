@@ -165,7 +165,7 @@ export function renderSidebar(nav, { desk, hosts, route, conn, rerender }) {
     node.addEventListener("contextmenu", (event) => openTaskMenu(event, d, hostConn(d), node, item));
     return node;
   };
-  const group = (label, items, count) => (items.length ? h("div", { class: "nav-group" }, h("div", { class: "eyebrow" }, label, count ? h("span", { class: "count" }, String(items.length)) : null), items) : null);
+  const group = (label, items, count, cls = "") => (items.length ? h("div", { class: `nav-group${cls ? ` ${cls}` : ""}` }, h("div", { class: "eyebrow" }, label, count ? h("span", { class: "count" }, String(items.length)) : null), items) : null);
   // A folder's heading folds it; a search shows every match whatever is folded.
   const heading = (name, repo, n, open, toggle) =>
     h("button", { type: "button", class: "folder-head", "aria-expanded": String(open), title: repo || name, disabled: !toggle, onclick: toggle || undefined }, icon(open ? "down" : "right", 14), h("span", { class: "name" }, name), h("span", { class: "n" }, String(n)));
@@ -307,7 +307,8 @@ export function renderSidebar(nav, { desk, hosts, route, conn, rerender }) {
     "div",
     { class: "nav-tasks" },
     searchWords() ? h("a", { class: "nav-task search-row", href: searchWords() }, h("span", { class: "title" }, icon("search", 14), h("span", {}, `Search conversations for “${filter.trim()}”`)), h("span", { class: "sub" }, "What was said in this folder's tasks")) : null,
-    group("Needs you", needs, true),
+    // ⌥⇧⌘↓ goes to the next of these (app.js), so the group says it is them.
+    group("Needs you", needs, true, "needs-you"),
     folders.length ? h("div", { class: "folders" }, folders) : null,
     archive,
     sections,

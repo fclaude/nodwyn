@@ -73,6 +73,33 @@ check(async () => {
   await page.waitForSelector("[id='set-approval.writes-ask'][aria-pressed=true]");
   step("the Docs upload answer waits in the bar with a setting, and one Save writes both");
 
+  // ---------- where tasks reach: two lists in config.toml ----------
+  // The hosts every project's commands reach and the sites the browser may
+  // use are fields of entries on General; one Save sends both as lists, a
+  // reload reads them back, the daemon's refusal of a wildcard names the
+  // setting and keeps the edit, and an emptied list is removed.
+  await page.waitForSelector("#section-reach");
+  await page.fill("[id='set-box.hosts']", "git.example.com, registry.example.com:8443");
+  await page.fill("[id='set-browser.sites']", "go.dev localhost:3000");
+  assert.match(await barText(), /2 unsaved changes/);
+  await page.click(".save-bar button:text-is('Save')");
+  await until("the lists saved", async () => sent.of("settings.write").length === 2 && (await barText()) === "");
+  assert.deepStrictEqual(sent.of("settings.write")[1], { set: { "box.hosts": ["git.example.com", "registry.example.com:8443"], "browser.sites": ["go.dev", "localhost:3000"] } });
+  await page.reload();
+  await page.waitForSelector("[id='set-box.hosts']");
+  assert.strictEqual(await page.inputValue("[id='set-box.hosts']"), "git.example.com, registry.example.com:8443", "the box's hosts after a reload");
+  assert.strictEqual(await page.inputValue("[id='set-browser.sites']"), "go.dev, localhost:3000", "the browser's sites after a reload");
+  await page.fill("[id='set-box.hosts']", "*.example.com");
+  await page.click(".save-bar button:text-is('Save')");
+  await until("the wildcard refused", async () => /box\.hosts/.test(await barText()));
+  assert.strictEqual(await page.inputValue("[id='set-box.hosts']"), "*.example.com", "a refusal lost the edit");
+  await page.click(".save-bar button:text-is('Discard')");
+  await page.fill("[id='set-browser.sites']", "");
+  await page.click(".save-bar button:text-is('Save')");
+  await until("the sites removed", async () => (await barText()) === "" && JSON.stringify(sent.of("settings.write").at(-1)) === JSON.stringify({ set: { "browser.sites": null } }));
+  assert.strictEqual(await page.inputValue("[id='set-box.hosts']"), "git.example.com, registry.example.com:8443", "Discard did not put the saved hosts back");
+  step("the box's hosts and the browser's sites are saved as lists, refused whole, and removed when emptied");
+
   // ---------- nobody but the person answers commands ----------
   // The judge left the loop (ADR 46, amended 2026-12-19): Approvals offers
   // no choice of who answers commands, and the Judge tab no threshold.

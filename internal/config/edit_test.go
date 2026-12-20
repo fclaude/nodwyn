@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -244,5 +245,37 @@ high_water = 50000
 	out, _, err = SetControl(out, Model{})
 	if err == nil && !strings.Contains(string(out), "# --- Window: keep this low ---\n[window]") {
 		t.Fatalf("removing the table took the next one's comment:\n%s", out)
+	}
+}
+
+// A list of strings is written as one TOML array, and one written by hand
+// over several lines, brackets in its strings and comments included, is
+// replaced or removed whole, the lines around it kept: Settings writes
+// [box] hosts and [browser] sites.
+func TestEditWritesListsAndReplacesThemWhole(t *testing.T) {
+	raw := []byte("[box]\nmode = \"on\"\nhosts = [\n  \"git.example.com\", # [ours]\n  \"a]b.example\",\n]\nbackend = \"\"\n")
+	out, cfg, err := Edit(raw, Change{"box", "hosts", []string{"one.example", "two.example:8443"}}, Change{"browser", "sites", []string{"go.dev"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "[box]\nmode = \"on\"\nhosts = [\"one.example\", \"two.example:8443\"]\nbackend = \"\"\n\n[browser]\nsites = [\"go.dev\"]\n"; string(out) != want {
+		t.Fatalf("wrote:\n%q\nwant:\n%q", out, want)
+	}
+	if got, ok := cfg.Value("box", "hosts"); !ok || !slices.Equal(got.([]string), []string{"one.example", "two.example:8443"}) {
+		t.Fatalf("box.hosts reads back as %#v %v", got, ok)
+	}
+	out, cfg, err = Edit(raw, Change{"box", "hosts", nil})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "[box]\nmode = \"on\"\nbackend = \"\"\n"; string(out) != want {
+		t.Fatalf("removed:\n%q\nwant:\n%q", out, want)
+	}
+	if got, ok := cfg.Value("box", "hosts"); !ok || got.([]string) != nil {
+		t.Fatalf("an unset list reads back as %#v %v", got, ok)
+	}
+	// What the box refuses is refused whole, before anything is written.
+	if out, _, err := Edit(raw, Change{"box", "hosts", []string{"*.example.com"}}); err == nil {
+		t.Fatalf("wrote a wildcard host:\n%s", out)
 	}
 }

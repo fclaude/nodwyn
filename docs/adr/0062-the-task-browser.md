@@ -171,3 +171,13 @@ person listed or the project was allowed, and the file is one the model
 may read. Sending a listed site what the task has is an accepted limit of
 this ADR already.
 
+
+## Amendment 2026-12-19: the browser's sites in Settings
+
+`[browser] sites` was edited in `config.toml` by hand. Settings › General ›
+**Reach** writes it now (`settings.write` with `browser.sites`, a list of
+strings, an empty list removing it), for tasks opened afterwards; what
+`egress.Allow` refuses (a URL, a wildcard) is refused whole before anything
+is written. It stays the person's own list in their config directory, so a
+clone still cannot widen where its tasks browse, and another nodwyn linked
+to this one may not change it (ADR 54, amended the same day).

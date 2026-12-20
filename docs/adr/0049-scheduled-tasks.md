@@ -646,3 +646,21 @@ Tested by `TestTaskLimits`, `TestRetiredLimitsLoad`,
 `TestARunStartsWithoutLimitsOfItsOwn`, `TestARunWithoutLimits`,
 `TestLineModeSetsTheTasksLimits`, `TestCLITurnStopsAtItsLimit`, and the
 `tasks` and `remote` browser checks.
+
+## Amendment 2026-12-19: spend across tasks, by the hour
+
+Home says what every task cost today and in the last seven days. A day is
+the person's, by the browser's clock, and the daemon's clock and zone may
+differ (a linked host in another zone, ADR 54), so the daemon does not add
+days up: the index keeps each task's spend by the UTC hour it was answered
+in (`totalsFold.Hours`, the same accounting as `cost`, `unpriced` and
+`estimated`; index version 11 rebuilds older indexes once), and
+`spend.read {since}` adds every task's hours from the hour holding `since`,
+at most 31 days back, skipping a log whose last record is older. The
+console adds today and the week from the hours. A zone a half hour off UTC
+counts a request in the half hour around midnight on the neighbouring day,
+an accepted error; quarter hours would have made the index four times
+larger for it. The method is read-only, as `session.totals` is, so every
+console may call it. `TestSpendAddsEveryTaskUpByTheHour`,
+`TestSpendReadAddsTheLogsUpByTheHour` and the `tasks` browser check, which
+adds priced replies to a closed task's log and reads Home's figures.

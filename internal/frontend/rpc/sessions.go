@@ -301,6 +301,7 @@ var methodTable = map[string]handler{
 	"session.limits.set":           (*server).limitsSet,
 	"session.info":                 (*server).info,
 	"session.totals":               (*server).totals,
+	"spend.read":                   (*server).spendRead,
 	"schedule.next":                (*server).nextSchedule,
 	"schedule.read":                (*server).readSchedule,
 	"schedule.set":                 (*server).setSchedule,
@@ -656,6 +657,34 @@ func (s *server) info(req request, _ *peer) (any, *rpcError) {
 		return nil, err
 	}
 	return s.details(owned.session), nil
+}
+
+// spendParams ask what every task's requests cost from since, at most
+// maxSpendDays before now.
+type spendParams struct {
+	Since time.Time `json:"since"`
+}
+
+// maxSpendDays bounds how far back spend.read adds up: Home asks for the
+// last seven days, by its own clock, and a reply covers one hour per entry.
+const maxSpendDays = 31
+
+// spendRead answers spend.read: what every task's model and judge requests
+// cost by the hour from since, closed tasks included, from each log's index
+// (Store.Spend). It never resumes or executes a session.
+func (s *server) spendRead(req request, _ *peer) (any, *rpcError) {
+	var p spendParams
+	if err := params(req.Params, &p, "since"); err != nil {
+		return nil, err
+	}
+	if p.Since.IsZero() || p.Since.After(time.Now()) || time.Since(p.Since) > maxSpendDays*24*time.Hour {
+		return nil, failure(-32602, fmt.Sprintf("since is a time in the last %d days", maxSpendDays))
+	}
+	result, err := s.store().Spend(p.Since)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return result, nil
 }
 
 // totals also reads closed tasks; it never resumes or executes a session.

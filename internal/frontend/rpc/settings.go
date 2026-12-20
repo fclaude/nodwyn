@@ -20,6 +20,7 @@ const (
 	whole
 	number
 	boolean
+	list // of strings; empty removes it, as null does
 )
 
 // settable is what Settings may change in config.toml (settings.write), by
@@ -35,6 +36,12 @@ const (
 // prices, whether it takes images) are not here either: each model has its
 // own, set with settings.model.write (ADR 41, amended 2026-10-05).
 // The one transport exception here is an explicit local user choice (ADR 45).
+// The hosts every project's boxed commands reach without asking (ADR 65)
+// and the sites a task's browser may use (ADR 62) are here too, as lists:
+// they are the person's own lists, in config.toml, which Settings writes as
+// it writes the rest, and each widens what a task may reach, so a linked
+// nodwyn may not change them without the touch it cannot give (linkWidens
+// in the bridge), as it may not change the policy.
 var settable = map[string]settingKind{
 	"policy.allow_insecure_http": boolean,
 	"approval.writes":            text, "approval.dont_ask": boolean,
@@ -50,10 +57,13 @@ var settable = map[string]settingKind{
 	"mcp.runtime": text,
 
 	"notify.desktop": boolean,
+
+	"box.hosts": list, "browser.sites": list,
 }
 
 // decode reads a setting's new value: nil (null) to remove it, else a
-// string, int64, float64 or bool, as config.Change takes them.
+// string, int64, float64, bool or list of strings, as config.Change takes
+// them.
 func (k settingKind) decode(raw json.RawMessage) (any, error) {
 	if string(raw) == "null" {
 		return nil, nil
@@ -77,6 +87,20 @@ func (k settingKind) decode(raw json.RawMessage) (any, error) {
 			return nil, fmt.Errorf("takes true or false")
 		}
 		return b, nil
+	case list:
+		var items []string
+		if json.Unmarshal(raw, &items) != nil {
+			return nil, fmt.Errorf("takes a list of strings")
+		}
+		if len(items) == 0 {
+			return nil, nil
+		}
+		for _, item := range items {
+			if item == "" {
+				return nil, fmt.Errorf("has an empty entry")
+			}
+		}
+		return items, nil
 	}
 	var s string
 	if json.Unmarshal(raw, &s) != nil {
@@ -208,6 +232,10 @@ func withTables(held, parsed config.Config, tables map[string]bool) config.Confi
 			held.MCP = parsed.MCP
 		case "notify":
 			held.Notify = parsed.Notify
+		case "box":
+			held.Box = parsed.Box
+		case "browser":
+			held.Browser = parsed.Browser
 		default:
 			panic("rpc: settable table without a copy: " + table)
 		}

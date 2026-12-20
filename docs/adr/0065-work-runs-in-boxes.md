@@ -513,3 +513,23 @@ namespace. A fix wants nodwyn's own environment, and the environment of
 what it starts outside the box, to hold no secret, or a box that cannot see
 other processes (a virtual machine, as the container backend's is on
 macOS).
+
+## Amendment 2026-12-19: the hosts every project reaches, in Settings
+
+`[box] hosts`, the hosts every project's commands reach without asking, was
+a line of `config.toml` written by hand. Settings › General › **Reach**
+writes it now (`settings.write` with `box.hosts`, a list of strings), for
+tasks opened afterwards, as it writes the other settings: the file keeps its
+other lines, a list written over several lines is replaced whole, and what
+`Box.validate` refuses (a wildcard, a path, a space) is refused whole before
+anything is written. The file and its writer are the same as before, the
+person's config directory, which nothing in a repository reaches; only the
+form changed. Adding a host widens what every boxed command may reach, so
+another nodwyn linked to this one may not change it without the touch it
+cannot give, as it may not change the policy (ADR 54, amended the same day),
+and a device paired with the person's passkey needs a touch, as for any
+setting. The mode, the backend and the image are not settings: the mode
+decides whether commands are boxed at all, and stays a line a person writes.
+`TestSettingsWriteTheBoxHostsAndBrowserSites`,
+`TestEditWritesListsAndReplacesThemWhole`, `TestLinkWidens` and the
+`settings` and `hosts` browser checks.

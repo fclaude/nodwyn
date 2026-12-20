@@ -482,6 +482,9 @@ check(async () => {
   assert.ok(await page.locator("button:text-is('Send review (1)')").isDisabled(), "Send review was offered while the task was working");
   await shows(page, ".task-main .inspector-view .review", "The task is working: send when it is idle.");
   assert.strictEqual(sent.of("worktree.review").length, 1, "a review was sent to a working task");
+  // Land waits too, and says it waits for the comment first.
+  assert.ok(await page.locator(".review-land button").isDisabled(), "Land was offered with a comment unsent and the task working");
+  await shows(page, ".review-land", "Send or remove the comments first");
   // The turn ends: the diff is read again without a Refresh, and Send is back.
   const diffs = sent.of("worktree.diff").length;
   // Home must return to the pending approval, even if review was parked.
@@ -537,6 +540,22 @@ check(async () => {
   await until("the resumed task's review", async () => sent.of("session.resume").length === resumes + 1 && sent.of("worktree.diff").length > diffReads).catch((e) => { throw new Error(e.message + " " + JSON.stringify([resumes, sent.of("session.resume").length, diffReads, sent.of("worktree.diff").length])); });
   await page.waitForSelector(".review-file");
   assert.ok(await page.isVisible(".review-bar"), "the review is not on screen after Resume and review");
+  await idle();
+
+  // Land asks the task to land its work, in the words a person types for it
+  // (the model then calls git-land, which asks before it pushes), and closes
+  // the review, so what follows shows in the conversation.
+  await until("Land offered on an idle task with no comment", async () => page.locator(".review-land button").isEnabled());
+  const label = await page.textContent(".review-land button");
+  assert.match(label, /^Land on \S+$/, `the Land button says ${label}`);
+  const base = label.slice("Land on ".length);
+  const sends = sent.of("session.send").length;
+  await page.click(".review-land button");
+  await until("the land request", async () => sent.of("session.send").length === sends + 1);
+  assert.deepStrictEqual(sent.of("session.send").at(-1), { id: held, text: `Land this work on ${base}: commit it and push it to ${base}.` }, "Land sent something else");
+  await page.waitForSelector(".task-main .inspector-view", { state: "hidden" });
+  assert.ok(await page.locator(".task-main .transcript").isVisible(), "Land did not show the conversation");
+  await shows(page, ".task-main .transcript", `Land this work on ${base}`);
   await idle();
 
   // A folder can still opt out, and the next task then starts in that folder.

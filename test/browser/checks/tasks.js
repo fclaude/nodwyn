@@ -568,4 +568,70 @@ check(async () => {
   await settled("the person's rename over the model's title", (s) => folder(s, "console")?.tasks[0] === "Login bug");
   assert.strictEqual(await page.textContent(".task-head h1"), "Login bug");
   step("the model titled a new task from its first message, and a rename replaced it");
+
+  // ---------- keyboard shortcuts ----------
+  // They work from the message box, where none of them types: ⌥⌘↓ (here
+  // Ctrl+Alt+↓, as away from a Mac) opens the next task in the sidebar's
+  // order, ⌥⇧⌘↓ the next that needs you, ⌘/ puts the focus back in the
+  // message box, and ⌘. stops what the task shown is doing.
+  const links = (scope) => page.$$eval(`#sidebar ${scope} a.nav-task[href]:not(.search-row)`, (as) => as.map((a) => ({ href: a.getAttribute("href"), current: a.getAttribute("aria-current") === "page" })));
+  const after = (list) => list[(list.findIndex((l) => l.current) + 1) % list.length].href;
+  await page.focus("#reply");
+  await page.fill("#reply", "typed here");
+  const expected = after(await links(".nav-tasks"));
+  await page.keyboard.press("Control+Alt+ArrowDown");
+  await page.waitForFunction((h) => location.hash === h, expected);
+  // The task shown is drawn once its conversation is read, after the address
+  // changed: its message box is empty, and the one typed in kept its draft.
+  await page.waitForFunction(() => document.querySelector(".task-head h1")?.textContent !== "Login bug" && document.getElementById("reply")?.value === "", null, { timeout: 15000 }).catch(() => fail("the next task's message box got what was typed in the last one"));
+  const waiting = await links(".needs-you");
+  assert.strictEqual(waiting.length, 1, `the sidebar's Needs you: ${JSON.stringify(waiting)}`);
+  await page.keyboard.press("Control+Alt+Shift+ArrowDown");
+  await page.waitForFunction((h) => location.hash === h, waiting[0].href);
+  await page.waitForSelector(".ask-card");
+  const asking = locationID(page.url());
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("Control+/");
+  assert.strictEqual(await page.evaluate(() => document.activeElement?.id), "reply", "⌘/ did not put the focus in the message box");
+  assert.strictEqual(await page.getAttribute(".task-actions button:has-text('Stop')", "title"), "Stop (⌘.)", "Stop does not say its shortcut");
+  const aborts = sent.of("session.abort").length;
+  await page.keyboard.press("Control+.");
+  await until("the stop asked for", async () => sent.of("session.abort").length === aborts + 1);
+  assert.deepStrictEqual(sent.of("session.abort").at(-1), { id: asking }, "⌘. stopped another task");
+  await page.waitForSelector(".ask-card", { state: "detached", timeout: 15000 });
+  await idle();
+  await settled("nothing needs you once it stopped", (s) => s.needs.length === 0);
+  await page.keyboard.press("Control+Alt+Shift+ArrowDown");
+  await page.waitForSelector(".toast:has-text('Nothing needs you.')");
+  step("the shortcuts open the next task and the next that needs you, focus the message box and stop");
+
+  // ---------- spend across tasks, on Home ----------
+  // Home adds every task's spend up for today and the last seven days by
+  // this browser's clock (spend.read). Priced replies are added to a closed
+  // task's log, oldest first as a log is written: ten days ago (outside the
+  // week), three days ago and now. The demo's own replies are unpriced, so
+  // both figures are lower bounds.
+  await openTask("Login bug");
+  await button("Close");
+  await page.waitForSelector('.task-actions button:text-is("Resume")');
+  const priced = locationID(page.url());
+  const logPath = path.join(consoleRepo, "../../data/sessions", `${priced}.jsonl`);
+  let seq = fs.readFileSync(logPath, "utf8").trim().split("\n").map(JSON.parse).at(-1).seq;
+  for (const [days, cost] of [[10, 7], [3, 1.25], [0, 0.5]])
+    fs.appendFileSync(logPath, JSON.stringify({ session: priced, seq: ++seq, ts: new Date(Date.now() - days * 86400000).toISOString(), kind: "llm.resp", payload: { content: "priced", usage: { cost } } }) + "\n");
+  await page.reload();
+  await ready(page);
+  await page.evaluate(() => (location.hash = "#/"));
+  await page.waitForSelector("#home-spend [data-spend=week]", { timeout: 15000 });
+  const since = await page.evaluate(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - 6);
+    return d.toISOString();
+  });
+  assert.deepStrictEqual(sent.of("spend.read").at(-1), { since }, "Home asked for another week");
+  assert.strictEqual(await page.textContent("#home-spend [data-spend=today]"), "at least $0.500", "today's spend");
+  assert.strictEqual(await page.textContent("#home-spend [data-spend=week]"), "at least $1.75", "the last seven days' spend");
+  await page.screenshot({ path: `${out}/tasks-home-spend.png` });
+  step("Home adds up today's spend and the last seven days'");
 });

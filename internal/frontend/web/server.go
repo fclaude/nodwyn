@@ -557,7 +557,7 @@ func (b *bridge) pair(w http.ResponseWriter, r *http.Request) {
 
 func readOnly(method string) bool {
 	switch method {
-	case "schedule.read", "schedule.next", "hello", "session.list", "session.watch", "session.info", "session.totals", "session.subscribe", "session.unsubscribe", "log.read", "log.runs", "conversation.search", "log.context",
+	case "schedule.read", "schedule.next", "hello", "session.list", "session.watch", "session.info", "session.totals", "spend.read", "session.subscribe", "session.unsubscribe", "log.read", "log.runs", "conversation.search", "log.context",
 		"attention.list", "notes.read", "index.status", "hosts.project.list", "models.status", "models.offered", "models.published", "keychain.status", "settings.read",
 		"workspace.list", "workspace.forgotten", "versions.list", "versions.diff", "worktree.diff", "mcp.list", "mcp.runtime", "credentials.list":
 		return true
@@ -1004,10 +1004,12 @@ var linkSettings = map[string]bool{
 }
 
 // widening is the part of Settings that decides what the judge and the
-// transport allow: a link's token is
-// kept on another computer, so it is not given these without the touch it
-// cannot give (ADR 54, amended 2026-10-23).
-var widening = []string{"policy.", "judge."}
+// transport allow, and where a task may reach: the hosts every project's
+// boxed commands reach without asking and the sites its browser may use.
+// A link's token is kept on another computer, so it is not given these
+// without the touch it cannot give (ADR 54, amended 2026-10-23 and
+// 2026-12-19).
+var widening = []string{"policy.", "judge.", "box.", "browser."}
 
 // linkMay are the settings under widening that a link may still change:
 // the default judge is chosen among the judges the host's own console set

@@ -760,3 +760,20 @@ Changes first. The transcript browser check renders the card through a
 load, a reply, a mark, a request card, the end of a response, an
 attachment and a new ask; the approve and screens checks read the plan
 from the conversation.
+
+## Amendment 2026-12-19: keyboard shortcuts
+
+⌘N was the console's one shortcut. It now has four more, in `app.js`:
+⌥⌘↓ the next task in the sidebar's order, ⌥⇧⌘↓ the next under Needs you,
+⌘. Stop, and ⌘/ the focus in the message box (Ctrl and Alt away from a Mac).
+The focus is in the message box most of the time, so each had to work from
+there without typing a character, moving the caret or selecting text,
+which ruled out letters with ⌥ (they type on a Mac, and Ctrl+Alt is AltGr on
+many layouts elsewhere), ⌥ or ⇧ with an arrow alone (they move or select by
+word and paragraph) and the bare keys a request card answers to. It also
+ruled out what browsers and macOS take: ⌘[ and ⌘] (back and forward), ⌘1–9
+and ⌥⌘← → (tabs), ⌘⇧ with most letters. ⌘. is the Mac's own "cancel", and
+Safari's stop loading, which a loaded console does not need. Stop shows
+its key in its tooltip; the manual and the site's tour list them. The
+`tasks` browser check presses each from the message box and checks where it
+went or what it sent.

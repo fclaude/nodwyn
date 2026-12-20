@@ -98,6 +98,8 @@ const specs = {
   "judge.timeout": { kind: "duration", label: "Waits for an answer" },
   "judge.model": { kind: "text", label: "Judge model" },
   "mcp.runtime": { kind: "choice", label: "Container runtime" },
+  "box.hosts": { kind: "list", label: "Hosts commands reach" },
+  "browser.sites": { kind: "list", label: "Sites the browser may use" },
   "window.high_water": { kind: "count", label: "High water" },
   "window.low_water": { kind: "count", label: "Low water" },
   "window.max_result_tokens": { kind: "count", label: "Largest tool result" },
@@ -113,13 +115,15 @@ let saving = false;
 let refreshBar = () => {};
 
 const values = (desk) => desk.settings?.values || {};
-const same = (a, b) => (a ?? null) === (b ?? null);
+// A list is the same as another with the same entries in the same order.
+const same = (a, b) => (Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a ?? null) === JSON.stringify(b ?? null) : (a ?? null) === (b ?? null));
 const grouped = (n) => (Number.isSafeInteger(n) && Math.abs(n) >= 10000 ? n.toLocaleString("en-US") : String(n));
 
 // shown is how a value reads in its field.
 function shown(value, kind) {
   if (value === null || value === undefined) return "";
   if (kind === "count" || kind === "integer") return grouped(value);
+  if (kind === "list") return value.join(", ");
   return String(value);
 }
 
@@ -146,6 +150,9 @@ function parse(kind, text) {
     case "duration":
       if (!/^(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$/.test(text.trim())) return { error: "a duration, such as 90s, 20m or 2h" };
       return { value: text.trim() };
+    // A list is its entries, between commas, spaces or new lines.
+    case "list":
+      return { value: text.split(/[\s,]+/).filter(Boolean) };
   }
   return { value: text.trim() };
 }
@@ -274,10 +281,11 @@ const tabs = [
 // devices, are changed in its own console; this browser is this computer's.
 const hostTabs = tabs.filter((t) => ["general", "models", "judge"].includes(t.id));
 // hostLocked is whether a setting is one a linked host does not let this
-// window change: what a task may do without asking, the policy and the
-// judge widen it, so they wait for a touch of the passkey at the host's own
-// console (the host's linkWidens refuses them).
-const hostLocked = (ctx, name) => !!ctx.host && name !== "judge.server" && /^(policy|judge)\./.test(name);
+// window change: what a task may do without asking, the policy, the judge
+// and where its commands and browser may reach widen it, so they wait for a
+// touch of the passkey at the host's own console (the host's linkWidens
+// refuses them).
+const hostLocked = (ctx, name) => !!ctx.host && name !== "judge.server" && /^(policy|judge|box|browser)\./.test(name);
 // moved are tabs that held one rarely used section each and were folded into
 // General's Advanced fold; their addresses still open it.
 const moved = new Set(["context", "tools"]);
@@ -346,7 +354,7 @@ export function renderSettings(root, ctx) {
   // Only the tab shown is drawn; the edits waiting in the bar are kept across
   // tabs, so a change made in one is saved with one made in another.
   const build = {
-    general: () => (known ? [approvalSection(ctx, redraw), awaySection(ctx, redraw), advancedFold(ctx, redraw)] : [unknown("This daemon's settings live in config.toml.")]),
+    general: () => (known ? [approvalSection(ctx, redraw), reachSection(ctx), awaySection(ctx, redraw), advancedFold(ctx, redraw)] : [unknown("This daemon's settings live in config.toml.")]),
     models: () => [modelsSection(ctx, root)],
     judge: () => (known ? [judgeSection(ctx, redraw, root)] : [unknown("This daemon's judge is set in config.toml.")]),
     keys: () => [keysSection(ctx, root, redraw)],
@@ -880,6 +888,26 @@ function judgeSection(ctx, redraw, root) {
     ),
   );
   return page;
+}
+
+// reachSection is where tasks may connect without asking: the hosts every
+// project's boxed commands reach (ADR 65) and the sites a task's browser may
+// use (ADR 62), each a list in config.toml. A daemon that does not offer
+// them (an older one) shows nothing.
+function reachSection(ctx) {
+  const v = values(ctx.desk);
+  if (!v["box.hosts"] && !v["browser.sites"]) return null;
+  return section(
+    "reach",
+    "Reach",
+    "Where tasks connect without asking. Each entry is a host, which allows ports 443 and 80, or host:port, which allows that port alone; there is no wildcard. Separate them with commas or spaces. Tasks you start afterwards use them.",
+    ...(v["box.hosts"]
+      ? row("Hosts commands reach", input(ctx, "box.hosts", { placeholder: "git.example.com, registry.example.com:8443", width: "wide" }), h("p", { class: "hint" }, "Every project's commands in the work box reach these and the package registries without asking; a host a project was allowed is on Workspaces. Any other host asks you."))
+      : []),
+    ...(v["browser.sites"]
+      ? row("Sites the browser may use", input(ctx, "browser.sites", { placeholder: "pkg.go.dev, localhost:3000", width: "wide" }), h("p", { class: "hint" }, "A task's web browser opens these and no others; empty, tasks have no browser. A site that loads its scripts from another host needs that host listed too."))
+      : []),
+  );
 }
 
 // awaySection is what goes on while nobody is at nodwyn (ADR 53 §11):
