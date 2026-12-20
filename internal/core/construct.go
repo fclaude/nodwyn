@@ -488,10 +488,8 @@ func (s *Session) loadInit() error {
 func (s *Session) initialize() (err error) {
 	o := s.opts
 	s.procs = prim.NewProcs()
-	if o.Config.Experimental.Terminal {
-		s.terms = prim.NewTerms()
-		s.note("Experimental: the terminal tools (term-open and the rest) are on. They are temporary and may change or go away, and once a terminal is open nothing the model types in it is checked (ADR 48).")
-	}
+	// Every session has the terminal (ADR 48, amended 2026-12-19).
+	s.terms = prim.NewTerms()
 	if s.scratch, err = makeScratch(s.opts.Paths.DataDir, s.id); err != nil {
 		return err
 	}

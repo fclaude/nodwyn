@@ -191,7 +191,7 @@ func notExecuted(call llm.ToolCall, reason string) log.ToolResult {
 	return log.ToolResult{ID: call.ID, Name: call.Name, OK: false, Error: "Not executed: " + reason}
 }
 
-// terminalTools are the experimental terminal primitives (ADR 48).
+// terminalTools are the terminal primitives (ADR 48).
 var terminalTools = map[string]bool{"term-open": true, "term-type": true, "term-keys": true, "term-screen": true, "term-wait": true, "term-close": true}
 
 // stillRunning reports whether a shell-read answer says its process has not

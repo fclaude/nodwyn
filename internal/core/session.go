@@ -153,7 +153,7 @@ type Session struct {
 	scratch  string       // the session's scratch directory (scratch.go)
 	keeper   *prim.Keeper // the state a passing test run kept, for a hard stop (keep.go)
 	procs    *prim.Procs  // background processes; stopped when the session closes
-	terms    *prim.Terms  // experimental terminals (ADR 48); nil unless [experimental] terminal is set
+	terms    *prim.Terms  // the model's terminals (ADR 48)
 	// browser is the task's web browser (ADR 62, browser.go); nil unless
 	// config.toml's [browser] lists sites.
 	browser *taskBrowser

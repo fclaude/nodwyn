@@ -30,13 +30,13 @@ import (
 // import it), which keeps the screen, the cursor and the history that
 // scrolled off.
 //
-// EXPERIMENTAL AND TEMPORARY. This was added to measure what a terminal is
-// worth to a model before deciding whether to make it safe. What the model
-// types here is not checked at all: the guard sees the program that
-// term-open starts and nothing it is then told to run, so a terminal is a
-// shell with the person's privileges, and the denylist and the file pins do
-// not reach what a program run in it opens. It is offered only when
-// [experimental] terminal is set in config.toml, and it may change or go away.
+// What the model types here is not checked: the guard sees the program that
+// term-open starts and nothing it is then told to run. In the work box that
+// is what any command is, contained by the box (ADR 65), and opening a
+// terminal asks nothing; with the box off a terminal is a shell with the
+// person's privileges, and term-open asks once. Every session has it since
+// 2026-12-19 (ADR 48, amended); until then [experimental] terminal turned it
+// on.
 const (
 	termLimit       = 3                      // open at once per session
 	termDefaultCols = 100                    // the screen's size unless the model asks for another
@@ -510,8 +510,6 @@ func (t *term) render(offset int) (string, error) {
 	return b.String(), nil
 }
 
-const termExperimental = "EXPERIMENTAL and temporary: it may change or go away. "
-
 func termPrims(o Options, ts *Terms) []*scheme.Prim {
 	// open fetches the terminal a call names, and refuses to type into one
 	// whose program has exited.
@@ -533,7 +531,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 		{
 			Name: "term-open",
 			Meta: scheme.Meta{
-				Doc: termExperimental + "Open a real terminal (a pseudo-terminal, 100 columns by 30 rows unless cols and rows say otherwise) running a program in the repository root, and return its screen. Unlike shell-start it is a terminal, so full-screen programs work: tmux, neovim, less, htop; run cmd \"bash\" for a shell, or the program itself. " +
+				Doc: "Open a real terminal (a pseudo-terminal, 100 columns by 30 rows unless cols and rows say otherwise) running a program in the repository root, and return its screen. Unlike shell-start it is a terminal, so full-screen programs work: tmux, neovim, less, htop; run cmd \"bash\" for a shell, or the program itself. " +
 					"Nothing typed into it is checked: it runs with the person's privileges, and a refusal from another tool is the answer, not something to get around through a terminal. " +
 					"Press keys with term-keys and type text with term-type, look with term-screen (scrolling back through history if you need to) and term-wait, and end it with term-close. At most 3 are open, and all are closed when the session ends. For a command that finishes, use shell-exec.",
 				Params: []scheme.Param{
@@ -543,7 +541,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 					{Name: "rows", Type: "integer", Doc: "screen height, 5 to 100; 30 when left out", Optional: true},
 				},
 				Host: true, Irreversible: true, TaintSource: scheme.TagShell,
-				ConfirmReason: "term-open gives the model a terminal (experimental): what it types there is not checked and runs with your privileges",
+				ConfirmReason: "term-open gives the model a terminal: what it types there is not checked and runs with your privileges",
 			},
 			Handler: func(c *scheme.Call) (scheme.Value, error) {
 				name, err := c.String(0)
@@ -587,7 +585,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 		{
 			Name: "term-type",
 			Meta: scheme.Meta{
-				Doc: termExperimental + "Type text into a terminal, as if at its keyboard; a newline presses Enter. It is typed literally: a word like Escape is typed as letters, so use term-keys for named keys. At most 16 KiB. Returns the screen once the program has stopped printing (waiting at most 2 seconds).",
+				Doc: "Type text into a terminal, as if at its keyboard; a newline presses Enter. It is typed literally: a word like Escape is typed as letters, so use term-keys for named keys. At most 16 KiB. Returns the screen once the program has stopped printing (waiting at most 2 seconds).",
 				Params: []scheme.Param{
 					{Name: "id", Type: "string", Doc: "the id term-open returned, such as t1"},
 					{Name: "text", Type: "string", Doc: "the text to type"},
@@ -619,7 +617,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 		{
 			Name: "term-keys",
 			Meta: scheme.Meta{
-				Doc: termExperimental + "Press keys in a terminal, in order, one list element each: " + termKeyHelp + ". For example [\"Escape\", \":\", \"w\", \"q\", \"Enter\"] or [\"C-w\", \"l\"]. Names are not case-sensitive. At most 200 keys. Returns the screen once the program has stopped printing (waiting at most 2 seconds). To type words, use term-type.",
+				Doc: "Press keys in a terminal, in order, one list element each: " + termKeyHelp + ". For example [\"Escape\", \":\", \"w\", \"q\", \"Enter\"] or [\"C-w\", \"l\"]. Names are not case-sensitive. At most 200 keys. Returns the screen once the program has stopped printing (waiting at most 2 seconds). To type words, use term-type.",
 				Params: []scheme.Param{
 					{Name: "id", Type: "string", Doc: "the id term-open returned"},
 					{Name: "keys", Type: "list", Doc: "list of key strings"},
@@ -661,7 +659,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 		{
 			Name: "term-screen",
 			Meta: scheme.Meta{
-				Doc: termExperimental + "A terminal's screen as it is now, as text: a header (state, size, cursor row and column) and then each row with its number and a | (the number is not on the screen); three or more blank rows in a row are one line, such as 2-19| (blank). With offset, the view scrolled back that many lines through the history of a program that is not full-screen, as a scroll wheel would, to read what has scrolled off; a full-screen program (neovim, less) keeps no history and scrolls with its own keys. Needs no approval.",
+				Doc: "A terminal's screen as it is now, as text: a header (state, size, cursor row and column) and then each row with its number and a | (the number is not on the screen); three or more blank rows in a row are one line, such as 2-19| (blank). With offset, the view scrolled back that many lines through the history of a program that is not full-screen, as a scroll wheel would, to read what has scrolled off; a full-screen program (neovim, less) keeps no history and scrolls with its own keys. Needs no approval.",
 				Params: []scheme.Param{
 					{Name: "id", Type: "string", Doc: "the id term-open returned"},
 					{Name: "offset", Type: "integer", Doc: "lines to scroll back; 0 or left out is the live screen", Optional: true},
@@ -689,7 +687,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 		{
 			Name: "term-wait",
 			Meta: scheme.Meta{
-				Doc: termExperimental + "Wait for a terminal, then return its screen. With until, wait until a regular expression matches a line of the screen (the rows as printed, without their numbers; it returns at once if one already does). Without it, wait until the program has printed nothing for half a second. Either way it also ends when the program exits or after seconds (1 to 60; 10 when left out), and the last line says which. Use it after starting something slow, such as a build or a test run, instead of polling term-screen. Needs no approval.",
+				Doc: "Wait for a terminal, then return its screen. With until, wait until a regular expression matches a line of the screen (the rows as printed, without their numbers; it returns at once if one already does). Without it, wait until the program has printed nothing for half a second. Either way it also ends when the program exits or after seconds (1 to 60; 10 when left out), and the last line says which. Use it after starting something slow, such as a build or a test run, instead of polling term-screen. Needs no approval.",
 				Params: []scheme.Param{
 					{Name: "id", Type: "string", Doc: "the id term-open returned"},
 					{Name: "seconds", Type: "integer", Doc: "the longest to wait, 1 to 60; 10 when left out", Optional: true},
@@ -742,7 +740,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 		{
 			Name: "term-close",
 			Meta: scheme.Meta{
-				Doc:    termExperimental + "Close a terminal: hang up on its program (SIGHUP to its process group, SIGKILL after 2 seconds) and return its last screen. A tmux server it started keeps running until the session ends, and a later term-open can attach to it. Needs no approval: it ends only what this session opened.",
+				Doc:    "Close a terminal: hang up on its program (SIGHUP to its process group, SIGKILL after 2 seconds) and return its last screen. A tmux server it started keeps running until the session ends, and a later term-open can attach to it. Needs no approval: it ends only what this session opened.",
 				Params: []scheme.Param{{Name: "id", Type: "string", Doc: "the id term-open returned"}},
 				Host:   true, TaintSource: scheme.TagShell,
 			},

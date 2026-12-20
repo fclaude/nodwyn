@@ -29,7 +29,7 @@ const tableSite = "docs.example.com"
 // reaches both books without anyone writing it there twice; docs/scheme.md
 // is the one list written by hand (TestSessionPrimitivesAreDocumented). The
 // session has every switch on that registers more of them: the judge and
-// the held store, the terminal, the browser, a keychain and a Google
+// the held store, the browser, a keychain and a Google
 // credential.
 func TestTheBooksPrimitiveTableIsCurrent(t *testing.T) {
 	// A worktree of a git repository, with titles, for the git tools,
@@ -42,7 +42,6 @@ func TestTheBooksPrimitiveTableIsCurrent(t *testing.T) {
 		o.Repo, o.Worktree, o.Titles = repo, true, true
 		// A data directory, for the repository's index (index-update).
 		o.Paths = config.PathsUnder(filepath.Join(t.TempDir(), "config"), filepath.Join(t.TempDir(), "data"))
-		o.Config.Experimental.Terminal = true
 		o.Config.Experimental.Held = true
 		o.Config.Browser.Sites = []string{tableSite}
 		o.Config.Docs.GoogleCredential = "google-docs"

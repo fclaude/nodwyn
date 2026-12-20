@@ -535,39 +535,29 @@ commands), and `shell-stop`. At most four run at once, each keeps its latest
 run in their own process group; if nodwyn itself is killed, they are not
 cleaned up.
 
-### A terminal for the model (experimental)
-
-> **Experimental and temporary.** This was added to find out what a
-> terminal is worth to a model, and it will be removed or rebuilt after
-> that (ADR 48). It may change or disappear in any release, and it is not
-> supported as it is. Read "What it does not do" before turning it on.
+### A terminal for the model
 
 `shell-start` runs a program over pipes, so tmux, neovim, `less` and the
 like cannot run in it. With a terminal the model gets a real one, which it
-reads as text and types into. It is off. To turn it on, add this to
-`config.toml` (Settings does not offer it) and start a new task:
+reads as text and types into. Every session has it since 2026-12-19 (ADR 48,
+amended), a session nobody answers included; until then it was experimental
+and `[experimental] terminal = true` turned it on, a line that still loads and
+does nothing. Read "What it does not do" for what it means with the box off.
 
-```toml
-[experimental]
-terminal = true
-```
-
-The model then has six more tools: `term-open` runs a program on a
+The model has six tools for it: `term-open` runs a program on a
 pseudo-terminal (a shell, `nvim main.go`, `tmux`); `term-type` types text
 and `term-keys` presses keys (`Enter`, `Escape`, `Up`, `C-w`, `F5`, ...);
 `term-screen` shows the screen, and with an offset the lines that have
 scrolled off; `term-wait` waits for a line of the screen to match a pattern,
 or for the program to go quiet, or exit; `term-close` hangs up. The screen
 comes back as text with each row numbered, and the cursor's row and column
-in the header. A session with it on starts with a note saying it is
-experimental.
+in the header.
 
 With the work box on (the default, "The work box" below), the terminal's
 program runs in it, and opening one asks nothing: what the model types is
 contained as any command is, tmux's server is the box's own and cannot reach
 yours, and its network goes through the task's proxy. With the box off,
-opening a terminal asks once, like `shell-start`, and the prompt says it is
-experimental. At most three are open at once, and all are hung up on when
+opening a terminal asks once, like `shell-start`. At most three are open at once, and all are hung up on when
 the session closes. tmux the model starts uses a directory of the session's
 own, never your tmux sessions; the server it leaves running is stopped when
 the session ends.

@@ -55,8 +55,8 @@ type Options struct {
 	// rest); nil offers none, as in nodwyn repl.
 	Procs *Procs
 	// Terms holds the session's terminals (term-open and the rest,
-	// ADR 48); nil offers none, which is the default: they are experimental
-	// and offered only when [experimental] terminal is set.
+	// ADR 48); nil offers none, as in nodwyn repl. A session has them
+	// (ADR 48, amended 2026-12-19).
 	Terms *Terms
 	// Keeper keeps the changes as they stood at a passing test run, for a
 	// turn that a hard limit stops (keep.go); nil keeps nothing.

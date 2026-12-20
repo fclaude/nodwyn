@@ -185,3 +185,20 @@ The emulator, which runs in the daemon, is part of the box's edge, and
 answers only its fixed reports (`TestProgramOutputReachesOnlyTheScreen`).
 Whether the terminal is offered by default is still Decision 7's
 measurement, not a question of safety.
+
+## Amendment 2026-12-19: every session has the terminal
+
+The owner made the terminal a default tool. `[experimental] terminal` is
+retired (a file that sets it still loads, and nothing reads it): every
+session creates its terminals, and the six tools are registered and
+offered, the session's note and the tools' "experimental and temporary"
+wording gone. The safety this ADR described is unchanged and now rests on
+the work box (ADR 65): with the box on, the terminal's program runs in the
+box and opening one asks nothing, as any command; with the box off,
+`term-open` still asks once, its prompt saying that what the model types
+is not checked and runs with the person's privileges.
+
+The tools also join `lean-tools`, the list a session nobody answers is
+offered (ADR 32, amended the same day), each named in the lean prompt in
+one phrase, so that a benchmark of the trimmed loop measures what they are
+worth there. `TestTerminalToolsAreOnByDefault` checks the default.

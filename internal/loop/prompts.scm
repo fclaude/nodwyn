@@ -27,8 +27,11 @@
 ;; interactive prompt and every tool, since its tools (MCP servers, the
 ;; browser, git-land, notes) are the person's features, not habits. There is
 ;; one loop otherwise (ADR 32, amended 2026-12-19).
+;; The terminal's tools join them (2026-12-19): the owner made the terminal a
+;; tool of every session (ADR 48, amended), and a benchmark of the trimmed loop
+;; with them measures what they are worth where nobody answers.
 (define lean-prompt (unattended?))
-(define lean-tools '("shell-exec" "fs-edit"))
+(define lean-tools '("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close"))
 ;; The leanest way to offer the code index (lean7): commands of the binary, run
 ;; through shell-exec, so the tool list and every request's schemas stay as
 ;; they were and the prompt gains one sentence.
@@ -46,7 +49,13 @@
     ("fs-find" . "fs-find finds files by name")
     ("fs-list" . "fs-list lists a directory")
     ("git-diff" . "git-diff shows the repository's changes")
-    ("git-status" . "git-status lists the changed files")))
+    ("git-status" . "git-status lists the changed files")
+    ("term-open" . "term-open runs a program in a real terminal (a shell, tmux, an editor, a REPL) and shows its screen")
+    ("term-type" . "term-type types text into it")
+    ("term-keys" . "term-keys presses keys in it (Enter, Escape, C-c, arrows)")
+    ("term-screen" . "term-screen shows its screen")
+    ("term-wait" . "term-wait waits for text on it or for it to go quiet")
+    ("term-close" . "term-close hangs up on it")))
 
 ;; The tools of lean-tools, in its order, one phrase each.
 (define (lean-tool-sentence)

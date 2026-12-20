@@ -218,11 +218,6 @@ type Notify struct {
 // are worth can be measured, and removed or rebuilt after that. Each is off
 // unless this says otherwise, and the ADR that adds it says what it lacks.
 type Experimental struct {
-	// Terminal offers the model a terminal: term-open and the primitives
-	// that press its keys and read its screen, so that tmux, neovim and
-	// other full-screen programs work (ADR 48). Opening one asks, once;
-	// after that nothing the model types in it is checked.
-	Terminal bool `toml:"terminal"`
 	// Held offers the model hold, held-read and held-check (ADR 66): a
 	// fetched text kept aside unread until the judge has screened it.
 	// Nothing in the loop asks the model to use them, and no session log

@@ -27,6 +27,9 @@ var retiredLimits = map[string]bool{
 	// prompt and tools chosen by whether anyone answers the session (ADR
 	// 32, amended).
 	"loop.profile": true,
+	// The terminal's switch: every session has the terminal since
+	// 2026-12-19 (ADR 48, amended).
+	"experimental.terminal": true,
 }
 
 // retiredLimit reports whether k is one of retiredLimits, which a file

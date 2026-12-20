@@ -80,15 +80,16 @@ func toolCatalogue(r *rig) []string {
 }
 
 // A session nobody approves has the short prompt that says nobody is
-// watching, the control model offered shell-exec and fs-edit alone, and a
-// turn that changed nothing told so once.
+// watching, the control model offered shell-exec, fs-edit and the terminal's
+// tools (since 2026-12-19, ADR 48 amended), and a turn that changed nothing
+// told so once.
 func TestAnUnattendedSessionHasTheLeanPromptAndTools(t *testing.T) {
 	r := profileRig(t, unattendedOptions, "", fake.Turn{Content: "done"}, fake.Turn{Content: "done"})
 	sys := r.s.loop.WindowContext().System
 	if !strings.HasPrefix(sys, leanPromptStart+r.repo+", unattended: nobody approves or answers your calls.\n") {
 		t.Fatalf("system prompt:\n%s", sys)
 	}
-	if len(sys)-len(r.repo) > 700 {
+	if len(sys)-len(r.repo) > 1000 {
 		t.Errorf("the lean prompt is %d bytes", len(sys))
 	}
 	if e := r.turn("fix it"); e != "" {
@@ -98,8 +99,8 @@ func TestAnUnattendedSessionHasTheLeanPromptAndTools(t *testing.T) {
 		t.Fatalf("%d requests, want 2: one, and one more after the single reminder", len(r.srv.Requests))
 	}
 	for i := range r.srv.Requests {
-		if got := offeredTools(t, r, i); !slices.Equal(got, []string{"fs-edit", "shell-exec"}) {
-			t.Errorf("request %d offered %v, want fs-edit and shell-exec alone", i, got)
+		if got := offeredTools(t, r, i); !slices.Equal(got, []string{"fs-edit", "shell-exec", "term-close", "term-keys", "term-open", "term-screen", "term-type", "term-wait"}) {
+			t.Errorf("request %d offered %v, want fs-edit, shell-exec and the terminal's tools", i, got)
 		}
 	}
 	if !strings.Contains(lastMessage(r, 1), "No file has changed. If the request needs a change, make it") {
@@ -142,7 +143,7 @@ func TestAnAttendedSessionHasTheInteractivePromptAndEveryTool(t *testing.T) {
 func TestTheLoopsSwitchesAreTheLeanOnesInEverySession(t *testing.T) {
 	for who, adjust := range map[string]func(*Options){"unattended": unattendedOptions, "attended": attendedOptions} {
 		r := profileRig(t, adjust, "")
-		want := map[string]string{"lean-prompt": map[string]string{"unattended": "#t", "attended": "#f"}[who], "lean-quiet": "#t", "lean-shell-look": "#t", "finish-reminders": "0", "finish-review-limit": "0", "lean-empty-reminders": "1", "lean-tools": `("shell-exec" "fs-edit")`}
+		want := map[string]string{"lean-prompt": map[string]string{"unattended": "#t", "attended": "#f"}[who], "lean-quiet": "#t", "lean-shell-look": "#t", "finish-reminders": "0", "finish-review-limit": "0", "lean-empty-reminders": "1", "lean-tools": `("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close")`}
 		for name, value := range want {
 			if got := r.eval(name); got != value {
 				t.Errorf("%s: %s = %s, want %s", who, name, got, value)
@@ -160,10 +161,10 @@ func TestAProjectsInitCanRedefineALeanSwitch(t *testing.T) {
 	if e := r.turn("fix it"); e != "" {
 		t.Fatal(e)
 	}
-	if got := offeredTools(t, r, 0); !slices.Equal(got, []string{"fs-edit", "fs-read", "index-grep", "shell-exec"}) {
+	if got := offeredTools(t, r, 0); !slices.Equal(got, []string{"fs-edit", "fs-read", "index-grep", "shell-exec", "term-close", "term-keys", "term-open", "term-screen", "term-type", "term-wait"}) {
 		t.Errorf("offered %v", got)
 	}
-	if sys := r.s.loop.WindowContext().System; !strings.Contains(sys, "; fs-edit replaces exact text in a file; fs-read reads a file, or a range of its lines; index-grep searches the contents of files.") {
+	if sys := r.s.loop.WindowContext().System; !strings.Contains(sys, "; term-close hangs up on it; fs-read reads a file, or a range of its lines; index-grep searches the contents of files.") {
 		t.Errorf("the lean prompt does not name the tools offered:\n%s", sys)
 	}
 	if len(r.srv.Requests) != 1 {
@@ -178,7 +179,7 @@ func TestAProjectsInitCanRedefineALeanSwitch(t *testing.T) {
 	if e := person.turn("hi"); e != "" {
 		t.Fatal(e)
 	}
-	if got := offeredTools(t, person, 0); !slices.Equal(got, []string{"fs-edit", "shell-exec"}) {
+	if got := offeredTools(t, person, 0); !slices.Equal(got, []string{"fs-edit", "shell-exec", "term-close", "term-keys", "term-open", "term-screen", "term-type", "term-wait"}) {
 		t.Errorf("offered %v", got)
 	}
 }

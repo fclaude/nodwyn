@@ -3239,3 +3239,12 @@ tool (`judge-yes-no` and the rest) for a strategy that wants one.
 Not removed: `planspec.scm`'s check of a plan's names against the request's
 (`plan-language-request`), which only the planner set; it finds no names
 now, and goes with a later pass over planspec.scm.
+
+## Amendment 2026-12-19: the terminal's tools join lean-tools
+
+`lean-tools` was `shell-exec` and `fs-edit` (amended 2026-10-17). With the
+terminal in every session (ADR 48, amended the same day), its six tools
+join the list, each named in the lean prompt in one phrase, which grows the
+prompt by about 290 bytes. This is the owner's decision, not a measured
+rule: the benchmark of the trimmed loop that follows (`test/bench`, arm
+`trimmed`) measures it against the baseline of the same day.

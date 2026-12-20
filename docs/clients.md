@@ -176,18 +176,16 @@ an evaluation is never queued.
 | Project notes (`notes.read`, `session.notes.write`) | yes, Workspace | — | — |
 | The repository index: what it holds, and forgetting it (`index.status`, `index.forget`; ADR 50) | yes, Workspaces (a folder's line and **Forget the index**) and a task's Workspace tab | — | delete `projects/<key>/index` in the data directory |
 
-## The model's terminal (ADR 48, experimental and temporary)
+## The model's terminal (ADR 48)
 
-The terminal tools are the model's (`term-open` and five more, offered only
-with `[experimental] terminal = true` in `config.toml`), so every client
-that runs a session has them; none of the clients shows a terminal. It is
-temporary: a row here goes with the feature if it is removed.
+The terminal tools are the model's (`term-open` and five more), in every
+session since 2026-12-19 (ADR 48, amended), so every client that runs a
+session has them; none of the clients shows a terminal.
 
 | | Console | Line mode | CLI |
 |---|---|---|---|
-| Turn it on | edit `config.toml`; Settings does not offer it (deliberate: a switch would suggest a feature) | same | same; `nodwyn run` too |
-| The opening prompt, saying it is experimental | with the box off only; in the work box (ADR 65) a terminal opens without one | same | `nodwyn run` follows its flags |
-| The session's note saying it is experimental | yes, in the transcript | yes | — |
+| Turn it on | nothing to do: every session has it | same | same; `nodwyn run` too |
+| The opening prompt | with the box off only; in the work box (ADR 65) a terminal opens without one | same | `nodwyn run` follows its flags |
 | The model's calls and the screens it read | as tool calls and results, like any tool | same | `replay` |
 | A live view of the terminal for the person | not built | — | — |
 

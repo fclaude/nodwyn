@@ -17,7 +17,7 @@ import (
 func TestTheLeanPromptIsShortAndGeneric(t *testing.T) {
 	r := profileRig(t, unattendedOptions, "", fake.Turn{Content: "done"})
 	want := "You are a coding agent working in the repository at " + r.repo + ", unattended: nobody approves or answers your calls.\n" +
-		"Your tools: shell-exec runs a program (cmd and args, no shell; use bash with args [\"-c\", \"...\"] for pipes, redirects or several commands); fs-edit replaces exact text in a file. Paths are relative to the repository root; throwaway files go in $TMPDIR or /tmp.\n" +
+		"Your tools: shell-exec runs a program (cmd and args, no shell; use bash with args [\"-c\", \"...\"] for pipes, redirects or several commands); fs-edit replaces exact text in a file; term-open runs a program in a real terminal (a shell, tmux, an editor, a REPL) and shows its screen; term-type types text into it; term-keys presses keys in it (Enter, Escape, C-c, arrows); term-screen shows its screen; term-wait waits for text on it or for it to go quiet; term-close hangs up on it. Paths are relative to the repository root; throwaway files go in $TMPDIR or /tmp.\n" +
 		"Do what the request asks, then check it by running something that exercises the change.\n" +
 		"When you are done, say what you changed, what you ran and what it showed, and anything you could not check.\n"
 	if got := r.s.loop.WindowContext().System; got != want {
