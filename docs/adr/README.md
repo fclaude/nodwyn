@@ -18,7 +18,7 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0006](./0006-unbound-egress-default.md) — Unbound egress defaults to deny
 - [0007](./0007-scheme-scope.md) — Scheme scope: written from scratch, documented first
 - [0008](./0008-llm-provider-ollama-first.md) — LLM client is a Provider interface, Ollama first
-- [0009](./0009-context-and-cache-discipline.md) — Context and cache discipline
+- [0009](./0009-context-and-cache-discipline.md) — Context and cache discipline (amended 2026-12-19: Anthropic caches by default, an overflow is trimmed and sent again, four retries)
 - [0010](./0010-core-frontend-boundary.md) — Core/front-end boundary
 - [0011](./0011-terminal-stack.md) — Terminal stack
 - [0012](./0012-two-binaries.md) — Two binaries, always

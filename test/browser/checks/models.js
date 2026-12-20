@@ -113,7 +113,9 @@ check(async () => {
   // What the chat provider was sent, as [model, effort] ("-" for none).
   const provider = async () => (await (await fetch(`${chatBase}/_fake/requests`)).json()).map((r) => [r.model, r.has_effort ? r.effort : "-", r.authenticated, r.answered]);
   const selected = (selector) => page.$eval(selector, (s) => s.selectedOptions[0]?.textContent);
-  const idle = () => page.waitForFunction(() => document.querySelector(".task-head .pill")?.textContent === "Idle", null, { timeout: 20000 });
+  // A task whose provider does not answer goes idle only after the request
+  // and its four retries (llm.Retries), up to about a minute.
+  const idle = () => page.waitForFunction(() => document.querySelector(".task-head .pill")?.textContent === "Idle", null, { timeout: 90000 });
   const noteText = () => page.$eval(".reply-opts .mp-notes", (n) => n.textContent).catch(() => "");
   const openPicker = async () => {
     await page.waitForSelector("#task-model summary");
@@ -1001,7 +1003,9 @@ check(async () => {
   await page.fill("#task", "Anything at all");
   await page.click("button[aria-label='Start the task']");
   await page.waitForSelector(".task[data-loaded]", { timeout: 20000 });
-  await page.waitForFunction(() => document.querySelector(".transcript").innerText.includes("Stopped:"), null, { timeout: 30000 });
+  // The request is sent four more times, two to sixteen seconds apart, before
+  // the turn stops (llm.Retries), so the stop takes up to about a minute.
+  await page.waitForFunction(() => document.querySelector(".transcript").innerText.includes("Stopped:"), null, { timeout: 90000 });
   await idle();
   assert.ok(!/REQUEST POST \/api\/chat/.test(ollama.stdoutText), "a request that failed on the chosen provider was asked of another model");
   step("a provider that does not answer is said so, and its task fails there, not on another model");

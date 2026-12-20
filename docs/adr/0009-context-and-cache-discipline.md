@@ -675,3 +675,23 @@ reads of the lines left out, each a request that sends the whole context
 again, where the lines cost a fraction of that. Older recipes cut every
 result at `MaxResultTokens`. The code cited an amendment of 2026-10-12 that
 was never written; it cites this one.
+
+## Amendment 2026-12-19: Anthropic caches by default, and an overflow is trimmed
+
+A model on an `anthropic` server (Anthropic's own API) asks for the prompt
+cache (`cache_control = "ephemeral"`) when its entry says nothing, since that
+API caches nothing unasked and a model written by hand paid full input price
+on every request; `cache_control = "none"` asks for nothing. Other servers
+are unchanged: nothing is inferred from a model's name.
+
+A request the server refuses as over the model's context, which the window's
+estimate let through, is sent once more with the window's high water at three
+quarters of what was sent. The narrower high water is recorded in its
+`llm.req`, as a headroom request's is, so replay builds the same window; the
+low water, which a request does not record, is left as it is. It ended the
+turn before.
+
+A failed request is now retried four times (2, 4, 8 and 16 seconds, each up
+to half again longer at random) and a server's Retry-After honoured up to five
+minutes, where two retries two and four seconds apart ended a turn on a rate
+limit counted over a minute (docs/friction.md, 2026-10-03).

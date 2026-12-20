@@ -379,7 +379,7 @@ func (s *Session) endpoint(m config.Model, effort string) loop.Endpoint {
 	case "anthropic":
 		a := llm.NewAnthropic(m.URL, auth)
 		a.Images = m.TakesImages()
-		a.CacheControl = m.CacheControl
+		a.CacheControl = m.AnthropicCacheControl()
 		p = a
 	default: // "ollama", which validation guarantees for any other value
 		p = llm.NewOllama(m.URL)

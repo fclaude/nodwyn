@@ -1246,7 +1246,7 @@ progress stop, says beside the stop where it had got to: how many of the
 plan's steps are marked and the next one, the files the file tools wrote in
 that turn, and the last command it ran with how it ended (the transcript has
 the rest; files changed through the shell are not listed). A provider that
-limits requests and says how long to wait (up to a minute) is waited for
+limits requests and says how long to wait (up to five minutes) is waited for
 before the request is sent again, and one that says the account is out of
 credit is reported at once, since asking again cannot help. A model that
 waits for a command that is still running is not stopped for reading it again
@@ -2119,7 +2119,7 @@ credential = "model-api-anthropic-com"
 [models.sonnet]
 server = "anthropic"
 model = "claude-sonnet-5-5"
-cache_control = "ephemeral"            # Claude caches only when asked (below)
+# cache_control = "ephemeral" is the default on an anthropic server (below)
 ```
 
 Its key goes in the `x-api-key` header, not as a bearer token, so the key's
@@ -2493,7 +2493,10 @@ model = "anthropic/claude-sonnet-5.5"
 cache_control = "ephemeral"   # five minutes; "1h" for an hour; openai and anthropic only
 ```
 
-It is never inferred from the model's name. Leave it out for a model that
+It is never inferred from the model's name, but a model on an `anthropic`
+server (Anthropic's own API) asks for `"ephemeral"` when its entry says
+nothing, since that API caches nothing unasked, and `cache_control = "none"`
+asks for nothing. Leave it out for a model that
 caches by itself (most others), and for a server that refuses fields it does
 not know: a route that does not take it may refuse the request, and
 Settings › Models › Test says so, with what to turn off, before a task does.
@@ -3128,23 +3131,29 @@ or write the text `[REDACTED anthropic-key]` over one.
 
 ### When a request to a model fails
 
-A model request that fails is sent again up to two more times, so a model
-server that drops one request under load, or that answers a sample it cannot
-parse, does not end the turn. The first retry waits two seconds and the second
-four. When the server says how long to wait (a `Retry-After` header, in
-seconds, in milliseconds or as a date), that wait is used instead if it is
-longer, up to one minute: a rate limit that asks for more than a minute ends
-the turn at once, saying so, since a turn that sits silent for longer looks
-hung. A turn that is waiting says `model request failed, retrying (1/2)` in the
-conversation and the log, so a stall of up to a minute on a 429 is the server's
-own wait, not a hang.
+A model request that fails is sent again up to four more times, so a model
+server that drops one request under load, a provider overloaded for a minute
+(Anthropic's 529) or one that answers a sample it cannot parse does not end the
+turn. The retries wait two, four, eight and sixteen seconds, each longer by up
+to half again at random so that the tasks one outage failed do not all come
+back in the same second. When the server says how long to wait (a
+`Retry-After` header, in seconds, in milliseconds or as a date), that wait is
+used instead if it is longer, up to five minutes: a rate limit that asks for
+more ends the turn at once, saying so. A turn that is waiting says `model
+request failed, retrying (1/4)` in the conversation and the log, so a stall on
+a 429 is the server's own wait, not a hang.
+
+A refusal that says the request is longer than the model's context (the
+window's estimate let through more than the server counts) is not sent as it
+was: the window is trimmed to three quarters of what was sent and the request
+sent once more, with a note saying so. The narrower high water is recorded with
+the request, so `nodwyn replay --window` builds the same window.
 
 Some failures are not retried, because sending the same request again fails
 the same way: a refusal with status 400, 401, 402, 403, 404 or 422 (a wrong
 key, a model the provider does not have, an account out of credit, a field the
-server does not take; the turn ends with what to change), a refusal that says
-the request is longer than the model's context, whatever its status, a
-redirect, and a key that is not bound for the host or is locked. Everything
+server does not take; the turn ends with what to change), a second refusal
+for the model's context (above), a redirect, and a key that is not bound for the host or is locked. Everything
 else is (a timeout, a connection refused, reset or closed before an answer,
 429, 529 and the 5xx statuses), in every session and with every provider.
 
@@ -3158,7 +3167,7 @@ than that the server has no such model. A relayed 400, 401, 402, 403 or 422 is
 still not retried.
 
 Each attempt has its own `loop.request_timeout`, so a request that never
-answers takes up to three times it before the turn ends. A wait for a retry
+answers takes up to five times it before the turn ends. A wait for a retry
 ends when the turn does: a cancel, or a run's or turn's time limit, stops it,
 and nothing is sent after that. The retries are not configurable.
 

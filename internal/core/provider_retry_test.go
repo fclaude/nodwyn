@@ -12,6 +12,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/logbuf"
+	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
 // relayed404 is what OpenRouter answered one model request of an unattended
@@ -99,7 +100,7 @@ func TestARelayedProviderFailureDoesNotEndTheSession(t *testing.T) {
 		}
 		retried := false
 		for _, n := range r.notes() {
-			retried = retried || strings.HasPrefix(n, "model request failed, retrying (1/2): openai: 404 Not Found: ") && strings.Contains(n, "Provider returned error")
+			retried = retried || strings.HasPrefix(n, "model request failed, retrying (1/4): openai: 404 Not Found: ") && strings.Contains(n, "Provider returned error")
 		}
 		if !retried {
 			t.Errorf("no note says the request was sent again: %q", r.notes())
@@ -123,5 +124,39 @@ func TestARelayedProviderFailureDoesNotEndTheSession(t *testing.T) {
 	}
 	if got := direct.statuses(); len(got) != 1 {
 		t.Fatalf("a provider's own 404 was sent %d times", len(got))
+	}
+}
+
+// A request the server refuses as over the model's context, which the
+// window's estimate let through, is sent once more with the window trimmed
+// below what was sent, and the narrower high water is in its llm.req so a
+// replay builds the same window (2026-12-19). It used to end the turn.
+func TestARequestOverTheContextIsTrimmedAndSentAgain(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, true,
+		fake.Turn{Status: http.StatusBadRequest, Error: `{"error":"prompt is too long: maximum context length exceeded"}`},
+		fake.Turn{Content: "done"})
+	if e := r.turn("say hello"); e != "" {
+		t.Fatalf("the turn ended with %s", e)
+	}
+	trimmed := false
+	for _, n := range r.notes() {
+		trimmed = trimmed || strings.HasPrefix(n, "the model's server refused the request as over its context")
+	}
+	if !trimmed {
+		t.Fatalf("no note says the request was trimmed: %q", r.notes())
+	}
+	var reqs []log.LLMReq
+	for _, ev := range r.logged() {
+		var q log.LLMReq
+		if ev.Kind == log.KindLLMReq && ev.Decode(&q) == nil {
+			reqs = append(reqs, q)
+		}
+	}
+	if len(reqs) != 2 || reqs[0].HighWater != 0 || reqs[1].HighWater == 0 {
+		t.Fatalf("requests %+v: want the second with a narrower high water", reqs)
+	}
+	if n := replayAll(t, r.logb); n != 2 {
+		t.Fatalf("replayed %d requests", n)
 	}
 }

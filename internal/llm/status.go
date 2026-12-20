@@ -88,6 +88,13 @@ func relayedFailure(body string) bool {
 // overContext says whether a refusal says the request is longer than the
 // model's context, in the words of OpenAI's two APIs and the servers that copy
 // them, Anthropic's and llama.cpp's, a relayed provider's included.
+// OverContext reports whether err is a server's refusal of a request as
+// longer than the model's context.
+func OverContext(err error) bool {
+	var se *StatusError
+	return errors.As(err, &se) && overContext(se.Body)
+}
+
 func overContext(body string) bool {
 	body = strings.ToLower(body)
 	for _, words := range []string{"context_length_exceeded", "maximum context length", "exceeds the context window", "prompt is too long", "exceed_context_size_error", "exceeds the available context size"} {

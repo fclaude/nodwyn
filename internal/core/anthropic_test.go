@@ -273,3 +273,50 @@ model = "claude-sized"
 		})
 	}
 }
+
+// A model on an anthropic server asks for the prompt cache when its entry
+// says nothing of it, since Anthropic's API caches nothing unasked, and
+// cache_control = "none" asks for nothing (2026-12-19).
+func TestAnAnthropicModelAsksForTheCacheByDefault(t *testing.T) {
+	t.Parallel()
+	const key = "sk-ant-default-cache-key"
+	for setting, want := range map[string]string{"": "ephemeral", "cache_control = \"none\"\n": ""} {
+		srv := chat.New(key, chat.Model{ID: "claude-plain"})
+		t.Cleanup(srv.Close)
+		cfg, err := config.Parse([]byte(`
+[servers.claude]
+provider = "anthropic"
+url = "` + srv.V1() + `"
+credential = "model-key"
+
+[control]
+server = "claude"
+model = "claude-plain"
+` + setting))
+		if err != nil {
+			t.Fatal(err)
+		}
+		kc, err := keychain.Create(filepath.Join(t.TempDir(), "kc"), keychain.FastKDF, []byte("p"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := kc.Add("model-key", []byte(key)); err != nil {
+			t.Fatal(err)
+		}
+		rows := []binding.Binding{{Class: "model-key", Dest: "127.0.0.1", Positions: []string{"header:x-api-key"}, Methods: []string{"POST", "GET"}}}
+		s, err := New(Options{Config: cfg, Repo: t.TempDir(), NoConfirm: true, LogWriter: &logbuf.Buffer{}, Keychain: kc, Bindings: binding.Table{Bind: rows}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { s.Close() })
+		say(t, s, "hello")
+		for _, req := range srv.Requests() {
+			if req.Path != "/v1/messages" {
+				continue
+			}
+			if got := req.CacheControl; (want == "") != (got == "") || !strings.Contains(got, want) {
+				t.Errorf("%q: the request asked for cache_control %q, want %q", setting, got, want)
+			}
+		}
+	}
+}

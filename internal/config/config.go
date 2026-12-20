@@ -332,7 +332,10 @@ type Model struct {
 	// request's top-level cache_control, which OpenRouter and the providers it
 	// routes Claude to read, and which a provider that does not know it may
 	// refuse. Anthropic's own API reads it the same way and caches nothing
-	// without it. openai and anthropic only.
+	// without it, so a model on an anthropic server asks for "ephemeral"
+	// when this is empty, and "none" asks for nothing (2026-12-19: a model
+	// written by hand paid full input price on every request). openai and
+	// anthropic only.
 	CacheControl string `toml:"cache_control" scope:"setting"`
 	// KeepReasoning keeps each reply's reasoning, encrypted as a Responses
 	// server gives it, and gives it back with the reply and with earlier
@@ -380,6 +383,19 @@ type Model struct {
 // WithPublished has filled it in, says it does not (Vision).
 func (m Model) TakesImages() bool { return m.Vision == nil || *m.Vision }
 
+// AnthropicCacheControl is what a model on an anthropic server asks the API
+// to cache: cache_control as set, "ephemeral" when it is empty, since the
+// API caches nothing unasked, and nothing for "none".
+func (m Model) AnthropicCacheControl() string {
+	switch m.CacheControl {
+	case "":
+		return CacheControlEphemeral
+	case CacheControlNone:
+		return ""
+	}
+	return m.CacheControl
+}
+
 // isZero says whether m is the empty model, as an unset [control] is. Model
 // holds a slice, so it is not comparable with ==.
 func (m Model) isZero() bool { return reflect.DeepEqual(m, Model{}) }
@@ -398,6 +414,7 @@ type Server struct {
 const (
 	CacheControlEphemeral = "ephemeral"
 	CacheControlHour      = "1h"
+	CacheControlNone      = "none"
 )
 
 // The cache_key settings.
@@ -1029,9 +1046,9 @@ func (m Model) validate() error {
 		return errors.New("cache_key is for openai servers")
 	}
 	switch m.CacheControl {
-	case "", CacheControlEphemeral, CacheControlHour:
+	case "", CacheControlEphemeral, CacheControlHour, CacheControlNone:
 	default:
-		return fmt.Errorf("cache_control %q is not supported (%s, %s)", m.CacheControl, CacheControlEphemeral, CacheControlHour)
+		return fmt.Errorf("cache_control %q is not supported (%s, %s, %s)", m.CacheControl, CacheControlEphemeral, CacheControlHour, CacheControlNone)
 	}
 	if isOllama(m.Provider) && m.CacheControl != "" {
 		return errors.New("cache_control is for openai and anthropic servers; ollama keeps its own prompt cache")

@@ -80,7 +80,7 @@ type oaiCacheControl struct {
 // nil for "", which asks nothing.
 func cacheAsk(setting string) *oaiCacheControl {
 	switch setting {
-	case "":
+	case "", "none":
 		return nil
 	case "1h":
 		return &oaiCacheControl{Type: "ephemeral", TTL: "1h"}

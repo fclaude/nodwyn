@@ -116,8 +116,11 @@ func TestARelayedProviderFailureIsSentAgain(t *testing.T) {
 // the turn's error says the provider failed, not that the model is unknown.
 func TestARelayedProviderFailureIsRetriedUpToTheBound(t *testing.T) {
 	quickRetries(t, time.Millisecond)
-	srv := newScripted(t, failure{status: 404, body: relayed404}, failure{status: 404, body: relayed404},
-		failure{status: 404, body: relayed404}, failure{status: 404, body: relayed404})
+	failures := make([]failure, Retries+1)
+	for i := range failures {
+		failures[i] = failure{status: 404, body: relayed404}
+	}
+	srv := newScripted(t, failures...)
 	retries := 0
 	_, err := ChatRetrying(context.Background(), NewOpenAI(srv.URL+"/v1", nil), hello, eachAttempt, func(int, error) { retries++ })
 	var se *StatusError

@@ -21,7 +21,8 @@ type Turn struct {
 	Chunk int
 	// Error, if set, is returned as an error chunk instead of the message.
 	Error string
-	// Status, if non-zero, is returned as a plain HTTP error.
+	// Status, if non-zero, is returned as a plain HTTP error, with Error as
+	// its body when that is set too.
 	Status int
 	// DoneReason, if set, replaces the stop reason ("stop" or "tool_calls"),
 	// such as "length" for a reply cut at the output limit.
@@ -175,7 +176,11 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if t.Status != 0 {
-		http.Error(w, "fake ollama: scripted status", t.Status)
+		body := "fake ollama: scripted status"
+		if t.Error != "" {
+			body = t.Error
+		}
+		http.Error(w, body, t.Status)
 		return
 	}
 	w.Header().Set("Content-Type", "application/x-ndjson")

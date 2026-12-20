@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"time"
 )
 
@@ -10,16 +11,22 @@ import (
 // model occasionally emits output its server cannot parse (a tool-call tag
 // without its function, say) or the server drops a request under load;
 // sampled again, the same request almost always succeeds. Without a retry
-// one such sample ends the whole turn.
-const Retries = 2
+// one such sample ends the whole turn. Four retries, two to sixteen seconds
+// apart, ride out a provider's minute of overload (Anthropic's 529) or a
+// rate limit counted over a minute, where two, at two and four seconds,
+// ended a turn in the middle of its plan (docs/friction.md, 2026-10-03).
+const Retries = 4
 
-// RetryDelay is the pause before the first retry; it doubles after that.
+// RetryDelay is the pause before the first retry; it doubles after that,
+// and each pause is longer by up to half again at random, so the sessions
+// one outage failed together do not all come back in the same second.
 var RetryDelay = 2 * time.Second
 
 // MaxRetryAfter is the longest wait a server's Retry-After is honoured for.
-// A rate limit that asks for longer is reported at once instead, since a
-// turn that sits silent for minutes looks hung; its failure says to wait.
-var MaxRetryAfter = time.Minute
+// A rate limit that asks for longer is reported at once instead; the note
+// each retry writes says how long the turn waits, so a wait of a few
+// minutes is said, not silent.
+var MaxRetryAfter = 5 * time.Minute
 
 // Permanent marks an error that sending the request again cannot fix, such
 // as a model nobody configured or a key that is not bound: ChatRetrying
@@ -61,6 +68,9 @@ func ChatRetrying(ctx context.Context, p Provider, req Request,
 		// whether that provider sends Retry-After is not known; one that does
 		// is believed.
 		wait := delay
+		if delay > 1 {
+			wait += rand.N(delay / 2)
+		}
 		var se *StatusError
 		if errors.As(err, &se) && se.RetryAfter > 0 {
 			if se.RetryAfter > MaxRetryAfter {

@@ -122,19 +122,41 @@ func offered(catalog []llm.Tool, offer toolOffer) []llm.Tool {
 // window is trimmed only past the ceiling instead of the high water.
 // Attached images are read from the workspace here, or withheld (images.go).
 func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom bool) (*llm.Response, bool, error) {
+	resp, widened, est, err := l.askWithin(ctx, name, offer, headroom, 0)
+	if err != nil && llm.OverContext(err) && est > 0 && ctx.Err() == nil {
+		// The server counted more than the window's estimate and refused the
+		// request as over its context. The same request would be refused
+		// again, so the window is trimmed below what was sent, once, and
+		// the request sent again; the narrower high water goes in its
+		// llm.req, so a replay builds the same window (2026-12-19).
+		limit := est * 3 / 4
+		_ = l.record(log.KindNote, log.Note{Text: fmt.Sprintf("the model's server refused the request as over its context (estimated ~%d tokens); trimmed to ~%d and sent again", est, limit)})
+		resp, widened, _, err = l.askWithin(ctx, name, offer, headroom, limit)
+	}
+	return resp, widened, err
+}
+
+// askWithin is ask with the window's high water at most limit when limit is
+// above 0; it also returns the window's estimate of what it sent.
+func (l *Loop) askWithin(ctx context.Context, name string, offer toolOffer, headroom bool, limit int) (*llm.Response, bool, int, error) {
 	ep, err := l.endpoint(name)
 	if err != nil {
-		return nil, false, err
+		return nil, false, 0, err
 	}
 	pol, ceiling := l.policy()
 	highWater := pol.HighWater
 	if headroom && ceiling > pol.HighWater {
 		pol.HighWater = ceiling
 	}
+	if limit > 0 && limit < pol.HighWater {
+		// The low water is not recorded with a request, so it stays: the
+		// trim goes down to it as any trim does.
+		pol.HighWater = max(limit, pol.LowWater+1)
+	}
 	events := l.host.EventsSoFar()
 	w := window.Build(events, l.system, l.toolsLen, pol)
 	if !hasUserMessage(w.Messages) {
-		return nil, false, errors.New("the context has nothing for the model to answer; after narrow-context, add-message first")
+		return nil, false, 0, errors.New("the context has nothing for the model to answer; after narrow-context, add-message first")
 	}
 	system := ""
 	if len(w.Messages) > 0 && w.Messages[0].Role == llm.RoleSystem {
@@ -143,7 +165,7 @@ func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom b
 	offer, widened := l.withNameTask(offer, system, events)
 	withheld, err := l.images(ctx, name, ep, &w)
 	if err != nil {
-		return nil, false, err
+		return nil, false, 0, err
 	}
 	// A model's own cap is its max_output, or a quarter of a small context
 	// (config.Window.ReplyCap): either is the reply cap Settings › Models
@@ -157,7 +179,7 @@ func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom b
 	request.Tools = offered(l.tools, offer)
 	digest, err := window.RequestHash(request)
 	if err != nil {
-		return nil, false, err
+		return nil, false, 0, err
 	}
 	rec := log.LLMReq{
 		RequestHash: digest,
@@ -174,7 +196,7 @@ func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom b
 		rec.Endpoint, rec.NumCtx, rec.KeepAlive = name, ep.NumCtx, ep.KeepAlive
 	}
 	if err := l.record(log.KindLLMReq, rec); err != nil {
-		return nil, false, err
+		return nil, false, 0, err
 	}
 	l.host.Emit(event.Event{Kind: event.Status, Payload: event.StatusInfo{State: "busy", Detail: "waiting for model"}})
 
@@ -191,7 +213,7 @@ func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom b
 			err = fmt.Errorf("%w. %s", err, hint)
 		}
 		_ = l.record(log.KindNote, log.Note{Text: "model request failed: " + err.Error()})
-		return nil, false, err
+		return nil, false, w.EstTokens, err
 	}
 	notes := append(l.tidyCalls(resp), keepDetails(resp)...)
 	notes = append(notes, dropCutCalls(resp)...)
@@ -199,7 +221,7 @@ func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom b
 	respRec := responseRecord(resp, ep.Rates)
 	respRec.Usage.EstimatedCachedTokens = l.estimateCache(fmt.Sprintf("%q %q %q", ep.Server, ep.Host, ep.Model), respRec.Usage)
 	if err := l.record(log.KindLLMResp, respRec); err != nil {
-		return nil, false, err
+		return nil, false, 0, err
 	}
 	for _, text := range notes {
 		_ = l.record(log.KindNote, log.Note{Text: text})
@@ -213,7 +235,7 @@ func (l *Loop) ask(ctx context.Context, name string, offer toolOffer, headroom b
 		}
 		_ = l.record(log.KindNote, log.Note{Text: note})
 	}
-	return resp, widened, nil
+	return resp, widened, w.EstTokens, nil
 }
 
 // tidyCalls puts the arguments of the reply's calls that came wrapped in a

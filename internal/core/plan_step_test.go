@@ -158,21 +158,26 @@ func TestAnUnfinishedTurnLeavesItsPlan(t *testing.T) {
 	// no other session runs while it is shortened.
 	defer func(d time.Duration) { llm.RetryDelay = d }(llm.RetryDelay)
 	llm.RetryDelay = time.Millisecond
-	rateLimited := fake.Turn{Status: 429}
-	r := judgedRig(t, nil, "",
-		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("w", shapedPlan)}},
-		fake.Turn{ToolCalls: []fake.ToolCall{stepCall("a", 1, "done", "edited")}},
-		rateLimited, rateLimited, rateLimited,
+	// One 429 for each attempt: the request and every retry of it.
+	script := []fake.Turn{
+		{ToolCalls: []fake.ToolCall{planWriteCall("w", shapedPlan)}},
+		{ToolCalls: []fake.ToolCall{stepCall("a", 1, "done", "edited")}},
+	}
+	for range llm.Retries + 1 {
+		script = append(script, fake.Turn{Status: 429})
+	}
+	script = append(script,
 		fake.Turn{ToolCalls: []fake.ToolCall{stepCall("b", 2, "done", "failed before, passes now")}},
 		fake.Turn{Content: "tested; the docs are next"},
 		fake.Turn{Content: "main.go is the entry point"})
+	r := judgedRig(t, nil, "", script...)
 	if e := r.turn("change main.go"); !strings.Contains(e, "429") {
 		t.Fatalf("the first turn ended with %q, want the model's 429", e)
 	}
 	if e := r.turn("continue"); e != "" {
 		t.Fatal(e)
 	}
-	msgs := requestMessages(t, r.srv.Requests[5])
+	msgs := requestMessages(t, r.srv.Requests[3+llm.Retries])
 	if !strings.HasSuffix(msgs[len(msgs)-1].Content, "\n"+shapedPlan+"\n\nMarked in earlier turns of this task:\nStep 1 done: edited") ||
 		msgs[len(msgs)-2].Content != window.DefaultTaskHeader+"\ncontinue" {
 		t.Fatalf("the carried plan does not follow the request with its marks: %+v", msgs)
