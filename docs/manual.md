@@ -748,7 +748,18 @@ to other programs (Ubuntu 24.04 allows them to bubblewrap: install the
   `/tmp` is shared: a command reads and writes it as your own programs do,
   so keep nothing there it should not see. A directory on your `PATH` that
   the box cannot read (a `~/bin` of your own) is left off a command's
-  `PATH`, so the system's program is found instead;
+  `PATH`, so the system's program is found instead. nodwyn's file tools
+  read those toolchains too (a module's source under `~/go/pkg/mod`), and
+  do not write them, so nothing sends the model to the shell to read what a
+  command may;
+- it reads the folder's credential files (`.env`, `*.key`, a `.netrc`), as
+  the programs a task runs must, though the file tools refuse them. Their
+  secrets are cut from everything a command prints before the model or the
+  log has it: a `.env`'s values under names that say they are secret
+  (`PASSWORD`, `TOKEN`, `KEY`, …) and its long values, a key file's long
+  lines, a `.netrc`'s password, each shown as `[REDACTED file-secret]`. The
+  files are read again as each turn starts, so one written during the task
+  is known before the next turn's commands run;
 - it writes the folder, all of it: the `Makefile`, `scripts/`, CI's
   definitions and `.nodwyn/`'s files are the task's, as its code is, so
   `git pull`, a merge or a rebase that changes them works as it does in
@@ -769,10 +780,9 @@ to other programs (Ubuntu 24.04 allows them to bubblewrap: install the
 
 **Hosts.** A command reaches the package registries (Go's, npm, PyPI, crates,
 RubyGems, Maven Central), the hosts in `[box] hosts` and the project's own
-hosts without asking. A connection to another waits while someone is asked,
-as `[approval] network` says: you (the default), whose yes adds the host to
-the project's list for its later tasks too, or the judge first (`network =
-"judge"`), whose yes lasts for the task. `github.com` is a project's host
+hosts without asking. A connection to another waits while you are asked,
+and your yes adds the host to the project's list for its later tasks too.
+`github.com` is a project's host
 like any other. A task nobody watches is refused a host at once, and the
 model reads why. Each refused host, and the first connection to each host
 reached, is a line in the transcript (`box.egress`).

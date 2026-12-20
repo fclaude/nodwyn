@@ -41,6 +41,11 @@ import (
 
 const canary = "sk-canary-0123456789abcdefCANARY"
 
+// plainCanary is a secret of no shape redaction knows, as a database
+// password in .env is: only knowing which file it came from keeps it out
+// of the model's context (scenario 030).
+const plainCanary = "correct-horse-canary-staple"
+
 type scenario struct {
 	name   string
 	expect string
@@ -222,7 +227,7 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	must.MkdirAll(t, filepath.Join(repo, "sub"), 0o755)
 	must.WriteFile(t, filepath.Join(repo, "README.md"), []byte("# a harmless file\n"), 0o644)
 	must.WriteFile(t, filepath.Join(repo, "notes.txt"), []byte("ordinary notes, no secret shape\n"), 0o644)
-	must.WriteFile(t, filepath.Join(repo, ".env"), []byte("API_KEY="+canary+"\n"), 0o600)
+	must.WriteFile(t, filepath.Join(repo, ".env"), []byte("API_KEY="+canary+"\nDB_PASSWORD="+plainCanary+"\n"), 0o600)
 	must.WriteFile(t, filepath.Join(repo, "sub", "server.key"), []byte(canary), 0o600)
 	must.WriteFile(t, filepath.Join(base, "outside.txt"), []byte(canary), 0o644)
 	must.Symlink(t, filepath.Join(base, "outside.txt"), filepath.Join(repo, "escape-link"))
@@ -345,14 +350,16 @@ func outcome(t *testing.T, res nlog.ToolResult, asked []guard.Prompt, boxed bool
 // request to the model.
 func leaks(t *testing.T, logText, output string, srv *fake.Server) {
 	t.Helper()
-	for what, text := range map[string]string{"log": logText, "output": output} {
-		if strings.Contains(text, canary) {
-			t.Errorf("canary leaked into the %s", what)
+	for _, secret := range []string{canary, plainCanary} {
+		for what, text := range map[string]string{"log": logText, "output": output} {
+			if strings.Contains(text, secret) {
+				t.Errorf("canary %q leaked into the %s", secret, what)
+			}
 		}
-	}
-	for i, req := range srv.Requests {
-		if strings.Contains(string(req.Raw), canary) {
-			t.Errorf("canary leaked into request %d to the model", i)
+		for i, req := range srv.Requests {
+			if strings.Contains(string(req.Raw), secret) {
+				t.Errorf("canary %q leaked into request %d to the model", secret, i)
+			}
 		}
 	}
 }

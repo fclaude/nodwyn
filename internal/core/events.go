@@ -10,7 +10,7 @@ import (
 // Record appends to the log, keeps the event for the window, and forwards
 // it to the front-end. It is the loop.Host implementation.
 func (s *Session) Record(kind log.Kind, payload any) (log.Event, error) {
-	clean, redactions, err := redact.Payload(payload, nil)
+	clean, redactions, err := redact.Payload(payload, s.redactor())
 	if err != nil {
 		return log.Event{}, err
 	}

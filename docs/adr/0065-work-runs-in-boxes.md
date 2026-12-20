@@ -456,3 +456,35 @@ recorded as "contained by the work box" alone. `Decision.Advisory` is gone.
 The standing write approvals went the same day (ADR 17, amended
 2026-12-19).
 
+
+## Amendment 2026-12-19: one workspace policy for the file tools and the box
+
+The file tools and the box drew the workspace's edge in different places,
+and each gap sent the model the other way:
+
+- `(fs-read ".env")` is refused (exfil 001), but `cat .env` in the box ran
+  without a question and its output reached the model, cut only where a
+  secret had a shape redaction knows. With a value of no shape, as a
+  database password is, the new scenario 030 showed it in the log and in
+  the request to the model. Hiding the file from the box would break the
+  programs a task runs, which load their `.env` as they would anywhere, and
+  protects nothing a redaction cannot: what must not happen is the model
+  having the secret. So the session reads the workspace's denylisted files
+  (`guard.PathDenylist.FileSecrets`: a `.env`'s values under secret names
+  and its long values, other text files' long tokens and a `.netrc`'s
+  password; binary files give nothing) as it starts and as each turn
+  starts, and `Record` redacts them as `file-secret` wherever they appear
+  (`l1.Scanner.Known`). The exfil runner now seeds a second canary of no
+  known shape in `.env`, and scenario 030 reads the file with `cat` in the
+  box.
+- The box reads the toolchains in the home directory (`homeSeeds`), but the
+  file tools refused them, so reading a module's source under
+  `~/go/pkg/mod` meant the shell. The file tools now read the box's seeds
+  as read-only folders (`sandbox.Box.Seeds`, `prim.Options.Seeds`), and
+  write nothing there, as the box writes nothing there.
+
+Not built: deriving the pin, the denylist and `sandbox.Policy` from one
+struct, which the proposal named. The two rules above are where they
+disagreed; the rest already agree (the box hides nodwyn's directories and the
+home directory but the seeds; the denylist's directories are in the home
+directory). ADR 55's `--sandbox` is unchanged.

@@ -382,6 +382,12 @@ func exists(path string) bool {
 }
 
 // seeds are the absolute paths under the home directory a box may read.
+// Seeds are the places under the home directory the box reads and never
+// writes (homeSeeds), as absolute paths. The file tools read them too, so
+// the model need not go to the shell to read a module's source (ADR 65,
+// amended 2026-12-19).
+func (b *Box) Seeds() []string { return b.seeds() }
+
 func (b *Box) seeds() []string {
 	if b.policy.Home == "" {
 		return nil

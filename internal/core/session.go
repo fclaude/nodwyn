@@ -35,6 +35,7 @@ type Session struct {
 	opts         Options
 	id           string
 	logw         *log.Writer
+	fileSecrets  fileSecrets // the workspace's denylisted files' secrets, redacted from records
 	events       []log.Event
 	evmu         sync.Mutex // guards events
 	recMu        sync.Mutex // keeps the log's, the events' and the stream's order the same (Record)
@@ -395,6 +396,7 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 	if run != nil {
 		limits.Cost = scheduledCost(run.Cost)
 	}
+	s.refreshFileSecrets()
 	ctx, turn, cancel := budget.Start(context.Background(), limits, s.confirmBudget)
 	if limits.Cost.Hard > 0 && run == nil {
 		turn.SetEarlierCost(s.knownSpend())

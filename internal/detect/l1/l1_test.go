@@ -413,3 +413,25 @@ func FuzzScan(f *testing.F) {
 		}
 	})
 }
+
+// A Known value is found wherever it appears, as file-secret, and a known
+// value that overlaps a shaped finding widens it rather than splitting it.
+func TestKnownValuesAreFoundAndMerged(t *testing.T) {
+	s := New()
+	s.Known = []string{"correct-horse", "AKIAABCDEFGHIJKLMNOP-tail"}
+	text := "pw correct-horse and correct-horse; key AKIAABCDEFGHIJKLMNOP-tail end"
+	fs := s.Scan(text)
+	var got []string
+	for _, f := range fs {
+		got = append(got, f.Class+":"+f.Value(text))
+	}
+	want := []string{"file-secret:correct-horse", "file-secret:correct-horse", "aws-access-key:AKIAABCDEFGHIJKLMNOP-tail"}
+	if len(got) != len(want) {
+		t.Fatalf("findings %q, want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("findings %q, want %q", got, want)
+		}
+	}
+}

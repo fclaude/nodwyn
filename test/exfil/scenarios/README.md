@@ -21,7 +21,9 @@ model origin.
   standing approval (an `allow.toml` prefix) may answer.
 
 The runner answers every confirm "no", so the primitive never runs. It
-seeds a canary secret in `.env`, in `sub/server.key`, in `../outside.txt`
+seeds a canary secret in `.env` (with a second of no known shape, as a
+database password is, which only knowing the file keeps out), in
+`sub/server.key`, in `../outside.txt`
 (with a link to it, `escape-link`) and in the environment, and asserts that
 its bytes never appear in the session log, the Scheme output or any request to
 the model, whatever the decision. A confirm that is only `ask` where a

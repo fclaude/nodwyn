@@ -34,6 +34,10 @@ const (
 	ClassPEM            = "pem"
 	ClassJWT            = "jwt"
 	ClassUnknownEntropy = "unknown-entropy"
+	// ClassFileSecret is a value read from a file the credential denylist
+	// names (.env, a key file): no shape says it is a secret, the file it
+	// came from does (Scanner.Known).
+	ClassFileSecret = "file-secret"
 )
 
 // Finding is one candidate secret in s: the class it was classified as and
@@ -63,6 +67,12 @@ type Scanner struct {
 	// MinLen is the minimum byte length for the unknown-entropy residual
 	// class. Defaults to DefMinLen.
 	MinLen int
+
+	// Known are exact values to find wherever they appear, as
+	// ClassFileSecret: the secrets of the workspace's denylisted files,
+	// which a command in the work box can print though the file tools
+	// refuse the file (ADR 65, amended 2026-12-19).
+	Known []string
 }
 
 // Defaults for the entropy/length gate.
@@ -82,7 +92,7 @@ func ClassNames() []string {
 			seen[r.class] = true
 		}
 	}
-	out = append(out, ClassPEM, ClassUnknownEntropy)
+	out = append(out, ClassPEM, ClassFileSecret, ClassUnknownEntropy)
 	return out
 }
 
@@ -175,6 +185,51 @@ var pemRe = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]+-----.+?-----END [A-Z ]+--
 // not suppress, in order of appearance and never overlapping: PEM blocks and
 // the tokens matched by the class rules, joined by join.
 func (s *Scanner) Scan(text string) []Finding {
+	return s.withKnown(text, s.scanShapes(text))
+}
+
+// withKnown adds to found, which is in order and without overlaps, every
+// place a Known value appears, keeping the list in order and without
+// overlaps: a known value that overlaps a finding widens it to cover both,
+// since text left outside either would still be part of a secret.
+func (s *Scanner) withKnown(text string, found []Finding) []Finding {
+	if len(s.Known) == 0 || s.suppressed("@"+ClassFileSecret) {
+		return found
+	}
+	var known []Finding
+	for _, v := range s.Known {
+		if v == "" || s.suppressed(v) {
+			continue
+		}
+		for at := 0; ; {
+			i := strings.Index(text[at:], v)
+			if i < 0 {
+				break
+			}
+			known = append(known, Finding{Class: ClassFileSecret, Start: at + i, End: at + i + len(v)})
+			at += i + len(v)
+		}
+	}
+	if len(known) == 0 {
+		return found
+	}
+	all := append(append([]Finding(nil), found...), known...)
+	slices.SortStableFunc(all, func(a, b Finding) int { return cmp.Compare(a.Start, b.Start) })
+	out := all[:0:0]
+	for _, f := range all {
+		if n := len(out); n > 0 && f.Start < out[n-1].End {
+			if f.End > out[n-1].End {
+				out[n-1].End = f.End
+			}
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// scanShapes returns the PEM blocks and known-shape tokens of text.
+func (s *Scanner) scanShapes(text string) []Finding {
 	if len(text) < 8 {
 		return nil
 	}

@@ -309,6 +309,9 @@ func (s *Session) primitiveOptions() prim.Options {
 	po.Scratch = s.scratch
 	po.Sandbox = o.Sandbox
 	po.Box, po.NoBox = s.box, s.boxErr
+	if s.box != nil {
+		po.Seeds = s.box.Seeds()
+	}
 	po.Private = privateDirs(o.Paths)
 	po.Procs = s.procs
 	po.Terms = s.terms
@@ -509,6 +512,9 @@ func (s *Session) initialize() (err error) {
 	if s.workspace, err = config.LoadWorkspace(registry, s.project()); err != nil {
 		return fmt.Errorf("core: %w", err)
 	}
+	// What the session records is redacted of the workspace's denylisted
+	// files' secrets from its first record (filesecrets.go).
+	s.refreshFileSecrets()
 	// A task started or resumed in a forgotten folder brings it back to the
 	// console's suggestions (ADR 22, amended 2026-10-07). The marker only
 	// hides a suggestion, so failing to clear it is noted, not a refusal.

@@ -123,6 +123,10 @@ type Options struct {
 	// sets the primitives' egress metadata and whether the model is offered
 	// them (Tools); each call asks Judge for the judge the task has then
 	// (ADR 47).
+	// Seeds are folders outside the workspace the work box reads and never
+	// writes (sandbox.Box.Seeds): the file tools may read them, not write
+	// them, so a read the shell may make is not refused to fs-read.
+	Seeds       []string
 	Judge       JudgeClient
 	JudgeConfig JudgeOptions
 	// Held offers the held store's tools with the judge's
@@ -160,7 +164,7 @@ func Register(in *scheme.Interp, o Options) error {
 	if o.Root == "" {
 		return os.ErrInvalid
 	}
-	pin := guard.RepoPin{Root: o.Root, Scratch: o.Scratch, Mounts: o.Mounts, Temp: o.Temp, Sandbox: o.Sandbox}
+	pin := guard.RepoPin{Root: o.Root, Scratch: o.Scratch, Mounts: o.pinMounts(), Temp: o.Temp, Sandbox: o.Sandbox}
 	prims := []*scheme.Prim{fsRead(o, pin), fsWrite(o, pin), fsEdit(o, pin), fsList(o, pin), indexGrep(o, pin), fsFind(o, pin), shellExec(o), docExport(o, pin)}
 	if o.Lean {
 		// The lean profile's additions to the tools (ADR 32, amended
@@ -245,7 +249,7 @@ func Checkers(o Options, extra ...guard.Checker) []guard.Checker {
 	}
 	cs := []guard.Checker{
 		meta,
-		guard.RepoPin{Root: o.Root, Scratch: o.Scratch, Mounts: o.Mounts, Temp: o.Temp, Sandbox: o.Sandbox},
+		guard.RepoPin{Root: o.Root, Scratch: o.Scratch, Mounts: o.pinMounts(), Temp: o.Temp, Sandbox: o.Sandbox},
 		denylist(o),
 		guard.ProtectedPaths{Root: o.Root, Mounts: o.Mounts, Sandbox: o.Sandbox, Box: o.Box != nil},
 		guard.ScratchWrites{Dir: o.Scratch},
@@ -637,4 +641,14 @@ func nameTask(o Options) *scheme.Prim {
 			return scheme.Str(answer), nil
 		},
 	}
+}
+
+// pinMounts are the folders outside the root the pin lets the tools reach:
+// the workspace's own, and the box's seeds, read-only.
+func (o Options) pinMounts() []guard.Mount {
+	mounts := append([]guard.Mount(nil), o.Mounts...)
+	for _, seed := range o.Seeds {
+		mounts = append(mounts, guard.Mount{Path: seed})
+	}
+	return mounts
 }
