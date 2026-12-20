@@ -321,6 +321,12 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	return s, srv, logBuf, w
 }
 
+// goTool is the go command on the PATH the tests started with. A box
+// scenario sets PATH to the system's directories (scenarioSession), which on
+// a CI runner leave out the Go its setup installed and find an older one in
+// /usr/bin, too old for go.mod (the probe's build failed there, 2026-12-19).
+var goTool, _ = exec.LookPath("go")
+
 // boxedProbe offers the session a boxed MCP server, probe
 // (test/fakes/mcp/stdio, built into the workspace's bin/, the one folder
 // its entry lists), with every tool declared a read and on, reviewed as
@@ -332,7 +338,10 @@ func boxedProbe(t *testing.T, base, repo string, cfg config.Config) config.Paths
 	must.MkdirAll(t, paths.ConfigDir, 0o700)
 	must.MkdirAll(t, filepath.Join(repo, "bin"), 0o755)
 	probe := filepath.Join(repo, "bin", "probe")
-	build := exec.Command("go", "build", "-o", probe, "./test/fakes/mcp/stdio")
+	if goTool == "" {
+		t.Fatal("no go on the PATH the tests started with, to build the probe")
+	}
+	build := exec.Command(goTool, "build", "-o", probe, "./test/fakes/mcp/stdio")
 	build.Dir = filepath.Join("..", "..")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {

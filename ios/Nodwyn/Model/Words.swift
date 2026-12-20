@@ -83,17 +83,29 @@ func argSummary(_ args: JSON) -> String {
         parsed = p
     }
     guard case .object(let o) = parsed else { return oneLine(parsed.compact) }
-    let rank = { (k: String) in targetKeys.firstIndex(of: k) ?? targetKeys.count }
-    let entries = o.sorted { rank($0.key) != rank($1.key) ? rank($0.key) < rank($1.key) : $0.key < $1.key }
+    let rank: (String) -> Int = { k in targetKeys.firstIndex(of: k) ?? targetKeys.count }
+    let entries = o.sorted { (a: (key: String, value: JSON), b: (key: String, value: JSON)) -> Bool in
+        let ra: Int = rank(a.key)
+        let rb: Int = rank(b.key)
+        return ra != rb ? ra < rb : a.key < b.key
+    }
     let named = entries.contains { targetKeys.contains($0.key) }
-    let values = entries
-        .map { entry -> (String, String) in
-            if case .string(let s) = entry.value { return (entry.key, s) }
-            return (entry.key, entry.value.compact)
+    // In steps with their types written out: as one chain, the Xcode of
+    // GitHub's macOS runner gave up type-checking it in reasonable time.
+    var values: [String] = []
+    for entry in entries {
+        let text: String
+        if case .string(let s) = entry.value {
+            text = s
+        } else {
+            text = entry.value.compact
         }
-        .filter { !named || targetKeys.contains($0.0) || $0.1.count <= 48 }
-        .map(\.1)
-        .filter { $0 != "" && $0 != "[]" && $0 != "{}" && $0 != "null" }
+        let shown: Bool = !named || targetKeys.contains(entry.key) || text.count <= 48
+        let empty: Bool = text == "" || text == "[]" || text == "{}" || text == "null"
+        if shown && !empty {
+            values.append(text)
+        }
+    }
     return oneLine(values.joined(separator: " "))
 }
 
