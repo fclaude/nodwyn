@@ -750,7 +750,9 @@ to other programs (Ubuntu 24.04 allows them to bubblewrap: install the
   modules and the like), but not the rest of your home directory, your
   keychains, other temporary directories or nodwyn's own files. On macOS
   `/tmp` is shared: a command reads and writes it as your own programs do,
-  so keep nothing there it should not see;
+  so keep nothing there it should not see. A directory on your `PATH` that
+  the box cannot read (a `~/bin` of your own) is left off a command's
+  `PATH`, so the system's program is found instead;
 - it writes the folder, all of it: the `Makefile`, `scripts/`, CI's
   definitions and `.nodwyn/`'s files are the task's, as its code is, so
   `git pull`, a merge or a rebase that changes them works as it does in

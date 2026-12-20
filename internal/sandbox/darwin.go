@@ -122,7 +122,7 @@ func (s *seatbelt) build() string {
 	// other temporary directories, mounted volumes or the keychains.
 	line("(allow file-read-metadata)")
 	line(`(allow file-read* (subpath "/"))`)
-	line(`(deny file-read* (subpath "/Users") (subpath "/Volumes") (subpath "/private/var/folders") (subpath "/private/var/tmp") (subpath "/Library/Keychains") (subpath "/private/var/db/dslocal"))`)
+	line("(deny file-read* %s)", paths("subpath", deniedReads))
 	line("(allow file-read-metadata)")
 	var seeds, seedFiles []string
 	for _, x := range s.b.seeds() {
@@ -195,6 +195,53 @@ func (s *seatbelt) command(cmd *exec.Cmd, name string, args []string) error {
 	cmd.Path = sandboxExec
 	cmd.Args = append([]string{"sandbox-exec", "-p", w.String(), "--", name}, args...)
 	return nil
+}
+
+// deniedReads are where the box reads nothing but what the profile allows
+// again: people's files, other temporary directories, mounted volumes and
+// the keychains.
+var deniedReads = []string{"/Users", "/Volumes", "/private/var/folders", "/private/var/tmp", "/Library/Keychains", "/private/var/db/dslocal"}
+
+// unreadable reports whether the profile keeps the box from reading dir:
+// under one of deniedReads, or hidden, and not under a place it allows
+// again (the home directory's seeds, the workspace, its mounts and the
+// box's own directories).
+func (s *seatbelt) unreadable(dir string) bool {
+	if r, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = r
+	}
+	p := s.b.policy
+	for _, h := range p.Hidden {
+		if within(h, dir) {
+			return true
+		}
+	}
+	denied := false
+	for _, d := range deniedReads {
+		denied = denied || within(d, dir)
+	}
+	if !denied {
+		return false
+	}
+	allowed := append([]string{p.Work, p.Tmp, p.Cache, s.tmux}, s.b.seeds()...)
+	for _, m := range p.Mounts {
+		allowed = append(allowed, m.Path)
+	}
+	for _, a := range allowed {
+		if within(a, dir) {
+			return false
+		}
+	}
+	return true
+}
+
+// within reports whether path is dir or under it.
+func within(dir, path string) bool {
+	if dir == "" {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // lookPath finds name as the program in the box will, on the PATH it is

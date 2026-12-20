@@ -256,9 +256,40 @@ func (b *Box) Env(env []string) []string {
 		if i := strings.IndexByte(kv, '='); i > 0 && names[kv[:i]] {
 			continue
 		}
+		if path, ok := strings.CutPrefix(kv, "PATH="); ok {
+			kv = "PATH=" + b.reachablePath(path)
+		}
 		out = append(out, kv)
 	}
 	return append(out, own...)
+}
+
+// reachablePath is path less the directories a program in the box cannot
+// read, where the backend says which (unreadable). A shell looks a program
+// up in PATH's order, and on macOS one it finds where the box refuses to
+// read fails with "Operation not permitted" instead of trying the next
+// directory: a ~/bin with its own rm first in PATH made every rm in the box
+// fail (2026-12-19). On Linux a hidden directory is an empty one, which the
+// shell passes over.
+func (b *Box) reachablePath(path string) string {
+	u, ok := b.impl.(unreadable)
+	if !ok {
+		return path
+	}
+	var keep []string
+	for _, dir := range filepath.SplitList(path) {
+		if dir != "" && filepath.IsAbs(dir) && u.unreadable(dir) {
+			continue
+		}
+		keep = append(keep, dir)
+	}
+	return strings.Join(keep, string(filepath.ListSeparator))
+}
+
+// unreadable is a backend that can say whether a directory is out of its
+// box's reach.
+type unreadable interface {
+	unreadable(dir string) bool
 }
 
 // Started tells the box a program it made a command for has started, with

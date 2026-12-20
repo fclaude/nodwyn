@@ -145,6 +145,30 @@ func TestHomeIsOutOfReach(t *testing.T) {
 	}
 }
 
+// A directory in PATH under the home directory that the box cannot read is
+// left out of a command's PATH, so the shell finds the system's program
+// instead of failing on the person's: a ~/bin whose rm came first made
+// every rm in the box exit 126, "Operation not permitted" (2026-12-19).
+func TestUnreadablePathDirectoriesAreSkipped(t *testing.T) {
+	f := open(t)
+	bin := filepath.Join(f.home, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "rm"), []byte("#!/bin/sh\necho shim\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := f.box.Command(context.Background(), "sh", []string{"-c", "echo gone > g.txt && rm g.txt && test ! -e g.txt && echo removed"}, []string{"PATH=" + bin + ":/usr/bin:/bin", "HOME=" + f.home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd.Dir = f.work
+	out, err := cmd.CombinedOutput()
+	if err != nil || string(out) != "removed\n" {
+		t.Fatalf("rm in the box: %v, output %q", err, out)
+	}
+}
+
 // The workspace is the task's: a command writes its Makefile and scripts as
 // it writes any file. What stays read-only is what runs or is relied on
 // outside the box: git's hooks and configuration, which nodwyn's own git
