@@ -145,3 +145,9 @@ commit; `verify` checks the downloaded copy the same way. `SOURCE.json`
 says what the app is and that its Apple silicon half was executed. The
 portable archives are unchanged and still open the browser. The bundle is
 not notarised, and the Intel half is cross-compiled, not executed.
+
+## Amendment 2026-12-19: no source catalogue
+
+Git keeps the books' LaTeX sources only: the generated source catalogue is
+deleted (ADR 37, amended 2026-12-19), since the books have not printed it
+since 2026-10-29, and the release build no longer checks it.

@@ -286,8 +286,7 @@ hunks add and remove, and its part of the diff. Files git does not track are
 added by their status lines. A turn whose change gained or altered a Go file
 that is not a test, or Scheme outside \file{test/}, is told once a session
 what the change lacks of what AGENTS.md asks for: a test, a document, a
-decision record and, when the source inventory's counts moved, the
-regenerated catalogue. The model may add them or say why the change needs
+and a decision record. The model may add them or say why the change needs
 none, and \code{repo-finish-continue} carries the conversation on as the
 validation wrapper's continuation does. The section calls only procedures the
 binary's loop defines, which is why it chooses the base commit itself rather
@@ -439,13 +438,9 @@ chapter rather than promising that the wrapper proves every change sound.
 \section{Checking the books against the checkout}
 
 The books keep explanatory examples and reading routes; the complete source
-stays in the repository. \file{docs/book/source/generate.py} maintains the
-source inventory used by validation. The books do not include that generated
-catalogue. After adding, removing or renaming source files, regenerate the
-inventory and review its diff:
+stays in the repository, and \src{...} links lead to it. After a change
+that the books describe, build them and validate:
 \begin{sh}
-python3 docs/book/source/generate.py
-python3 docs/book/source/generate.py --check
 make book
 make expert
 make validate

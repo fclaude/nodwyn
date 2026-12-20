@@ -7,7 +7,7 @@ bootstrap safety envelope; `§3.4`, the control plane's reference; `§4, B3`,
 the bootstrap's dev tools), which `plan.md` no longer has: read it with
 `git show 2f4394f^:plan.md`.
 
-- [0042](./0042-gitea-releases.md) — Releases distribute binaries and books (amended: from Gitea to GitHub; the macOS app is a release file)
+- [0042](./0042-gitea-releases.md) — Releases distribute binaries and books (amended: from Gitea to GitHub; the macOS app is a release file; amended 2026-12-19: no source catalogue)
 - [0044](./0044-wails-desktop.md) — Wails owns the native window while console RPC keeps its origin and authentication
 
 - [0001](./0001-value-representation.md) — Value representation
@@ -46,7 +46,7 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0034](./0034-sessions-in-git-worktrees.md) — Sessions in git worktrees (partly implemented: a session in a worktree from the console)
 - [0035](./0035-chat-is-the-way-to-work.md) — A chat is the way to work, and it asks less (amends 17, 18, 30; amended: `approval.commands = "judge-auto"` lets the judge answer security confirms about commands; who answers commands answers all of them, and each task chooses its own)
 - [0036](./0036-agents-md-in-the-system-prompt.md) — A repository's AGENTS.md joins the system prompt (amended: the lean prompt carries it too; amended 2026-12-19: CLAUDE.md, nested files named, the person's own AGENTS.md)
-- [0037](./0037-validate-before-done.md) — Work on nodwyn is validated before it is called done
+- [0037](./0037-validate-before-done.md) — Work on nodwyn is validated before it is called done (amended 2026-12-19: the source catalogue is gone)
 - [0038](./0038-several-edits-in-one-call.md) — fs-edit takes several edits to one file in one call
 - [0039](./0039-named-archived-deleted-tasks.md) — Tasks are named, archived and deleted, and listed by folder, named by the model in its first reply (amends 2; amended 2026-10-23)
 - [0040](./0040-a-conversations-model-is-a-choice.md) — A conversation's model is a choice

@@ -20,10 +20,9 @@ import (
 const finishIntro = "This turn changed Go or Scheme code, and AGENTS.md says a change carries everything that belongs with it."
 
 var finishLines = map[string]string{
-	"test":      "- no test: no test file changed",
-	"docs":      "- no document: nothing under docs/ changed",
-	"adr":       "- no decision record: nothing under docs/adr changed",
-	"catalogue": "- an old source catalogue: Go or Scheme files or their line counts changed",
+	"test": "- no test: no test file changed",
+	"docs": "- no document: nothing under docs/ changed",
+	"adr":  "- no decision record: nothing under docs/adr changed",
 }
 
 // finishProfile is a session one way it is run: the interactive prompt and
@@ -84,16 +83,15 @@ func editCall(id, path, old, new string) fake.Turn {
 	return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-edit", Args: map[string]any{"path": path, "old": old, "new": new}}}}
 }
 
-// finishRepo is a repository with Go code, an ADR, a source catalogue and,
+// finishRepo is a repository with Go code, an ADR and,
 // when agents is true, an AGENTS.md; this repository's init.scm and the dev/
 // files it loads are in it, untracked.
 func finishRepo(t *testing.T, agents bool) string {
 	t.Helper()
 	files := map[string]string{
-		"Makefile":                       "validate:\n\t@echo 'validate: PASS (0 warnings)'\n",
-		"calc/calc.go":                   "package calc\n\nfunc One() int { return 1 }\n",
-		"docs/adr/0001-one.md":           "# ADR 0001: One\n",
-		"docs/book/source/catalogue.tex": "% the source catalogue\n",
+		"Makefile":             "validate:\n\t@echo 'validate: PASS (0 warnings)'\n",
+		"calc/calc.go":         "package calc\n\nfunc One() int { return 1 }\n",
+		"docs/adr/0001-one.md": "# ADR 0001: One\n",
 	}
 	if agents {
 		files["AGENTS.md"] = "# Working here\n"
@@ -116,8 +114,7 @@ func requestsSaying(srv *fake.Server, want string) int {
 
 // A turn that changed code and ends with nothing else in the change is told,
 // after validate has run, what AGENTS.md asks for that it lacks: a test, a
-// document, a decision record and, since the code's line count changed, the
-// regenerated catalogue. It goes on, and its next answer ends it.
+// document and a decision record. It goes on, and its next answer ends it.
 func TestTheFinishCheckSaysWhatTheChangeLacks(t *testing.T) {
 	for _, p := range finishProfiles {
 		t.Run(p.name, func(t *testing.T) {
@@ -150,9 +147,8 @@ func TestTheFinishCheckSaysWhatTheChangeLacks(t *testing.T) {
 	}
 }
 
-// Only what is missing is said: a change of code whose line count is the
-// same leaves the catalogue as it was, and a document outside docs/adr is a
-// document but no decision record.
+// Only what is missing is said: a document outside docs/adr is a document
+// but no decision record.
 func TestTheFinishCheckSaysOnlyWhatIsMissing(t *testing.T) {
 	for _, p := range finishProfiles {
 		t.Run(p.name, func(t *testing.T) {
@@ -177,8 +173,7 @@ func TestTheFinishCheckSaysOnlyWhatIsMissing(t *testing.T) {
 	}
 }
 
-// A change that carries a test, an ADR amendment and the regenerated
-// catalogue is told nothing, and neither is a change in a revision with no
+// A change that carries a test and an ADR amendment is told nothing, and neither is a change in a revision with no
 // AGENTS.md, which the check cites: the turn ends on the model's answer.
 // The session's repo-finish-told says the check was there to keep quiet.
 func TestTheFinishCheckSaysNothingWhenNothingIsMissing(t *testing.T) {
@@ -195,7 +190,7 @@ func TestTheFinishCheckSaysNothingWhenNothingIsMissing(t *testing.T) {
 		t.Run(p.name+"/whole", func(t *testing.T) {
 			s, srv := p.session(t, finishRepo(t, true),
 				editCall("e", "calc/calc.go", "return 1 }\n", "return 2 }\n\nfunc Two() int { return 2 }\n"),
-				shellCall("w", "echo 'package calc' > calc/calc_test.go && echo '## Amendment' >> docs/adr/0001-one.md && echo '% regenerated' >> docs/book/source/catalogue.tex"),
+				shellCall("w", "echo 'package calc' > calc/calc_test.go && echo '## Amendment' >> docs/adr/0001-one.md"),
 				p.validate,
 				fake.Turn{Content: "Done."},
 			)

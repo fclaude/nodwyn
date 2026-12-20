@@ -25,8 +25,8 @@ you wrote should do is not evidence.
 
 **Before calling work done, run `validate`** (the tool where it is offered;
 otherwise `make validate` in a shell) after your last edit (ADR 37). It runs what the list below
-asks for the files you changed (`gofmt`, `make accept`, the browser checks,
-the books' source inventory), runs each Go test you added or changed
+asks for the files you changed (`gofmt`, `make accept`, the browser checks),
+runs each Go test you added or changed
 against the unchanged code, and checks the house rules a diff can show. Fix what fails, and quote
 its summary in your answer, answering each warning: a test that passes on
 the unchanged code is fixed or explained. A failure the unchanged code has
@@ -108,12 +108,7 @@ below are faster for a focused change.
   Never loosen a check to make a test pass.
 - **The book and the expert guide** are built by the release flow
   (`scripts/release.py build`, ADR 42), not by `validate` or a session.
-  After changing tracked Go or Scheme files, regenerate their inventory with
-  `python3 docs/book/source/generate.py` and check it with `--check`; its counts
-  include test files even though the listings omit Go tests. It lists the
-  files git tracks, so `git add -N` a new file first: `validate` counts it
-  whether or not you did. Commit the sources and catalogue. Generated PDFs
-  are ignored and published as GitHub release attachments (ADR 42); do not
+  Commit their LaTeX sources. Generated PDFs are ignored and published as GitHub release attachments (ADR 42); do not
   add them to Git.
 
 A plan's `Docs:` steps name every file this list asks for the change.

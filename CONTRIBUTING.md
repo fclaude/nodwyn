@@ -68,9 +68,6 @@ A change should come with everything that belongs to it:
   `docs/clients.md`.
 - A decision goes in `docs/adr`, as a new record listed in `docs/adr/README.md`
   or as an amendment to the one it changes.
-- After you change tracked Go or Scheme files, run
-  `python3 docs/book/source/generate.py` and commit the updated catalogue. It
-  lists the files git tracks, so `git add -N` a new file first.
 
 Please don't edit `scripts/validate`, the `Makefile` or `.nodwyn/init.scm` to make
 `validate` pass. `make promote` and `nodwyn-stable` are how I install my own

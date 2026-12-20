@@ -21,9 +21,3 @@
     {�}{{\fbox{?}}}1
 }
 \newcommand{\src}[1]{\href{https://github.com/fclaude/nodwyn/blob/main/#1}{\nolinkurl{#1}}}
-\newcommand{\sourcefile}[2]{%
-  \clearpage
-  \section{\texorpdfstring{\protect\nolinkurl{#1}}{\detokenize{#1}}}%
-  \label{src:#1}%
-  \lstinputlisting[style=repository,language=#2]{../../#1}%
-}

@@ -49,7 +49,7 @@
                          (string-contains? (car (string-split report "\n")) ": exited 0")
                          (string-contains? (string-append opening report) "validate: PASS"))
       (string-append opening report)))
-  '((doc . "Run this repository's checks for what changed since the branch left its upstream (make validate, scripts/validate): gofmt, make accept, the browser checks for console, host and fake changes, the book catalogue's check after Go or Scheme changes (generate.py --check, counting the files git does not track yet), the release tests after a change to the release publisher, each changed Go test against the unchanged code, and the house rules a diff can show, among them removed tests and scenarios and edits to the guard. It does not build the book or the expert guide: the release flow does. It can take ten minutes or more. Returns a summary whose last line says PASS or FAIL; quote it in your answer, warnings included.")
+  '((doc . "Run this repository's checks for what changed since the branch left its upstream (make validate, scripts/validate): gofmt, make accept, the browser checks for console, host and fake changes, the release tests after a change to the release publisher, each changed Go test against the unchanged code, and the house rules a diff can show, among them removed tests and scenarios and edits to the guard. It does not build the book or the expert guide: the release flow does. It can take ten minutes or more. Returns a summary whose last line says PASS or FAIL; quote it in your answer, warnings included.")
     (params . ())))
 
 ;; The finish check. A turn that changed files and ends without validate
@@ -172,7 +172,7 @@
 ;; The change's completeness. A turn that changed Go or Scheme code and is
 ;; about to end is told, once a session, what its change lacks of what
 ;; AGENTS.md asks a change here to carry: a test, a document, a decision
-;; record, the regenerated source catalogue. It may add them or say why the
+;; record. It may add them or say why the
 ;; change needs none, and goes on. These are this repository's rules, so
 ;; they are here and hold in both profiles: the loop nodwyn ships says
 ;; nothing of them in the lean profile (lean-quiet), and on commit-bench,
@@ -187,7 +187,7 @@
 ;; Code is Go and Scheme outside test/, which holds the exfiltration
 ;; scenarios (Scheme), the browser checks and the fakes. A test is what
 ;; scripts/validate counts as one; a document is anything under docs/ but
-;; the two files a generator writes, or Markdown anywhere.
+;; the protocol's schema, which a generator writes, or Markdown anywhere.
 (define (repo-finish-code? p)
   (and (not (string-prefix? "test/" p))
        (or (and (string-suffix? ".go" p) (not (string-suffix? "_test.go" p)))
@@ -196,22 +196,11 @@
 (define (repo-finish-test? p)
   (or (string-suffix? "_test.go" p) (string-prefix? "test/exfil/" p) (string-prefix? "test/browser/checks/" p)))
 
-(define repo-finish-catalogue "docs/book/source/catalogue.tex")
-
 (define (repo-finish-doc? p)
   (or (string-suffix? ".md" p)
-      (and (string-prefix? "docs/" p) (not (member p (list repo-finish-catalogue "docs/protocol.schema.json"))))))
+      (and (string-prefix? "docs/" p) (not (equal? p "docs/protocol.schema.json")))))
 
 (define (repo-finish-adr? p) (string-prefix? "docs/adr/" p))
-
-;; What the catalogue counts a file as (docs/book/source/generate.py): the
-;; Go files and their lines, the test files' apart, and the Scheme files and
-;; their lines, every one git tracks.
-(define (repo-finish-class p)
-  (cond ((string-suffix? "_test.go" p) 'go-test)
-        ((string-suffix? ".go" p) 'go)
-        ((string-suffix? ".scm" p) 'scheme)
-        (else #f)))
 
 ;; The files a unified diff shows, each (path status added removed text):
 ;; status "A" for a new file, "D" for a deleted one, "M" otherwise; added
@@ -275,28 +264,12 @@
       head
       "HEAD"))
 
-;; Whether the catalogue's counts moved: a Go or Scheme file was added or
-;; deleted, or the lines added and removed differ for the Go files, the Go
-;; test files or the Scheme files.
-(define (repo-finish-counts-moved? change)
-  (let walk ((es change) (go 0) (go-test 0) (scheme 0))
-    (if (null? es)
-        (not (and (= go 0) (= go-test 0) (= scheme 0)))
-        (let* ((e (car es))
-               (class (repo-finish-class (car e)))
-               (delta (- (list-ref e 2) (list-ref e 3))))
-          (cond ((not class) (walk (cdr es) go go-test scheme))
-                ((member (cadr e) '("A" "D" "?")) #t)
-                ((eq? class 'go) (walk (cdr es) (+ go delta) go-test scheme))
-                ((eq? class 'go-test) (walk (cdr es) go (+ go-test delta) scheme))
-                (else (walk (cdr es) go go-test (+ scheme delta))))))))
-
 (define (repo-finish-exists? path)
   (guard (e (else #f)) (fs-read path 1 1) #t))
 
 ;; What the change lacks, as symbols, or () when the turn edited no code
 ;; (its files as they were when it began are before) or the repository has
-;; no AGENTS.md to cite. The catalogue is asked for only where there is one.
+;; no AGENTS.md to cite.
 (define (repo-finish-points before now)
   (let* ((edited (map car (filter (lambda (e) (not (member e before))) now)))
          (paths (map car now))
@@ -306,11 +279,7 @@
         (filter identity
                 (list (and (not (has? repo-finish-test?)) 'test)
                       (and (not (has? repo-finish-doc?)) 'docs)
-                      (and (not (has? repo-finish-adr?)) 'adr)
-                      (and (not (member repo-finish-catalogue paths))
-                           (repo-finish-counts-moved? now)
-                           (repo-finish-exists? repo-finish-catalogue)
-                           'catalogue))))))
+                      (and (not (has? repo-finish-adr?)) 'adr))))))
 
 (define repo-finish-intro
   "This turn changed Go or Scheme code, and AGENTS.md says a change carries everything that belongs with it. The change has")
@@ -318,8 +287,7 @@
 (define repo-finish-lines
   '((test . "- no test: no test file changed, and AGENTS.md asks for a test that fails on the unchanged code and passes on yours.")
     (docs . "- no document: nothing under docs/ changed, and AGENTS.md puts behaviour a person sees in docs/manual.md and wherever the book or the expert guide describe it.")
-    (adr . "- no decision record: nothing under docs/adr changed, and AGENTS.md puts a decision in docs/adr, as a new ADR or an amendment of the ADR it changes.")
-    (catalogue . "- an old source catalogue: Go or Scheme files or their line counts changed and docs/book/source/catalogue.tex did not, and AGENTS.md asks you to regenerate it with python3 docs/book/source/generate.py.")))
+    (adr . "- no decision record: nothing under docs/adr changed, and AGENTS.md puts a decision in docs/adr, as a new ADR or an amendment of the ADR it changes.")))
 
 (define repo-finish-close
   "Add what the change needs, or say in your answer why it needs none of it.")

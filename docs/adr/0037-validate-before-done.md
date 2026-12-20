@@ -460,3 +460,19 @@ limits processes (this session's service allows 1024 threads and processes)
 the peak load is higher than before, and a check that fails for want of a
 process shows as the flaky or unchanged-code warning it already produces.
 The checks' names, their results and PASS or FAIL are what they were.
+
+## Amendment 2026-12-19: the source catalogue is gone
+
+The books stopped printing the complete sources on 2026-10-29 (844f4108),
+but `docs/book/source/catalogue.tex` stayed: generated from every tracked Go
+and Scheme file with their line counts, committed, checked by validate's
+"book catalogue" step after any Go or Scheme change, by the release build,
+and by this repository's finish check in `.nodwyn/init.scm`. Nothing read
+it. Every code change carried a regenerated file of counts, and a change
+that forgot it failed validate for a file no reader would see.
+
+`generate.py`, `catalogue.tex` and the `\sourcefile` macro are deleted;
+validate's step, its test (`TestTheBookInventoryIsCheckedWithNewFiles`),
+the release build's `--check` and the finish check's "an old source
+catalogue" line go with them. The 2026-10-15 amendment's measurement stands
+as history: it measured a rule that no longer has a subject.

@@ -94,7 +94,6 @@ def build(output, version=None, app=None):
     commit = run("git", "rev-parse", "HEAD")
     epoch = int(run("git", "show", "-s", "--format=%ct", "HEAD"))
     check_app(app, commit, version)
-    subprocess.run(["python3", "docs/book/source/generate.py", "--check"], cwd=ROOT, check=True)
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise RuntimeError("the release output directory must be empty")

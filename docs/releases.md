@@ -101,13 +101,9 @@ recommended packages are disabled.
 
 ## Books
 
-Git keeps the LaTeX sources and `docs/book/source/catalogue.tex`. The generated
-PDFs are ignored. Download `nodwyn.pdf` and `expert.pdf` from a release, or run
-`make book` and `make expert` to build ignored copies in `docs/book/` and
-`docs/expert/`. After you change tracked Go or Scheme files, run
-`python3 docs/book/source/generate.py` and commit the new catalogue; the release
-builder's `--check` refuses a stale file inventory or line count, and
-`make validate` refuses it first, counting new files git doesn't track yet.
+Git keeps the LaTeX sources. The generated PDFs are ignored. Download
+`nodwyn.pdf` and `expert.pdf` from a release, or run `make book` and
+`make expert` to build ignored copies in `docs/book/` and `docs/expert/`.
 
 The console header names the connected daemon as `account@host` and separately
 names the execution daemon while viewing a task, or the settings daemon
