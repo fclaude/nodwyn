@@ -7,8 +7,7 @@ import (
 )
 
 // fullLoop turns back on, for a test, the switches of the loop before the
-// lean ladder: the explorer and the planner for a run, the finish review and
-// the reminders, the interactive and unattended prompts with every tool
+// lean ladder: the finish review and the reminders, the interactive and unattended prompts with every tool
 // (ADR 32, amended 2026-10-17). There is one default loop since 2026-12-19
 // (amended), and its parts are still defined, switched off; a project turns
 // them on in its init.scm as these lines do. Most of this package's tests
@@ -16,7 +15,6 @@ import (
 // a project would; the tests of the default loop itself (profile_test.go)
 // build their sessions without it.
 const fullLoop = `(define lean-prompt #f)
-(define plan-minimal #f)
 (define lean-plan-hidden #f)
 (define lean-quiet #f)
 (define finish-reminders 2)

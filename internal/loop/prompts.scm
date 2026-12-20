@@ -416,51 +416,6 @@
    "\n- Only when tests fail after your change, run the same command on the unchanged code and compare, on a copy of the last commit so your change is never touched: mkdir -p \"$TMPDIR/base\" && git archive HEAD | tar -x -C \"$TMPDIR/base\", then the same command in $TMPDIR/base. If the project is installed in development (editable) mode, the copy still imports the repository's code: put the copy first on the import path (for Python, PYTHONPATH=$TMPDIR/base) and print where the module was loaded from before you trust the comparison. A test that passes before and fails after is yours to fix; one that fails both times is not. Never use git stash for this."
    "\n- When your changes break tests and the cause is not clear, find regressions by applying changes one file at a time."))
 
-;; The explorer's system prompt and task: before a plan is drafted, a
-;; read-only sub-agent looks at the repository so the plan is not written
-;; blind (plan.scm).
-;;
-;; On the long-context benchmark (ADR 32, amended 2026-10-10) what the
-;; explorer listed won tasks and what it decided lost them. Listing every
-;; copy_X use (scikit-learn-12973: nodwyn 2 of 3, the other harnesses 0 of
-;; 6), the exports a scope covers (django-15161) and how sibling artists set
-;; a gid (matplotlib-24637) carried into the plan and the work. Deciding lost
-;; them: "The fix is a one-line change … offset=None" went into the plan word
-;; for word (xarray-6599, 0 of 3), "escape is already imported" became every
-;; plan's helper (django-16877, 0 of 3), and rounds spent on release notes
-;; and ticket numbers ran out before the definition that settled
-;; django-16938. A detail found and then left out of the report (utcnow,
-;; django-11848) was lost to the plan. So the code first, everything the
-;; change must reach, the request's literals as written, and options without
-;; a choice.
-(define plan-explore-system
-  "You explore a repository to prepare a plan for a request. You can read files, list directories and search; you cannot change anything or run commands. Read the code the request involves first: the definitions at the place it describes, their callers, and the code nearby that does the same kind of thing; then how the project runs its tests. Do not decide the fix: you cannot run anything, and a fix chosen by reading alone is the one the plan would carry. Use a few reads, then answer.")
-
-(define (plan-explore-task request)
-  (string-append
-   "Request:\n" request
-   "\n\nReport what a plan for this request needs to know, as facts with paths, each place cited as path:line (path:first-last for lines you read together):"
-   "\n- every place the change must reach: each function, call site, class or export the request's words cover, not only the one its example uses;"
-   "\n- the request's own examples, expected outputs, names and formats, copied exactly, and any detail of the code that decides between ways of doing it (a helper's behaviour, a type, a convention), quoted from where you read it;"
-   "\n- where more than one helper, convention or fix could serve, each of them with its path and what it does, without choosing;"
-   "\n- the tests involved and how the project runs them;"
-   "\n- the documents that describe the behaviour the request changes, and what the repository's instructions for coding agents (such as AGENTS.md) ask a change to include."
-   "\nFacts only, briefly: no plan, and no chosen fix."))
-
-;; The explorer's report, handed to the model that does the work once the
-;; plan is recorded (plan.scm). It was found by reading alone, and a fix it
-;; suggests anyway is a guess (xarray-6599, above).
-(define (plan-findings-message findings)
-  (string-append
-   "What a read-only look at the repository found while the plan was made. Nothing was run to find it: its facts are leads, and any fix it suggests is a guess to test (read a file again only where you need its exact text):\n"
-   findings))
-
-;; The planner's request, given what exploring found.
-(define (plan-draft-with-findings request findings)
-  (if (string-empty? (string-trim findings))
-      (plan-draft-prompt request)
-      (plan-draft-prompt (string-append request "\n\nWhat a look at the repository found:\n" findings))))
-
 ;; The evidence the default loop asks for before an unattended turn ends
 ;; (strategy.scm): a change, a test run after the last edit, and a way out
 ;; when the tests cannot run at all.
@@ -818,10 +773,6 @@
        (string-append "Otherwise " reading-reminder-plan)
        "Otherwise write your plan with plan-write now and start the change, and read more only for a step of the plan.")))
 
-;; The planner's system prompt.
-(define (plan-system-prompt repo)
-  (string-append "You are nodwyn's planner for the repository at " repo ". Return only the plan text."))
-
 ;; The headers under which the window shows the user's request, at the
 ;; head of their message, and the plan for it, as a message of its own
 ;; where it was recorded; neither is ever trimmed away, and the system
@@ -863,135 +814,12 @@
    " alone on the final line. Do not claim completion while work remains. "
    (run-turn-count turn max-turns)))
 
-;; The planner's request in a run whose plan has every step marked: the
-;; request, with the last plan and how it went, so the new plan covers
-;; what remains. Without such a plan, the request as it is.
-(define (plan-run-request request run)
-  (if (not run)
-      request
-      (string-append
-       request
-       "\n\nThe run's previous plan, every step of it now marked:\n" (assoc-ref run 'plan "")
-       "\n\nHow it went:"
-       (apply string-append
-              (map (lambda (m)
-                     (string-append "\nStep " (number->string (assoc-ref m 'step 0)) " " (assoc-ref m 'state "")
-                                    (let ((note (assoc-ref m 'note "")))
-                                      (if (string-empty? note) "" (string-append ": " note)))))
-                   (assoc-ref run 'marks '())))
-       "\n\nPlan what remains of the task, in the same shape.")))
-
-;; The shape every plan is asked for, built from plan-kinds (plan.scm), so
-;; the planner is asked for what plan-write checks (ADR 32, amended
-;; 2026-10-03): each step gives a short name for what it does, before the
-;; detail the console folds away.
-;; A step says what the code should do, not the code: the planner reads the
-;; code but cannot run it, and the model that carries the plan out follows it
-;; (ADR 32's first failure: a plan written without running anything
-;; overriding what the model's own checks showed). A name or signature
-;; written from memory that the code does not have sends that model after
-;; it. None of the 89 plans in the local session logs of 2026-09-21 to 10-05
-;; quotes code, so this is a guard, not a repair (ADR 32, amended
-;; 2026-10-06).
-;; Behaviour alone did not keep a wrong detail out: on the long-context
-;; benchmark every django-16877 plan still named the helper to apply, and it
-;; was the wrong one, and one django-11848 plan lost the detail (utcnow) the
-;; exploration had found (ADR 32, amended 2026-10-10). So a plan says where
-;; to work and what to cover, names an open choice with what decides it
-;; rather than making it, copies the request's literals, and asks for a test
-;; input that tells the right behaviour from the nearest wrong one.
-;; Copying was not enough when the planner decided a name the request gave
-;; was one the code already had: on commit-bench (556d6d12, 2026-10-12) the
-;; request named three headers, session-id, thread-id and
-;; x-client-request-id; the planner read session-id as the X-Session-Id the
-;; code already sent, planned the other two, and the change failed the
-;; maintainers' test. Two of three planners on that task reasoned the same
-;; way, and so did the main loops that followed them. So a name the request
-;; lists stays in the plan as the request spells it, and a belief that it is
-;; already there becomes a test of the request's own spelling.
-(define (plan-shape)
-  (string-append
-   "Each step starts with its kind and a short name for what it does, then a dash (—) and the detail after it:"
-   (apply string-append (map (lambda (k) (string-append "\n- " (car k) ": " (cdr k) ".")) plan-kinds))
-   (if plan-last-kind (string-append "\nThe last step is a " plan-last-kind ": step.") "")
-   " A step that says all it should in its name needs no dash. A plan with no test or no doc to change says so in a step, and why (\"Test: none — only docs change\")."
-   " Say what the code should do as behaviour, in which cases and with what result, not as code to type: whoever carries the plan out reads the code and writes it, and a function name or signature quoted from memory that the code does not have misleads them."
-   " Where the request or the code leaves a detail open (which helper or function to call, a literal's type or format, which of several fixes), name the options and what will decide between them (the definition to read, the code nearby to imitate, the request's example), and leave the choice to whoever carries the plan out, who can run the code: a choice made by reading alone is the one most often wrong. Copy the request's own examples, names and formats word for word."
-   " Every name the request lists for what the change must produce or touch (a header, a flag, a field, a command, a file) appears in a step, spelled as the request spells it; if you think one is already there under another name, keep it anyway: the step names both, and a Test: step checks the request's own spelling, so a run shows whether they are the same."
-   ;; 94f5cac4 and 3422faf1 (ADR 32, amended 2026-10-16): the first plan
-   ;; copied "count 0 stays and means default" as a step, a behaviour the
-   ;; request never states, and the run rewrote an existing test to match;
-   ;; the second said only "drop an overlapping token", with no case for a
-   ;; token inside the other, crossing its start or crossing its end, and
-   ;; the tests never reached the edge the hidden test checks.
-   " A step carries only what the request states. Behaviour it does not state goes on an unnumbered line after the steps, \"Assumptions: ...\", each checked against the existing tests the exploration found before any step relies on it; an assumption an existing test contradicts is dropped."
-   " For each rule the request states, list its cases: one per clause, and for a range, an overlap or an edge one per position (inside, crossing the start, crossing the end, equal, empty)."))
-
-;; The planner's request for a plan.
-(define (plan-draft-prompt request)
-  (string-append
-   "Write a short, concrete plan for the following request: numbered steps, nothing else. "
-   (plan-shape)
-   "\n\nRequest:\n"
-   request))
-
 ;; A score between 0 and 1 with two decimals, as the revision prompt shows it.
 (define (format-score score)
   (let* ((hundredths (exact (round (* score 100))))
          (fraction (remainder hundredths 100)))
     (string-append (number->string (quotient hundredths 100)) "."
                    (if (< fraction 10) "0" "") (number->string fraction))))
-
-;; The planner's request for a better plan after the judge scored it low.
-(define (plan-revise-prompt request plan score)
-  (string-append
-   "Your plan for the request below scored " (format-score score)
-   " out of 1 for completeness, concreteness and order. Revise it: fix what is missing or vague, such as a test that does not say why it fails on the unchanged code or a doc the change makes wrong, and remove what is unnecessary. Return only the revised numbered plan. "
-   (plan-shape)
-   "\n\nRequest:\n"
-   request "\n\nPrevious plan:\n" plan))
-
-;; The judge's yes/no question: does this request need a plan? A plan is a
-;; plan of changes, in the shape plan-kinds asks for, so a request that
-;; wants an answer needs none, however much reading the answer takes. The
-;; question used to ask whether the work took several steps or touched
-;; more than one file: asked "review all setting options against the
-;; documentation, what makes and what doesn't make sense anymore?"
-;; (sessions 20261005T054223Z-36b27caa and 20261005T060116Z-ef99f036), the
-;; judge put the need for a plan at 0.82 twice, and the plan that followed
-;; added a review document to the repository, tests that passed on the
-;; unchanged code and edits to a dozen documents, where the person had
-;; asked for an answer. The last sentence is for a chat's later message,
-;; which the gate reads with the ones before it (plan-chat-request).
-(define plan-needed-question
-  "Does carrying out the latest request mean changing the repository (code, tests, documents or configuration) in several distinct steps, in more than one file, or with consequences that are hard to undo? Answer yes if a short plan of those changes would make the work safer or better. Answer no if the request asks for an answer rather than a change: a question, a review, a comparison, an explanation or a proposal, however many files answering it means reading; and no for a single, obvious change. Earlier messages, when shown, give the latest its meaning: a reply to the agent's question, or a correction, carries on the request before it.")
-
-;; A chat's latest request with the person's messages before it, as the
-;; gate's judge, explorer and planner read it (plan.scm, plan-chat-request).
-;; The agent's last answer, ahead of what the person wrote since, and the
-;; files the person attached to their latest message, which a context of
-;; its own does not see: what the gate's explorer and planner read, never
-;; its judge (plan.scm, plan-model-request).
-(define (plan-request-after-reply reply)
-  (string-append "The agent last answered:\n" reply "\n\n"))
-
-(define (plan-request-attachments files)
-  (string-append "\n\nThe person attached to this message: " (string-join files ", ")
-                 ". The agent doing the work sees them; you do not, so where the request points at them (\"this\", \"there\", what a screenshot shows), say what you cannot tell rather than guess."))
-
-(define (plan-request-with-earlier earlier request)
-  (string-append
-   (apply string-append
-          (map (lambda (r) (string-append "Earlier in this conversation the person wrote:\n" r "\n\n")) earlier))
-   "Their latest message, the request to carry out now:\n" request))
-
-;; The judge's rubric instruction for scoring a plan, and its levels,
-;; worst first. They ask for the shape plan-write checks (plan.scm): a plan
-;; whose tests do not say what they check, that leaves out the docs, or
-;; whose steps give no short name before their detail, does not reach the
-;; top level (ADR 32, amended 2026-10-03).
-(define plan-score-rubric
-  "The text is a plan written for the request quoted at its top. Rate how well the plan fulfils the request: complete, concrete, in a sensible order, with nothing unnecessary or unsafe. Each step should start with its kind and a short name for what it does, then a dash (—) and the detail after it: Change: a file and what changes in it; Test: a test, the behaviour it checks, and why it fails on the unchanged code; Docs: each document the change makes wrong or incomplete; and, last, Check: the command that shows the whole change works. A plan with no test or no doc to change should say why.")
 
 (define plan-score-levels
   '("misses or contradicts the request"
@@ -1006,7 +834,7 @@
    """
    You improve how nodwyn, a coding agent, works in this repository. nodwyn's behaviour here is Scheme in .nodwyn/init.scm, loaded at the start of every session; you may edit only files under .nodwyn/. You can read the rest of the repository but not change it or run commands.
    What .nodwyn/init.scm can redefine (docs/scheme.md §9):
-   - prompts: (system-prompt repo), task-header and plan-header, (plan-draft-prompt request) and the other plan prompts, (run-turn-prompt task complete-line turn max-turns); extend a default with (define base-system-prompt system-prompt) first;
+   - prompts: (system-prompt repo), task-header and plan-header, (run-turn-prompt task complete-line turn max-turns); extend a default with (define base-system-prompt system-prompt) first;
    - the loop: (agent-turn request) over model-turn, run-calls, skip-tools, add-message; the default asks, runs the calls, compacts when needed and asks again until a reply has no calls;
    - compaction: (define compact-threshold N);
    - sub-agents: (sub-agent system task tools [name [options]]), options '((model . \"NAME\")) to ask another configured model (see (model-names label)), and tools the model calls, (define-agent-tool name doc params handler).

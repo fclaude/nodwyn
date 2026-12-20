@@ -15,40 +15,6 @@ import (
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
-// A plan written as data (planspec.scm, ADR 32, amended 2026-10-16): the
-// planner is asked for forms, asked again when its plan leaves out a name
-// the request gives, and the plan the model reads is the forms written out
-// as numbered steps, with the names after them.
-func TestAPlanAsDataKeepsTheRequestsNames(t *testing.T) {
-	t.Parallel()
-	first := `(change "calc.py" "one" "return 10")
-(test "calc_test.py" "test_one" "one() is 10, not 1" (fails-today "it is 1") (run "python3 -m pytest calc_test.py"))
-(none docs "no document describes calc")
-(check "python3 -m pytest")`
-	r := newRig(t, true,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: first},                    // the planner, without the request's name
-		fake.Turn{Content: first + "\n(names \"answer_ten\")"},
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
-	)
-	if e := r.planned("make one() return 10 behind the flag answer_ten"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) < 4 {
-		t.Fatalf("%d requests", len(r.srv.Requests))
-	}
-	if again := lastMessage(r, 2); !strings.Contains(again, `the request gives these names and the plan has none of them: "answer_ten"`) {
-		t.Fatalf("the planner was not asked again for the name:\n%s", again)
-	}
-	main := string(r.srv.Requests[3].Raw)
-	for _, want := range []string{"1. Change: calc.py one — return 10", "2. Test: calc_test.py test_one — one() is 10, not 1; fails today: it is 1; run: python3 -m pytest calc_test.py",
-		"3. Docs: none — no document describes calc", "4. Check: python3 -m pytest", `Names the change produces, as the request spells them: \"answer_ten\".`} {
-		if !strings.Contains(main, want) {
-			t.Errorf("the plan the model reads lacks %q:\n%s", want, main)
-		}
-	}
-}
-
 // Before an unattended turn ends, the plan's steps are set against what
 // happened: a name the plan says the change produces and the change does
 // not contain is said, once, and the steps that have their evidence (the
@@ -65,8 +31,7 @@ func TestAPlansEvidenceIsCheckedBeforeTheTurnEnds(t *testing.T) {
 (names "answer_ten")
 (check "grep -q 'return 10' calc.py")`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "import unittest\nfrom calc import one\n\nclass CalcTest(unittest.TestCase):\n    def test_one(self):\n        self.assertEqual(one(), 10)\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py && python3 -m unittest calc_test"),
@@ -76,10 +41,10 @@ func TestAPlansEvidenceIsCheckedBeforeTheTurnEnds(t *testing.T) {
 	if e := r.planned("make one() return 10 behind the flag answer_ten"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 7 {
-		t.Fatalf("%d requests, want 7; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 6 {
+		t.Fatalf("%d requests, want 6; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	msg := lastMessage(r, 6)
+	msg := lastMessage(r, 5)
 	if !strings.Contains(msg, "your plan's evidence is missing") || !strings.Contains(msg, `the change does not contain "answer_ten"`) || strings.Contains(msg, "step 1") || strings.Contains(msg, "step 2") {
 		t.Fatalf("evidence message: %q", msg)
 	}
@@ -114,8 +79,7 @@ func TestAPlannedTestThatPassesBeforeTheChangeIsSaid(t *testing.T) {
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py")`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "def test_one():\n    pass\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py && grep -q 'def test_one' calc_test.py # pytest"),
@@ -125,10 +89,10 @@ func TestAPlannedTestThatPassesBeforeTheChangeIsSaid(t *testing.T) {
 	if e := r.planned("make one() return 10"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 7 {
-		t.Fatalf("%d requests, want 7; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 6 {
+		t.Fatalf("%d requests, want 6; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	if msg := lastMessage(r, 6); !strings.Contains(msg, "step 2 (Test calc_test.py test_one): it passes on the unchanged code too") {
+	if msg := lastMessage(r, 5); !strings.Contains(msg, "step 2 (Test calc_test.py test_one): it passes on the unchanged code too") {
 		t.Fatalf("evidence message: %q", msg)
 	}
 }
@@ -168,8 +132,7 @@ func TestAWholeCheckStandsForThePlansTests(t *testing.T) {
 (docs "NOTES.md" "say one() is 10")
 (check "grep -q 'return 10' calc.py")`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "def test_one():\n    assert __import__('calc').one() == 10\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py # make validate"),
@@ -186,36 +149,6 @@ func TestAWholeCheckStandsForThePlansTests(t *testing.T) {
 	}
 }
 
-// A name of the request the plan leaves out and the code already has goes
-// into the plan's context without asking the planner again; one the code
-// lacks is still asked for (commit-bench: every attempt of dsl3 and dsl6
-// spent a planner reply on gpt-6.1-sol, a model's name the code has).
-func TestANameTheCodeHasIsContextWithoutAskingAgain(t *testing.T) {
-	t.Parallel()
-	repo := codeRepo(t)
-	cmd := exec.Command("sh", "-c", "printf 'use_cache = True\\n' > flags.py && git add flags.py && git -c commit.gpgsign=false -c user.name=t -c user.email=t@t commit -q -m flags")
-	cmd.Dir = repo
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	plan := `(change "calc.py" "one" "return 10 behind answer_ten")
-(none test "a one-line change")
-(none docs "no document describes calc")
-(names "answer_ten")
-(check "grep -q 'return 10' calc.py")`
-	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner, once
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
-	)
-	if e := r.planned("make one() return 10 behind the flag answer_ten, read with use_cache"); e != "" {
-		t.Fatal(e)
-	}
-	if main := string(r.srv.Requests[2].Raw); !strings.Contains(main, "Names it only uses: use_cache.") || !strings.Contains(main, `Names the change produces, as the request spells them: \"answer_ten\".`) {
-		t.Fatalf("the planner was asked again, or the plan lacks the name:\n%s", main)
-	}
-}
-
 // A plan the model writes again in prose is the plan from then on: a form it
 // dropped is not held against the work (commit-bench, dsl8 107251d0: the
 // rewritten plan had 7 steps, and the turn was told its forms' step 8 lacked
@@ -229,8 +162,7 @@ func TestAPlanWrittenInProseDropsTheFormsItLeftOut(t *testing.T) {
 (check "grep -q 'return 10' calc.py # make validate")`
 	prose := "1. Change: calc.py one — return 10.\n2. Test: none — a one-line change.\n3. Docs: none — nothing a person reads changes.\n4. Check: grep -q 'return 10' calc.py # make validate"
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: forms},                    // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", forms)}}, // the model writes the plan
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "p", Name: "plan-write", Args: map[string]any{"plan": prose}}}},
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py # make validate"),
@@ -264,8 +196,7 @@ func TestADocumentOnWhatTheChangeAltersIsSaid(t *testing.T) {
 (none docs "nothing describes it")
 (check "grep -q 'return 10' calc.py # make validate")`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py # make validate"),
 		fake.Turn{Content: "done"},
@@ -274,7 +205,7 @@ func TestADocumentOnWhatTheChangeAltersIsSaid(t *testing.T) {
 	if e := r.planned("make one() return 10"); e != "" {
 		t.Fatal(e)
 	}
-	if msg := lastMessage(r, 5); !strings.Contains(msg, "documents that describe what your change alters are unchanged: docs/adr/0001-values.md (one_value)") {
+	if msg := lastMessage(r, 4); !strings.Contains(msg, "documents that describe what your change alters are unchanged: docs/adr/0001-values.md (one_value)") {
 		t.Fatalf("evidence message: %q", msg)
 	}
 }
@@ -294,8 +225,7 @@ func TestAChangeWithADocumentIsNotToldOfOthers(t *testing.T) {
 (docs "NOTES.md" "say one() is 10")
 (check "grep -q 'return 10' calc.py # make validate")`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		write("d", "NOTES.md", "one() is 10\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py # make validate"),
@@ -325,8 +255,7 @@ func TestANewFileIsListedByGitAndStillSaidNew(t *testing.T) {
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py && echo checked")`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "def test_one():\n    pass\n"),
 		write("s", "scratch_repro.py", "print(1)\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
@@ -374,8 +303,7 @@ func TestAPlanWrittenInProseKeepsTheFormsItHolds(t *testing.T) {
 (check "grep -q 'return 10' calc.py # make validate")`
 	prose := "1. Test: calc_test.py test_one — one() is 10; fails today: it is 1.\n2. Change: calc.py one — return 10.\n3. Docs: none — nothing a person reads changes.\n4. Check: grep -q 'return 10' calc.py # make validate"
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: forms},                    // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", forms)}}, // the model writes the plan
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "p", Name: "plan-write", Args: map[string]any{"plan": prose}}}},
 		write("t", "calc_test.py", "def test_one():\n    pass\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
@@ -425,8 +353,7 @@ func TestAFileThePlanWillChangeStaysReadUntilItIsEdited(t *testing.T) {
 		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-read", Args: map[string]any{"path": path}}}}
 	}
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "big.py holds first."}, // the explorer
-		fake.Turn{Content: plan},                  // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		read("big", "big.py"),
 		read("test", "big_test.py"),
 		read("notes", "notes/first.md"),
@@ -550,8 +477,7 @@ func TestTheRepositorysToolsAreTheRunsTheyMake(t *testing.T) {
 (none docs "no document describes calc")
 (check "make validate")`
 	r := trustedRigIn(t, repo, trustedTools,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc/calc_test.go", "package calc\n\nfunc TestOne(t *testing.T) {}\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "g", Name: "go-test", Args: map[string]any{"pkg": "./calc/"}}}},
@@ -566,8 +492,8 @@ func TestTheRepositorysToolsAreTheRunsTheyMake(t *testing.T) {
 			t.Fatalf("request %d was told: %q", i, msg)
 		}
 	}
-	if len(r.srv.Requests) != 7 {
-		t.Fatalf("%d requests, want 7", len(r.srv.Requests))
+	if len(r.srv.Requests) != 6 {
+		t.Fatalf("%d requests, want 6", len(r.srv.Requests))
 	}
 	notes, _ := planMarks(t, r)
 	if notes[2] != "evidence: TestOne passed" || notes[4] != "evidence: the check passed" {
@@ -591,8 +517,7 @@ func TestAWholeCheckStandsOnlyForTheChecksItRuns(t *testing.T) {
 (check "python3 inventory.py --check")
 (check "go vet ./...")`
 	r := trustedRigIn(t, repo, trustedTools,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("i", "bash", "-c", "true # python3 inventory.py --check"),
 		write("w2", "calc.py", "def one():\n    return 10  # the answer\n\n\ndef two():\n    return 2\n"),
@@ -604,10 +529,10 @@ func TestAWholeCheckStandsOnlyForTheChecksItRuns(t *testing.T) {
 	if e := r.planned("make one() return 10"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 9 {
-		t.Fatalf("%d requests, want 9; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 8 {
+		t.Fatalf("%d requests, want 8; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	msg := lastMessage(r, 7)
+	msg := lastMessage(r, 6)
 	if !strings.Contains(msg, "step 4 (Check) python3 inventory.py --check: it has not passed since your last edit") || strings.Contains(msg, "step 5") {
 		t.Fatalf("evidence message: %q", msg)
 	}
@@ -632,8 +557,7 @@ func TestARunWhoseStatusHidesItsTestsIsNoEvidence(t *testing.T) {
 (check "grep -q 'return 10' calc.py")`
 	failing := `printf -- '--- FAIL: TestOne (0.00s)\nFAIL\tgithub.com/x/y/calc\t0.010s\nFAIL\n'`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc/calc_test.go", "package calc\n\nfunc TestOne(t *testing.T) {}\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("b", "bash", "-c", "mkdir -p $TMPDIR/base && cd $TMPDIR/base && "+failing+" 2>&1 | tail -n 8 || true # go test ./calc -run TestOne"),
@@ -648,10 +572,10 @@ func TestARunWhoseStatusHidesItsTestsIsNoEvidence(t *testing.T) {
 	if e := r.planned("make one() return 10"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 12 {
-		t.Fatalf("%d requests, want 12; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 11 {
+		t.Fatalf("%d requests, want 11; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	if msg := lastMessage(r, 9); !strings.Contains(msg, "step 2 (Test calc/calc_test.go TestOne): it has not passed since your last edit") || strings.Contains(msg, "step 4") {
+	if msg := lastMessage(r, 8); !strings.Contains(msg, "step 2 (Test calc/calc_test.go TestOne): it has not passed since your last edit") || strings.Contains(msg, "step 4") {
 		t.Fatalf("evidence message: %q", msg)
 	}
 	notes, seqs := planMarks(t, r)

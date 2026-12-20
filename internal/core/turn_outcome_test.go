@@ -43,56 +43,33 @@ func TestTurnOutcome(t *testing.T) {
 	}
 }
 
+// A run's turn records its plan before the model is asked anything, and
+// carries it out to the end; one that changed nothing is reminded twice (the
+// default evidence loop) before it ends.
 func TestRequiredPlanPrecedesExecution(t *testing.T) {
 	t.Parallel()
-	for _, empty := range []bool{false, true} {
-		t.Run(fmt.Sprint(empty), func(t *testing.T) {
-			// The explorer looks first, then the planner drafts; a run's turn
-			// that ends with nothing changed is reminded twice (the default
-			// evidence loop) before it ends.
-			explored := fake.Turn{Content: "main.go declares package main."}
-			turns := []fake.Turn{explored, {Content: "1. Read main.go."}, {Content: "done"}, {Content: "done"}, {Content: "done"}}
-			if empty {
-				// Asked three times, and empty every time.
-				turns = []fake.Turn{explored, {Content: "   "}, {Content: ""}, {Content: "\n"}}
+	r := newRig(t, true, fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"})
+	if err := r.s.SendPlanned("read main.go"); err != nil {
+		t.Fatal(err)
+	}
+	planned, responded, outcome := false, false, ""
+	for _, ev := range r.drain("n") {
+		switch ev.Kind {
+		case string(log.KindGatePlan):
+			planned = true
+		case string(log.KindLLMResp):
+			if !planned {
+				t.Fatal("execution before plan")
 			}
-			r := newRig(t, true, turns...)
-			if err := r.s.SendPlanned("read main.go"); err != nil {
-				t.Fatal(err)
-			}
-			events := r.drain("n")
-			planned, responded := false, false
-			outcome, depth := "", 0 // the planner drafts in a narrowed context of its own
-			for _, ev := range events {
-				switch ev.Kind {
-				case string(log.KindGatePlan):
-					planned = true
-				case string(log.KindContextNarrow):
-					depth++
-				case string(log.KindContextFold):
-					depth--
-				case string(log.KindLLMResp):
-					if depth > 0 {
-						continue
-					}
-					if !planned {
-						t.Fatal("execution before plan")
-					}
-					responded = true
-				case string(log.KindTurnEnd):
-					outcome = ev.Payload.(log.TurnEnd).Outcome
-				case event.PromptConfirm:
-					t.Fatal("unexpected permission")
-				}
-			}
-			if empty {
-				if responded || outcome != "error" {
-					t.Fatalf("empty plan executed: %v %s", responded, outcome)
-				}
-			} else if !responded || outcome != "completed" {
-				t.Fatalf("planned turn did not finish: %v %s", responded, outcome)
-			}
-		})
+			responded = true
+		case string(log.KindTurnEnd):
+			outcome = ev.Payload.(log.TurnEnd).Outcome
+		case event.PromptConfirm:
+			t.Fatal("unexpected permission")
+		}
+	}
+	if !responded || outcome != "completed" {
+		t.Fatalf("planned turn did not finish: %v %s", responded, outcome)
 	}
 }
 

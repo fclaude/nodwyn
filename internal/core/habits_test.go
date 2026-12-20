@@ -361,8 +361,7 @@ func TestReadingCountStartsAgainOnARun(t *testing.T) {
 func TestUnreviewedReadingRoundsAreToldToPlan(t *testing.T) {
 	t.Parallel()
 	turns := []fake.Turn{
-		{Content: "main.go declares package main."}, // the explorer
-		{Content: "1. Edit main.go."},               // the planner
+		{ToolCalls: []fake.ToolCall{planWriteCall("pw", "1. Edit main.go.")}}, // the model writes the plan
 	}
 	for i := 0; i < 12; i++ {
 		turns = append(turns, look(fmt.Sprint("r", i), "index-grep", map[string]any{"path": ".", "pattern": fmt.Sprint("word", i)}))
@@ -373,14 +372,14 @@ func TestUnreviewedReadingRoundsAreToldToPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.drain("n")
-	if len(r.srv.Requests) != 17 {
-		t.Fatalf("%d requests, want 17", len(r.srv.Requests))
+	if len(r.srv.Requests) != 16 {
+		t.Fatalf("%d requests, want 16", len(r.srv.Requests))
 	}
-	if got := lastMessage(r, 13); strings.Contains(got, "You have only read") {
+	if got := lastMessage(r, 12); strings.Contains(got, "You have only read") {
 		t.Fatalf("reminded after 11 rounds: %q", got)
 	}
 	want := "You have only read and searched for the last 12 rounds. Your thinking comes back to you only as the server reported it, often as a summary or not at all, so what you found is lost unless you act on it, and your plan is in front of you: make the change for its next unmarked step now, and read more only for that step. Write the plan again only if it must change: a step you reword starts unmarked."
-	if got := lastMessage(r, 14); got != want {
+	if got := lastMessage(r, 13); got != want {
 		t.Fatalf("after 12 rounds: %q", got)
 	}
 }

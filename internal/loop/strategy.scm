@@ -152,7 +152,7 @@
 ;; first row that fits wins, so a narrower family goes before a broader one. A
 ;; model no row fits gets the default row. The model is the control model as
 ;; it is now, so switching it in a chat changes the value from the next use.
-;; The tables are plan-explore-rounds (plan.scm) and reading-reminder-after.
+;; The table is reading-reminder-after.
 (define (model-family-id)
   (let ((parts (string-split (guard (e (else "")) (format "~a" (assoc-ref (model-info) 'model ""))) "/")))
     (if (null? parts) "" (car (reverse parts)))))

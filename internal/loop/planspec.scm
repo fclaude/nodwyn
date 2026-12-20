@@ -32,12 +32,11 @@
 ;; request on marking them: 69 of 103 replies that marked a step held nothing
 ;; else on the same benchmark.
 ;;
-;; A reply in prose is kept as the prose plan it is, and nothing here
-;; applies to it; one that starts as forms but does not read, or reads with
-;; problems, is asked for again, at most plan-language-retries times.
+;; A plan in prose is kept as the prose plan it is, and nothing here applies
+;; to it. Since 2026-12-19 there is no planner (plan.scm): the plans that are
+;; forms are the ones the model writes with plan-write.
 
 (define plan-language #t)        ; #f: plans are prose, as before
-(define plan-language-retries 2) ; replies the planner may give that are not usable plans before its prose is kept
 
 ;; The current turn's plan as data: '() when it has none. Each step is an
 ;; alist: kind ("Change", "Test", "Docs" or "Check"), path, name (the
@@ -330,58 +329,6 @@
                 (string-append "\n[hint: " (assoc-ref st 'name "") " fails on the unchanged code" where
                                ", as the plan says: no need to check that yourself.]"))))))
 
-;; The planner's instructions: the forms, the rule on names, and the rest of
-;; plan-shape's guidance on behaviour and open choices.
-(define plan-language-shape
-  (string-append
-   "Write the plan as Scheme data: one form per step, in the order the work goes, and nothing else (no prose, no numbering, no code fences). The forms:"
-   "\n(change \"path\" \"function\" \"what changes in it, at every place the change must reach\") — \"\" for the function when the change is not in one"
-   "\n(test \"path\" \"TestName\" \"the behaviour it checks, with an input that tells it apart from the nearest wrong behaviour\" (fails-today \"how it fails on the unchanged code\") (run \"the command that runs it\")) — (passes-today \"what it guards\") for a test of behaviour that already works"
-   "\n(docs \"path\" \"what the change makes wrong or incomplete in it\") — a document that describes the behaviour the change alters, never a ticket or issue number the request or the repository does not give"
-   "\n(check \"the command that shows the whole change works\") — the last step"
-   "\n(none test \"why there is no test\") or (none docs \"why no document changes\")"
-   "\n(names \"name\" ...) — every name the request gives for something the change must write into a file (a header, a flag, a field, a new function, a key), spelled as the request spells it; not a function or file the change only edits, not a phrase or a message the request quotes, and not words of the request's instructions to you (such as a line to end your answer with)"
-   "\n(context \"name\" ...) — the other names the request gives that read as code: what the change only uses or edits; nothing else"
-   ;; 94f5cac4 and 3422faf1 (ADR 32, amended 2026-10-16): see plan-shape in
-   ;; prompts.scm. The form is the "Assumptions:" line there; a step never
-   ;; carries unstated behaviour, and the test steps list a rule's cases.
-   "\n(assumes \"behaviour the request does not state\" \"the existing test or code you checked it against, and what it showed\") — a step carries only what the request states; anything else goes here, and no step relies on it until an existing test was checked against it: an assumption a test contradicts is dropped"
-   "\nEvery name of the request that reads as code (session-id, cache_key, output_index) appears in names or context. If you think one is already in the code under another name, keep it in names anyway: the change is checked for the request's own spelling."
-   "\nSay what the code should do as behaviour, in which cases and with what result, not as code to type. Where the request or the code leaves a detail open (which helper to call, a literal's format, which of several fixes), name the options and what will decide between them inside the step, and leave the choice to whoever carries the plan out. Copy the request's own examples, names and formats word for word."
-   ;; dsl19's planner read "judge requires ready" as "judge equals ready" and
-   ;; dropped Enabled() from the old condition it had been given, and its
-   ;; executor followed the step against its own doubts (commit-bench
-   ;; c80b38ac; ADR 32, amended 2026-10-15).
-   "\nWhen a step changes an existing condition, it names each part of the old condition and says whether that part stays."
-   "\nFor each rule the request states, the test steps list its cases: one per clause, and for a range, an overlap or an edge one per position (inside, crossing the start, crossing the end, equal, empty)."
-   "\nA test's run is the repository's own command for it, in its language (go test ./src -run TestVerboseFlag, pytest tests/test_x.py::test_y, npm test -- x.test.js)."
-   "\nFor example:"
-   "\n(change \"src/flags.py\" \"parse_flags\" \"accept --verbose and set verbose\")"
-   "\n(test \"tests/test_flags.py\" \"test_verbose_flag\" \"--verbose sets verbose and -q does not\" (fails-today \"the flag is unknown\") (run \"pytest tests/test_flags.py -k test_verbose_flag\"))"
-   "\n(docs \"README.md\" \"the flags section lists --verbose\")"
-   "\n(names \"--verbose\" \"verbose\")"
-   "\n(check \"pytest\")"))
-
-;; The planner's request for a plan, and for a better one.
-(define plan-language-base-draft plan-draft-prompt)
-(define (plan-draft-prompt request)
-  (if plan-language
-      (string-append "Write a short, concrete plan for the following request. " plan-language-shape "\n\nRequest:\n" request)
-      (plan-language-base-draft request)))
-
-(define plan-language-base-revise plan-revise-prompt)
-(define (plan-revise-prompt request plan score)
-  (if plan-language
-      (string-append "Your plan for the request below scored " (format-score score)
-                     " out of 1 for completeness, concreteness and order. Revise it: fix what is missing or vague, such as a test that does not say why it fails on the unchanged code or a doc the change makes wrong, and remove what is unnecessary. "
-                     plan-language-shape "\n\nRequest:\n" request "\n\nPrevious plan:\n" plan)
-      (plan-language-base-revise request plan score)))
-
-(define plan-language-base-best plan-best)
-(define (plan-best judged request decision . seen)
-  (set! plan-language-request (if (pair? seen) (car seen) request))
-  (apply plan-language-base-best judged request decision seen))
-
 ;; A form's head as a string, or #f.
 (define (plan-form-head form)
   (and (pair? form) (symbol? (car form)) (symbol->string (car form))))
@@ -489,25 +436,6 @@
   (let* ((parts (string-split request "\n\nWork on the plan's next unmarked step")))
     (car parts)))
 
-;; The request's names a plan holds nowhere.
-(define (plan-language-absent steps names context)
-  (let ((said (plan-language-said steps names context))
-        (asked (guard (e (else '())) (request-names (plan-language-task plan-language-request)))))
-    (filter (lambda (n) (not (string-contains? said n))) asked)))
-
-;; A read plan with the request's names it left out that the code already
-;; has put in its context: such a name is one the change uses, and asking the
-;; planner for it again cost a reply in every attempt on commit-bench (dsl3
-;; and dsl6, gpt-6.1-sol, api.openai.com: 2026-10-13). A name the code lacks
-;; is still asked for: session-id, which planners took for the X-Session-Id
-;; the code had, is not in it whole.
-(define (plan-language-with-known read)
-  (let* ((absent (plan-language-absent (car read) (cadr read) (caddr read)))
-         (known (filter (lambda (n) (guard (e (else #f)) (head-has-name n))) absent)))
-    (when (pair? known)
-      (log-note (string-append "plan language: names the code already has, put in the plan's context: " (string-join known ", "))))
-    (list (car read) (cadr read) (append (caddr read) known) (list-ref read 3) (list-ref read 4))))
-
 ;; What is wrong with a read plan as a whole.
 (define (plan-language-problems steps names context)
   (let* ((kinds (map (lambda (st) (assoc-ref st 'kind "")) steps))
@@ -546,38 +474,6 @@
                                                 (let ((t (assoc-ref st 'today ""))) (if (string-empty? t) "" (string-append "; " t)))
                                                 (let ((r (assoc-ref st 'run ""))) (if (string-empty? r) "" (string-append "; run: " r))))))))
           (walk (cdr ss) (+ i 1) (cons line out))))))
-
-;; The planner's reply as a plan: the forms read, checked and written out,
-;; asked again with what is wrong at most plan-language-retries times. A
-;; reply never readable as forms is kept as the prose it is.
-(define plan-language-base-ask plan-ask)
-(define (plan-ask prompt)
-  (if (not plan-language)
-      (plan-language-base-ask prompt)
-      (let ask ((text (plan-language-base-ask prompt)) (left plan-language-retries))
-        (let* ((read (let ((r (plan-language-read text))) (and r (plan-language-with-known r))))
-               (forms? (string-prefix? "(" (string-trim text)))
-               (problems (if read
-                             (append (list-ref read 3) (plan-language-problems (car read) (cadr read) (caddr read)))
-                             (list "it is not readable as the forms below"))))
-          ;; A reply in prose is a plan in prose: kept as it is, as before.
-          ;; One that starts as forms and does not read, or reads with
-          ;; problems, is asked for again.
-          (cond ((and (pair? problems) (> left 0) (or read forms?))
-                 (log-note (string-append "plan language: asking the planner again: " (string-join problems "; ")))
-                 (ask (plan-language-base-ask (string-append prompt "\n\nYour plan was:\n" text "\n\nIt cannot be used as it is: "
-                                                             (string-join problems "; ") ". Write it again, as the forms only."))
-                      (- left 1)))
-                ((not read)
-                 (log-note "plan language: the planner's plan is not readable as forms; it is kept as prose")
-                 text)
-                (else
-                 (set! plan-spec (car read))
-                 (set! plan-spec-names (cadr read))
-                 (set! plan-spec-context (caddr read))
-                 (when (pair? problems)
-                   (log-note (string-append "plan language: kept with problems: " (string-join problems "; "))))
-                 (plan-language-text (car read) (cadr read) (caddr read) (list-ref read 4))))))))
 
 ;; A plan the model writes with plan-write may be forms too.
 (define plan-language-base-write plan-write-answer)

@@ -121,7 +121,7 @@ jq -c 'select(.kind=="llm.resp") | .payload.usage
 
 \begin{tip}
 A \code{guard.decision} with \code{origin} \code{harness} came from the
-loop's own strategy (the planner, compaction, a sub-agent's plumbing);
+loop's own strategy (compaction, a sub-agent's plumbing);
 \code{model} is the model's call or something a tool it called did;
 \code{user} is you. When a decision surprises you, \code{checker} tells you
 which rule made it and \code{reason} tells you why.

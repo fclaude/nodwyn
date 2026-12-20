@@ -768,12 +768,11 @@ guard beside its tool row (arguments may be shortened). The active command
 leaves the summary when the tool returns; this is not live command output.
 The row counts a failed call in red ("1 failed"), whose run or group is
 open inside. A call that
-was skipped without running (an explorer out of rounds, the rest of a
+was skipped without running (a sub-agent out of rounds, the rest of a
 batch after a failure) did not fail: it is a note in the row that says
 why, one note for the calls skipped in a row for the same reason. What
-the planner or a sub-agent replies, inside its focused context, is
-addressed to nodwyn rather than to you, and is a note in the row too
-("Planner replied in Scheme · 9 lines"), its text behind it as it was
+a sub-agent replies, inside its focused context, is addressed to nodwyn
+rather than to you, and is a note in the row too, its text behind it as it was
 written; the plan it makes is the row's "Made a plan" note. Replies,
 warnings, errors, a turn that stopped short and a worktree that left
 uncommitted files out stay in view, and a question is asked in its card at
@@ -1125,8 +1124,8 @@ in a note.
 ### Unattended runs
 
 There is one default loop since 2026-12-19 (ADR 32, amended): the one measured
-on the 121 clean SWE-bench Verified tasks. A run's plan is one line, with no
-explorer or planner, and nothing is said to the model while it works or as it
+on the 121 clean SWE-bench Verified tasks. A run's plan is one line, and
+nothing is said to the model while it works or as it
 ends: no finish review, no reminders to test or to stop reading, no hints, and
 a turn that changed nothing told so once. What differs is who is there. A
 session nobody approves (`nodwyn run --yolo`, `--unattended`, a run's
@@ -1479,18 +1478,11 @@ its plan, or, in a chat whose request asks a question or needs your
 decision, its answer. One that already has a plan is told to make the
 change for its next unmarked step. In a chat a question gets an answer, and a request
 for something the model finds was never built gets told so, with what it
-would build, before it builds anything. A plan made with the judge or
-without one hands the explorer's findings to the model too, so it does not
-read the same files again, and with them the lines of those files that the
-findings cite as `path:line`, copied from what the explorer read (at most
-`plan-excerpts-cap` characters in all, 12,000; a file named without a line is
-carried only when what the explorer read of it is short). They are
-information for the model, not a read it must make; the system prompt tells
-it to read a long file by the part it needs, found with `index-grep`, not
-whole. The explorer has twelve tool rounds, sixteen for
-the muse-spark, glm, qwen, deepseek and gpt-6-luna families, which ask for
-fewer calls in a round; the same table is where a project gives a model
-another count.
+would build, before it builds anything. The system prompt tells it to read
+a long file by the part it needs, found with `index-grep`, not whole. Until
+2026-12-19 a read-only explorer looked at the repository and a planner
+drafted the plan before work began; turned back on in a benchmark, they
+resolved fewer tasks for more output, and were removed (ADR 32, amended).
 Every judge call is a guarded egress: bound credential, L1 redaction of
 what leaves, a `jev.req` log line with origin, size, hash and the answer
 (read into the same shape whichever provider gave it; a Decisions API
@@ -1707,9 +1699,9 @@ only trim, and send `/compact` to compact whenever you like
 client, with what set it off and the context's size before and after
 (`compacted (past ~58,983 tokens): context ~59,210 → ~4,100 tokens, handover
 note 812 tokens`), and one that gave up is a warning. How full the context
-is shows as you go in the console's Context meter. While the explorer, the planner or a
-sub-agent asks in a context of its own, they follow that context and name
-it (`context ~52k of ~691k (explorer)`, *Context · explorer*), and show the
+is shows as you go in the console's Context meter. While a sub-agent asks in a
+context of its own, they follow that context and name it (`context ~52k of
+~691k (reviewer)`, *Context · reviewer*), and show the
 conversation's again once it folds. Those sizes are nodwyn's estimates, the
 unit the window and compaction use; a provider usually counts a fifth or so
 fewer.
@@ -2729,8 +2721,8 @@ a quarter more for them) and a prompt past a provider's tier (OpenAI's past
 272,000 tokens) at their own rates while the entry types no price; once it
 types one, a cache write costs the input price and a long prompt no more
 than a short one. A reported cost always wins. Ollama reports neither, and its line reads as before; so does an older
-log. The console's Statistics tab adds the turn's spend over every model request (the
-planner's, sub-agents' and compaction's included) and the judge's requests
+log. The console's Statistics tab adds the turn's spend over every model request (sub-agents'
+and compaction's included) and the judge's requests
 apart (priced by `[judge] price_*`, else its provider's, "The judge" above). The
 token budget counts a prompt token the provider read from its cache as a
 tenth of one, about what it costs and what it asks of the server; one it
@@ -3178,7 +3170,7 @@ max_output = 65536
 output_field = "max_tokens"       # only for servers without max_completion_tokens
 ```
  A reply that reaches the cap is noted in the
-log; the default loop, the planner and sub-agents ask again, telling the
+log; the default loop and sub-agents ask again, telling the
 model to be briefer, at most twice (`ask-model`, docs/scheme.md §9). On the
 SWE-bench dev set, 99.8% of Qwen replies stayed under 8192 tokens and the
 longest was about 17k, a thinking burst.
@@ -3234,8 +3226,7 @@ unattended run decline it. The log keeps
 the image's type, size, digest, dimensions and host, never its pixels; the
 copy is in `.nodwyn/attachments/`. An image goes only to the host it was
 confirmed for: a request to another configured model, at another host,
-says the image is not for it, and the judge, the planner and sub-agents
-never get it. The window counts an image as about 85 tokens plus 170 per
+says the image is not for it, and the judge and sub-agents never get it. The window counts an image as about 85 tokens plus 170 per
 512-pixel tile once it is scaled to fit 2048×2048 and a shorter side of
 768 (a 1200×800 screenshot is about 1,105). If its stored copy changes or
 is deleted, later requests say so instead of sending it, which is also how
@@ -3257,7 +3248,7 @@ bound fails the same way.
 ### Ingress redaction and the remaining boundaries
 
 P7 uses the shared `internal/redact` controller for user text, tool results,
-planner requests, log payloads, and frontend events. Recognized credentials
+sub-agents' requests, log payloads, and frontend events. Recognized credentials
 become `[REDACTED <class>]`; `redact.event` records the source event sequence,
 class, and offsets within the decoded string, never the removed value.
 A credential is recognised where punctuation joins it to the text around it,
@@ -3270,11 +3261,13 @@ turn off ingress redaction.
 
 The log is the context ingress: `Session.Record` appends the writer's returned
 event to the live history, and `window.Build` derives messages from that history.
-The planner's requests are model turns like any other, in a narrowed context,
+A sub-agent's requests are model turns like any other, in a narrowed context,
 so they are built from the same redacted history. CI checks the history writer.
 
-Model content and thinking are buffered until the response completes, then
-redacted and displayed. Scanning separate token chunks would miss split keys.
+Model content and thinking are shown as they arrive, redacted piece by piece:
+a piece is sent only up to the last whitespace before a held-back tail and
+never into an unclosed PEM block, so a key split across chunks is redacted
+whole (ADR 25, amended 2026-12-19); the recorded reply then replaces it.
 User-origin Scheme still evaluates the original source; `:eval` results are
 redacted for display. The standalone `eval` and `repl` commands are interpreter
 tools, outside the conversational context boundary.

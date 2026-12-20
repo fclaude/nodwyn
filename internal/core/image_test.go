@@ -359,11 +359,11 @@ func TestChangedOrMissingImageIsSaidSo(t *testing.T) {
 	}
 }
 
-// The planner, a sub-agent and the judge never get an image, and the judge
-// not its name; another host gets a line saying the image is not for it.
+// A sub-agent and the judge never get an image, and the judge not its name;
+// another host gets a line saying the image is not for it.
 func TestImagesStayOutOfNarrowedContextsAndTheJudge(t *testing.T) {
 	t.Parallel()
-	judge := newFakeJudge(t, noul(0.9), score(3.6))
+	judge := newFakeJudge(t, noul(0.9))
 	other := fake.NewT(t, fake.Turn{Content: "I see no image."})
 	t.Cleanup(other.Close)
 	other.SetCapabilities("completion", "vision")
@@ -375,12 +375,8 @@ func TestImagesStayOutOfNarrowedContextsAndTheJudge(t *testing.T) {
 		// it measures; a repository's ordinary startup does not get this grant.
 		o.InitFile = filepath.Join(o.Repo, ".nodwyn", "init.scm")
 		if err := os.WriteFile(o.InitFile, []byte(`
-(define plan-explore-rounds 0)
-;; The gate asks no judge by default since it left the loop (ADR 46,
-;; amended 2026-12-19); this project wants it asked.
-(define (plan-judge?) #t)
 (define (agent-turn request)
-  (plan-gate request)
+  (judge-yes-no request "Does the request say what to do?")
   (let ((verdict (sub-agent "You review." "Review the request." '() "reviewer")))
     (add-message verdict)
     (model-turn)
@@ -400,9 +396,8 @@ func TestImagesStayOutOfNarrowedContextsAndTheJudge(t *testing.T) {
 		o.Config.Judge.Server, o.Config.Judge.Content = "jev", config.JudgeContentPlan
 		o.Config.Models = map[string]config.Model{"other": {URL: other.URL, Model: "other-vision"}}
 	},
-		fake.Turn{Content: "1. Describe the image."}, // planner
-		fake.Turn{Content: "Looks fine."},            // reviewer
-		fake.Turn{Content: "A gradient."},            // control
+		fake.Turn{Content: "Looks fine."}, // reviewer
+		fake.Turn{Content: "A gradient."}, // control
 	)
 	path, data := picture(t, "screen.png", 300, 200)
 	receipt, _, err := r.attachAnswering(path, "screen.png", "y")
@@ -412,17 +407,10 @@ func TestImagesStayOutOfNarrowedContextsAndTheJudge(t *testing.T) {
 	if e := r.turn("describe the image"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 3 || len(r.gatePlans()) != 1 || r.gatePlans()[0].Plan != "1. Describe the image." {
-		t.Fatalf("requests %d, plans %+v", len(r.srv.Requests), r.gatePlans())
+	if len(r.srv.Requests) != 2 {
+		t.Fatalf("requests %d", len(r.srv.Requests))
 	}
-	planner, reviewer, control := r.srv.Requests[0], r.srv.Requests[1], r.srv.Requests[2]
-	// The planner is told the image's name, so that it says what it cannot
-	// tell rather than guess (ADR 32, amended 2026-10-05), and nothing else
-	// of it.
-	named := "The person attached to this message: screen.png."
-	if !strings.Contains(string(planner.Raw), "planner") || countImages(t, planner) != 0 || !strings.Contains(string(planner.Raw), named) || strings.Contains(strings.Replace(string(planner.Raw), named, "", 1), "screen.png") {
-		t.Fatalf("the planner's request:\n%.600s", planner.Raw)
-	}
+	reviewer, control := r.srv.Requests[0], r.srv.Requests[1]
 	if countImages(t, reviewer) != 0 || strings.Contains(string(reviewer.Raw), "screen.png") {
 		t.Fatalf("the sub-agent's request:\n%.600s", reviewer.Raw)
 	}
@@ -439,7 +427,7 @@ func TestImagesStayOutOfNarrowedContextsAndTheJudge(t *testing.T) {
 	judge.mu.Lock()
 	bodies := append([]string(nil), judge.bodies...)
 	judge.mu.Unlock()
-	if len(bodies) != 2 {
+	if len(bodies) != 1 {
 		t.Fatalf("the judge was asked %d times", len(bodies))
 	}
 	for _, body := range bodies {
@@ -447,8 +435,8 @@ func TestImagesStayOutOfNarrowedContextsAndTheJudge(t *testing.T) {
 			t.Fatalf("an image reached the judge:\n%s", body)
 		}
 	}
-	if n := replayAll(t, r.logb); n != 4 {
-		t.Fatalf("replayed %d of 4", n)
+	if n := replayAll(t, r.logb); n != 3 {
+		t.Fatalf("replayed %d of 3", n)
 	}
 	u, _ := url.Parse(other.URL)
 	reqs, _ := r.requests()

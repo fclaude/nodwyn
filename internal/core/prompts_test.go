@@ -17,7 +17,7 @@ import (
 
 // The default prompts are checked for what matters about them, not for
 // their wording: the session sends what (system-prompt repo) builds, the
-// sections that do not apply are left out, and the planner's and runs'
+// sections that do not apply are left out, and the runs'
 // prompts carry what they are given. A copy pinned byte for byte showed
 // the move to Scheme (2026-09-26) reproduced the Go strings; after that it
 // only made every edit to prompts.scm twice.
@@ -41,26 +41,6 @@ func TestDefaultPrompts(t *testing.T) {
 			t.Errorf("system prompt has %q, which does not apply here", absent)
 		}
 	}
-	// The planner's prompts are ordinary Scheme, read when the plan gate
-	// (plan.scm) uses them.
-	if got := evalText(t, r, `(plan-system-prompt (repository))`); !strings.Contains(got, r.repo) {
-		t.Fatalf("plan-system-prompt: %q", got)
-	}
-	if got := evalText(t, r, `(plan-draft-prompt "fix it")`); !strings.HasSuffix(got, "Request:\nfix it") {
-		t.Fatalf("plan-draft: %q", got)
-	}
-	if got := evalText(t, r, `(plan-revise-prompt "fix it" "1. edit" 0.5)`); !strings.Contains(got, "scored 0.50 out of 1") ||
-		!strings.Contains(got, "Request:\nfix it") || !strings.HasSuffix(got, "Previous plan:\n1. edit") {
-		t.Fatalf("plan-revise: %q", got)
-	}
-	for score, want := range map[string]string{"0.0": "0.00", "0.07": "0.07", "0.456": "0.46", "1.0": "1.00"} {
-		if got := evalText(t, r, `(plan-revise-prompt "r" "p" `+score+`)`); !strings.Contains(got, "scored "+want+" out of 1") {
-			t.Errorf("score %s formatted as %q", score, got)
-		}
-	}
-	if evalText(t, r, "plan-needed-question") == "" || evalText(t, r, "plan-score-rubric") == "" || r.eval("(length plan-score-levels)") != "5" {
-		t.Fatal("judge prompts missing")
-	}
 	// Recipes that recorded no header replay with the window's default, so
 	// the default task header must stay the window's; the plan header asks
 	// for the plan-step marks.
@@ -77,8 +57,7 @@ func TestDefaultPrompts(t *testing.T) {
 // for its commands (they run with TMPDIR set to it, outside nodwyn's
 // protected directories, so tests that make temporary files work and no
 // HOME or TMPDIR of its own is needed), and say to read a long file by the
-// part needed, found with index-grep, not whole; the explorer is asked to
-// cite places as path:line, which plan-excerpts reads (ADR 32, amended
+// part needed, found with index-grep, not whole (ADR 32, amended
 // 2026-10-16).
 func TestPromptsSayWhereScratchIsAndHowToReadLongFiles(t *testing.T) {
 	t.Parallel()
@@ -96,10 +75,6 @@ func TestPromptsSayWhereScratchIsAndHowToReadLongFiles(t *testing.T) {
 				t.Errorf("the %s system prompt lacks %q", name, want)
 			}
 		}
-	}
-	r := newRig(t, true)
-	if task := evalText(t, r, `(plan-explore-task "fix it")`); !strings.Contains(task, "each place cited as path:line") {
-		t.Errorf("the explorer is not asked to cite lines:\n%s", task)
 	}
 }
 
@@ -229,13 +204,6 @@ func TestInitRedefinesPromptsWithRawStrings(t *testing.T) {
     Work unattended:
     - run the tests you touch.
     """))
-(define (plan-draft-prompt request)
-  (string-append """
-    List every behaviour the request requires, then the steps.
-    Request:
-    """ "\n" request))
-(define plan-score-levels '("wrong" "right"))
-(define (plan-system-prompt repo) "Plan tersely.")
 `, 0, fake.Turn{Content: "done"})
 	system := r.s.loop.WindowContext().System
 	if !strings.HasPrefix(system, "You are nodwyn") || !strings.HasSuffix(system, "\nWork unattended:\n- run the tests you touch.") {
@@ -246,15 +214,6 @@ func TestInitRedefinesPromptsWithRawStrings(t *testing.T) {
 	}
 	if len(r.srv.Requests) == 0 || !strings.Contains(string(r.srv.Requests[0].Raw), "Work unattended:") {
 		t.Fatal("the model did not receive the project's system prompt")
-	}
-	if draft := evalText(t, r, `(plan-draft-prompt "add a flag")`); draft != "List every behaviour the request requires, then the steps.\nRequest:\nadd a flag" {
-		t.Fatalf("plan-draft: %q", draft)
-	}
-	if got := evalText(t, r, `(plan-system-prompt (repository))`); got != "Plan tersely." {
-		t.Fatalf("plan-system-prompt: %q", got)
-	}
-	if got := evalText(t, r, `(cadr plan-score-levels)`); got != "right" {
-		t.Fatalf("levels: %q", got)
 	}
 }
 

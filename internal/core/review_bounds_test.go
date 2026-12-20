@@ -134,8 +134,7 @@ func TestThePlansUnwrittenTestsAreNamedThreeAtATime(t *testing.T) {
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py")`
 	r := unattendedRigIn(t, codeRepo(t),
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py # python3 -m pytest"),
 		fake.Turn{Content: "done"}, // told which of the plan's tests are missing

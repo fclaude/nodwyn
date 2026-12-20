@@ -191,9 +191,8 @@ func (r *rig) gatePlans() []log.GatePlan {
 	return out
 }
 
-// score is a judge's answer on the five-level rubric: raw level n of 0..4.
-func score(n float64) map[string]any { return map[string]any{"score": n, "confidence": 0.9} }
-func noul(p float64) map[string]any  { return map[string]any{"noul": p} }
+// noul is a judge's yes/no answer: the probability p of yes.
+func noul(p float64) map[string]any { return map[string]any{"noul": p} }
 
 func TestPlanGateWithoutAJudgeDoesNothing(t *testing.T) {
 	t.Parallel()
@@ -203,27 +202,6 @@ func TestPlanGateWithoutAJudgeDoesNothing(t *testing.T) {
 	}
 	if plans := r.gatePlans(); len(plans) != 0 || len(r.srv.Requests) != 1 {
 		t.Fatalf("plans %+v, model requests %d", plans, len(r.srv.Requests))
-	}
-}
-
-// A run's turn plans, and the judge is not asked.
-func TestRequiredPlanSkipsTheQuestion(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, score(3.2))
-	// The finish check reminds a planned turn that changed nothing twice.
-	done := fake.Turn{Content: "done"}
-	r := judgedRig(t, judge, "", fake.Turn{Content: "1. required plan"}, done, done, done)
-	if e := r.planned("work"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Noul != "required" || plans[0].Plan != "1. required plan" {
-		t.Fatalf("plans %+v", plans)
-	}
-	// The judge left the loop (ADR 46, amended 2026-12-19): set up, it is
-	// asked nothing, not even to score the plan.
-	if got := strings.Join(judge.asked(), " "); got != "" {
-		t.Fatalf("the judge was asked %q", got)
 	}
 }
 
@@ -249,16 +227,15 @@ func TestRequiredPlanBlocksActionUntilRecorded(t *testing.T) {
 	}
 }
 
-// A strategy that redefines agent-turn without the gate still plans in a run:
-// turn plans first. The planner is offered no tools, and its request, like
-// the strategy's, replays from the log.
+// A strategy that redefines agent-turn without the gate still has a plan in
+// a run: turn records the run's one-line plan first, and the strategy's
+// requests replay from the log.
 func TestCustomStrategyIsPlannedInARun(t *testing.T) {
 	t.Parallel()
 	r := judgedRig(t, nil, `(define (agent-turn request)
   (let loop ((reply (model-turn)))
     (let ((calls (assoc-ref reply 'tool-calls '())))
       (unless (null? calls) (run-tools calls) (loop (model-turn))))))`,
-		fake.Turn{Content: "1. write x.txt"},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "w", Name: "fs-write", Args: map[string]any{"path": "x.txt", "content": "y"}}}},
 		fake.Turn{Content: "done"})
 	r.s.opts.AutoApprove = true
@@ -266,11 +243,11 @@ func TestCustomStrategyIsPlannedInARun(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.drain("y")
-	if plans := r.gatePlans(); len(plans) != 1 || plans[0].Plan != "1. write x.txt" {
+	if plans := r.gatePlans(); len(plans) != 1 || plans[0].Noul != "required" || !strings.HasPrefix(plans[0].Plan, "1. Make the change the request calls for") {
 		t.Fatalf("plans %+v", plans)
 	}
-	if strings.Contains(string(r.srv.Requests[0].Raw), `"tools"`) || !strings.Contains(string(r.srv.Requests[1].Raw), `"tools"`) {
-		t.Fatal("the planner was offered tools, or the strategy was not")
+	if !strings.Contains(string(r.srv.Requests[0].Raw), `"tools"`) {
+		t.Fatal("the strategy's first request was offered no tools")
 	}
 	evs, err := log.Read(bytes.NewReader(r.logb.Bytes()))
 	if err != nil {
@@ -286,7 +263,7 @@ func TestCustomStrategyIsPlannedInARun(t *testing.T) {
 			t.Fatalf("request %d: %v", ev.Seq, err)
 		}
 	}
-	if reqs != 3 {
+	if reqs != 2 {
 		t.Fatalf("%d requests", reqs)
 	}
 }
@@ -302,35 +279,5 @@ func TestPlanFlagsEndWithTheTurn(t *testing.T) {
 	r.drain("n")
 	if got := r.eval(`(list (plan-required?) (plan-recorded?))`); got != "(#f #f)" {
 		t.Fatalf("plan flags after the turn: %s", got)
-	}
-}
-
-// A planner reply that is not a plan is asked again, as an empty one is: a
-// call the planner was refused, or a transcript of commands in fenced
-// blocks, was recorded as the plan on the long-context benchmark, and the
-// work had to write it again (ADR 32, amended 2026-10-10). Backticks inside
-// a line are a plan naming a file, and stand.
-func TestPlanGateAsksAgainForANonPlan(t *testing.T) {
-	t.Parallel()
-	done := fake.Turn{Content: "done"}
-	r := judgedRig(t, nil, "",
-		fake.Turn{Content: "Let me look first.", ToolCalls: []fake.ToolCall{readPath("x", "main.go")}},
-		fake.Turn{Content: "Looking at it:\n```bash\nls\n```"},
-		fake.Turn{Content: "1. Change: `main.go` — print the greeting."},
-		done, done, done)
-	if e := r.planned("work"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Plan != "1. Change: `main.go` — print the greeting." {
-		t.Fatalf("plans %+v", plans)
-	}
-	for _, note := range []string{
-		"planner returned tool calls instead of a plan, asking again (1/2)",
-		"planner returned code blocks instead of a plan, asking again (2/2)",
-	} {
-		if !strings.Contains(r.logb.String(), note) {
-			t.Errorf("the log lacks %q", note)
-		}
 	}
 }

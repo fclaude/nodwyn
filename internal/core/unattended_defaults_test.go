@@ -321,33 +321,6 @@ func TestUnrunnableTestsGetAWayOut(t *testing.T) {
 	}
 }
 
-// Before a plan is drafted, a read-only explorer looks at the repository and
-// the planner is told what it found.
-func TestPlannerExploresFirst(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, true,
-		fake.Turn{Content: "main.go declares package main; tests run with go test ./..."},
-		fake.Turn{Content: "1. Edit main.go."},
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
-	)
-	if err := r.s.SendPlanned("change main.go"); err != nil {
-		t.Fatal(err)
-	}
-	r.drain("n")
-	explorer := requestMessages(t, r.srv.Requests[0])
-	if !strings.HasPrefix(explorer[0].Content, "You explore a repository") || !strings.Contains(explorer[1].Content, "change main.go") {
-		t.Fatalf("the explorer's context: %+v", explorer)
-	}
-	if planner := lastMessage(r, 1); !strings.Contains(planner, "What a look at the repository found:\nmain.go declares package main") {
-		t.Fatalf("the planner was not told what exploring found:\n%s", planner)
-	}
-	// The model that does the work is told too, after the plan, so it does
-	// not read the same files again to learn it.
-	if worker := lastMessage(r, 2); worker != "What a read-only look at the repository found while the plan was made. Nothing was run to find it: its facts are leads, and any fix it suggests is a guess to test (read a file again only where you need its exact text):\nmain.go declares package main; tests run with go test ./..." {
-		t.Fatalf("the worker was not told what exploring found:\n%s", worker)
-	}
-}
-
 // Both system prompts ask for the calls that do not depend on each other in
 // one reply: most models made one call a reply in the local sessions (1.2 to
 // 1.4 for muse-spark, glm, qwen and deepseek), each reply sending the whole
@@ -389,21 +362,20 @@ func TestThePromptsCompareWithACopyNotAStash(t *testing.T) {
 func TestAnUnattendedTurnMayEndUnchangedAfterACheck(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, true,
-		fake.Turn{Content: "debug.py already handles it."},                               // the explorer
-		fake.Turn{Content: "1. Check: the fix — confirm it is in place."},                // the planner
-		fake.Turn{Content: "The fix is already there."},                                  // nothing changed: reminded
-		shell("t", "true # pytest tests/test_debug.py"),                                  // the check the reminder asks for
-		fake.Turn{Content: "The check passes on the unchanged code: nothing to change."}, // ends
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", "1. Check: the fix — confirm it is in place.")}}, // the model writes the plan
+		fake.Turn{Content: "The fix is already there."},                                                           // nothing changed: reminded
+		shell("t", "true # pytest tests/test_debug.py"),                                                           // the check the reminder asks for
+		fake.Turn{Content: "The check passes on the unchanged code: nothing to change."},                          // ends
 	)
 	if err := r.s.SendPlanned("make the debug page show the cause"); err != nil {
 		t.Fatal(err)
 	}
 	r.drain("n")
-	if len(r.srv.Requests) != 5 {
-		t.Fatalf("%d requests, want 5; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 4 {
+		t.Fatalf("%d requests, want 4; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	if !strings.Contains(lastMessage(r, 3), "show it instead: run a check with the request's own example") {
-		t.Fatalf("no-change reminder: %q", lastMessage(r, 3))
+	if !strings.Contains(lastMessage(r, 2), "show it instead: run a check with the request's own example") {
+		t.Fatalf("no-change reminder: %q", lastMessage(r, 2))
 	}
 }
 
@@ -530,43 +502,6 @@ func TestThePromptsLeaveThePlansChoicesToTheRuns(t *testing.T) {
 			if strings.Contains(sys, gone) {
 				t.Errorf("the %s prompt still says %q", name, gone)
 			}
-		}
-	}
-}
-
-// The explorer reads the code first, lists every place the change must
-// reach and the options it finds without choosing, and copies the request's
-// literals; the planner leaves an open detail open, copies the literals and
-// asks for a test input that tells right from nearly right. On the
-// long-context benchmark what the explorer listed won tasks and what it
-// decided lost them (ADR 32, amended 2026-10-10).
-func TestTheExplorerAndThePlannerLeaveChoicesOpen(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, true,
-		fake.Turn{Content: "main.go declares package main."}, // the explorer
-		fake.Turn{Content: "1. Edit main.go."},               // the planner
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
-	)
-	if err := r.s.SendPlanned("change main.go"); err != nil {
-		t.Fatal(err)
-	}
-	r.drain("n")
-	explorer := requestMessages(t, r.srv.Requests[0])
-	for _, want := range []string{"Read the code the request involves first", "Do not decide the fix"} {
-		if !strings.Contains(explorer[0].Content, want) {
-			t.Errorf("the explorer's system prompt lacks %q", want)
-		}
-	}
-	for _, want := range []string{"every place the change must reach", "copied exactly", "without choosing", "no chosen fix"} {
-		if !strings.Contains(explorer[1].Content, want) {
-			t.Errorf("the explorer's task lacks %q", want)
-		}
-	}
-	planner := lastMessage(r, 1)
-	for _, want := range []string{"name the options and what will decide between them", "Copy the request's own examples",
-		"with an input that tells it apart from the nearest wrong behaviour", "never a ticket or issue number"} {
-		if !strings.Contains(planner, want) {
-			t.Errorf("the planner's request lacks %q", want)
 		}
 	}
 }
@@ -1046,26 +981,6 @@ func TestTheReviewNamesADroppedCondition(t *testing.T) {
 	}
 	if msg := lastMessage(r, 4); !strings.Contains(msg, "Your change no longer checks `enabled` in judge() (calc/judge.go), and your check passed without it. If the task drops it, add a test case where it is false") {
 		t.Fatalf("review: %q", msg)
-	}
-}
-
-// A planner told to change a condition names each part of the old one and
-// says whether it stays: dsl19's planner read "judge requires ready" as
-// "judge equals ready" and dropped Enabled() from the line it had been given
-// (commit-bench c80b38ac; ADR 32, amended 2026-10-15).
-func TestThePlannerSaysWhichPartsOfAConditionStay(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, true,
-		fake.Turn{Content: "main.go declares package main."}, // the explorer
-		fake.Turn{Content: "1. Edit main.go."},               // the planner
-		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
-	)
-	if err := r.s.SendPlanned("change main.go"); err != nil {
-		t.Fatal(err)
-	}
-	r.drain("n")
-	if planner := lastMessage(r, 1); !strings.Contains(planner, "When a step changes an existing condition, it names each part of the old condition and says whether that part stays.") {
-		t.Fatalf("the planner's request: %q", planner)
 	}
 }
 

@@ -193,7 +193,7 @@ func (l *Loop) install() error {
 		{
 			Name: "request-context",
 			Meta: scheme.Meta{
-				Doc:    "What the latest request answers and carries, beside its words: an alist of reply, the agent's last answer before it (\"\" when there is none), and attachments, the names of the files the person attached to it, as recorded (redacted). What a strategy hands a context of its own, such as the plan gate's explorer and planner, which see neither the conversation nor the files.",
+				Doc:    "What the latest request answers and carries, beside its words: an alist of reply, the agent's last answer before it (\"\" when there is none), and attachments, the names of the files the person attached to it, as recorded (redacted). What a strategy hands a context of its own, such as a sub-agent, which sees neither the conversation nor the files.",
 				Hidden: true,
 				Origin: "builtin",
 			},

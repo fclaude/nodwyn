@@ -78,9 +78,8 @@ type logIndex struct {
 type resumeFold struct {
 	// Window is where a window built now begins (window.StartTracker).
 	Window window.StartTracker `json:"window"`
-	// Requests are the seqs of the latest three user messages: the planner
-	// reads two before the latest (plan-chat-request), and request-context
-	// the turn before. Request is
+	// Requests are the seqs of the latest three user messages: session-requests
+	// reads them, and request-context the turn before. Request is
 	// the latest that is not a /compact, which a compaction hands over
 	// (compact-last-request).
 	Requests []uint64 `json:"requests,omitempty"`

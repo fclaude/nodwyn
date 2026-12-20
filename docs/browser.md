@@ -77,9 +77,8 @@ where it reports none, an estimate from the reply's prompt-eval time, marked
 over several requests, the largest single prompt too, since each request
 sends the whole prompt again. Statistics' Context meter shows how full
 the context the model holds is against the window's high water, from the
-start of a task: while the explorer, the planner or a sub-agent asks in a
-context of its own, the meter follows it and names it (*Context ·
-explorer*), and shows the conversation's again once it folds; what the
+start of a task: while a sub-agent asks in a context of its own, the meter
+follows it and names it (*Context · reviewer*), and shows the conversation's again once it folds; what the
 provider counted and how often it was compacted are in its tooltip, so the
 panel does not shift on every reply. "Tokens used", shown from the turn's
 start, is the token budget's
@@ -178,7 +177,7 @@ to the model, groups of calls and the token line) shares one closed
 **Activity** row per stretch between replies; click it to see it all. Its
 summary follows the work without opening, and counts a failed call in red
 ("1 failed"), whose run or group is open inside. A call that was skipped
-without running (an explorer out of rounds, the rest of a batch after a
+without running (a sub-agent out of rounds, the rest of a batch after a
 failure) did not fail: it is a note in the row that says why, one note for
 the calls skipped in a row for the same reason. Replies, warnings, errors,
 a turn that stopped short and a worktree that left uncommitted files out

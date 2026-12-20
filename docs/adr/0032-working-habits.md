@@ -3204,3 +3204,38 @@ Consequences above queued is two arms of it: the baseline, and a variant
 whose `--scheme` file redefines one switch (`(define lean-empty-reminders
 0)`), compared task by task with `go run ./test/bench compare`. A rule added
 with a benchmark claim can now name the manifest and the command.
+
+## Amendment 2026-12-19: the explorer, the planner and the judge's plan gate are removed
+
+The one loop (amended earlier today) left them defined and switched off:
+`plan-minimal` recorded a run's one-line plan in their place, and
+`plan-judge?` kept the judge from asking whether a request needed a plan.
+They were turned back on by a project's `init.scm` only, and the tests.
+
+Measured with `test/bench` (ADR 69) on commit-bench's ten tasks, two
+replicates each, against tarro's Muse Glimmer 1.5, `--jobs 4`: the default
+loop resolved 18 of 20 (means per attempt: 92 requests, 34k output tokens,
+21 minutes); with `(define plan-minimal #f)`, which brought the explorer and
+the planner back to every run, it resolved 15 of 20, losing two tasks
+outright and gaining none, for 58k output tokens and 24 minutes an attempt.
+Ten tasks cannot make that significant (sign test p = 0.5), but every
+difference points the same way, and the switch has no case for it.
+
+Removed: in `plan.scm` the explorer (`plan-explore`, its excerpts and the
+reads it collected), the planner (`plan-ask`, `plan-best`, `plan-score`,
+revisions and retries, `plan-hand-over`), the judge's question
+(`plan-needed-question`, `plan-judge?`) and `plan-minimal`; their prompts in
+`prompts.scm` (`plan-system-prompt`, `plan-draft-prompt`,
+`plan-revise-prompt`, `plan-shape`, `plan-score-rubric`, the explorer's,
+`plan-request-*`, `plan-run-request`); `planspec.scm`'s wrappers around the
+planner; `sub-agent-seen`, which only the explorer set; and the tests of all
+of them. `plan-gate` records a run's one-line plan, carries an unfinished or
+unmarked plan, and does nothing else. The model's own plan (`plan-write`,
+`plan-step`, the plan-as-data checks of `planspec.scm`) is unchanged, and
+the tests that used a planner to get a plan now have the model write it.
+The console's demo records its plan from its `init.scm`. The judge stays a
+tool (`judge-yes-no` and the rest) for a strategy that wants one.
+
+Not removed: `planspec.scm`'s check of a plan's names against the request's
+(`plan-language-request`), which only the planner set; it finds no names
+now, and goes with a later pass over planspec.scm.

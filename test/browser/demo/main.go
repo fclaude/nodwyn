@@ -369,15 +369,21 @@ func writeRepo(dir, name string) error {
 		"notes/todo.md": "- tell sessions apart\n- check phone width\n",
 	}
 	if name == "console" {
-		// The demo has no judge, so its coding task would get no plan: plan
-		// it anyway, without exploring first, so the plan panel has a plan
-		// and the model's step marks to show. A turn that did not finish
-		// leaves its plan to the next, as the default gate does.
+		// A chat's turn gets no plan by default, so the demo records one for
+		// every request, so the plan panel has a plan and the model's step
+		// marks to show; a turn that did not finish leaves its plan to the
+		// next, as the default gate does. It is the plan a planner wrote
+		// until 2026-12-19, when the explorer and the planner were removed.
 		files["status.txt"] = "Week of 28 September: cowork workspaces, attachments that read PDFs, phone approvals.\n"
 		// A protected path, so an edit of it asks even though writes in the
 		// folder go ahead: "Quiet the build" edits it twice in one call.
 		files["Makefile"] = "build:\n\tgo build ./...\n\ntest:\n\tgo test ./...\n"
-		files[".nodwyn/init.scm"] = "(define plan-explore-rounds 0)\n(define (plan-gate request) (cond ((plan-recorded?) #f) ((plan-left) => plan-carry) (else (plan-best #f request \"plan\"))))\n"
+		files[".nodwyn/init.scm"] = `(define demo-plan "1. Change: app.js sessionRow — under each title, show when the session last changed and whether it's running, and its id on hover.\n2. Test: app.test.js \"rows tell sessions apart\" — two sessions that start alike get different rows; fails today: a row shows only the title and the repository.\n3. Docs: notes/todo.md — tick off \"tell sessions apart\".\n4. Check: ls -la, then the list at phone width.")
+(define (plan-gate request)
+  (cond ((plan-recorded?) #f)
+        ((plan-left) => plan-carry)
+        (else (record-plan (list (cons 'decision "plan") (cons 'plan demo-plan))))))
+`
 	}
 	for rel, body := range files {
 		path := filepath.Join(dir, rel)
@@ -510,8 +516,8 @@ func planStep(id string, step int, state, note string) fake.ToolCall {
 	return fake.ToolCall{ID: id, Name: "plan-step", Args: map[string]any{"step": step, "state": state, "note": note}}
 }
 
-// respond is the scripted model. A request offering no tools is the planner;
-// otherwise the reply depends on how many tool rounds this ask has had.
+// respond is the scripted model: the reply depends on how many tool rounds
+// this ask has had.
 // recalled finds an event a conversation search gave, under its turn.
 var recalled = regexp.MustCompile(`\n\s+seq (\d+), `)
 
@@ -551,14 +557,6 @@ func respond(req fake.Request) fake.Turn {
 		}
 	}
 	time.Sleep(pace)
-	if len(req.Tools) == 0 {
-		// The plan names its change, its test, its docs and its check, as
-		// the planner is asked to (prompts.scm, plan-shape).
-		return fake.Turn{Content: "1. Change: app.js sessionRow — under each title, show when the session last changed and whether it's running, and its id on hover.\n" +
-			"2. Test: app.test.js \"rows tell sessions apart\" — two sessions that start alike get different rows; fails today: a row shows only the title and the repository.\n" +
-			"3. Docs: notes/todo.md — tick off \"tell sessions apart\".\n" +
-			"4. Check: ls -la, then the list at phone width.", Chunk: 24}
-	}
 	if strings.Contains(last, "login page keeps sending me back") {
 		// A task is named by the model in its first reply (ADR 39, amended
 		// 2026-10-23); tasks.js checks it with this one. The other tasks are

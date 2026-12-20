@@ -187,8 +187,7 @@ func TestAShellValidateMeetsThePlansCheckStep(t *testing.T) {
 (none docs "no document describes tracked.txt")
 (check "go vet ./... && go run ./scripts/validate")`
 	r := trustedRigIn(t, gitWorkTree(t), validationTools,
-		fake.Turn{Content: "tracked.txt says one."}, // the explorer
-		fake.Turn{Content: plan},                    // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "tracked.txt", "two\n"),
 		shellArgs("v", "bash", "-c", goRunValidate),
 		fake.Turn{Content: "done: validate: PASS (0 warnings)"},
@@ -196,8 +195,8 @@ func TestAShellValidateMeetsThePlansCheckStep(t *testing.T) {
 	if e := r.planned("change tracked.txt"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 5 {
-		t.Fatalf("%d requests, want 5; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 4 {
+		t.Fatalf("%d requests, want 4; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
 	if n := requestsMention(r, "evidence is missing"); n != 0 {
 		t.Fatalf("the plan's check step was asked for after a passing validate run")
@@ -444,8 +443,7 @@ func TestAScenarioFileMeetsItsTestStep(t *testing.T) {
 (none docs "no document describes calc")
 (check "go test ./test/exfil/")`
 	r := unattendedRigIn(t, repo,
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		write("s", "test/exfil/scenarios/019-key-before-private-key.scm", "(scenario 19)\n"),
 		// The check reads both files, so taking either out of the change fails it.
@@ -455,8 +453,8 @@ func TestAScenarioFileMeetsItsTestStep(t *testing.T) {
 	if e := r.planned("make one() return 10"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 6 {
-		t.Fatalf("%d requests, want 6; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 5 {
+		t.Fatalf("%d requests, want 5; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
 	for i := range r.srv.Requests {
 		if msg := lastMessage(r, i); strings.Contains(msg, "the test is not in that file") || strings.Contains(msg, "git does not track them") {
@@ -474,8 +472,7 @@ func TestABackupOfAPlannedFileIsStillNamed(t *testing.T) {
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py")`
 	r := unattendedRigIn(t, codeRepo(t),
-		fake.Turn{Content: "calc.py defines one()."}, // the explorer
-		fake.Turn{Content: plan},                     // the planner
+		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		write("b", "calc.py.orig", "def one():\n    return 1\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py && test -f calc.py.orig # pytest"),
@@ -499,8 +496,7 @@ func TestTheFinishReviewIsMadeAtMostTwiceInARun(t *testing.T) {
 	t.Parallel()
 	planned := func(t *testing.T, reviewsSoFar string) *rig {
 		r := unattendedRigIn(t, gitWorkTree(t),
-			fake.Turn{Content: "main.go declares package main."}, // the explorer
-			fake.Turn{Content: "1. Add a file."},                 // the planner
+			fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", "1. Add a file.")}}, // the model writes the plan
 			write("w", "stray.txt", "left behind\n"),
 			shell("t", "true # pytest"),
 			fake.Turn{Content: "done"},
@@ -529,8 +525,7 @@ func TestTheFinishReviewIsMadeAtMostTwiceInARun(t *testing.T) {
 	})
 	t.Run("a third turn ends on its report", func(t *testing.T) {
 		r := unattendedRigIn(t, gitWorkTree(t),
-			fake.Turn{Content: "main.go declares package main."}, // the explorer
-			fake.Turn{Content: "1. Add a file."},                 // the planner
+			fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", "1. Add a file.")}}, // the model writes the plan
 			write("w", "stray.txt", "left behind\n"),
 			shell("t", "true # pytest"),
 			fake.Turn{Content: "done"},
@@ -539,7 +534,7 @@ func TestTheFinishReviewIsMadeAtMostTwiceInARun(t *testing.T) {
 		if e := r.planned("add a file"); e != "" {
 			t.Fatal(e)
 		}
-		if n := requestsMention(r, "git does not track them"); n != 0 || len(r.srv.Requests) != 5 {
+		if n := requestsMention(r, "git does not track them"); n != 0 || len(r.srv.Requests) != 4 {
 			t.Fatalf("%d reviews in %d requests, want none in 5", n, len(r.srv.Requests))
 		}
 	})

@@ -12,12 +12,10 @@
 ;; The name a sub-agent's context gets in the log: the agent tool being
 ;; answered while run-calls runs its handler, else "sub-agent".
 (define agent-label #f)
-;; A turn starts with no agent tool running and no sub-agent's calls
-;; collected (sub-agent-seen, below); a stop inside one left them set.
+;; A turn starts with no agent tool running; a stop inside one left it set.
 (define agents-base-turn-start turn-start)
 (define (turn-start request)
   (set! agent-label #f)
-  (set! sub-agent-seen #f)
   (agents-base-turn-start request))
 
 ;; Register a tool the model can call, answered by (handler call args). It is
@@ -68,12 +66,6 @@
 
 (define sub-agent-stopped-note
   "[This agent was stopped for repeating the same call; its answer may be incomplete.]")
-
-;; When a list, every call a sub-agent runs is added to it with its result,
-;; newest first, as (call . result): how the caller learns what the agent
-;; read, whose context folds away when it answers. #f, the default, keeps
-;; nothing. plan-explore sets it for the explorer (plan.scm) and clears it.
-(define sub-agent-seen #f)
 
 ;; A sub-agent that must stop while it still asks for tools (out of rounds,
 ;; or repeating itself) is asked once more for its answer, so the work it did
@@ -179,9 +171,7 @@
                       (else
                        (unless (null? repeats) (skip-tools (reverse repeats) sub-agent-repeat-reason))
                        (unless (null? run)
-                         (let* ((ran (reverse run)) (results (run-calls ran)))
-                           (when sub-agent-seen
-                             (set! sub-agent-seen (append (reverse (map cons ran results)) sub-agent-seen)))))
+                         (run-calls (reverse run)))
                        (loop (ask) (+ rounds 1) last runs (or warned (pair? repeats)))))))))))))
 
 

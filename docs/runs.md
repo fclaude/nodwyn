@@ -59,8 +59,6 @@ last change, and offers an honest way out when the tests cannot run at all.
 Running its own check script in the scratch directory counts as a test run.
 In a git work tree git decides what changed, and files left in the
 repository that git does not track are named once before the turn ends.
-Before a plan is drafted, a read-only explorer looks at the repository, so
-the plan names real files.
 
 A turn is one message to the model and the work it does until it replies
 without a tool call, or a budget stops it. It is the unit of the per-turn
@@ -69,19 +67,16 @@ it is the run's.
 
 Each turn requires a nonempty, durably recorded plan before execution. The
 Scheme `nodwyn-turn` runs the plan gate first in every run turn, whatever `agent-turn`
-a project defines ([docs/scheme.md](scheme.md) §9.5). The first turn drafts
-the plan: the control model writes it in a context of its own, offered no
-tools; the judge does not score it, unless a project defines `plan-judge?`
-to answer true (ADR 46, amended 2026-12-19), and a judged gate's decision
-cannot skip a required plan.
+a project defines ([docs/scheme.md](scheme.md) §9.5). The first turn records
+the one-line plan `plan-minimal-text`, and the model may write a fuller one
+with `plan-write`; there is no planner since 2026-12-19 (ADR 32, amended).
 Each later turn carries the run's plan: it records the same plan again
-(`gate.plan` decision `carried`) with the steps marked so far, and nothing is
-explored, drafted or scored. Only when every step is marked and the run
-goes on does a turn draft a new plan, told the previous one and how each
-step went. A resumed run carries the plan it had. The core refuses anything
+(`gate.plan` decision `carried`) with the steps marked so far. When every
+step is marked and the run goes on, the turn records the one-line plan
+again. A resumed run carries the plan it had. The core refuses anything
 irreversible until a plan is recorded and fails a turn that records none; a
 project that redefines `nodwyn-turn` to plan its own way is held to the same
-rule. Planner or plan-recording failure prevents execution.
+rule. A plan that cannot be recorded prevents execution.
 
 The continuation asks for the plan's next unmarked step, marked with
 `plan-step` when it is done, and a progress report; a plan that no longer

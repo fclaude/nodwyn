@@ -142,7 +142,7 @@ func TestAnAttendedSessionHasTheInteractivePromptAndEveryTool(t *testing.T) {
 func TestTheLoopsSwitchesAreTheLeanOnesInEverySession(t *testing.T) {
 	for who, adjust := range map[string]func(*Options){"unattended": unattendedOptions, "attended": attendedOptions} {
 		r := profileRig(t, adjust, "")
-		want := map[string]string{"lean-prompt": map[string]string{"unattended": "#t", "attended": "#f"}[who], "plan-minimal": "#t", "lean-quiet": "#t", "lean-shell-look": "#t", "finish-reminders": "0", "finish-review-limit": "0", "lean-empty-reminders": "1", "lean-tools": `("shell-exec" "fs-edit")`}
+		want := map[string]string{"lean-prompt": map[string]string{"unattended": "#t", "attended": "#f"}[who], "lean-quiet": "#t", "lean-shell-look": "#t", "finish-reminders": "0", "finish-review-limit": "0", "lean-empty-reminders": "1", "lean-tools": `("shell-exec" "fs-edit")`}
 		for name, value := range want {
 			if got := r.eval(name); got != value {
 				t.Errorf("%s: %s = %s, want %s", who, name, got, value)

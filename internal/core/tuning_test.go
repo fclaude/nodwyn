@@ -9,37 +9,31 @@ import (
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
-// The two tables the loop ships (plan-explore-rounds, plan.scm, and
-// reading-reminder-after, strategy.scm) give the families that batch their
-// calls into few rounds a longer explorer, qwen a shorter one (it used all
-// 16 rounds in 39 of 48 commit-bench runs, and the work read again half of
-// what it read; ADR 32, amended 2026-10-15), and every other model,
-// claude-sonnet and gpt-6.1-sol among them, the default.
+// A family is the front of the model's id, without any vendor, and the
+// table the loop ships (reading-reminder-after, strategy.scm) gives every
+// one of these models its default.
 func TestTunedValuesFollowTheModelsFamily(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		model, family string
-		explore       int
-	}{
-		{"test-model", "test-model", 12},
-		{"gpt-6.1-sol", "gpt-6.1-sol", 12},
-		{"openai/gpt-6.1-sol", "gpt-6.1-sol", 12},
-		{"claude-sonnet-5-5", "claude-sonnet-5-5", 12},
-		{"anthropic/claude-sonnet-5.5", "claude-sonnet-5.5", 12},
-		{"gpt-6-luna", "gpt-6-luna", 16},
-		{"openai/gpt-6-luna", "gpt-6-luna", 16},
-		{"meta/muse-spark-1.3-contributor", "muse-spark-1.3-contributor", 16},
-		{"z-ai/glm-5.3-flash", "glm-5.3-flash", 16},
-		{"qwen/qwen3.8-27b", "qwen3.8-27b", 8},
-		{"qwen-3.8-27b", "qwen-3.8-27b", 8},
-		{"deepseek/deepseek-v4.1-flash", "deepseek-v4.1-flash", 16},
+	for _, tc := range []struct{ model, family string }{
+		{"test-model", "test-model"},
+		{"gpt-6.1-sol", "gpt-6.1-sol"},
+		{"openai/gpt-6.1-sol", "gpt-6.1-sol"},
+		{"claude-sonnet-5-5", "claude-sonnet-5-5"},
+		{"anthropic/claude-sonnet-5.5", "claude-sonnet-5.5"},
+		{"gpt-6-luna", "gpt-6-luna"},
+		{"openai/gpt-6-luna", "gpt-6-luna"},
+		{"meta/muse-spark-1.3-contributor", "muse-spark-1.3-contributor"},
+		{"z-ai/glm-5.3-flash", "glm-5.3-flash"},
+		{"qwen/qwen3.8-27b", "qwen3.8-27b"},
+		{"qwen-3.8-27b", "qwen-3.8-27b"},
+		{"deepseek/deepseek-v4.1-flash", "deepseek-v4.1-flash"},
 	} {
 		t.Run(tc.model, func(t *testing.T) {
 			t.Parallel()
 			r := newRigWith(t, true, func(c *config.Config) { c.Control.Model = tc.model })
-			got := r.eval(`(list (model-family-id) (tuned plan-explore-rounds) (tuned reading-reminder-after))`)
-			if want := fmt.Sprintf(`("%s" %d 12)`, tc.family, tc.explore); got != want {
-				t.Fatalf("family, explorer rounds and reminder for %s = %s, want %s", tc.model, got, want)
+			got := r.eval(`(list (model-family-id) (tuned reading-reminder-after))`)
+			if want := fmt.Sprintf(`("%s" 12)`, tc.family); got != want {
+				t.Fatalf("family and reminder for %s = %s, want %s", tc.model, got, want)
 			}
 		})
 	}
@@ -61,48 +55,6 @@ func TestTunedKnobIsANumberOrATable(t *testing.T) {
 		if got := r.eval(tc.src); got != tc.want {
 			t.Errorf("%s on %s = %s, want %s", tc.src, tc.model, got, tc.want)
 		}
-	}
-}
-
-// The explorer runs for the rounds its family's row gives it: a round past
-// them is skipped, and the explorer is asked for its report.
-func TestExplorerRoundsFollowTheModelsFamily(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		model  string
-		rounds int
-	}{
-		{"test-model", 12},
-		{"openai/gpt-6-luna", 16},
-		{"qwen/qwen3.8-27b", 8},
-	} {
-		t.Run(tc.model, func(t *testing.T) {
-			t.Parallel()
-			var turns []fake.Turn
-			// Each round looks for something else: a call that repeats is
-			// skipped on its own account.
-			for i := 0; i <= tc.rounds; i++ {
-				turns = append(turns, look(fmt.Sprint("e", i), "index-grep", map[string]any{"path": ".", "pattern": fmt.Sprint("word", i)}))
-			}
-			turns = append(turns,
-				fake.Turn{Content: "main.go declares package main."}, // the explorer's report
-				fake.Turn{Content: "1. Edit main.go."},               // the planner
-				fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"},
-			)
-			r := newRigCalls(t, true, 100, func(c *config.Config) { c.Control.Model = tc.model }, turns...)
-			if err := r.s.SendPlanned("change main.go"); err != nil {
-				t.Fatal(err)
-			}
-			r.drain("n")
-			results := r.results()
-			last, over := fmt.Sprint("e", tc.rounds-1), fmt.Sprint("e", tc.rounds)
-			if got, ok := results[last]; !ok || strings.Contains(got, "out of rounds") {
-				t.Errorf("round %d of %d did not run: %q", tc.rounds, tc.rounds, got)
-			}
-			if got := results[over]; !strings.Contains(got, "out of rounds") {
-				t.Errorf("round %d, past the %d, was not skipped: %q", tc.rounds+1, tc.rounds, got)
-			}
-		})
 	}
 }
 
