@@ -144,11 +144,11 @@ A secret is never "suspicious" in isolation — `sk-ant-...` to `api.anthropic.c
 
 ## Implemented security boundary amendment (2026-10-06)
 
-[ADR 45](docs/adr/0045-project-trust-and-security-boundaries.md) is authoritative for
+[ADR 45](../adr/0045-project-trust-and-security-boundaries.md) is authoritative for
 repository trust, executable identity, credential transport choices, bounded
 keychain decoding/persistence, and canonical project identities. Repository-owned
 init and approvals load only after external user review. A credential binding does
 not itself permit remote HTTP: `policy.allow_insecure_http` is a separate user
 choice, false by default. Approved shell commands retain the user's OS privileges;
-these checks are not an operating-system sandbox. See [the security reference](docs/security.md)
+these checks are not an operating-system sandbox. See [the security reference](../security.md)
 for the implemented limits and existing-data behaviour.

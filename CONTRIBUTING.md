@@ -13,7 +13,7 @@ contributor agreement to sign.
 
 For a bug, an issue with how to reproduce it is the best start. For anything
 bigger than a fix, please open an issue first and say what you have in mind. The
-design is held together by a few invariants (see [SPEC.md](SPEC.md)), and I'd
+design is held together by a few invariants (see [the manual's invariants](docs/manual.md#the-invariants-and-the-tests-that-hold-them)), and I'd
 rather tell you early that a change cuts across one than after you've written it.
 Security problems don't go in public issues: see [SECURITY.md](SECURITY.md).
 

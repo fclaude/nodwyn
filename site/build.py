@@ -57,12 +57,13 @@ REFERENCE = [
     ("docs/runs.md", "Manual", "Supervised runs"),
     ("docs/memory.md", "Manual", "Session memory"),
     ("docs/security.md", "Manual", "Security boundaries"),
-    ("docs/reference.md", "Manual", "Build, run and limits"),
     ("docs/releases.md", "Manual", "Releases"),
     ("docs/protocol.md", "Specifications", "Session protocol"),
     ("docs/scheme.md", "Specifications", "The Scheme language"),
-    ("SPEC.md", "Specifications", "Architecture"),
-    ("plan.md", "Specifications", "Plan"),
+    ("docs/history/README.md", "History", "History"),
+    ("docs/history/SPEC.md", "History", "The v0 architecture spec"),
+    ("docs/history/plan.md", "History", "The build plan"),
+    ("docs/history/maintenance-review.md", "History", "A maintenance review"),
 ]
 
 

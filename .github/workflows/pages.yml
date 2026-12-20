@@ -9,16 +9,12 @@ on:
     paths:
       - site/**
       - docs/**
-      - SPEC.md
-      - plan.md
       - internal/frontend/web/assets/fonts/**
       - .github/workflows/pages.yml
   pull_request:
     paths:
       - site/**
       - docs/**
-      - SPEC.md
-      - plan.md
       - .github/workflows/pages.yml
   workflow_dispatch:
 

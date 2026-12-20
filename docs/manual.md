@@ -2,9 +2,11 @@
 
 This manual covers how to read the code and how to use nodwyn. If you're
 starting with the console, the [website's guide](https://nodwyn.com/)
-walks through a first task with screenshots. Read [SPEC.md](../SPEC.md) for the
-architecture, [plan.md](../plan.md) for what's built and what comes next, and
-the [decision records](adr/) for why things work the way they do.
+walks through a first task with screenshots. It is the one current reference:
+what each client can do is in [clients.md](clients.md), the protocol in
+[protocol.md](protocol.md), the Scheme in [scheme.md](scheme.md), and why
+things work the way they do in the [decision records](adr/). The v0
+architecture spec and the build plan are kept as [history](history/README.md).
 
 ---
 
@@ -87,6 +89,60 @@ and a recorded result.
 | `test/fakes/jev`, `mcp`, `oauth`, `drive` | fakes of the judge, an MCP server (HTTP or stdio), an OAuth2 provider and Drive's upload endpoint: no test reaches a real service | each package's comment |
 | `test/fakes/container`, `chat`, `home` | a fake container runtime that is the test binary run again; a fake chat-completions provider; an isolated HOME for packages whose tests build a guard or commit | `container.go`, `chat.go`, `home.go` |
 | `test/fakes/must`, `logbuf`, `hangup` | test setup that fails the test when it fails; a session log in memory that a test reads while the session still writes it; an address where every request fails to send | `must.go`, `logbuf.go`, `hangup.go` |
+
+### Packages by responsibility
+
+The package map above lists the files to read first. This groups the
+packages by what they do, and follows three paths through them.
+
+| Packages | Responsibility |
+|---|---|
+| `core` | Own a session, assemble dependencies, coordinate its lifetime and prompts. |
+| `budget` | Account for one turn, enforce ceilings, and request additional soft allowance. |
+| `loop` | Provide the primitives and default Scheme for a turn: the strategy, the plan gate, prompts, compaction, sub-agents, working habits. |
+| `event`, `log` | Describe front-end events; persist the history from which context and replay are derived. |
+| `keychain`, `binding` | Hold encrypted credentials, acquire and refresh OAuth2 tokens, and inject them; authorize their destinations, methods, positions and scopes. |
+| `policyfile` | Lock and atomically publish policy-file changes after the caller validates and authorizes them; never interpret policy or grant permission. |
+| `scheme`, `guard`, `prim` | Evaluate extensions; authorize host operations; implement those operations. |
+| `llm`, `window`, `redact`, `detect/l1` | Talk to models (Ollama, OpenAI-compatible, Anthropic) and price their requests; derive their context; redact text; detect credential shapes. |
+| `memory`, `retrieval` | Make a task's history searchable by words and keep its per-turn cards, as views of the log that the log never records. |
+| `schedule`, `catalogue` | Compute scheduled tasks' civil-time rules and say them in words; hold what providers publish about their models. |
+| `startup` | Write the login item that starts the daemon, only when asked. |
+| `termemu`, `frontend/termvt` | Give the terminal primitives an emulator behind an interface, with the Charm library only under `frontend`. |
+| `mcp`, `extract` | Talk to remote MCP servers (pinned manifests, bound keys); turn attached documents into redacted text, check attached images by their content, and read all a document carries before it is sent. |
+| `frontend/workflows` | Read the daemon's timetables, say them in words and act on them, for the command line. |
+| `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that marked a plan step done or skipped. |
+| `frontend/plain`, `frontend/web`, `frontend/rpc`, `config`, `cmd/nodwyn` | Render and answer events; own local RPC connections and sessions; load settings; wire the application together. |
+
+**A user message:** the front-end calls `Session.Send`. The session records
+and redacts the message, and calls the Scheme procedure `nodwyn-turn`, which
+plans first when the turn must (a run's turns must) and then applies
+`agent-turn`. The default `agent-turn` runs the plan gate, then asks the
+model, runs the tools it requested through Scheme and repeats until the
+model answers without tools; a project may redefine either in
+`.nodwyn/init.scm`. The loop's primitives build each window from
+recorded events and record every result before the next model request. The
+front-end consumes events from the session.
+
+**A credential-bearing tool call:** Scheme applies a primitive; the guard
+reads its metadata and arguments and checks the binding and other policies.
+Only an allowed call reaches the handler. The handler builds the request and
+asks the shared credential service to inject the opaque handle's secret at
+the authorized position. Secret values stay out of Scheme and the log. Jev
+uses this same path, including when called by the plan gate. The harness's
+control-plane model call is the deliberate exception (docs/history/SPEC.md).
+
+**Adding a built-in integration:** declare its settings in `config`, then
+register its handlers in `prim` with explicit egress/irreversible metadata
+and credential, destination and payload roles. Supply its settings during
+core construction and use host interfaces for credential injection,
+transport, redaction and recording, as Jev does. Declare fixed request scope
+with `EgressHost`, `EgressMethod` and `EgressPosition` when the primitive has no
+corresponding role parameters, and `EgressClass` when Go supplies the
+credential (as for `google-doc-upload` and the judge tools). Do not open the keychain or
+read secrets in the integration. Test it through Scheme and the guard with
+a local fake service, bound/unbound destinations and canary credentials.
+Integration-specific settings should not become getters on `Session`.
 
 ### The invariants and the tests that hold them
 
@@ -255,6 +311,54 @@ everything else has defaults in
 [internal/config/config.go](../internal/config/config.go)). There is no
 built-in model; without one, nodwyn prints the table to add. See "Choosing
 models".
+
+### Commands at a glance
+
+```
+make build      # bin/nodwyn, and bin/nodwyn-egress (the proxy of contained MCP servers)
+make build-webview  # bin/nodwyn whose `nodwyn app` opens its own window (app.md)
+make test       # go test -race ./...
+make lint       # vet, staticcheck, boundary and ingress lints
+make check      # the fast gate while working: build, gofmt, vet, the changed packages' tests
+make accept     # lint, the race suite and the exfiltration suite: what CI runs
+make demo       # the console against a scripted model, with tasks in every view
+make smoke      # manual two-turn session against the real control plane
+make selfcheck  # the candidate proves itself (ADR 13)
+```
+
+```
+bin/nodwyn daemon               # local sessions, turns and event delivery
+bin/nodwyn app                  # the whole thing in one program: a window, and a daemon if none runs
+bin/nodwyn ui                   # the browser console for a running daemon
+bin/nodwyn ui --listen IP:7777  # also for other devices, which pair with `nodwyn devices invite`
+make app                      # bin/Nodwyn.app for macOS (to share with people who never open a terminal)
+bin/nodwyn                      # chat in the current repository (line mode, over the daemon)
+bin/nodwyn --repo ~/src/x       # pin to another repository
+bin/nodwyn --show-thinking      # show the model's redacted thinking too
+bin/nodwyn --no-confirm         # non-interactive: every confirm is a no
+bin/nodwyn replay <session-id>  # print a session log as a transcript
+bin/nodwyn replay ID --window SEQ  # rebuild and verify one model request (memory.md)
+bin/nodwyn sessions             # id, last activity, state, repo, first ask
+bin/nodwyn sessions --ids       # IDs only (scripts)
+bin/nodwyn --resume <session-id> # continue in the recorded repository
+bin/nodwyn trust --repo ~/src/x  # review project startup code and approvals
+# Then: nodwyn trust --repo ~/src/x --accept REVISION_FROM_THE_REVIEW
+bin/nodwyn repl                 # Scheme REPL
+bin/nodwyn credential add --oauth2 google --client-id ID  # an OAuth2 credential, authorized in the browser (ADR 24)
+bin/nodwyn credential           # list credentials, never a secret
+```
+
+Model requests honour `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, so a
+sandbox whose only egress is an allowlist proxy can still reach the model.
+Session logs live in `~/.local/share/nodwyn/sessions/` (`nodwyn paths` says
+where on this computer). Resuming a task restores the conversation and
+appends to the same log; it reloads the current configuration, bindings and
+trusted repository init, so its prompts and tools are today's, while
+requests made before still replay under the recipe they used. Interrupted
+tool calls are never rerun: a call without a durable result is marked
+"outcome unknown" so the next turn can look at the state first. `sessions`
+reports an unfinished turn as `interrupted`, not as proof that another
+process runs it.
 
 ### A session
 
@@ -918,6 +1022,65 @@ does not offer declines.
   something outside, and `cd` outside still ask. A glob pattern
   (`/tmp/run-*/log`) counts by where it can match: its leading folder and
   every path it matches, links followed.
+
+### Limits on a task
+
+Turns also stop when the model repeats an identical tool call four times in a
+row, retries a denied call three times, gets ten consecutive tool errors, or
+fails with one tool on one file in six of its last sixteen responses
+(ADR 18). The reason is shown and logged. Any remaining calls in that response
+are marked not executed; a new user message starts a fresh turn. A task's own
+limits stop its turns too, and the bounded run driver (`nodwyn run`, below)
+bounds a run.
+
+A task has no limits unless you set some, for that task (ADR 49, amended
+2026-10-27): there is no limit in `config.toml` that every task stops at.
+Set them on the task's panel in the console (**Limits**, under the task's
+monitor: **Add a limit**, then the value; a chip changes or removes it), or
+on the command line for the task line mode opens or resumes:
+
+```sh
+nodwyn --max-tool-calls 200 --budget-wall 1h --budget-cost 5   # a new task
+nodwyn --resume ID --budget-cost 0                             # remove its spend limit
+```
+
+| Limit | Flag | Counts |
+|---|---|---|
+| tool calls | `--max-tool-calls N` | each turn's tool calls |
+| tokens | `--budget-tokens N` | each turn's model tokens: a request's prompt and reply, a prompt token the provider read from its cache as a tenth of one |
+| writes and commands | `--budget-actions N` | each turn's authorized irreversible host attempts, every nested write or command inside a Scheme tool included; denials count nothing |
+| time | `--budget-wall 1h30m` | each turn's wall time, model waits, tools, planning and waiting for your answers included; it cancels blocked work |
+| spend | `--budget-cost USD` | what the whole task's requests cost, every turn's, as far as known |
+
+Each is one number: reaching it stops the turn, with nothing asked first. A
+flag given on a resumed task replaces that limit and keeps the others; 0
+removes it. A change applies from the next turn, the task's log records it
+(`session.limits`), and resuming the task keeps it. A paired device may add
+a limit or lower one, never raise or remove one. A `[budget]` table, or
+`loop.max_tool_calls`, that an older `config.toml` still has loads and sets
+nothing.
+
+Tokens are the usage each model request reports, the control model's and
+any other configured model's: a response can overshoot a token limit, but no
+later operation starts after that usage is observed. Judge requests are not
+model requests and are not counted against tokens; their usage is recorded
+and shown, and their cost, priced by `[judge] price_input` and
+`price_output`, counts against a spend limit.
+
+After each reply the front-ends show its tokens, the share read from the
+provider's prompt cache and its cost, each only when known; a model's
+`price_input`, `price_cached_input` and `price_output` (USD per million
+tokens) estimate the cost when the provider does not report it. The console's
+Statistics tab shows the task's limits and the latest turn's spend.
+
+A spend limit counts what the whole task's model requests cost, not one
+turn's: every turn of a session or a run, a resumed session's history
+included. At the limit the turn stops (`turn.end` outcome `spend_limit`), and
+no later turn starts: a run ends `limited`, and a new message stops before it
+reaches the model. Raise or remove the limit to go on. It counts only known
+costs, reported by the provider or priced from the model's `price_*`. A
+request with neither is not counted, and the first turn that has one says so
+in a note.
 
 ### Unattended runs
 

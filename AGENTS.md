@@ -84,8 +84,8 @@ below are faster for a focused change.
   when Playwright's WebKit is installed (`npx playwright install webkit`); it
   says so and runs nothing when it is not.
   To look by hand: `make demo` (`go run ./test/browser/demo -seed`) prints a launch URL.
-- **The website** (`site/`, or a page the site converts: `docs/*.md`, `SPEC.md`,
-  `plan.md`, the ADRs): `pip install -r site/requirements.txt && python3
+- **The website** (`site/`, or a page the site converts: `docs/*.md`,
+  `docs/history/*.md`, the ADRs): `pip install -r site/requirements.txt && python3
   site/build.py`, which fails on a broken link. A change to how the console
   looks wants `scripts/screenshots.sh` run and `docs/images` committed, and a
   behaviour the guide in `site/content` describes wants the guide changed (ADR 59).
@@ -132,8 +132,11 @@ A plan's `Docs:` steps name every file this list asks for the change.
 - A change carries everything that belongs with it: code, tests, the
   regenerated schema, and docs. A decision goes in `docs/adr`, as a new ADR
   listed in `docs/adr/README.md` or an `## Amendment YYYY-MM-DD: ...` section
-  of the ADR it changes. Behaviour a person sees goes in `docs/manual.md` and
-  wherever the book or the expert guide describe it.
+  of the ADR it changes. An amendment records a decision: a change that
+  decides nothing (a fix, a measurement, a rename) says why in its commit
+  message, and touches no ADR. Behaviour a person sees goes in
+  `docs/manual.md`, the one current reference, and wherever the book or the
+  expert guide describe it; `docs/history/` is not kept up to date.
 - Add nothing the change does not use: no helper, field or export for a
   plan step that nothing calls or reads.
 - Asked to propose first: propose and stop, and do not write the proposal

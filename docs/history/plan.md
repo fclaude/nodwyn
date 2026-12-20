@@ -1,8 +1,8 @@
 # nodwyn — Plan
 
 Where things stand and what is next. What exists is in
-[README.md](README.md), [docs/reference.md](docs/reference.md) and [docs/manual.md](docs/manual.md); why it is shaped
-that way is [SPEC.md](SPEC.md) and the [decision records](docs/adr/), whose
+[README.md](../../README.md), [docs/reference.md](../manual.md) and [docs/manual.md](../manual.md); why it is shaped
+that way is [SPEC.md](SPEC.md) and the [decision records](../adr/), whose
 index says for each what is built and what is not. How it was built, from the
 bootstrap through v0 and the tracks after it, is the book's part "How it was
 built, and what is next" (`make book`) and the git history; the plan as it
@@ -134,7 +134,7 @@ feature is worth having (ADR 33).
 
 ## How work lands
 
-- [AGENTS.md](AGENTS.md) says how a change is validated here, and the house
+- [AGENTS.md](../../AGENTS.md) says how a change is validated here, and the house
   rules; nodwyn's sessions in this repository read it in their prompt.
 - CI runs `make accept` (lint, the race-enabled tests, the exfil suite) on
   every push, and a release runs the selfcheck against a fake model before
@@ -161,10 +161,10 @@ feature is worth having (ADR 33).
 | Interpreter scope creep | The kernel is frozen (ADR 7); capabilities enter only as primitives through the guard |
 | One developer | The order above; anything not on it waits for daily use to ask for it |
 
-Security review follow-through (2026-10-06): [ADR 45](docs/adr/0045-project-trust-and-security-boundaries.md)
+Security review follow-through (2026-10-06): [ADR 45](../adr/0045-project-trust-and-security-boundaries.md)
 implements external project trust, executable-identity approvals, the explicit
 remote-HTTP credential setting, bounded keychain reads and durable publication,
 and canonical project identity with existing-data handling. The behavioural
-contract is [docs/security.md](docs/security.md). The proposed readability and
-size programme is [docs/maintenance-review.md](docs/maintenance-review.md); it is
+contract is [docs/security.md](../security.md). The proposed readability and
+size programme is [docs/maintenance-review.md](maintenance-review.md); it is
 not an implemented redesign.

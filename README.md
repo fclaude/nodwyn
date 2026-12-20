@@ -95,11 +95,11 @@ model = "qwen3:8b"
 ```
 
 By default a write inside your repository goes ahead, with its diff logged and
-the old contents kept so you can undo it. A command nothing has approved goes to
-the judge if you've set one up (a second model that is only asked whether the
-call should go ahead, see [the manual](docs/manual.md#the-judge)), and then to you. Anything that touches a
-protected path, looks like a credential, or is built out of tool output always
-asks. [The manual](docs/manual.md) covers approvals, budgets, workspaces, MCP
+the old contents kept so you can undo it. A command runs in the task's work
+box, a sandbox that reads the system, writes the repository and reaches the
+network only through a proxy that asks you about each new host, so it asks
+nothing else. Anything that touches a protected path, looks like a credential,
+or is built out of tool output always asks. [The manual](docs/manual.md) covers approvals, budgets, workspaces, MCP
 servers, workflows and the rest.
 
 ## Where things are
@@ -107,13 +107,12 @@ servers, workflows and the rest.
 | Page | What it covers |
 |---|---|
 | [The website](https://nodwyn.com/) | A guide to the console, running it standalone and running it on a server, with screenshots; the reference below is on it too |
-| [docs/manual.md](docs/manual.md) | How to use nodwyn, and how to read the code |
-| [docs/reference.md](docs/reference.md) | Build and run commands, budgets, approvals and the clients in one page |
-| [SPEC.md](SPEC.md) | The architecture and the invariants it keeps |
+| [docs/manual.md](docs/manual.md) | How to use nodwyn, and how to read the code: the one current reference |
+| [docs/clients.md](docs/clients.md) | What each client (the console, line mode, the CLI, the iPhone app) can do |
 | [docs/adr/](docs/adr/) | The decisions, one file each, with why |
 | [docs/scheme.md](docs/scheme.md) | The Scheme dialect the agent is written in |
 | [docs/protocol.md](docs/protocol.md) | The JSON-RPC protocol the clients speak to the daemon |
-| [plan.md](plan.md) | What's built and what comes next |
+| [docs/history/](docs/history/README.md) | The v0 architecture spec, the build plan and a maintenance review, kept as they were |
 
 There are also two books, a design book and *Becoming a nodwyn Expert*, built
 from the sources in `docs/book` and `docs/expert`. Every release attaches the
