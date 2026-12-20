@@ -45,11 +45,21 @@ func (p permanentError) Unwrap() error { return p.error }
 func ChatRetrying(ctx context.Context, p Provider, req Request,
 	attemptCtx func(context.Context) (context.Context, context.CancelFunc),
 	onRetry func(attempt int, err error)) (*Response, error) {
+	return ChatStreaming(ctx, p, req, attemptCtx, onRetry, nil)
+}
+
+// ChatStreaming is ChatRetrying with onDelta given to each attempt's Chat,
+// for the fragments of a reply as they arrive. An attempt that fails after
+// some fragments is followed by onRetry, before the next attempt's
+// fragments: a caller that shows them starts again there.
+func ChatStreaming(ctx context.Context, p Provider, req Request,
+	attemptCtx func(context.Context) (context.Context, context.CancelFunc),
+	onRetry func(attempt int, err error), onDelta func(Delta)) (*Response, error) {
 	delay := RetryDelay
 	for attempt := 0; ; attempt++ {
 		actx, cancel := attemptCtx(ctx)
 		start := time.Now()
-		resp, err := p.Chat(actx, req, nil)
+		resp, err := p.Chat(actx, req, onDelta)
 		if err == nil && resp != nil {
 			// The request's wall time as this machine saw it, this attempt
 			// alone: a retry's earlier failures are not the model's time.

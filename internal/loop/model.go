@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/fclaude/brote/scheme"
+	"github.com/fclaude/nodwyn/internal/detect/l1"
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
@@ -203,9 +204,11 @@ func (l *Loop) askWithin(ctx context.Context, name string, offer toolOffer, head
 	attempt := func(parent context.Context) (context.Context, context.CancelFunc) {
 		return context.WithTimeout(parent, l.cfg.RequestTimeout)
 	}
-	resp, err := llm.ChatRetrying(ctx, ep.Provider, request, attempt, func(n int, err error) {
+	stream := newStreamer(l.host.Emit, l.streamRedactor())
+	resp, err := llm.ChatStreaming(ctx, ep.Provider, request, attempt, func(n int, err error) {
+		stream.reset()
 		_ = l.record(log.KindNote, log.Note{Text: fmt.Sprintf("model request failed, retrying (%d/%d): %s", n, llm.Retries, err)})
-	})
+	}, stream.delta)
 	if err != nil {
 		// A refusal that shows a configuration problem says what to do
 		// about it, in the log and in the error the turn ends with.
@@ -217,7 +220,7 @@ func (l *Loop) askWithin(ctx context.Context, name string, offer toolOffer, head
 	}
 	notes := append(l.tidyCalls(resp), keepDetails(resp)...)
 	notes = append(notes, dropCutCalls(resp)...)
-	l.show(resp)
+	stream.finish(resp)
 	respRec := responseRecord(resp, ep.Rates)
 	respRec.Usage.EstimatedCachedTokens = l.estimateCache(fmt.Sprintf("%q %q %q", ep.Server, ep.Host, ep.Model), respRec.Usage)
 	if err := l.record(log.KindLLMResp, respRec); err != nil {
@@ -338,15 +341,14 @@ func (l *Loop) endpoint(name string) (Endpoint, error) {
 	return Endpoint{}, fmt.Errorf("no model %q is configured; configured models: %s", name, strings.Join(names, ", "))
 }
 
-// show displays a complete response. It is not streamed: a credential can
-// be split across tokens, so only whole text can be redacted (ADR 25).
-func (l *Loop) show(resp *llm.Response) {
-	if resp.Message.Thinking != "" {
-		l.host.Emit(event.Event{Kind: event.StreamThinking, Payload: event.Text{Text: redact.Redact(resp.Message.Thinking, nil).Text}})
+// streamRedactor is the session's redactor for what is streamed: the one
+// its records are redacted with, which knows the workspace's denylisted
+// files' secrets, where the host has one.
+func (l *Loop) streamRedactor() *l1.Scanner {
+	if h, ok := l.host.(interface{ RecordRedactor() *l1.Scanner }); ok {
+		return h.RecordRedactor()
 	}
-	if resp.Message.Content != "" {
-		l.host.Emit(event.Event{Kind: event.StreamText, Payload: event.Text{Text: redact.Redact(resp.Message.Content, nil).Text}})
-	}
+	return nil
 }
 
 // responseRecord is the llm.resp log payload for a response, priced with

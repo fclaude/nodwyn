@@ -362,7 +362,12 @@ or log payload's JSON shape):
 ```
 
 Durable events carry their log `seq`; ephemeral text, status and prompt events
-carry zero. Each session has its own sequence. The daemon forwards events
+carry zero. `stream.text` and `stream.thinking` are fragments of the reply
+being written, each to be appended to the last, redacted as they are sent:
+nothing is sent until it cannot be part of a secret still arriving (ADR 25,
+amended 2026-12-19). They are provisional: the `llm.resp` record that
+follows is the reply, and replaces them; a request that is retried after
+some fragments starts its fragments again. Each session has its own sequence. The daemon forwards events
 already redacted by core, and log reads redact legacy payloads again without
 rewriting disk history. There is no execution replay or durable replay buffer.
 

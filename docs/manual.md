@@ -2181,9 +2181,10 @@ A server of this kind takes a key, `vision`, `cache_control`, `temperature`
 takes no `dialect`, `cache_key`, `output_field` or `seed`, and config.toml
 refuses them. The model list (`GET /models`) gives each model's context window,
 so a model whose entry and catalogue say none is sized from it, asked with the
-key like a chat request. Requests are not streamed (a credential can be split
-across tokens, ADR 25), so a turn with a very large reply cap and heavy
-thinking is one long request.
+key like a chat request. Anthropic's replies are not yet asked for as a
+stream, so one shows when it is complete, and a turn with a very large reply
+cap and heavy thinking shows nothing until its request ends. Ollama's and the
+Responses API's replies show as they arrive (ADR 25, amended 2026-12-19).
 
 **What providers publish.** OpenAI's and Cerebras' APIs say nothing of a
 model's context, its longest reply, its efforts or its price, so nodwyn carries

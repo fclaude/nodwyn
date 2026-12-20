@@ -138,3 +138,32 @@ numbers. A block the range holds whole is left to ingress redaction.
 keeps the first and last halves of a long output, can cut a block the
 same way; that is not changed here.
 
+
+## Amendment 2026-12-19: replies stream, redacted piece by piece
+
+A reply was shown only once it was complete, since a credential can be split
+across a stream's fragments and only whole text was redacted. A long reply,
+or a long thinking turn, showed nothing until its request ended, though the
+clients were written to append fragments.
+
+The loop's streamer (`internal/loop/stream.go`) now sends a reply's
+fragments as `stream.text` and `stream.thinking` while it arrives, through
+`llm.ChatStreaming`, but only what cannot be part of a secret still
+arriving: up to the last whitespace before a held-back tail of 256 bytes (or
+the longest value the session's redactor knows, if longer), never into a PEM
+block whose END line has not closed, and never through a known value (a
+`.env` password, ADR 65 amended 2026-12-19) the cut would fall inside. Each
+piece is redacted with the session's redactor before it is sent, and every
+credential shape redaction knows holds no whitespace, so each piece holds
+each secret whole. What a client shows is provisional, as before: the
+`llm.resp` record, redacted whole, replaces it.
+
+Ollama's replies already arrived in fragments; the Responses API's are now
+given as their `output_text` and reasoning deltas arrive. Anthropic's
+Messages API and chat completions are still asked for whole replies, so they
+show when complete, as before: their streaming formats (tool-call arguments
+in partial JSON, usage in a final event) are not built yet.
+`TestAKeySplitAcrossFragmentsIsRedacted` and
+`TestAPEMBlockAndAKnownValueAreHeldWhole` (the streamer) and
+`TestAStreamedReplyReachesTheClientInPiecesRedacted` (a session whose fake
+model streams a key in 3-byte fragments) check it.

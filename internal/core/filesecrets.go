@@ -37,3 +37,7 @@ func (s *Session) refreshFileSecrets() {
 
 // redactor is the scanner Record redacts with; nil is the default one.
 func (s *Session) redactor() *l1.Scanner { return s.fileSecrets.scanner.Load() }
+
+// RecordRedactor is redactor for the loop, which redacts the reply it
+// streams with the scanner the session's records are redacted with.
+func (s *Session) RecordRedactor() *l1.Scanner { return s.redactor() }

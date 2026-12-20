@@ -280,9 +280,11 @@ func TestARefusalNamingTheResponsesAPISaysToChooseIt(t *testing.T) {
 	}
 }
 
-// A split credential stays buffered until the terminal response. Function
-// calls and usage come from that completed response, rather than deltas.
-func TestResponsesEventStreamBuffersUntilCompleted(t *testing.T) {
+// Each text delta is given as it arrives, so a reply shows as it is
+// written; redacting them, a credential split across two included, is the
+// caller's (the loop's streamer, ADR 25 amended 2026-12-19). Function calls
+// and usage come from the completed response, rather than deltas.
+func TestResponsesEventStreamGivesDeltasAsTheyArrive(t *testing.T) {
 	terminal := `{"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"text":"canary-secret"}]},{"type":"function_call","call_id":"c1","name":"read","arguments":"{}"}],"usage":{"input_tokens":4,"output_tokens":2}}}`
 	var deltas []Delta
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -308,7 +310,7 @@ func TestResponsesEventStreamBuffersUntilCompleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(deltas) != 1 || deltas[0].Text != "canary-secret" || out.DoneReason != "tool_calls" || len(out.Message.ToolCalls) != 1 || out.Message.ToolCalls[0].ID != "c1" || out.Usage.OutputTokens != 2 {
+	if len(deltas) != 2 || deltas[0].Text != "canary-" || deltas[1].Text != "secret" || out.Message.Content != "canary-secret" || out.DoneReason != "tool_calls" || len(out.Message.ToolCalls) != 1 || out.Message.ToolCalls[0].ID != "c1" || out.Usage.OutputTokens != 2 {
 		t.Fatalf("output: %+v deltas: %+v", out, deltas)
 	}
 }
@@ -385,6 +387,9 @@ func TestResponsesStreamItemsStandInForAnEmptyOutput(t *testing.T) {
 	}
 }
 
+// A stream with no terminal response, or a failed one, is an error, whatever
+// fragments it gave first: those were shown as they came, and the loop's
+// streamer starts again with the retry.
 func TestResponsesEventStreamRejectsMissingOrFailedTerminal(t *testing.T) {
 	for _, body := range []string{
 		"data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n\n",
@@ -413,7 +418,7 @@ func TestResponsesEventStreamRejectsMissingOrFailedTerminal(t *testing.T) {
 			case strings.Contains(body, "in_progress"):
 				want = "Responses terminal event has the wrong status"
 			}
-			_, err := o.Chat(context.Background(), Request{Model: "test"}, func(Delta) { t.Error("partial output emitted") })
+			_, err := o.Chat(context.Background(), Request{Model: "test"}, func(Delta) {})
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("want %q, got %v", want, err)
 			}

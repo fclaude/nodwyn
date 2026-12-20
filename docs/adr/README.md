@@ -34,7 +34,7 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0022](./0022-cowork-workspaces-attachments-mcp.md) — Cowork: workspaces, attachments, MCP servers (implemented; amended: a chat-completions model takes images unless it says not)
 - [0023](./0023-untrusted-mcp-servers.md) — Untrusted MCP servers: isolation, pinning, fail-closed (implemented: remote servers, and contained ones in podman or docker)
 - [0024](./0024-oauth2-credentials.md) — OAuth2 credentials: acquisition, refresh, scopes (implemented, from the console too; W5 builds on it)
-- [0025](./0025-ingress-redaction.md) — Log-derived ingress redaction and buffered model output
+- [0025](./0025-ingress-redaction.md) — Log-derived ingress redaction and buffered model output (amended 2026-12-19: replies stream, redacted piece by piece)
 - [0026](./0026-the-loop-is-scheme.md) — The agent loop is a Scheme procedure
 - [0027](./0027-models-and-narrowed-contexts.md) — Configured models and narrowed contexts (amended: the helpers ticked last are the next task's)
 - [0028](./0028-scratch-directory.md) — A scratch directory beside the repository (amended: in the data directory, excepted from the denylist; then in the system's temporary directory, outside the protected ones)

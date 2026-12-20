@@ -255,7 +255,7 @@ func (o *OpenAI) respond(ctx context.Context, req Request, onDelta func(Delta)) 
 		return nil, err
 	}
 	defer resp.Body.Close()
-	wr, err := readResponses(resp)
+	wr, streamed, err := readResponses(resp, onDelta)
 	if err != nil {
 		return nil, err
 	}
@@ -309,27 +309,30 @@ func (o *OpenAI) respond(ctx context.Context, req Request, onDelta func(Delta)) 
 	case len(out.Message.ToolCalls) > 0:
 		out.DoneReason = "tool_calls"
 	}
-	if onDelta != nil && (out.Message.Content != "" || out.Message.Thinking != "") {
+	if onDelta != nil && !streamed && (out.Message.Content != "" || out.Message.Thinking != "") {
 		onDelta(Delta{Text: out.Message.Content, Thinking: out.Message.Thinking})
 	}
 	return out, nil
 }
 
-// readResponses buffers a Responses event stream through its terminal event,
-// so a credential split across deltas cannot escape redaction (ADR 25).
-// Compatible servers that answer JSON are still accepted. A reply is JSON
+// readResponses reads a Responses event stream through its terminal event,
+// giving onDelta (when not nil) each fragment of text and of reasoning as it
+// arrives; the caller redacts them as it shows them (ADR 25, amended
+// 2026-12-19). It says whether any fragment was given. Compatible servers
+// that answer JSON are still accepted. A reply is JSON
 // only if it opens as an object: the request asks for a stream, and a ChatGPT
 // plan's server sent one that its Content-Type did not name, which was read as
 // JSON ("invalid character 'e'", session 20261007T165642Z-97ee33d1).
-func readResponses(resp *http.Response) (respResponse, error) {
+func readResponses(resp *http.Response, onDelta func(Delta)) (respResponse, bool, error) {
 	var out respResponse
+	streamed := false
 	contentType := resp.Header.Get("Content-Type")
 	body := bufio.NewReader(io.LimitReader(resp.Body, 32<<20))
 	if !strings.HasPrefix(contentType, "text/event-stream") && startsJSON(body) {
 		if err := json.NewDecoder(body).Decode(&out); err != nil {
-			return out, fmt.Errorf("openai: bad response: %w", err)
+			return out, false, fmt.Errorf("openai: bad response: %w", err)
 		}
-		return out, nil
+		return out, false, nil
 	}
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 4096), 32<<20)
@@ -358,11 +361,22 @@ func readResponses(resp *http.Response) (respResponse, error) {
 			Response    respResponse `json:"response"`
 			OutputIndex int          `json:"output_index"`
 			Item        respItem     `json:"item"`
+			Delta       string       `json:"delta"`
 		}
 		if err := json.Unmarshal([]byte(raw), &event); err != nil {
 			return false, errors.New("openai: malformed Responses stream event")
 		}
 		switch event.Type {
+		case "response.output_text.delta":
+			if onDelta != nil && event.Delta != "" {
+				onDelta(Delta{Text: event.Delta})
+				streamed = true
+			}
+		case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
+			if onDelta != nil && event.Delta != "" {
+				onDelta(Delta{Thinking: event.Delta})
+				streamed = true
+			}
 		case "response.output_item.done":
 			items = append(items, doneItem{event.OutputIndex, event.Item})
 		case "response.completed", "response.incomplete", "response.failed":
@@ -389,21 +403,21 @@ func readResponses(resp *http.Response) (respResponse, error) {
 		if line == "" {
 			done, err := consume()
 			if err != nil || done {
-				return out, err
+				return out, streamed, err
 			}
 		} else if strings.HasPrefix(line, "data:") {
 			data = append(data, strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " "))
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return out, fmt.Errorf("openai: read Responses stream: %w", err)
+		return out, streamed, fmt.Errorf("openai: read Responses stream: %w", err)
 	}
 	if done, err := consume(); done || err != nil {
-		return out, err
+		return out, streamed, err
 	}
 	// The header is named, not the body: the body may hold what redaction
 	// has not seen.
-	return out, fmt.Errorf("openai: Responses stream ended without a terminal response (Content-Type %q)", contentType)
+	return out, streamed, fmt.Errorf("openai: Responses stream ended without a terminal response (Content-Type %q)", contentType)
 }
 
 // startsJSON says whether r's first byte after white space opens a JSON
