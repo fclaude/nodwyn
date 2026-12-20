@@ -1,6 +1,8 @@
 # ADR 0064: The iPhone app
 
-- Status: accepted; §1–§8 implemented 2026-12-01; §9 not built
+- Status: accepted; §1–§8 implemented 2026-12-01; §9 not built, but for
+  attachments, the review of a worktree's diff and Undo this turn (amended
+  2026-12-19)
 - Date: 2026-12-01
 - Amends: 52 (a native app beside the web app on the Home Screen)
 
@@ -110,9 +112,10 @@ the daemon or the bridge.
 
 - **Notices while the app is in the background**, which need Apple's push
   service and keys someone holds (ADR 52 §6).
-- **Attachments, the review of a worktree's diff with comments, schedules,
-  providers and models, credentials, MCP servers, workspaces and the policy
-  files**: the console does these; the app says to use it.
+- **Schedules, providers and models, credentials, MCP servers, workspaces
+  and the policy files**: the console does these; the app says to use it.
+  Attachments and the review of a worktree's diff with comments were built
+  on 2026-12-19 (amendment below).
 - **Several hosts in one list** (ADR 54): the app shows one console at a
   time; that console's linked hosts are not shown.
 - **Tests run by `validate`.** The app is checked by building it and
@@ -130,3 +133,36 @@ the daemon or the bridge.
 - Plain http to another address is allowed by the app, as by a browser, for
   a console reached over a VPN (`--listen 100.x.y.z`); the pairing screen
   says that the network must encrypt it.
+
+## Amendment 2026-12-19: directing work from the phone
+
+The person directs a headless host from smaller computers, the phone
+among them, so what a person away from the desk does to steer a task
+comes to the app ahead of setup, which stays with the console. Each is
+built on a method the bridge already grants a device that answers
+(`tierAnswer` in `server.go`), so a device paired by invitation has them
+too, and no Go code or protocol changes:
+
+1. **A review of a worktree's changes.** The task's Changes (its **⋯**
+   menu) takes a comment on a line of the diff (tap it) or on a whole file,
+   kept on the task until sent, and **Send review** sends them as one
+   message with an optional note (`worktree.review`), as the console's
+   Review does: by the line of the file as it is now, never with the line's
+   text, and not while the task works, which the daemon would refuse. The
+   diff's rows are read by `DiffRow.parse`, the console's `parseDiff`.
+2. **Attachments.** The reply box's paperclip chooses photos from the
+   library or files from Files, uploaded before the message to the bridge's
+   `POST /attach` with the device's sign-in, as `attach.js` does, to an
+   open task that is not working. A photo is drawn again, as PNG when it
+   was one and as JPEG otherwise, so where it was taken and the rest of its
+   metadata does not reach the model; a GIF goes as it is. An image's
+   upload waits for its confirm, which the page answers meanwhile; the app
+   waits as long as the bridge does (twelve minutes).
+3. **Undo this turn** (ADR 65) under the message a `turn.snapshot` names,
+   after a confirm that says what it does, with the result the daemon's
+   `policy.result` gives, as the console's. The transcript also says the
+   work box's connections (`box.egress`) as the console does.
+
+Kept versions and restoring them, schedules and notices in the background
+are still not built: the first two are rarely what a person away from the
+desk needs, and notices need the push service §9 names.

@@ -24,7 +24,12 @@ struct TurnView: View {
     // version changes whenever the transcript changed a node in place, so a
     // row whose node is the same object draws again.
     let version: Int
+    // undo puts the folder back as it was before a message whose workspace
+    // was kept (ADR 65); nil where nobody can act from the transcript.
+    var undo: ((Int) -> Void)? = nil
+    var canUndo = true
     @Environment(Folds.self) private var folds
+    @State private var askingUndo = false
 
     var body: some View {
         switch node.kind {
@@ -36,6 +41,15 @@ struct TurnView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(node.children) { chip in AttachmentChip(node: chip) }
+                if let undo, node.turn > 0 {
+                    // Two steps, as the console's Undo this turn and Delete.
+                    Button("Undo this turn") { askingUndo = true }
+                        .buttonStyle(PillButton(kind: .ghost))
+                        .disabled(!canUndo)
+                        .confirmationDialog("Put the folder back as it was before this message? Files changed since are written back and files added since are removed; what git ignores is left alone.", isPresented: $askingUndo, titleVisibility: .visible) {
+                            Button("Undo", role: .destructive) { undo(node.turn) }
+                        }
+                }
             }
             .padding(14)
             .background(Ink.surface2, in: RoundedRectangle(cornerRadius: 14))

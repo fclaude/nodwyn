@@ -264,38 +264,10 @@ struct AskCard: View {
 struct DiffView: View {
     var detail: String
     var label: String
-
-    struct Row { var kind: String; var n: String; var sign: String; var text: String }
-
-    static func rows(_ detail: String) -> [Row] {
-        var rows: [Row] = []
-        var old = 0, new = 0, inHunk = false
-        for line in detail.components(separatedBy: "\n") {
-            if !inHunk && (line.hasPrefix("---") || line.hasPrefix("+++")) { continue }
-            if let m = line.wholeMatch(of: /@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)/) {
-                inHunk = true
-                old = Int(m.output.1) ?? 0
-                new = Int(m.output.2) ?? 0
-                let rest = String(m.output.3).trimmingCharacters(in: .whitespaces)
-                rows.append(Row(kind: "hunk", n: "", sign: "", text: rest.isEmpty ? "⋯" : rest))
-            } else if line.hasPrefix("+") {
-                rows.append(Row(kind: "add", n: String(new), sign: "+", text: String(line.dropFirst())))
-                new += 1
-            } else if line.hasPrefix("-") {
-                rows.append(Row(kind: "del", n: String(old), sign: "−", text: String(line.dropFirst())))
-                old += 1
-            } else if line.hasPrefix("\\") {
-                continue
-            } else if inHunk && line.hasPrefix(" ") {
-                rows.append(Row(kind: "ctx", n: new > 0 ? String(new) : "", sign: "", text: String(line.dropFirst())))
-                new += 1
-                old += 1
-            } else if !line.isEmpty {
-                rows.append(Row(kind: "ctx", n: "", sign: "", text: line))
-            }
-        }
-        return rows
-    }
+    // comment, when a review can be written, is told the line of the file
+    // as it is now that a tapped row shows; commented marks those lines.
+    var comment: ((Int) -> Void)? = nil
+    var commented: Set<Int> = []
 
     var body: some View {
         let stats = diffStats(detail)
@@ -310,9 +282,10 @@ struct DiffView: View {
             Divider()
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(Self.rows(detail).enumerated()), id: \.offset) { _, row in
+                    ForEach(Array(DiffRow.parse(detail).enumerated()), id: \.offset) { _, row in
+                        let marked = row.line.map { commented.contains($0) } ?? false
                         HStack(spacing: 6) {
-                            Text(row.n).font(Face.mono(12)).foregroundStyle(Ink.faint).frame(width: 34, alignment: .trailing)
+                            Text(row.n).font(Face.mono(12)).foregroundStyle(marked ? Ink.accentLink : Ink.faint).frame(width: 34, alignment: .trailing)
                             Text(row.sign).font(Face.mono(13)).frame(width: 10)
                             Text(row.text.isEmpty ? " " : row.text).font(Face.mono(13)).fixedSize()
                         }
@@ -321,6 +294,9 @@ struct DiffView: View {
                         .padding(.trailing, 10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(row.kind == "add" ? Ink.addBg : row.kind == "del" ? Ink.delBg : .clear)
+                        .overlay(alignment: .leading) { if marked { Rectangle().fill(Ink.accent).frame(width: 3) } }
+                        .contentShape(Rectangle())
+                        .onTapGesture { if let comment, let line = row.line { comment(line) } }
                     }
                 }
                 .padding(.vertical, 6)

@@ -187,6 +187,16 @@ final class Connection {
         return result
     }
 
+    // upload sends one file to a task over the bridge (POST /attach), with
+    // this connection's sign-in, and returns the daemon's receipt. It is
+    // never retried: a failure leaves the file chosen.
+    func upload(_ file: Attachment, to session: String) async throws -> JSON {
+        guard state == .live else { throw CallError(message: "Disconnected. Nothing was uploaded.") }
+        let request = file.request(host: host, token: token, session: session)
+        let (body, response) = try await Attachment.uploads.upload(for: request, from: file.data)
+        return try Attachment.receipt(name: file.name, status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: body)
+    }
+
     @ObservationIgnored private var resultListeners: [UUID: (String) -> Void] = [:]
     @discardableResult
     func onResult(_ fn: @escaping (String) -> Void) -> UUID {

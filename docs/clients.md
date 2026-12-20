@@ -242,7 +242,7 @@ limits, models and default model, with no touch (its approvals, loosening ones a
 
 The app speaks to the bridge as the console does, so what it may do is what
 the bridge grants the device it paired as; it offers a control only when
-`hello` lists its method. As of 2026-12-01:
+`hello` lists its method. As of 2026-12-19:
 
 | | iPhone app |
 |---|---|
@@ -251,16 +251,18 @@ the bridge grants the device it paired as; it offers a control only when
 | Home: Needs you (Review, Allow once), start a task in a folder, in a worktree when offered, the model and effort, the judge and who answers commands when the bridge offers them, running and finished tasks | yes |
 | Add a folder (`workspace.save`) | yes, when the bridge offers it (this computer's) |
 | Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
-| A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes |
+| A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes; the work box's connections (`box.egress`) as the console says them |
 | Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
 | Send, steer, queue, stop, resume a closed task | yes; every queued message is listed, whichever client queued it |
+| Attach a file (ADR 22): photos from the library, files from Files | yes, the reply box's paperclip, to an open idle task (`POST /attach`, as the console stages it); a photo goes as PNG or JPEG drawn again without its location and other metadata, a GIF as it is; an image's confirm is answered on the page while its upload waits |
+| Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message a `turn.snapshot` names, after a confirm, when the task is idle |
 | The plan, spend, turn time, context | read |
 | A task's model and effort, judge, approvals, Don't ask, limits | yes, when the bridge offers each |
-| A worktree's changes (`worktree.diff`) | read; comments for a review are the console's |
+| A worktree's changes (`worktree.diff`), and line comments sent as one message (`worktree.review`) | yes: Changes in the task's **⋯** menu; tap a line, or **Comment on the file**, then **Send review**, which waits while the task works; unsent comments are kept while the task is shown |
 | Workflows (timetables): their next time and today's runs; pause, resume, run now | yes; making and changing one is the console's |
 | Conversation search (ADR 51) | yes; opening a match opens the task, not its history |
 | Settings: approvals, the judge, timeouts, the default model, unlocking the keychain, inviting and revoking devices | yes, when the bridge offers each; read otherwise |
-| Attachments, schedules, providers and models, credentials, MCP servers, workspaces, the policy files | not built: the console's |
+| Schedules, kept versions and restoring them, providers and models, credentials, MCP servers, workspaces, the policy files | not built: the console's |
 | Several hosts in one window (ADR 54) | not built: the console's linked hosts are not shown |
 | Notices while in the background | not built (ADR 64 §9) |
 | Come back after the connection drops | yes, as the console: a wait that grows to 30 s, at once on coming to the foreground; a revoked device goes back to pairing |

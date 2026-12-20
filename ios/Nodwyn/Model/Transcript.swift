@@ -36,6 +36,10 @@ final class TNode: Identifiable {
     var note = ""
     var open = false
     var icon = ""
+    // turn is, on the person's message, the seq a turn.snapshot names for
+    // it: the workspace before it is kept, so the message offers Undo
+    // (ADR 65). 0 when nothing was kept.
+    var turn = 0
     var children: [TNode] = []
     weak var parent: TNode?
     // A reply's text does not change once recorded, so its Markdown is read
@@ -463,6 +467,16 @@ final class Transcript {
             if !p["bound"].bool { audit("Refused to send \(p["class"].string ?? "a credential") to \(p["host"].string ?? "that host")", p["reason"].isNull ? p : p["reason"], cls: "bad") }
         case "mcp.egress":
             if p["dropped"].bool { audit("\(p["server"].str): \(p["dropped"].str) more connection attempts were not recorded", p, cls: "bad") } else if !p["allowed"].bool { audit("\(p["server"].str) could not reach \(p["host"].str)\(p["port"].bool ? ":\(p["port"].str)" : "")", p["reason"].isNull ? p : p["reason"], cls: "bad") }
+        case "turn.snapshot":
+            // The message that began the turn is the last one shown; it
+            // offers to put the folder back as it was before it.
+            if let you = root.children.last(where: { $0.kind == .user }), you.turn == 0 { you.turn = p["turn"].int ?? 0 }
+        case "box.egress":
+            // The work box (ADR 65): a host a command was refused, and the
+            // first connection to each host it reached, which is what left
+            // the box.
+            let to = "\(p["host"].str)\(p["port"].bool ? ":\(p["port"].str)" : "")"
+            if p["dropped"].bool { audit("The work box: \(p["dropped"].str) more connections were not recorded", p, cls: "bad") } else if !p["allowed"].bool { audit("The work box was refused \(to)", p["reason"].isNull ? p : p["reason"], cls: "bad") } else { audit("The work box reached \(to)", p) }
         case "browser.egress":
             if p["dropped"].bool { audit("The browser: \(p["dropped"].str) more requests and connections were not recorded", p, cls: "bad") } else if !p["allowed"].bool && !p["proxy"].bool { audit("The browser was refused \(p["host"].str)\(p["port"].bool ? ":\(p["port"].str)" : "")", p["reason"].isNull ? p : p["reason"], cls: "bad") }
         case "cred.refresh":

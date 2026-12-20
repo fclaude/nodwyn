@@ -3558,7 +3558,11 @@ in a phone's browser but neither installs as an app nor notifies.
 `ios/` holds a native iPhone app (ADR 64) with the console's screens: Home,
 the tasks by folder, a task's conversation, its plan and the question it
 waits on, the task's model, judge, approvals and limits, Workflows, Search,
-Settings and the paired consoles. Whoever builds it signs it with their own
+Settings and the paired consoles. From a task it also reviews a worktree's
+changes (**⋯ › Changes**: tap a line or **Comment on the file**, then **Send
+review**), attaches photos and files with the reply box's paperclip (a photo
+goes without its location and other metadata), and offers **Undo this turn**
+under a message whose folder was kept. Whoever builds it signs it with their own
 Apple developer team and installs it (`ios/README.md`); it is not in a
 store. Open it, type the console's address or paste an invitation link
 (`nodwyn devices invite` makes one), name the phone and tap **Connect and

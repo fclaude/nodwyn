@@ -11,8 +11,11 @@ console's screens. Nothing here is built by `make` or checked by `validate`.
 - `Nodwyn/Model`: the connection (`Connection.swift`, the bridge's socket
   and JSON-RPC), pairing and the keychain (`Hosts.swift`), the task list
   (`Desk.swift`, after `desk.js`), a task (`TaskModel.swift`, after
-  `task.js`) and the transcript (`Transcript.swift`, a port of
-  `transcript.js`). Keep these in step with the console's files they name.
+  `task.js`), the transcript (`Transcript.swift`, a port of
+  `transcript.js`), a worktree review and the diff's rows (`Review.swift`,
+  after `prompts.js`'s `parseDiff`) and attached files
+  (`Attachments.swift`, after `attach.js`). Keep these in step with the
+  console's files they name.
 - `Nodwyn/UI`: the screens, with the console's colours and typefaces
   (`Theme.swift`; the fonts and their licences are in `Resources`).
 - `scripts/build.sh`: the simulator build and the ad hoc package.

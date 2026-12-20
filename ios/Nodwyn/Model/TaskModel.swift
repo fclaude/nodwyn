@@ -29,6 +29,14 @@ final class TaskModel {
     private(set) var context: (est: Double, high: Double) = (0, 0)
     var acting = false
     var notice: String?
+    // review is the comments written on the worktree's changes and not yet
+    // sent; it outlives the changes sheet, as the console's drafts do.
+    var review = Review()
+    // attachments are the files chosen for the next message; uploading is
+    // true while they go, when the composer waits and a question an image
+    // asks can still be answered.
+    var attachments: [Attachment] = []
+    private(set) var uploading = false
 
     @ObservationIgnored private var resolved: Set<String> = []
     @ObservationIgnored private var seen: Set<Int> = []
@@ -302,6 +310,8 @@ final class TaskModel {
             resolve(p["ID"].str)
         case "queue":
             takeQueue(p)
+        case "policy.result":
+            operations.result(p)
         case "gate.plan":
             let steps = planSteps(p["plan"].str)
             var marks: [Int: JSON] = [:]
@@ -388,7 +398,7 @@ final class TaskModel {
     // not this model's: a keystroke redraws the box, never the conversation.
     func send(_ draft: String, mode: String? = nil) async -> Bool {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !acting else { return false }
+        guard !text.isEmpty, !acting, !uploading else { return false }
         acting = true
         defer { acting = false }
         var queuedHere = false
@@ -399,6 +409,21 @@ final class TaskModel {
                 acting = false
                 await load()
                 acting = true
+            }
+            if !busy && !attachments.isEmpty {
+                // Each file goes before the message, as the console sends
+                // them; an image waits for its own confirm, answered on
+                // this page, so the question card stays usable meanwhile.
+                acting = false
+                uploading = true
+                defer {
+                    uploading = false
+                    acting = true
+                }
+                while let file = attachments.first {
+                    _ = try await conn.upload(file, to: id)
+                    attachments.removeFirst()
+                }
             }
             var params: JSON = ["id": .string(id), "text": .string(draft)]
             if busy {
@@ -415,6 +440,60 @@ final class TaskModel {
             if conn.live { await load() }
             return false
         }
+    }
+
+    // sendReview sends the review's comments as one message
+    // (worktree.review) and clears them once the daemon took them; a
+    // refusal keeps them. A run still going is refused, so it waits.
+    func sendReview() async -> Bool {
+        guard !review.isEmpty, !acting else { return false }
+        acting = true
+        defer { acting = false }
+        do {
+            _ = try await conn.call("worktree.review", review.params(id: id))
+            review.clear()
+            notice = "Review sent."
+            return true
+        } catch {
+            notice = "Not sent: \(error.localizedDescription) Your comments are kept."
+            return false
+        }
+    }
+
+    // undoTurn puts the folder back as it was before the turn that began at
+    // the message numbered turn (ADR 65), as the console's Undo does: the
+    // daemon answers at once with an operation, whose policy.result says
+    // how it went. It is refused during a turn.
+    func undoTurn(_ turn: Int) async {
+        guard open else {
+            notice = "Resume the task to undo a turn."
+            return
+        }
+        guard !acting else { return }
+        acting = true
+        defer { acting = false }
+        do {
+            let started = try await conn.call("session.undo_turn", ["id": .string(id), "turn": .number(Double(turn))])
+            operations.expect(started["operation_id"].str) { [weak self] result in
+                let err = result.first("Err", "err").str
+                self?.notice = err.isEmpty ? "The folder is back as it was before that message." : "Not undone: \(err)"
+            }
+        } catch {
+            notice = error.localizedDescription
+        }
+    }
+
+    @ObservationIgnored private var operations = Operations()
+
+    // attach chooses a file for the next message, unless it is too large
+    // or already chosen.
+    func attach(name: String, data: Data) {
+        if let why = Attachment.refusal(name: name, bytes: data.count) {
+            notice = why
+            return
+        }
+        guard !attachments.contains(where: { $0.name == name && $0.data.count == data.count }) else { return }
+        attachments.append(Attachment(name: name, data: data))
     }
 
     func abort() async {
@@ -473,5 +552,24 @@ final class TaskModel {
         if busy { return (statusDetail.isEmpty ? "Working" : "Working · \(statusDetail)", "busy") }
         if !open { return ("Closed", "idle") }
         return ("Idle", "idle")
+    }
+}
+
+// Operations matches a policy.result to the call that started it by its
+// operation id. The result can arrive before the call returns, so whichever
+// comes second runs the handler (task.js, expect).
+struct Operations {
+    private var handlers: [String: (JSON) -> Void] = [:]
+    private var early: [String: JSON] = [:]
+
+    mutating func expect(_ operation: String, _ handler: @escaping (JSON) -> Void) {
+        guard !operation.isEmpty else { return }
+        if let result = early.removeValue(forKey: operation) { handler(result) } else { handlers[operation] = handler }
+    }
+
+    mutating func result(_ p: JSON) {
+        let operation = p.first("ID", "id").str
+        guard !operation.isEmpty else { return }
+        if let handler = handlers.removeValue(forKey: operation) { handler(p) } else { early[operation] = p }
     }
 }
