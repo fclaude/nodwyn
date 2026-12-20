@@ -78,7 +78,7 @@ ADR & Title & Status \\
 12 & Two binaries, always & accepted \\
 13 & Promotion (amended: no tags) & accepted \\
 14 & \file{.nodwyn/init.scm} convention & accepted \\
-15 & Friction log & accepted \\
+15 & Friction log & retired \\
 16 & Fallback is allowed and honest & accepted \\
 17 & Standing command approvals (amended: writes) & accepted \\
 18 & Turn budgets and long-running turns & partly built \\
@@ -140,7 +140,7 @@ ADR & Title & Status \\
   harness (the loop's strategy).
 \item[primitive] a Go handler in the table; the only way Scheme reaches the
   host.
-\item[promotion] the gated copy of a candidate binary to \code{nodwyn-stable}.
+\item[promotion] until 2026-12-19, the gated copy of a candidate binary to \code{nodwyn-stable}; releases and packages replaced it.
 \item[provenance tag] where a Scheme value came from (\code{external:file},
   \code{cred:openai-key}, \ldots); the union of a call's arguments flows into
   its result.

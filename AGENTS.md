@@ -34,8 +34,8 @@ too is not yours: say so. Never change `scripts/validate`, the `Makefile`
 or `.nodwyn/init.scm` to make it pass. While you work, `make test` runs the
 complete non-race suite with automatic
 platform sharding and timing weights. `make test-race` runs the same suite
-with the race detector. Before a push, run `make validate`; acceptance and
-promotion retain the race gate. An iteration-only pass is not push acceptance.
+with the race detector. Before a push, run `make validate`; it and
+CI retain the race gate. An iteration-only pass is not push acceptance.
 On macOS, those full commands automatically create and clean up a private RAM
 workspace; `NODWYN_TEST_RAM=off` retains disk scratch for diagnosis. Logs and
 cleanup receipts survive outside the RAM image. See `docs/testing.md` for flags
@@ -46,7 +46,7 @@ below are faster for a focused change.
   nothing), `go vet ./...`, and the whole package of each file you changed:
   `go test ./internal/<pkg>/`. `make accept` (go vet, staticcheck, the
   boundary and ingress lints, `make test-race`, the exfiltration
-  suite) is what promotion runs.
+  suite) is what CI runs.
 - **Tests that test the change:** a test for a fix fails on the unchanged
   code and passes on yours; one that passes on both does not test the fix,
   whatever its name says. `validate` runs changed Go tests that way; for
@@ -123,7 +123,7 @@ A plan's `Docs:` steps name every file this list asks for the change.
   the endpoint its environment names; run them only when asked. The live
   suite's endpoint is the Gitea runner's secrets and variables, never a file
   in the repository.
-- Commit, push and `make promote` only when asked. A commit's subject is a
+- Commit, push and release only when asked. A commit's subject is a
   sentence saying what is now true ("Browser checks exit when they are
   done"); its body says why, with the evidence. No AI attribution lines
   (Co-Authored-By, Generated with).

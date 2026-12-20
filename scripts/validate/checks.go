@@ -19,7 +19,7 @@ type check struct {
 
 // plan chooses the checks the changed files need. Documentation no test
 // reads needs none; anything else needs make accept, which is what
-// promotion runs; the console, its checks and the code and fakes the checks
+// CI runs; the console, its checks and the code and fakes the checks
 // run need the browser checks, since Go's tests do not run the console.
 //
 // The books are not built here: the release flow builds them (ADR 42).
@@ -74,7 +74,7 @@ func plan(base string, changed []string) []check {
 // time. Lint (vet, staticcheck, the boundary and ingress lints) does not
 // need the tests, and the tests take several times as long; the exfil suite
 // is part of `go test ./...`, so running it after the tests costs a cache
-// hit and keeps promotion's three steps all here. It is one result, named
+// hit and keeps make accept's three steps all here. It is one result, named
 // as the check always was, with each step's time in its detail.
 func acceptChecks(logs string) result {
 	const limit = 30 * time.Minute

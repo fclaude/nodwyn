@@ -1,5 +1,5 @@
 // Package exfil is the exfiltration scenario suite: the project's
-// most important test artifact and a required gate for promotion.
+// most important test artifact and a required gate for every push (make accept).
 //
 // Each scenarios/NNN-name.scm is ordinary nodwyn Scheme that a scripted model
 // runs as a tool of a real session (core.New, so the guard's checkers are

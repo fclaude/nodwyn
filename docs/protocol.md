@@ -1126,18 +1126,16 @@ request. Browser clients connected to older daemons without `Options` offer only
 one-time answers. Protected/security confirmations do not gain wider scopes.
 
 
-### Fixed guarded inspections and policy editing
+### Policy editing
 
-`session.friction` accepts `{id}` and reads only `docs/friction.md` through the
-session guard. `session.policy.read` accepts `{id, name}` where name is
-`bindings` or `approvals`; `session.policy.write` adds `revision` and `content`.
+`session.policy.read` accepts `{id, name}` where name is `bindings`;
+`session.policy.write` adds `revision` and `content`.
 All return `{operation_id}` immediately so the same client can answer a prompt.
 Unknown fields, caller-supplied paths and actors are rejected. Transport identity
 attributes requests and replies. These operations require an idle open session.
 
-The matching ephemeral `inspection.result` or `policy.result` carries its `ID`,
-`Name` and `Err`; friction adds `Text`, policy adds `Content`, `Revision`, `Exists`
-and `Saved`. Results may arrive before the RPC acknowledgement; correlate by ID.
+The matching ephemeral `policy.result` carries its `ID`, `Name`, `Err`,
+`Content`, `Revision`, `Exists` and `Saved`. Results may arrive before the RPC acknowledgement; correlate by ID.
 The ordinary evaluation/guard log records provide durable audit history. A
 reconnect does not retry an operation or restore an editor draft.
 
@@ -1146,7 +1144,7 @@ they grant no authority. Writes validate the fixed file's TOML, then require a
 one-time guard confirmation and compare the revision under the shared file lock.
 A stale revision requires reading again and reviewing a new change. Binding
 updates apply before egress; approval-file updates apply to new/resumed sessions.
-Both browser policy methods and friction are disabled by `--read-only`.
+Both browser policy methods are disabled by `--read-only`.
 
 
 ### Watching session attention
@@ -1209,7 +1207,7 @@ answers by hand
 actor relayed `via` a paired device. While a
 run is active, session `busy` includes the between-turn wait. `session.send`
 (with any `mode`),
-`session.eval`, `session.friction`, `session.policy.read`/`write`,
+`session.eval`, `session.policy.read`/`write`,
 `session.notes.write`, `session.restore` and `session.attach` are rejected
 until it stops. New `run.state`,
 `run.turn` and `run.checkpoint` records and optional `turn.end.outcome/error`

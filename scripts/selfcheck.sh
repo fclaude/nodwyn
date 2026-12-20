@@ -46,8 +46,8 @@ test "$("$CAND" eval -e '(+ 1 2)')" = "3"
 
 # The dev tools come from .nodwyn/init.scm, which loads only once its revision
 # is trusted (ADR 45). The record goes in the temporary config, so the user's
-# trust is untouched; promote has refused a dirty tree, so the files trusted are
-# the committed ones the candidate was built from.
+# trust is untouched; the release build archives a commit, so the files
+# trusted are the committed ones the candidate was built from.
 REVISION=$("$CAND" trust --repo . | awk '$1 == "Revision:" { print $2; exit }')
 test -n "$REVISION" || { echo "selfcheck: trust review showed no revision"; exit 1; }
 "$CAND" trust --repo . --accept "$REVISION" >/dev/null

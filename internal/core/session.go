@@ -308,7 +308,7 @@ func (s *Session) sendWhenBusy(text string, steer bool) error {
 
 // turn runs a model turn on text and, when it succeeded, prepares the
 // handover of a scheduled task. Only a conversation has something to hand
-// over: an evaluation, a policy read or a friction read ends without it, so
+// over: an evaluation or a policy read ends without it, so
 // opening Settings never costs a model request.
 func (s *Session) turn(ctx context.Context, text string, required, reviewed bool) error {
 	if err := s.runTurn(ctx, text, required, reviewed); err != nil {

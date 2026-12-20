@@ -4,7 +4,7 @@
 // computer's, paired with the run that stopped, and a revoked phone) goes to
 // pairing and stops trying. The pages' clocks are paused while the
 // connection is down, so each try comes when the check lets it. The daemon
-// comes back from a build that reports another version, as `make promote`
+// comes back from a build that reports another version, as a package update
 // leaves an always-on computer, and the pages say so and offer Reload.
 const assert = require("assert");
 const fs = require("fs");

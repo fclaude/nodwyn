@@ -138,7 +138,7 @@ func TestAStoppedTurnSaysWhereItStopped(t *testing.T) {
 	}
 }
 
-// An evaluation, a policy write or a friction read writes no user message,
+// An evaluation, or a policy write writes no user message,
 // so "this turn" is its own events: one that fails after a chat turn that
 // wrote a file does not report the file (P2-038).
 func TestAFailedEvaluationDoesNotReportTheLastChatTurn(t *testing.T) {

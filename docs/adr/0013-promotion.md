@@ -74,3 +74,14 @@ and runs nothing (exit 0). It was run on no machine for this amendment, since
 WebKit was not installed on the one used: only the missing-WebKit path was run,
 and the WebKit launch itself is untried. The other checks stay Chromium-only (`remote` maps a host name
 with a Chromium flag).
+
+## Amendment 2026-12-19: promotion is retired
+
+`make promote` and `scripts/promote.sh` are removed. What promotion ran is
+run elsewhere: `make accept` by CI on every push and by `make validate`
+before one, the browser checks by validate and CI, and the selfcheck by the
+release build (`scripts/release.py`) before anything is published (ADR 42).
+`make selfcheck` stays for running it by hand. The binary that edits this
+repository comes from a release or a package built from main (ADR 12,
+amended 2026-12-19); none of the computers nodwyn is developed from had a
+`nodwyn-stable` left to promote to.

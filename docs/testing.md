@@ -17,7 +17,7 @@ Iteration avoids the runner's fixture-test overhead; the race target runs those
 checks before its full Go suite, so acceptance still validates the runner too.
 
 Before pushing, run `make validate` after the last edit. An iteration pass alone
-is not acceptance. CI still runs `make accept`, and promotion uses the same
+is not acceptance. CI still runs `make accept`, with the same
 race gate. There is no automatically installed Git hook: the repository's
 agent instructions establish the before-push rule.
 

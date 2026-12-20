@@ -766,8 +766,7 @@ check(async () => {
       tabs.afterEvent = { chosen: chosen(), shown: shown() };
       pick("Workspace");
       tabs.workspace = { chosen: chosen(), shown: shown() };
-      // Details offers what any project has: docs/friction.md is nodwyn's own
-      // development log, so no entry reads it.
+      // Details offers what any project has.
       tabs.detailLinks = [...task.el.side.querySelectorAll("[role=tabpanel] .panel .links button")].map((b) => b.textContent);
       task.notes = "Project knowledge";
       task.aside();

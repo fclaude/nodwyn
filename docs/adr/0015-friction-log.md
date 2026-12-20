@@ -14,3 +14,11 @@ are the backlog for the front-ends and memory work.
 
 ## Consequences
 - Real data replaces speculation about UI and context-management features.
+
+## Amendment 2026-12-19: retired
+
+The log had no entry after 2026-10-23 and its review rode on promotion,
+which is retired (ADR 13, amended 2026-12-19). `docs/friction.md` is
+deleted, with `session.friction`, the RPC method that read it, which no
+client called, and its `inspection.result` event. Its history stays in git;
+what gets in the way now goes to an issue or straight into a change.

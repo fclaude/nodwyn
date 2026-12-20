@@ -23,7 +23,7 @@ func TestProtectedPathsMatch(t *testing.T) {
 	for rel, want := range map[string]bool{
 		"internal/scheme/x.go":  false,
 		".nodwyn/allow.toml":    true,
-		"scripts/promote.sh":    true,
+		"scripts/release.py":    true,
 		"Makefile":              true,
 		".GIT/hooks/pre-commit": true,
 		"internal/../.nodwyn/x": true,

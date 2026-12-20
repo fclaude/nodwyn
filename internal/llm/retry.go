@@ -14,7 +14,7 @@ import (
 // one such sample ends the whole turn. Four retries, two to sixteen seconds
 // apart, ride out a provider's minute of overload (Anthropic's 529) or a
 // rate limit counted over a minute, where two, at two and four seconds,
-// ended a turn in the middle of its plan (docs/friction.md, 2026-10-03).
+// ended a turn in the middle of its plan (the friction log, 2026-10-03).
 const Retries = 4
 
 // RetryDelay is the pause before the first retry; it doubles after that,

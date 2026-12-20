@@ -237,22 +237,20 @@ servers (W3b) live.
 ### Install
 
 ```bash
+brew install --cask fclaude/fclaude-packages/nodwyn   # the macOS app, from a release
 make build                       # bin/nodwyn (and bin/nodwyn-egress) from the working tree
-make promote                     # accept + browser checks + selfcheck, then ~/.local/bin/nodwyn-stable (ADR 12/13)
-                                 # and nodwyn-egress beside it
+make build-webview               # the same, with its own window (the app)
 ```
 
-`nodwyn-stable version` is the commit it was built from. It is the webview
-build where that can be built, so `nodwyn-stable app` opens a window; on Linux that needs WebKitGTK
-([the app](app.md), "Linux and other systems").
-
-Use `nodwyn-stable` for real work and `bin/nodwyn` only to test a change to
-nodwyn itself. Never run the binary you are editing (ADR 12).
+A release has the app and the portable archives ([releases](releases.md));
+`nodwyn version` prints the commit it was built from. Use an installed
+release for real work and `bin/nodwyn` only to test a change to nodwyn
+itself. Never run the binary you are editing (ADR 12, amended 2026-12-19).
 
 Building requires Go 1.27 or newer (ADR 33); `make lint` builds its
 `staticcheck` from the module, so there is nothing else to install. The
-selfcheck's model turn goes to a fake model server, so promoting needs no
-model, key or passphrase. Using nodwyn needs a model to talk to: the
+selfcheck's model turn goes to a fake model server, so building and
+checking need no model, key or passphrase. Using nodwyn needs a model to talk to: the
 `[control]` table in `config.toml` (`bin/nodwyn paths` shows where it lives;
 everything else has defaults in
 [internal/config/config.go](../internal/config/config.go)). There is no
@@ -263,7 +261,7 @@ models".
 
 ```bash
 cd ~/src/your-repo
-nodwyn-stable                       # pins every path to this directory
+nodwyn                              # pins every path to this directory
 ```
 
 ```
@@ -1174,7 +1172,7 @@ with its key stored and bound as any server's:
 
 ```bash
 nodwyn keychain init                       # once
-nodwyn-stable                              # then, at the prompt:
+nodwyn                                     # then, at the prompt:
 :eval (credential-register "jev-key")    # masked input
 ```
 
@@ -3122,7 +3120,7 @@ or write the text `[REDACTED anthropic-key]` over one.
 
 ### Building nodwyn with nodwyn
 
-1. `nodwyn-stable` in this repository; `:tools` should list `go-test`,
+1. An installed nodwyn in this repository; `:tools` should list `go-test`,
    `grep-repo`, `read-adr`, `git-log`, … from `dev/` (and the builtin
    `git-status` and `git-diff`).
 2. Give it small, explicit tasks: name the file, the pattern to follow, the
@@ -3130,15 +3128,13 @@ or write the text `[REDACTED anthropic-key]` over one.
    well with a paragraph and badly with a page.
 3. Review every diff at the confirm. `fs-edit` diffs are small; an
    `fs-write` of a whole existing file deserves suspicion.
-4. When it gets in the way, hand-edit, and add one line to
-   [docs/friction.md](friction.md). That file decides what gets built next.
+4. When it gets in the way, hand-edit.
 5. `make test` while iterating; `make validate` before a push, which retains
    `make accept` and its `make test-race` gate. On macOS the full test commands
    manage a private RAM workspace automatically; see [testing](testing.md) for
    the disk opt-out and cleanup receipts. You commit — there is no commit
    tool. [Testing](testing.md) describes platform weights and the unsharded
    diagnostic commands.
-6. `make promote` when a phase's acceptance is green.
 
 ### When a request to a model fails
 
@@ -3407,7 +3403,7 @@ it is built and started on a macOS runner and signed only ad hoc
 (`brew install --cask fclaude/fclaude-packages/nodwyn`), so its first launch is
 allowed with **Open Anyway** in System Settings → Privacy & Security. Only Linux amd64 of the
 portable builds is executed in CI. See [the release guide](releases.md) for
-downloads, verification and publication. Local `make promote` remains separate.
+downloads, verification and publication.
 
 Git tracks the books' LaTeX sources; the PDFs are release attachments. `make book` and
 `make expert` produce ignored local copies. After the PDF history cleanup,

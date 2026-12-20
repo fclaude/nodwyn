@@ -15,7 +15,7 @@
 # BROWSER=webkit runs the checks that look at layout and the main flows
 # there, if Playwright's WebKit is installed (npx playwright install webkit),
 # and otherwise says so and runs nothing, since a person's machine may lack
-# it. Validate and promotion run Chromium alone. The other checks need
+# it. Validate and CI run Chromium alone. The other checks need
 # Chromium (remote maps a host name with one of its flags).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

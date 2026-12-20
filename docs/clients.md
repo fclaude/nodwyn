@@ -202,7 +202,6 @@ same log.
 | Live gauges (spend, time, context, cache hit, 90% warnings) | yes, the summary above the tabs; session totals from `session.totals` | — | — |
 | Tools offered, with schemas | Details › Tools | `:tools` | — |
 | Bindings and approvals in effect | Details › Policy | `:allow` | — |
-| `docs/friction.md`, guarded (nodwyn's own development log: a developer command, not offered to every project) | deliberate gap: no Details entry, since only nodwyn's repository has the file | — | — |
 | A transcript replayed from the log | — (the conversation is it) | — | `nodwyn replay` |
 
 ## Setup and the computer (ADR 30)

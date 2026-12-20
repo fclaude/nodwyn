@@ -335,7 +335,6 @@ var methodTable = map[string]handler{
 	"session.delete":               (*server).deleteSession,
 	"session.abort":                (*server).abort,
 	"session.unsubscribe":          (*server).unsubscribeSession,
-	"session.friction":             (*server).friction,
 	"session.eval":                 (*server).eval,
 	"session.send":                 (*server).send,
 	"session.subscribe":            (*server).subscribe,
@@ -811,22 +810,6 @@ func (s *server) deleteSession(req request, _ *peer) (any, *rpcError) {
 		return nil, failure(-32000, err.Error())
 	}
 	return struct{}{}, nil
-}
-
-func (s *server) friction(req request, client *peer) (any, *rpcError) {
-	var p idParams
-	if err := params(req.Params, &p, "id"); err != nil {
-		return nil, err
-	}
-	owned, rerr := s.idle(p.ID, "inspecting friction")
-	if rerr != nil {
-		return nil, rerr
-	}
-	operation, readErr := owned.session.ReadFriction(client.actor)
-	if readErr != nil {
-		return nil, failure(-32000, readErr.Error())
-	}
-	return inspectionStarted{operation}, nil
 }
 
 func (s *server) eval(req request, client *peer) (any, *rpcError) {

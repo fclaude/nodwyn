@@ -4,7 +4,7 @@ MODULE  := github.com/fclaude/nodwyn
 VERSION := $(shell git describe --always --dirty --abbrev=12 --exclude='*' 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build build-webview egress app test test-race test-runner test-unsharded test-race-unsharded lint exfil browser accept validate promote selfcheck smoke live book expert clean
+.PHONY: build build-webview egress app test test-race test-runner test-unsharded test-race-unsharded lint exfil browser accept validate selfcheck smoke live book expert clean
 
 build: egress
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/nodwyn ./cmd/nodwyn
@@ -56,16 +56,12 @@ exfil:
 browser:
 	bash test/browser/run.sh
 
-## accept: everything a candidate must pass before promotion (ADR 13)
+## accept: lint, the race suite and the exfiltration suite, as CI runs them (ADR 13)
 accept: lint test-race exfil
 
 ## validate: the checks what changed since upstream needs, before work is called done (ADR 37)
 validate:
 	@go run ./scripts/validate
-
-## promote: accept + selfcheck, then swap in nodwyn-stable (the webview build where it can be built); its version is the commit
-promote:
-	scripts/promote.sh
 
 ## selfcheck: the candidate binary proves itself (ADR 13)
 selfcheck: build

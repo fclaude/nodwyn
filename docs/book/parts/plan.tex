@@ -11,8 +11,9 @@ primitives, a model client, the loop, a line-mode front-end, and a few
 repository tools written in Scheme. That was promoted as
 \code{v0.1-bootstrap} on 2026-09-21, the day after the first commit.
 
-From then on \nodwyn{} took over: development runs the last promoted
-binary, \code{nodwyn-stable}, against this repository. The external harness
+From then on \nodwyn{} took over: development runs an installed \nodwyn{}
+(until 2026-12-19 the last promoted binary, \code{nodwyn-stable}) against
+this repository. The external harness
 did not disappear. \adr{16} allows a fallback when a task is faster another
 way, provided it is said, and \file{plan.md} records the phases where it was
 used.
@@ -35,16 +36,14 @@ Three deliberate deviations from the spec's numbered build order:
 \section{Two binaries, always}
 
 \file{bin/nodwyn} is the working-tree build.
-\file{\textasciitilde/.local/bin/nodwyn-stable} is the last \emph{promoted}
-build. Development runs \code{nodwyn-stable}; \nodwyn{} never edits itself
-through the binary being edited, so a broken tree can never strand you.
-Promotion (\code{make promote}) refuses a dirty tree, runs the acceptance
-suite and a self-check\,---\,the candidate completes a scripted session
-against a fake model and replays its own log\,---\,then swaps the binaries
-and keeps the previous one as \code{.prev}. The stable binary's version is
-the commit it was built from. Until 2026-09-30 each promotion also created
-a tag, \code{v0.N-name}; \adr{13} was amended to drop them, because a
-phase name added nothing the commit did not say.
+Development runs an installed release or package; \nodwyn{} never edits
+itself through the binary being edited, so a broken tree can never strand
+you. Until 2026-12-19 a local promotion (\code{make promote}) installed
+\code{nodwyn-stable} after the acceptance suite and a self-check\,---\,the
+candidate completes a scripted session against a fake model and replays its
+own log. The self-check now runs in the release build, and packages built
+from every commit of main replaced the local copy (\adr{13}, amended
+2026-12-19).
 
 \section{The safety envelope}
 
@@ -73,12 +72,12 @@ Operator rule: only on trusted repositories & everything & retired by P7 \\
 
 \section{The friction log}
 
-When \code{nodwyn-stable} gets in the way, the rule is: hand-edit, and write
-one line in the friction log, \file{docs/friction.md}. That file is the backlog for the
-front-ends and for memory, and it paid for itself early: the first
+Until 2026-12-19 the rule was: when \nodwyn{} gets in the way, hand-edit,
+and write one line in the friction log. It paid for itself early: the first
 self-hosting run showed the model rewriting a 400-line file to change one
 line; the entry became \code{fs-edit} the same afternoon, and the second run
-took a third of the tool calls.
+took a third of the tool calls. It had no entry after 2026-10-23 and was
+retired (\adr{15}, amended 2026-12-19); its history stays in git.
 
 \chapter{What was built}
 

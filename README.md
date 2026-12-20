@@ -61,7 +61,7 @@ dependency.
 
 `make test` runs the whole Go suite without race instrumentation for iteration.
 `make test-race` adds the race detector; `make accept`, `make validate` and
-promotion keep that gate. Both test commands automatically split slow packages
+CI keep that gate. Both test commands automatically split slow packages
 into independent processes and load platform timing weights, including Apple
 silicon macOS. On macOS they also create and clean up a private RAM workspace
 when memory permits; `NODWYN_TEST_RAM=off` keeps disk scratch. Python 3.9+ and Go are required. See [testing](docs/testing.md)
@@ -114,7 +114,6 @@ servers, workflows and the rest.
 | [docs/scheme.md](docs/scheme.md) | The Scheme dialect the agent is written in |
 | [docs/protocol.md](docs/protocol.md) | The JSON-RPC protocol the clients speak to the daemon |
 | [plan.md](plan.md) | What's built and what comes next |
-| [docs/friction.md](docs/friction.md) | Where nodwyn got in the way of building nodwyn |
 
 There are also two books, a design book and *Becoming a nodwyn Expert*, built
 from the sources in `docs/book` and `docs/expert`. Every release attaches the

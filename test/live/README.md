@@ -2,8 +2,8 @@
 
 `test/live` runs nodwyn, built from this tree, against a real model endpoint
 (ADR 63). Everything else in the repository uses fakes; this suite is the one
-place a real model answers. It never runs in `make test`, `validate`,
-promotion or GitHub: the `live` build tag keeps it out of every ordinary
+place a real model answers. It never runs in `make test`, `validate`
+or GitHub: the `live` build tag keeps it out of every ordinary
 build, and only `make live` or the Gitea workflows run it:
 
 Both start off-peak for the endpoint.

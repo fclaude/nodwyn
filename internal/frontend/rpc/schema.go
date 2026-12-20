@@ -69,7 +69,6 @@ func contracts() map[string]methodContract {
 		"session.delete":               {idParams{}, struct{}{}},
 		"session.policy.read":          {policyReadParams{}, inspectionStarted{}},
 		"session.policy.write":         {policyWriteParams{}, inspectionStarted{}},
-		"session.friction":             {idParams{}, inspectionStarted{}},
 		"session.eval":                 {evalParams{}, struct{}{}},
 		"session.send":                 {sendParams{}, struct{}{}},
 		"session.abort":                {idParams{}, struct{}{}},
@@ -178,10 +177,9 @@ func WireSchema() ([]byte, error) {
 	}}
 	payloads := map[string]any{
 		string(log.KindSessionSchedule): log.SessionSchedule{}, string(log.KindScheduleRun): log.ScheduleRun{}, string(log.KindScheduleSkip): log.ScheduleSkip{}, string(log.KindContextHandover): log.ContextHandover{},
-		"session.state":        sessionState{},
-		event.InspectionResult: event.Inspection{},
-		event.PolicyResult:     event.Policy{},
-		event.StreamText:       event.Text{}, event.StreamThinking: event.Text{}, event.Output: event.Text{},
+		"session.state":    sessionState{},
+		event.PolicyResult: event.Policy{},
+		event.StreamText:   event.Text{}, event.StreamThinking: event.Text{}, event.Output: event.Text{},
 		event.Status: event.StatusInfo{}, event.Error: event.ErrorInfo{}, event.PromptConfirm: event.Confirm{},
 		event.PromptCheckpoint: event.Checkpoint{}, event.PromptSecret: event.SecretPrompt{}, event.PromptClosed: event.Closed{},
 		event.PromptChoice: event.Choice{}, event.Queue: event.QueueInfo{}, string(log.KindSettingChange): log.SettingChange{},

@@ -117,7 +117,7 @@ Each command accepts `--socket PATH` before the session ID. Aborting the
 session (`session.abort`, the console's **Stop**) stops the whole run,
 including a between-turn checkpoint. A client closing
 or disconnecting does not stop it. The active run reserves its session: manual
-send, eval, friction, policy, project-notes, file-restore and attach operations
+send, eval, policy, project-notes, file-restore and attach operations
 are rejected until it stops. Prompt replies and inspection of recorded history
 remain available.
 

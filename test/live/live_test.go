@@ -1,7 +1,7 @@
 //go:build live
 
 // Package live runs nodwyn, built from this tree, against a real model
-// endpoint (ADR 63). It is never part of make test, validate or promotion:
+// endpoint (ADR 63). It is never part of make test or validate:
 // the build tag keeps it out of every ordinary build, and the Gitea workflow
 // .gitea/workflows/live.yml, or make live, runs it on purpose.
 //

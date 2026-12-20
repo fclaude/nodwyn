@@ -133,10 +133,8 @@ Without the tag, `nodwyn app` opens the default browser instead and works the
 same; started from a desktop launcher, with no terminal for its messages, it
 has no window of its own and is easy to take for an app that did not start.
 
-So `make promote` builds `nodwyn-stable` with the tag on Linux and macOS, and
-refuses to install one whose `go version -m` does not show `-tags=webview`.
-On a Linux system without WebKitGTK it builds without the tag and says so,
-before the acceptance run and again at the end.
+So `make build-webview` builds with the tag, and the release's macOS app and
+Linux desktop archive are built with it.
 
 `scripts/webview-env.sh tags` selects `webview` for GTK4 or macOS, and
 `webview,gtk3` for GTK3. `make build-webview` uses that selection. Wails
@@ -194,8 +192,6 @@ entry and hicolor icon for your account:
 
 ```sh
 python3 scripts/install-desktop.py /absolute/path/to/nodwyn
-# Or, after promotion:
-python3 scripts/install-desktop.py ~/.local/bin/nodwyn-stable
 ```
 
 The installer uses `XDG_DATA_HOME` (normally `~/.local/share`), or

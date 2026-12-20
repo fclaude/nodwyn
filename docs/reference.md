@@ -78,10 +78,9 @@ make build      # bin/nodwyn, and bin/nodwyn-egress (the proxy of contained MCP 
 make build-webview  # bin/nodwyn whose `nodwyn app` opens its own window (app.md)
 make test       # go test -race ./...
 make lint       # vet, staticcheck, boundary and ingress lints
-make accept     # everything a candidate must pass before promotion
+make accept     # lint, the race suite and the exfiltration suite: what CI runs
 make smoke      # manual two-turn session against the real control plane
 make selfcheck  # the candidate proves itself (ADR 13)
-make promote    # accept + selfcheck, then ~/.local/bin/nodwyn-stable and nodwyn-egress (webview build; version = commit)
 ```
 
 Requires Go 1.27 or newer (ADR 33). `make lint` builds its `staticcheck`
@@ -183,7 +182,7 @@ for amd64 and arm64 with cgo disabled. Only the Linux amd64 binary is executed.
 The release build also runs a selfcheck against a fake model, so no paid model
 or real model credentials are needed. Pushes never publish: a release is a manual workflow run on `main` with
 a version. [Releases](releases.md) says what each one holds and how to check its
-digest. Publishing is separate from local `nodwyn-stable` promotion.
+digest.
 
 Turns also stop when the model repeats an identical tool call four times in a
 row, retries a denied call three times, gets ten consecutive tool errors, or

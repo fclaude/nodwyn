@@ -625,7 +625,6 @@ export class TaskView {
         this.transcript.render(event);
         break;
       case "policy.result":
-      case "inspection.result":
         this.operationResult(p);
         break;
       case "prompt.closed":

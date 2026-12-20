@@ -956,7 +956,7 @@ socket saying so, and a socket refused before it opened is followed by `GET
 /paired`, which says whether the console takes this browser; a stopped
 console, or the 5xx a proxy in front of one answers, is tried again.
 A page that comes back to a daemon of another version than the one it first
-connected to (nodwyn upgraded, as `make promote` does on an always-on
+connected to (nodwyn upgraded, as a package update does on an always-on
 computer) still runs the console it loaded: a banner says nodwyn was
 restarted as that version and offers **Reload**. The page never reloads by
 itself, since the reply drafts and the New task message are only in this
@@ -1052,10 +1052,6 @@ The session view buttons open fixed snapshots:
   turn approval. It does not restore authority from recorded receipts. Separate
   buttons open the guarded policy-file editor.
 - **Tools** shows the model's current tool catalog and input schemas.
-- There is no Friction entry: `docs/friction.md` is nodwyn's own development log
-  and only its repository has the file, so the console does not offer a read that
-  fails everywhere else. `session.friction` remains as a
-  developer method.
 
 Every inspector names its log watermark. Live transcript events keep arriving but
 an open inspector stays fixed until Refresh view reloads history and metadata.
@@ -1208,9 +1204,6 @@ confirmations, exact persistent binding and host injection, forged destinations,
 and clean authority after resume.
 Inspector browser checks cover paged log filters, older-plan exclusion, fixed
 snapshot refresh, current/saved session distinctions and prompt priority.
-The friction read is covered through core, RPC and the browser WebSocket, with
-allow/deny/custom-confirm/cancellation, concurrent-operation rejection and canary
-redaction.
 The policy editor completes the current U3 scope. Its target is the shared
 `bindings.toml`. Reads and writes use fixed host
 primitives through the interpreter and guard, with no arbitrary path or browser

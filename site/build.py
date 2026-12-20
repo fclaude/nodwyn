@@ -63,7 +63,6 @@ REFERENCE = [
     ("docs/scheme.md", "Specifications", "The Scheme language"),
     ("SPEC.md", "Specifications", "Architecture"),
     ("plan.md", "Specifications", "Plan"),
-    ("docs/friction.md", "Specifications", "Friction log"),
 ]
 
 

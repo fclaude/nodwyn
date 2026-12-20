@@ -144,7 +144,7 @@ func TestRunDetachCheckpointAndResume(t *testing.T) {
 	// Between-turn supervision must still reserve ownership of the session.
 	for method, params := range map[string]any{
 		"session.send": sendParams{ID: started.ID, Text: "intrude"}, "session.eval": evalParams{started.ID, "(+ 1 2)"},
-		"session.friction": idParams{started.ID}, "session.policy.read": policyReadParams{started.ID, "bindings"},
+		"session.policy.read": policyReadParams{started.ID, "bindings"},
 	} {
 		if r := c.call(method, params); r.Error == nil {
 			t.Fatalf("%s entered active run", method)

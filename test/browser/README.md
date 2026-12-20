@@ -40,7 +40,7 @@ long it took.
 `nodwyn app` opens a WebKit window (WebKitGTK, WKWebView), and Chromium lays
 out and styles some things differently: `BROWSER=webkit bash run.sh` runs
 `screens`, `approve` and `tasks` in Playwright's WebKit, with screenshots
-under `out/webkit/`. It is not part of validate or `make promote`, since WebKit
+under `out/webkit/`. It is not part of validate, since WebKit
 is a separate download (`npx playwright install webkit`) a machine may lack:
 without it the run says so, runs nothing and exits 0. Run it for a layout or
 CSS change. A check names no browser; `lib.js` launches the one `BROWSER`

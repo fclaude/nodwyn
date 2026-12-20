@@ -54,7 +54,7 @@ The authenticated daemon handshake supplies the account and host shown in
 the console; linked views separately show the execution daemon's identity.
 Older daemons display “identity unavailable” until upgraded.
 
-Before promotion, test the installed menu icon, native window, repeated
+Before a release, test the installed menu icon, native window, repeated
 activation, and dock pin/group on GNOME Wayland and Xorg. Exercise the native
 bridge with `NODWYN_TEST_DESKTOP=1 go test -tags=webview,gtk3 ./cmd/nodwyn
 -run '^TestWailsWindowRoundTrip$' -count=1 -timeout=2m`. A headless CI build

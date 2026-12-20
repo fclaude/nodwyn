@@ -21,10 +21,10 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0009](./0009-context-and-cache-discipline.md) — Context and cache discipline (amended 2026-12-19: Anthropic caches by default, an overflow is trimmed and sent again, four retries)
 - [0010](./0010-core-frontend-boundary.md) — Core/front-end boundary
 - [0011](./0011-terminal-stack.md) — Terminal stack
-- [0012](./0012-two-binaries.md) — Two binaries, always
-- [0013](./0013-promotion.md) — Promotion
+- [0012](./0012-two-binaries.md) — Two binaries, always (amended 2026-12-19: the installed binary is a package)
+- [0013](./0013-promotion.md) — Promotion (amended 2026-12-19: retired)
 - [0014](./0014-init-scm-convention.md) — `.nodwyn/init.scm` convention
-- [0015](./0015-friction-log.md) — Friction log
+- [0015](./0015-friction-log.md) — Friction log (retired 2026-12-19)
 - [0016](./0016-fallback-is-allowed.md) — Fallback is allowed and honest
 - [0017](./0017-standing-command-approvals.md) — Standing command approvals (amended 2026-12-10 and 2026-12-19: none is left, for a command or a write)
 - [0018](./0018-turn-budgets-and-long-runs.md) — Turn budgets and long-running turns (implemented, unattended runs and judged approval included; amended by 0035)

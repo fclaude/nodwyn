@@ -23,7 +23,7 @@ built from that commit, and it is signed ad hoc, not notarised. Publication requ
 explicit version. Acceptance checks precede publication; both PDFs are
 rebuilt from that same commit. A release remains a draft until its downloads
 verify, and a published release is never overwritten by a rerun. See
-\file{docs/releases.md}. This distribution is separate from local promotion.
+\file{docs/releases.md}. Packages built from it are how \nodwyn{} is installed.
 Git keeps the books' sources; generated PDFs are ignored and
 distributed as release attachments. The authorised history cleanup removes
 the historic PDFs too (the amendment to \adr{42}).
@@ -55,21 +55,20 @@ An approval request must still be answered before sending another message.
 make build                       # bin/nodwyn and bin/nodwyn-egress
 make build-webview               # the same, with a native window for nodwyn app
 make app                         # bin/Nodwyn.app for macOS
-make promote                     # accept + selfcheck, then ~/.local/bin/nodwyn-stable
 \end{sh}
 
 Building needs Go~1.27 or newer (\adr{33}). \code{make lint} builds its
 analyzer, \code{staticcheck}, from the module, so working on \nodwyn{}
-itself needs nothing else; you should use \code{nodwyn-stable} for real
+itself needs nothing else; you should use an installed release for real
 work and \file{bin/nodwyn} only to test a change to \nodwyn{}.
 \code{nodwyn app} opens a native window only in a build with the
 \code{webview} tag, which needs cgo and the platform's web view (WebKitGTK
 on Linux); \code{make build} leaves it out and \code{nodwyn app} then
-opens your browser. \code{make promote} builds \code{nodwyn-stable} with
-the tag wherever it can, and its version is the commit it was built from.
+opens your browser. The release's macOS app and Linux desktop archive are
+built with the tag, and \code{nodwyn version} prints the commit.
 \code{nodwyn-egress}, built static for Linux, is the proxy a contained MCP
 server reaches the network through; \nodwyn{} looks for it next to its own
-executable, where \code{make promote} installs it.
+executable, where every release archive puts it.
 
 \code{nodwyn paths} prints where \file{config.toml}, \file{bindings.toml},
 the keychain and the session logs are. \file{mcp.toml} sits beside
@@ -319,7 +318,7 @@ provider that cannot read one refuses that request, and the turn says so
 
 \begin{sh}
 $ cd ~/src/your-repo
-$ nodwyn-stable
+$ nodwyn
 nodwyn session 20260930T101500Z-1c2d3e4f
 repo  /home/you/src/your-repo
 tools doc-export fs-edit fs-find fs-list fs-read fs-write git-diff git-status
@@ -438,8 +437,8 @@ starts with its kind: \code{Change:}, \code{Test:}, \code{Docs:} or
 \code{Check:}) as the model marked it, done (\code{[x]}), skipped (\code{[-]}) or not yet
 (\code{[ ]}), with its note; \code{:budget} shows the task's limits,
 what the latest turn's model requests cost as far as known, and its
-checkpoints; \code{:replay}, \code{:bindings} and \code{:friction} show
-the transcript, the binding table and \file{docs/friction.md}.
+checkpoints; \code{:replay} and \code{:bindings} show
+the transcript and the binding table.
 
 \code{nodwyn --resume ID} continues a session in the same log, with the
 configuration, bindings, trusted approvals files and \file{init.scm} as they are
@@ -641,7 +640,7 @@ in memory. See \file{docs/security.md} and \adr{45} for exact bounds.
 
 \begin{sh}
 nodwyn keychain init                       # once; asks for a passphrase
-nodwyn-stable                              # then, at the prompt:
+nodwyn                                     # then, at the prompt:
 :eval (credential-register "openai-key")   # masked input
 \end{sh}
 
@@ -1038,21 +1037,18 @@ task as a chat.
 \chapter{Building \nodwyn{} with \nodwyn}
 
 \begin{enumerate}[leftmargin=2em]
-\item \code{nodwyn-stable} in this repository; \code{:tools} lists
+\item An installed \nodwyn{} in this repository; \code{:tools} lists
   \code{go-test}, \code{git-log}, \code{grep-repo}, \code{read-adr},
   \ldots
 \item Give it tasks that name the file, the pattern to follow and the test
   to add, and ask it to run \code{go-test} on the package.
 \item Review the diffs. By default each write goes ahead and is shown
   with its diff; read them as they come, or with \code{git diff} at the
-  end. With \code{approval.writes = "ask"}, review each at the confirm, or
-  answer \code{t} and review at the end. An \code{fs-write} of a whole
+  end. With \code{approval.writes = "ask"}, review each at the confirm. An \code{fs-write} of a whole
   existing file deserves suspicion; an \code{fs-edit} rarely does.
-\item When it gets in the way, hand-edit, and add one line to
-  \file{docs/friction.md}.
+\item When it gets in the way, hand-edit.
 \item \code{make accept} before committing. You commit; there is no commit
   tool.
-\item \code{make promote} when a change's acceptance is green.
 \end{enumerate}
 
 \chapter{When something is wrong}

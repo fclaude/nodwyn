@@ -141,18 +141,15 @@ feature is worth having (ADR 33).
 
 - [AGENTS.md](AGENTS.md) says how a change is validated here, and the house
   rules; nodwyn's sessions in this repository read it in their prompt.
-- `make promote` runs `make accept` (lint, the race-enabled tests, the
-  exfil suite) and the selfcheck against a fake model before it swaps
-  `nodwyn-stable`, keeping the previous one as `nodwyn-stable.prev`
-  (ADR 12, 13). Building and promoting cost nothing: no paid model, no key,
-  no passphrase.
+- CI runs `make accept` (lint, the race-enabled tests, the exfil suite) on
+  every push, and a release runs the selfcheck against a fake model before
+  it publishes (ADR 13, 42). Building and checking cost nothing: no paid
+  model, no key, no passphrase. Development uses an installed release or
+  package, never the binary being edited (ADR 12).
 - The exfil suite (`test/exfil/`) is the most important artifact: each
   scenario's seeded canary must appear in none of the log, the context, the
   judge's payloads or stdout. It grows with every change to the egress
   surface.
-- [docs/friction.md](docs/friction.md) records where nodwyn got in the way;
-  it is reviewed at every promotion, and its open items become work here
-  (ADR 15).
 - A decision is an ADR or an amendment to one; SPEC.md is amended, never
   contradicted.
 
@@ -160,14 +157,14 @@ feature is worth having (ADR 33).
 
 | Risk | Mitigation |
 |---|---|
-| A broken stable strands development | Two binaries, the selfcheck before promotion, and `nodwyn-stable.prev` to roll back (ADR 12, 13) |
+| A broken build strands development | An installed release or package is what edits the tree, the selfcheck runs before a release, and the previous release stays downloadable (ADR 12, 13, 42) |
 | `shell-exec` runs what was confirmed, and the guard sees only the command line | The scrubbed child environment, the argv trigger, the pin and denylist on arguments; a confirm names the command exactly. Permanent: worktrees narrow it for git, not in general |
 | Confirms become a rubber stamp | Unbound egress is denied by default; a confirm names class, destination and scope; ADR 35 asks less often, so what asks matters; security confirms are never put to the judge |
 | Prompt and loop changes help one model and repository and hurt others | Measure on the cohort (Next, 5); every rule names the failure it came from, so an unhelpful one can be found and removed |
 | A cloned repository's `AGENTS.md` steers the model | It is text, not policy: the guard, the binding table and the confirms decide; a link out of the repository or to a denylisted file reads as nothing, and its text is redacted (ADR 36) |
 | A secret leaks by an unexpected path (an error, a panic, a debug print) | Canary post-conditions in every exfil scenario; handles print opaque; the keychain's value type has no `String()` |
 | Interpreter scope creep | The kernel is frozen (ADR 7); capabilities enter only as primitives through the guard |
-| One developer | The order above; anything not on it waits for friction.md to ask for it |
+| One developer | The order above; anything not on it waits for daily use to ask for it |
 
 Security review follow-through (2026-10-06): [ADR 45](docs/adr/0045-project-trust-and-security-boundaries.md)
 implements external project trust, executable-identity approvals, the explicit

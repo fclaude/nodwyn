@@ -70,8 +70,7 @@ A change should come with everything that belongs to it:
   or as an amendment to the one it changes.
 
 Please don't edit `scripts/validate`, the `Makefile` or `.nodwyn/init.scm` to make
-`validate` pass. `make promote` and `nodwyn-stable` are how I install my own
-builds, and you can ignore them.
+`validate` pass.
 
 Anything near the guard, the denylist, the bindings, the keychain, egress or
 redaction needs `make exfil` to pass, and a check is never loosened to make a

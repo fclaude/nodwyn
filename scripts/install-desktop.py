@@ -55,7 +55,7 @@ def install(binary, data):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path, help="path to nodwyn or nodwyn-stable")
+    parser.add_argument("binary", type=Path, help="path to nodwyn")
     parser.add_argument("--data-dir", type=Path, default=Path(
         os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"))
     args = parser.parse_args()

@@ -1860,15 +1860,11 @@ cancellation, a failed model request, a failed log write, or an error in
 the strategy itself.
 
 \paragraph{Two binaries.} \file{bin/nodwyn} is what you are editing;
-\code{nodwyn-stable} is what edits it (\adr{12}). \code{make promote} is
-the bridge (\adr{13}): it refuses a dirty tree, runs \code{make accept}
-(lint, tests, the exfiltration suite), builds with the commit's id as the
-version (with the \code{webview} tag where WebKit is available, so
-\code{nodwyn-stable app} opens a window), runs the selfcheck, keeps the
-previous stable binary as \code{nodwyn-stable.prev} and installs the new
-one in \file{\textasciitilde/.local/bin} (or \code{NODWYN\_STABLE\_DIR}),
-with \code{nodwyn-egress}, the contained servers' proxy, beside it.
-It no longer tags: \code{v0.1-bootstrap} to \code{v0.42-console} are
+an installed release or package is what edits it (\adr{12}). CI runs
+\code{make accept} (lint, tests, the exfiltration suite) on every push, and
+the release build runs the selfcheck before it publishes (\adr{13}, amended
+2026-12-19: \code{make promote} and \code{nodwyn-stable} are retired).
+The promotion tags \code{v0.1-bootstrap} to \code{v0.42-console} are
 history.
 
 \paragraph{One ingress, one exit.} There is one function that writes the
