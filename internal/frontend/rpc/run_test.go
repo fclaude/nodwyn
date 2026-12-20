@@ -258,22 +258,23 @@ func TestUnattendedRunOverRPC(t *testing.T) {
 	}
 }
 
-// A judged run needs a judge, and the judge and auto_approve exclude each
-// other.
-func TestJudgedRunRefusals(t *testing.T) {
+// A run is no longer judged: the judge answers no confirm since it left
+// the loop (ADR 46, amended 2026-12-19), so run.start and run.resume
+// refuse a judge parameter instead of reading it.
+func TestARunTakesNoJudge(t *testing.T) {
 	o := options(t)
 	path, stop := start(t, o)
 	defer stop()
 	c := connect(t, path)
 	c.hello()
-	repo := t.TempDir()
-	r := c.call("run.start", runParams{Repo: repo, Task: "t", Wall: "1m", MaxTurns: 2, Judge: true, AutoApprove: true})
-	if r.Error == nil || r.Error.Code != -32602 {
-		t.Fatalf("judge with auto_approve: %+v", r)
-	}
-	r = c.call("run.start", runParams{Repo: repo, Task: "t", Wall: "1m", MaxTurns: 2, Judge: true})
-	if r.Error == nil || !strings.Contains(r.Error.Message, "needs a judge") {
-		t.Fatalf("judge without one: %+v", r)
+	for method, run := range map[string]map[string]any{
+		"run.start":  {"repo": t.TempDir(), "task": "t", "wall": "1m", "max_turns": 2, "judge": true},
+		"run.resume": {"id": "x", "judge": true},
+	} {
+		r := c.call(method, run)
+		if r.Error == nil || r.Error.Code != -32602 || !strings.Contains(r.Error.Message, "judge") {
+			t.Fatalf("%s with judge: %+v", method, r)
+		}
 	}
 }
 

@@ -376,6 +376,9 @@ func TestImagesStayOutOfNarrowedContextsAndTheJudge(t *testing.T) {
 		o.InitFile = filepath.Join(o.Repo, ".nodwyn", "init.scm")
 		if err := os.WriteFile(o.InitFile, []byte(`
 (define plan-explore-rounds 0)
+;; The gate asks no judge by default since it left the loop (ADR 46,
+;; amended 2026-12-19); this project wants it asked.
+(define (plan-judge?) #t)
 (define (agent-turn request)
   (plan-gate request)
   (let ((verdict (sub-agent "You review." "Review the request." '() "reviewer")))

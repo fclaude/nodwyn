@@ -293,7 +293,7 @@ func (s *server) fire(id string, def workflow.Definition, state workflow.State, 
 		return "", true, nil
 	}
 	options := s.options
-	options.NoConfirm, options.AutoApprove, options.Unattended, options.JudgeApprove = false, false, false, false
+	options.NoConfirm, options.AutoApprove, options.Unattended = false, false, false
 	var session *core.Session
 	if task == "" {
 		options.Repo, options.Model, options.Worktree = def.Repo, choice, def.Worktree

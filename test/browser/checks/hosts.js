@@ -536,14 +536,14 @@ check(async () => {
   // a task do more unasked.
   assert.strictEqual(await page.locator("[id='set-approval.writes-ask']").isDisabled(), false, "a link cannot choose how workshop asks before writes");
   assert.strictEqual(await page.locator("[id='set-docs.google_upload-allow']").isDisabled(), false, "a link cannot allow uploads to Google Docs at workshop");
-  await page.click("[id='set-approval.commands-judge-auto']");
+  await page.click("[id='set-approval.dont_ask-true']");
   await page.click("[id='set-docs.google_upload-allow']");
   await page.click(".save-bar .btn.accent");
-  await shows(page, ".save-bar", "Let tasks on workshop run commands the judge allows, with nobody asked, and upload to Google Docs without asking?");
+  await shows(page, ".save-bar", "Let tasks on workshop offer Don't ask in every task, and upload to Google Docs without asking?");
   assert.strictEqual(of(sent.workshop, "settings.write").length + of(sent.workshop, "settings.docs.write").length, 0, "a loosening was sent before it was confirmed");
   await page.click(".save-bar .btn.accent");
   await until("workshop's approval to be saved", () => of(sent.workshop, "settings.write").length === 1);
-  assert.deepStrictEqual(of(sent.workshop, "settings.write")[0], { set: { "approval.commands": "judge-auto" } }, "the approval went to workshop");
+  assert.deepStrictEqual(of(sent.workshop, "settings.write")[0], { set: { "approval.dont_ask": true } }, "the approval went to workshop");
   assert.deepStrictEqual(of(sent.workshop, "settings.docs.write"), [{ google_upload: "allow" }], "the upload answer went to workshop");
   assert.strictEqual(of(sent.local, "settings.write").length + of(sent.local, "settings.docs.write").length, 0, "workshop's approvals went to the laptop");
   await until("the save bar gone", async () => await page.locator(".save-bar").isHidden());
@@ -582,13 +582,13 @@ check(async () => {
   await until("workshop's config.toml to change its [control]", () => configOf(workshop) !== remoteBefore);
   assert.strictEqual(configOf(laptop), laptopConfig, "workshop's default model changed the laptop's config.toml");
   // The default judge is chosen among workshop's own, as the model is; what
-  // the judge sees and how sure it must be widen, and wait for the touch.
+  // the judge sees and how long it may take widen, and wait for the touch.
   await page.click("main.settings-page [role=tab]:has-text('Judge')");
   await page.waitForSelector("#settings-panel-judge");
   assert.strictEqual(await page.locator("[id='set-judge.server-default']").isDisabled(), false, "a link cannot choose workshop's default judge");
   assert.strictEqual(await page.locator("[id='set-judge.content-full']").isDisabled(), true, "a link can choose what workshop's judge sees");
   await page.click("#judge-tuning > summary");
-  assert.strictEqual(await page.locator("[id='set-judge.approve_threshold']").isDisabled(), true, "a link can change how sure workshop's judge must be");
+  assert.strictEqual(await page.locator("[id='set-judge.timeout']").isDisabled(), true, "a link can change how long workshop's judge may take");
   await page.click("main.settings-page [role=tab]:has-text('Models')");
   await page.waitForSelector("#settings-panel-models");
   step("a link vouched for by the person's passkey changes workshop's settings and default model from this window, and not the laptop's, and its approvals after a second click");

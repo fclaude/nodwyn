@@ -60,7 +60,6 @@ func contracts() map[string]methodContract {
 		"session.resume":               {idParams{}, sessionDetails{}},
 		"session.model.set":            {modelSetParams{}, core.ModelState{}},
 		"session.judge.set":            {judgeSetParams{}, core.JudgeState{}},
-		"session.commands.set":         {commandsSetParams{}, commandsState{}},
 		"session.limits.set":           {limitsSetParams{}, budget.Task{}},
 		"session.info":                 {idParams{}, sessionDetails{}},
 		"session.totals":               {idParams{}, core.SessionTotals{}},

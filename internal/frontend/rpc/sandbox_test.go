@@ -40,7 +40,6 @@ func TestSandboxRunOverRPC(t *testing.T) {
 
 	for _, p := range []runParams{
 		{Repo: home, Task: "t", Wall: "1m", MaxTurns: 2, Sandbox: "vm"},
-		{Repo: home, Task: "t", Wall: "1m", MaxTurns: 2, Sandbox: "container", Judge: true},
 		{Repo: home, Task: "t", Wall: "1m", MaxTurns: 2, AutoApprove: true, Unattended: true},
 		{Repo: filepath.Join(home, ".ssh"), Task: "t", Wall: "1m", MaxTurns: 2, Sandbox: "container"},
 	} {

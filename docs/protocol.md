@@ -101,7 +101,7 @@ and `outbox.decide` name an act that is not a read or a write, as
 | Method | Named parameters | Result |
 |---|---|---|
 | `session.list` | `{}` or omitted | Stored sessions, in ID order |
-| `session.open` | `{"repo":"/absolute/repository"}`, or with `"name"`, or `"server"` and `"model"`, and `"effort"`, and `"judge"`, and `"delegates":["MODEL",…]`, and `"limits":{"tool_calls":200,…}`, and `"commands":"judge-auto"` | Open-session details |
+| `session.open` | `{"repo":"/absolute/repository"}`, or with `"name"`, or `"server"` and `"model"`, and `"effort"`, and `"judge"`, and `"delegates":["MODEL",…]`, and `"limits":{"tool_calls":200,…}` | Open-session details |
 | `worktree.open` | as `session.open` | Open-session details of a session in a new git worktree of `repo` |
 | `worktree.diff` | `{"id"}` | `{base,changes:[{path,status,diff}],omitted}`: what the open session changed in its worktree since its base commit |
 | `worktree.review` | `{"id","comments":[{"path","line"?,"text"}],"note"?}` | `{}`: sends the comments to the session as one message |
@@ -110,7 +110,6 @@ and `outbox.decide` name an act that is not a read or a write, as
 | `session.info` | `{"id":"SESSION_ID"}` | Details of a session owned by this daemon |
 | `session.model.set` | `{"id":"SESSION_ID","name":"coder"}`, or `"server"` and `"model"`, and `"effort"` | The model and effort the conversation talks to now, and the choice queued behind a running turn |
 | `session.judge.set` | `{"id":"SESSION_ID","judge":"jev"}`, or `"judge":""` for none | The judge the task asks now |
-| `session.commands.set` | `{"id":"SESSION_ID","commands":"allow"}` | `{commands, actor?}`: who answers the task's commands now, from its next question |
 | `session.limits.set` | `{"id":"SESSION_ID","limits":{"tool_calls":200,"cost":5}}` | the task's limits, `{"tool_calls":200,"cost":5}`, which replace its own from its next turn |
 | `session.close` | `{"id":"SESSION_ID"}` | `{}` after releasing the session writer |
 | `session.rename` | `{"id":"SESSION_ID","title":"…"}` | `{}` after recording the name; `""` takes it back |
@@ -213,21 +212,11 @@ each a turn's, and `cost`, US dollars over the whole task; one left out, or
 0, is none, and a task has none unless they are set. `limits` in
 `session.open` and `worktree.open` opens a task with them; left out, it has
 none. The timeouts and the progress guard apply either way.
-Who answers a task's commands (ADR 35, amended 2026-10-30) is one of
-`approval.commands`' values, `judge`, `judge-auto`, `ask` or `allow`, and
-covers every confirm that is not a write and carries no credential (no
-egress, binding proposal or upload), a security confirm about a command
-included. `commands` in `session.open` and `worktree.open` gives the task
-its own; left out, it follows `approval.commands`. `session.commands.set`
-changes it at any time, a running response included, and a question about a
-command waiting for the person when it changes to anything but `ask` is
-answered again by the new choice: its `prompt.closed` arrives and its guard
-decision keeps its prompt id. Session details carry it as `answering`
-(`{commands, actor?}`, `actor` empty while it is the setting's). A value
-`approval.commands` does not take is refused (`-32602`), and so is either
-from a paired device. The choice, at open when the task has one and at
-every change, is a `session.commands` event (`actor`, `commands`), and
-resuming keeps the last one's.
+Who answers a task's commands is no longer chosen: `commands` in
+`session.open`, `session.commands.set` and session details' `answering`
+went on 2026-12-19, when the judge left the loop (ADR 46, amended). Every
+confirm goes to the person, or to "don't ask" while it is on; an older log's
+`session.commands` events are read and ignored.
 
 `session.limits.set` replaces an open task's limits from its next turn: a
 turn running keeps the ones it started with. `limits` is required, `{}`
@@ -821,13 +810,12 @@ provider_model, price_input?, price_output?, state, detail?, default?}`,
 `state` being `ready`, `needs_key`, `locked`, `unbound` or `plan`.
 `settings.write` takes `set`, from those names to new
 values; `null` removes a key so its default applies. It accepts only
-`approval.writes` and `approval.commands` (what a task does without asking; commands take `judge`, `judge-auto`, `ask` or `allow`,
-ADR 35), `approval.dont_ask` (`true` or `false`: whether tasks offer "don't
+`approval.writes` (what a task does without asking, ADR 35), `approval.dont_ask` (`true` or `false`: whether tasks offer "don't
 ask"; saving `false` also turns it off in every open session, ADR 17), `loop.request_timeout`
 and `loop.shell_timeout`, the `window.*` marks, `judge.server` (one of the
 configured providers, a `jev` server or an `openai` one with a key, never a
 ChatGPT plan's sign-in),
-`judge.content`, `judge.approve_threshold`, `judge.timeout`, `judge.model`,
+`judge.content`, `judge.timeout`, `judge.model`,
 the judge prices and `mcp.runtime`,
 and `policy.allow_insecure_http` (boolean, default false). The latter permits
 credential injection on remote HTTP, taking effect in new/resumed tasks and in
@@ -906,7 +894,7 @@ method, and refuses one before it with code -32030.
 | `workspace.list` | `{}` | Named workspaces: `[{name, path, mounts, git, earlier_tasks}]`; `earlier_tasks` is whether the model may search the folder's earlier tasks (ADR 50) |
 | `workspace.forgotten` | `{}` | `[absolute paths]`: the folders `workspace.remove` forgot, which the console leaves out of its suggestions, not out of task history. A paired device may read it. An older daemon lacks the method, and the console then hides nothing |
 | `workspace.active` | `{}` reads, `{"path"}` records | `{"path"}`: the folder the console last picked for a new task, which a window or tab that has not picked starts in; kept in `last-workspace.toml` beside `workspaces.toml`, since the app's window has a console on a new port every launch and the browser remembers nothing across a restart |
-| `newtask.last` | `{}` reads, `{"choices"}` replaces | `{runs_on, hosts: [{host, model?, effort?, judge?, commands?, helpers?, worktree?: [{folder, on}]}]}`: what the console chose last for a new task, which the next one starts with (ADR 41, amended 2026-10-27): the host it runs on (`""` this computer) and, for each host, the model and effort (absent: Settings' default), the judge (absent: Settings' default; `""`: no judge), who answers its commands (absent: `approval.commands`), the helpers and per folder whether it opens in a worktree. A new task starts without limits. Kept in `new-task.toml` in the config directory, so every console, browser and address starts with it. It only preselects: `session.open` checks each choice again. At most 64 hosts, 64 helpers and 256 worktree choices each; a folder is absolute; an effort needs its model. The daemon refuses a replacement to an actor that carries `via` without `passkey` or `owner: true` |
+| `newtask.last` | `{}` reads, `{"choices"}` replaces | `{runs_on, hosts: [{host, model?, effort?, judge?, helpers?, worktree?: [{folder, on}]}]}`: what the console chose last for a new task, which the next one starts with (ADR 41, amended 2026-10-27): the host it runs on (`""` this computer) and, for each host, the model and effort (absent: Settings' default), the judge (absent: Settings' default; `""`: no judge), the helpers and per folder whether it opens in a worktree. A new task starts without limits. Kept in `new-task.toml` in the config directory, so every console, browser and address starts with it. It only preselects: `session.open` checks each choice again. At most 64 hosts, 64 helpers and 256 worktree choices each; a folder is absolute; an effort needs its model. The daemon refuses a replacement to an actor that carries `via` without `passkey` or `owner: true` |
 | `workspace.save` | `{"path","name","mounts"}` (all required; `mounts` may be `[]`), and optionally `"earlier_tasks"` | The saved workspace. The name, the mounts and whether the model may search the folder's earlier tasks go to `workspaces.toml` in the config directory; nothing is written into the folder. Without `earlier_tasks` the saved choice is kept, so a client that does not send it never turns it off |
 | `workspace.remove` | `{"path"}` | `{}`; forgets a named or unnamed absolute folder, its name and mounts, never its files or tasks; persists a suggestion-exclusion marker and clears a matching last pick. Repeated removal is harmless. `workspace.save`, or a task started or resumed in the folder (by any client, a paired device or a terminal included), clears the marker |
 | `versions.list` | `{"repo","path"}` | A file's kept previous versions (outside git); `repo` must be a named workspace or a folder a task has used |
@@ -1179,16 +1167,17 @@ and obtain a new snapshot rather than receiving an unbounded backlog.
 
 ## Supervised and unattended run methods
 
-- `run.start {repo, task, wall?, max_turns?, auto_approve, unattended?, judge?, limits?, sandbox?}` creates a new daemon-owned session
+- `run.start {repo, task, wall?, max_turns?, auto_approve, unattended?, limits?, sandbox?}` creates a new daemon-owned session
   and returns `{id, state}`. `wall` is a positive duration, the whole run's
   deadline, and `max_turns` 1–10000; left out, each is none (ADR 49, amended
   2026-10-27), and `state` has a zero `deadline` or a `max_turns` of 0;
   `auto_approve` (required, true or false) answers the run's ordinary tool
   confirms, as `--yolo` does. `unattended` (optional) makes a run nobody
   answers: tool confirms are declined unless `auto_approve`, and the run goes on after a turn only
-  when that turn marked a plan step done ([runs](runs.md)). `judge` (optional,
-  excludes `auto_approve`) has the judge answer ordinary tool confirms; it
-  needs a configured judge. `limits` (optional) are the run's task's own
+  when that turn marked a plan step done ([runs](runs.md)). A `judge`
+  parameter, which had the judge answer ordinary tool confirms, is refused
+  as unknown since the judge left the loop (ADR 46, amended 2026-12-19).
+  `limits` (optional) are the run's task's own
   limits, as `session.open` takes them: its `cost` is the whole run's spend
   limit, kept on resume, and the turn that reaches it ends with outcome
   `spend_limit` and the run `limited`.
@@ -1197,17 +1186,16 @@ and obtain a new snapshot rather than receiving an unbounded backlog.
   tools may reach any path but nodwyn's own directories and credential
   files, what its commands start in the background keeps running, and the
   run is unattended and auto-approved whatever `unattended` and
-  `auto_approve` say; it excludes `judge`, and its `repo` may be any existing
+  `auto_approve` say, and its `repo` may be any existing
   folder, the whole disk or the home directory too, but nodwyn's or the
   denylist's directories. `state` reports the flags. A guard decision
-  answered by the judge has actor `judge`; one declined because nobody was
-  there to ask, actor `unattended`.
+  declined because nobody was there to ask has actor `unattended`.
 - `run.info {id}` returns task, original deadline, maximum and consumed turns,
   status and reason, and for a run this daemon drives, how it was started
-  (`unattended`, `auto_approve`, `judge`, `sandbox`). A saved formerly running run is
+  (`unattended`, `auto_approve`, `sandbox`). A saved formerly running run is
   reported paused.
 - `run.stop {id}` cancels the driver and its active turn or checkpoint.
-- `run.resume {id, auto_approve?, unattended?, judge?, sandbox?}` explicitly reopens a stopped run at a recorded turn boundary,
+- `run.resume {id, auto_approve?, unattended?, sandbox?}` explicitly reopens a stopped run at a recorded turn boundary,
   preserving its original deadline and turn count. No transient grants survive,
   and the flags are never read back from the log: omitted, the run resumes
   supervised, and outside sandbox mode.
@@ -1217,7 +1205,7 @@ Run methods are for `nodwyn run`, a batch tool for scripts and benchmarks
 (`session.open`, `session.send`); it shows a run started elsewhere, answers
 its prompts and stops it (`session.abort`). A run whose requests nobody
 answers by hand
-(`auto_approve`, `judge` or `unattended`) cannot be started or resumed by an
+(`auto_approve` or `unattended`) cannot be started or resumed by an
 actor relayed `via` a paired device. While a
 run is active, session `busy` includes the between-turn wait. `session.send`
 (with any `mode`),

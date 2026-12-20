@@ -112,17 +112,18 @@ func TestCLIBoundedRun(t *testing.T) {
 	}
 }
 
-// --sandbox takes "container" alone, and excludes --judge, before anything
-// is sent to a daemon.
+// --sandbox takes "container" alone, before anything is sent to a daemon,
+// and a run takes no --judge: the judge answers no confirm (ADR 46, amended
+// 2026-12-19).
 func TestRunSandboxFlagIsChecked(t *testing.T) {
 	task := filepath.Join(t.TempDir(), "task.txt")
 	if err := os.WriteFile(task, []byte("t"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for args, want := range map[string]string{
-		"--sandbox vm":                  `--sandbox takes "container"`,
-		"--sandbox container --judge":   "--sandbox and --judge exclude each other",
-		"--sandbox=container --judge=1": "--sandbox and --judge exclude each other",
+		"--sandbox vm":                `--sandbox takes "container"`,
+		"--sandbox container --judge": "flag provided but not defined: -judge",
+		"--judge":                     "flag provided but not defined: -judge",
 	} {
 		err := runTask(append(strings.Fields(args), "--task", task, "--budget-wall", "1m", "--max-turns", "1"))
 		if err == nil || !strings.Contains(err.Error(), want) {

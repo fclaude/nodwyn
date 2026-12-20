@@ -39,8 +39,6 @@ type State struct {
 	// restored from the log: a resume says again how the run goes on.
 	Unattended  bool `json:"unattended,omitempty"`
 	AutoApprove bool `json:"auto_approve,omitempty"`
-	// Judge: the judge answers the run's ordinary tool confirms.
-	Judge bool `json:"judge,omitempty"`
 	// Sandbox: the run is in sandbox mode (ADR 55), which makes it
 	// unattended and auto-approved too. Not restored from the log either.
 	Sandbox bool `json:"sandbox,omitempty"`
@@ -157,7 +155,7 @@ func (d *Driver) execute(actor string) {
 	defer d.cancel()
 	state := d.Info()
 	// The log's redacted state, not the submitted raw task, drives subsequent work.
-	ev, err := d.session.Record(log.KindRunState, log.RunState{Task: state.Task, Deadline: state.Deadline, MaxTurns: state.MaxTurns, Turns: state.Turns, Status: "running", Actor: actor, Unattended: state.Unattended, AutoApprove: state.AutoApprove, Judge: state.Judge, Sandbox: state.Sandbox})
+	ev, err := d.session.Record(log.KindRunState, log.RunState{Task: state.Task, Deadline: state.Deadline, MaxTurns: state.MaxTurns, Turns: state.Turns, Status: "running", Actor: actor, Unattended: state.Unattended, AutoApprove: state.AutoApprove, Sandbox: state.Sandbox})
 	if err != nil {
 		d.finish("error", err.Error())
 		return
@@ -283,7 +281,7 @@ func Complete(answer string) bool {
 // finish records the run's final state and releases Wait.
 func (d *Driver) finish(status, reason string) {
 	state := d.Info()
-	_, err := d.session.Record(log.KindRunState, log.RunState{Task: state.Task, Deadline: state.Deadline, MaxTurns: state.MaxTurns, Turns: state.Turns, Status: status, Reason: reason, Unattended: state.Unattended, AutoApprove: state.AutoApprove, Judge: state.Judge, Sandbox: state.Sandbox})
+	_, err := d.session.Record(log.KindRunState, log.RunState{Task: state.Task, Deadline: state.Deadline, MaxTurns: state.MaxTurns, Turns: state.Turns, Status: status, Reason: reason, Unattended: state.Unattended, AutoApprove: state.AutoApprove, Sandbox: state.Sandbox})
 	d.mu.Lock()
 	d.state.Status = status
 	d.state.Reason = reason

@@ -2,7 +2,6 @@ package core
 
 import (
 	"bytes"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -208,55 +207,6 @@ func TestPlanStepMarksATestStep(t *testing.T) {
 	if answers["a"] != "Step 2 is done. Next unmarked: 1. Change: main.go main — print the greeting." ||
 		answers["b"] != "Step 1 is done. Next unmarked: 3. Docs: none — no doc describes main.go." {
 		t.Fatalf("answers %q", answers)
-	}
-}
-
-// The gate's planner is asked for the same shape, when it drafts a plan and
-// when it revises one, and the judge scores against it: a plan whose tests
-// do not say what they check, or that leaves out the docs, does not reach
-// the rubric's top level.
-func TestPlannerAndJudgeAskForTheShape(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, noul(0.9), score(2), score(3.6))
-	r := judgedRig(t, judge, "", fake.Turn{Content: "1. edit main.go"}, fake.Turn{Content: "1. edit main.go and test it"}, fake.Turn{Content: "done"})
-	if e := r.turn("make main print a greeting"); e != "" {
-		t.Fatal(e)
-	}
-	for i, what := range []string{"draft", "revision"} {
-		msgs := requestMessages(t, r.srv.Requests[i])
-		asked := msgs[len(msgs)-1].Content
-		// The plan is asked for as data (planspec.scm, ADR 32, amended
-		// 2026-10-16): the same kinds, as forms.
-		for _, want := range []string{"Scheme data: one form per step", "(change \"path\"", "(test \"path\" \"TestName\"", "fails-today", "(docs \"path\"", "(check \"", "the last step"} {
-			if !strings.Contains(asked, want) {
-				t.Errorf("the planner's %s request lacks %q:\n%s", what, want, asked)
-			}
-		}
-	}
-	judge.mu.Lock()
-	body := judge.bodies[1]
-	judge.mu.Unlock()
-	var sent struct {
-		Questions map[string]struct {
-			Instructions string   `json:"instructions"`
-			Criteria     []string `json:"criteria"`
-		} `json:"questions"`
-	}
-	if err := json.Unmarshal([]byte(body), &sent); err != nil {
-		t.Fatal(err)
-	}
-	q := sent.Questions["q"]
-	if len(q.Criteria) == 0 {
-		t.Fatalf("no levels in the judge's request:\n%s", body)
-	}
-	top := q.Criteria[len(q.Criteria)-1]
-	for _, want := range []string{"Change:", "a short name", "Test:", "why it fails on the unchanged code", "Docs:", "Check:"} {
-		if !strings.Contains(q.Instructions, want) {
-			t.Errorf("the rubric lacks %q: %s", want, q.Instructions)
-		}
-	}
-	if !strings.Contains(top, "each test says what it checks and why it fails today") || !strings.Contains(top, "docs") {
-		t.Errorf("the top level does not ask for tests that say what they check and for the docs: %q", top)
 	}
 }
 

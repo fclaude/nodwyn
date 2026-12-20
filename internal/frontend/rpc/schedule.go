@@ -519,7 +519,6 @@ func (s *server) executeSchedule(id string, def log.SessionSchedule, sequence ui
 		options.NoConfirm = false
 		options.AutoApprove = false
 		options.Unattended = false
-		options.JudgeApprove = false
 		var session *core.Session
 		var resumeErr error
 		s.slow(id, func() { session, resumeErr = core.Resume(options, id) })

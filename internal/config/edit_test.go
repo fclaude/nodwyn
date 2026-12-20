@@ -128,17 +128,17 @@ func TestEditTypedValuesTogether(t *testing.T) {
 		Change{"control", "url", "https://api.example.com/v1"},
 		Change{"control", "model", "m"},
 		Change{"control", "provider", "openai"},
-		Change{"approval", "commands", "ask"})
+		Change{"approval", "writes", "ask"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(out)
-	for _, want := range []string{"# mine\n", "low_water = 50000\n", "high_water = 100000\n", "temperature = 2.0\n", "vision = true\n", "[approval]\ncommands = \"ask\"\n"} {
+	for _, want := range []string{"# mine\n", "low_water = 50000\n", "high_water = 100000\n", "temperature = 2.0\n", "vision = true\n", "[approval]\nwrites = \"ask\"\n"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "# low") || cfg.Window.LowWater != 50000 || cfg.Window.HighWater != 100000 || cfg.Control.Temperature == nil || *cfg.Control.Temperature != 2 || cfg.Control.Vision == nil || !*cfg.Control.Vision || cfg.Approval.Commands != "ask" {
+	if strings.Contains(text, "# low") || cfg.Window.LowWater != 50000 || cfg.Window.HighWater != 100000 || cfg.Control.Temperature == nil || *cfg.Control.Temperature != 2 || cfg.Control.Vision == nil || !*cfg.Control.Vision || cfg.Approval.Writes != "ask" {
 		t.Fatalf("parsed %+v from:\n%s", cfg, text)
 	}
 	// Each change alone is checked only with the others.
@@ -194,13 +194,13 @@ func TestKeysAndValues(t *testing.T) {
 	}{
 		{"window", "high_water", int64(90000)}, {"window", "low_water", int64(30 * 1024)}, {"loop", "shell_timeout", "10m"},
 		{"control", "seed", int64(7)}, {"control", "temperature", nil}, {"control", "vision", nil},
-		{"approval", "writes", "allow"}, {"approval", "commands", "judge"}, {"policy.l1", "enabled", true},
+		{"approval", "writes", "allow"}, {"policy.l1", "enabled", true},
 	} {
 		if got, ok := cfg.Value(c.table, c.key); !ok || got != c.want {
 			t.Errorf("%s.%s = %#v %v, want %#v", c.table, c.key, got, ok, c.want)
 		}
 	}
-	for _, missing := range [][2]string{{"budget", "cost_hard"}, {"window", "nope"}, {"nope", "x"}, {"policy", "allow_commands"}, {"control", "model.x"}} {
+	for _, missing := range [][2]string{{"budget", "cost_hard"}, {"window", "nope"}, {"nope", "x"}, {"policy", "allow_commands"}, {"approval", "commands"}, {"control", "model.x"}} {
 		if v, ok := cfg.Value(missing[0], missing[1]); ok {
 			t.Errorf("%v: %v", missing, v)
 		}

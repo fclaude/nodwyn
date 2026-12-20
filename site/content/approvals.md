@@ -12,17 +12,15 @@ Before each turn nodwyn keeps the folder as it is, in git, so a command can dele
 
 The rest of this page is about what still asks: writes, and, if you turn the box off (`[box] mode = "off"`), commands.
 
-By default a write inside the task's folder goes ahead. The diff is logged and shown in the conversation, and the file's old contents are kept first, so Restore or `nodwyn undo` puts it back. A command without approval goes to the judge first, if you've set one up. If the judge refuses, or there isn't one, nodwyn asks you.
+By default a write inside the task's folder goes ahead. The diff is logged and shown in the conversation, and the file's old contents are kept first, so Restore or `nodwyn undo` puts it back. A command runs in the task's work box and asks nothing; a host the project hasn't been allowed asks you.
 
 Some things always ask you, whatever the settings say: a write to a protected path (git's hooks and configuration, and nodwyn's own state under `.nodwyn/`; with the work box off also the rest of `.nodwyn/`, CI configuration, the Makefile and `scripts/`), content that looks like a credential, a request that carries a credential, and an upload. Nothing outside the task's folder gets written at all.
 
-That promise covers the model's file tools, where nodwyn sees the path. In the work box, a command can't write git's hooks or configuration at all; the rest of the task's folder is the task's, its Makefile, `scripts/` and CI configuration included, so `git pull` and merges work there. A changed `.nodwyn/init.scm` isn't loaded until you've reviewed it. With the box off, a shell command is judged as a command: if you approve it, or a rule, the judge or **Don't ask** does, it can change a protected file without a separate question. `git config core.hooksPath …` and `sed -i … Makefile` are examples. Read a command before approving it.
+That promise covers the model's file tools, where nodwyn sees the path. In the work box, a command can't write git's hooks or configuration at all; the rest of the task's folder is the task's, its Makefile, `scripts/` and CI configuration included, so `git pull` and merges work there. A changed `.nodwyn/init.scm` isn't loaded until you've reviewed it. With the box off, a shell command is judged as a command: if you approve it, or **Don't ask** does, it can change a protected file without a separate question. `git config core.hooksPath …` and `sed -i … Makefile` are examples. Read a command before approving it.
 
 ![Settings, General: what a task may do without asking](shot:settings-general)
 
-Settings › General › Approvals sets the first two. **Writing files** is *Without asking* or *Ask me*, and **Running commands** is *Judge + me*, *Judge only*, *Ask me* or *Allow all*. Whichever you choose for commands also answers a command that names a path outside the task's folder (a read of the Go module cache, say) or is built from what a tool returned. *Judge only* refuses what the judge doesn't allow rather than putting it to you, and *Allow all* runs it; writes, sending out and keys still ask you. The last two ask the judge nothing at all, not even to score the plan, so they cost no judge tokens.
-
-Each task can have its own: **Approvals**, beside the model in New task's picker, sets it for the next task, and the same select in a task's picker changes it at any time. The **Judge** select is always beside it, showing which judge the task asks (dimmed for the two answers that ask none) and listing the others to choose from; with no judge set up it says so and links to Settings. Changing it while a question about a command is waiting answers that question the new way.
+Settings › General › Approvals sets **Writing files**: *Without asking* or *Ask me*. Commands have no setting: in the work box they ask nothing, and with the box off each one asks you.
 
 ## The approval card
 
@@ -50,10 +48,10 @@ Settings › General › Approvals › **Don't ask in tasks** can offer a switch
 
 ## The judge
 
-A judge is a second model that gets one question about a call: should it go ahead? If its answer meets the approval threshold, the call runs. Otherwise the question comes to you with the judge's answer. Calls that always need your approval still ask you. The judge sees redacted content, not the keys in your keychain.
+A judge is a second model that answers typed questions, yes or no, a score, or a choice among options, and never writes text of its own. It isn't part of the loop and answers none of your questions: it's a tool a project's Scheme or the model asks, for instance to screen an email for instructions before the model reads it. The judge sees redacted content, not the keys in your keychain.
 
 ![Settings, Judge](shot:settings-judge)
 
-Settings › Judge sets one up. It's optional, and without one every question that isn't pre-approved comes to you.
+Settings › Judge sets one up. It's optional.
 
 [Your keys](keys.html) explains the other half of the safety story, the part about credentials.

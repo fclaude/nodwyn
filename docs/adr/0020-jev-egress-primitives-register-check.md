@@ -210,3 +210,10 @@ watching, and allows it only above `jev.approve_threshold`. Unlike the plan
 gate it is Go, because an approval must not be something a repository's
 Scheme can grant: Scheme can only add refusals (`approve-refuse?`), as
 `register-check` can only tighten the guard.
+
+## Amendment 2026-12-19: the judge leaves the loop
+
+What this record says of the judge answering confirms (approval.commands, a
+judged run, a task's own answer to its commands) no longer holds: the judge
+answers no confirm and stands in no loop of its own, and stays a tool a
+strategy or the model asks (ADR 46, amended 2026-12-19).

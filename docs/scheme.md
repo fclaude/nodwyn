@@ -511,7 +511,7 @@ into Scheme values (ADR 3).
 | `(held-read id [start [count]])` | **ADR 66.** A held result, whole, or with `start` (1-based) and `count` (200) a header `[lines A-B of N]` and those lines, carrying the tags the tool's result had. An error for a result the screen found other than `ordinary`, telling the model to tell the person and not read it another way. `hold`, `held-check` and `held-read` are registered with the judge's primitives and are the model's tools where those are (`judge.content = "full"`, a judge whose key is stored); the lean profile offers them only when `lean-tools` names them |
 | `(judge-available?)` | Whether the task has a judge now whose key is stored: what the plan gate's `(plan-judge?)` asks. Hidden, no egress; registered with the judge's primitives (ADR 47) |
 | `(doc-export source target)` | **W5.** Convert a Markdown (`.md`) or LaTeX (`.tex`) file to a Word document (`.docx`), OpenDocument text (`.odt`) or HTML page (`.html`) with pandoc (2.15 or later, from `PATH`); the target's extension picks the format. `source` is a source (read: pinned, denylisted, a read-only mount may supply it) and `target` a path (written): irreversible, so it goes ahead as `fs-write` does (with `approval.writes = "ask"` it asks with a preview: source → target, formats, whether it creates or replaces), and the target's previous version is kept. pandoc runs twice with fixed arguments, no shell, the scrubbed environment and `shell-exec`'s timeout: `--sandbox --from=F --to=json` reads the source on stdin and nothing else (an `\input`, an include or a remote image reads nothing); Go then keeps, for `.docx` and `.odt`, only the images that are files in the workspace and not credential-shaped, by absolute path, and turns any other into its description, and for `.html` drops images linked from elsewhere and the front matter's `css`, a stylesheet the page's head would link; raw content (OpenXML, HTML, LaTeX written into the source) becomes literal code in every format; `--from=json --to=T --standalone --output=-` writes the result, which Go writes to `target`. Nothing the model writes becomes a pandoc option. No PDF: a TeX engine reads and runs what a document asks, so a LaTeX build stays `shell-exec` (`latexmk`). The first run's tree is read into memory, so it may be at most 8 MiB (a source of several hundred KB): a larger one is refused, "pandoc wrote more than 8 MiB". Returns what it wrote, the images it left out and pandoc's warnings |
-| `(google-doc-upload path [title])` | **W5.** Send a `.docx`, `.odt`, `.html` or `.txt` file (at most 5 MiB, Drive's limit for one upload) to Google Drive as a new Google Doc, in one multipart upload asking for `application/vnd.google-apps.document`; returns `(("id" . ID) ("url" . "https://docs.google.com/document/d/ID/edit") ("title" . T))`. `title` defaults to the file's name without its extension. Go uses the stored credential of the class `docs.google_credential` names (default `google`, an OAuth2 credential from `nodwyn credential add --oauth2 google`, whose narrow `drive.file` scope suffices), and the guard judges the call as carrying that class to the upload endpoint's host (`www.googleapis.com`) by `POST` at `header:Authorization:Bearer`: unbound is denied before anything is asked. Egress and irreversible: how a call is handled is the person's setting `docs.google_upload`. With `ask` every call is a security confirm naming the file, its size and the destination (the confirm also names the class and scopes), which no standing answer, `--yolo`, `--judge` or unattended run answers yes. With `allow` no call asks. With `deny` every call is refused and later sessions are not offered the tool. While it is unset, the first call asks the person which and saves the answer (`setting.change`). The file's bytes never become a Scheme value, so the handler scans them itself before sending (L1, `extract.AllText`: a text file as it is; every XML part of a `.docx` or `.odt`, runs joined; an embedded file is refused) and refuses a known secret shape whose class is not bound for that host. The token is injected through the session, so an OAuth2 token is refreshed first and `cred.refresh` logged; each upload is recorded as `doc.upload` (file, size, hash, destination, document id; never content or token). Registered only when the session starts with such a credential stored and the setting is not `deny`. `path` is a source; `title` is a payload |
+| `(google-doc-upload path [title])` | **W5.** Send a `.docx`, `.odt`, `.html` or `.txt` file (at most 5 MiB, Drive's limit for one upload) to Google Drive as a new Google Doc, in one multipart upload asking for `application/vnd.google-apps.document`; returns `(("id" . ID) ("url" . "https://docs.google.com/document/d/ID/edit") ("title" . T))`. `title` defaults to the file's name without its extension. Go uses the stored credential of the class `docs.google_credential` names (default `google`, an OAuth2 credential from `nodwyn credential add --oauth2 google`, whose narrow `drive.file` scope suffices), and the guard judges the call as carrying that class to the upload endpoint's host (`www.googleapis.com`) by `POST` at `header:Authorization:Bearer`: unbound is denied before anything is asked. Egress and irreversible: how a call is handled is the person's setting `docs.google_upload`. With `ask` every call is a security confirm naming the file, its size and the destination (the confirm also names the class and scopes), which no standing answer, `--yolo` or unattended run answers yes. With `allow` no call asks. With `deny` every call is refused and later sessions are not offered the tool. While it is unset, the first call asks the person which and saves the answer (`setting.change`). The file's bytes never become a Scheme value, so the handler scans them itself before sending (L1, `extract.AllText`: a text file as it is; every XML part of a `.docx` or `.odt`, runs joined; an embedded file is refused) and refuses a known secret shape whose class is not bound for that host. The token is injected through the session, so an OAuth2 token is refreshed first and `cred.refresh` logged; each upload is recorded as `doc.upload` (file, size, hash, destination, document id; never content or token). Registered only when the session starts with such a credential stored and the setting is not `deny`. `path` is a source; `title` is a payload |
 
 Whether outside text is screened before it is read is the model's choice
 or the project's Scheme, never the host's (ADR 66, amended 2026-12-10). A
@@ -832,7 +832,7 @@ of cut replies and the evidence loop for unattended turns (all below, and in
 | `(context-tokens)` `(context-tokens result)` | The size of the context the next `model-turn` would send, in the units of `(window-limits)`, before any trimming. Unlike a reply's `prompt-tokens` it counts as the window does, whatever the server's tokenizer, and includes the tool results added since the last request. Compaction measures it (§9.2). With a tool result (its seq, or the id of the call it answers, as for `fold-result`), only the part from that result to the end: what a server with a prompt cache reads again when the result is folded, since the prompt before it is unchanged. `#f` when the window does not show the result (a narrowed context or a compaction left it out). `hygiene.scm` weighs its folds with it (§9.6). |
 
 When nobody reviews the work as it happens — `(unattended?)` (`nodwyn run`'s
-`--yolo`, a run's `auto_approve`, `--judge`, `--unattended`) or a supervised run's turn
+`--yolo`, a run's `auto_approve`, `--unattended`) or a supervised run's turn
 (`plan-required?`) — the
 default `agent-turn` ends a turn on evidence, not on the model's word
 (`evidence-loop`): a reply that stops before anything changed, or with a
@@ -1098,7 +1098,7 @@ call starts the count again, and so does the reminder; 0 turns it off.
 
 | | |
 |---|---|
-| `(unattended?)` | true when nobody approves this session's calls: it answers ordinary confirms itself (`nodwyn run --yolo`, a run's `auto_approve`), the judge answers them (`--judge`), or nobody is there at all (`nodwyn run --unattended`). `[approval]` (ADR 35) does not make it true: a chat whose commands the judge answers still has a person to ask |
+| `(unattended?)` | true when nobody approves this session's calls: it answers ordinary confirms itself (`nodwyn run --yolo`, a run's `auto_approve`), or nobody is there at all (`nodwyn run --unattended`). `[approval]` (ADR 35) does not make it true: a chat whose commands the judge answers still has a person to ask |
 | `(sandbox?)` | true in sandbox mode (`nodwyn run --sandbox container`, ADR 55): the machine is the session's disposable sandbox, its tools reach any path but nodwyn's own directories and credential files, and nobody approves anything (`(unattended?)` is true too). The lean prompt says so (§9.8), the default loop does not tell a turn that no file changed, since a command may change any file on the machine, and asks the model once to check its result as someone who did not watch it work would (`sandbox-finish-message`, §9) |
 
 A reply's `done` is `"length"` when the model reached the output cap (the
@@ -1365,8 +1365,7 @@ refusals, judges' verdicts, sub-agents, notes) within
 hands them to a sub-agent labelled `optimizer`. That agent may read the
 repository and write only under `.nodwyn/`. With the work box off that is a
 protected path, so every write asks the user and shows the diff, and a
-session nobody approves (`nodwyn run`'s `--yolo` or `--judge`, an unattended
-run) refuses those writes; in a session with a work box the writes are
+session nobody approves (`nodwyn run`'s `--yolo`, an unattended run) refuses those writes; in a session with a work box the writes are
 ordinary ones (ADR 65, amended 2026-12-18). Either way a changed project init is kept pending review with
 `nodwyn trust`; the new code has not run. Once trusted, reload or resume to use it.
 For an explicitly authorised init, reload still applies immediately; an ordinary
@@ -1485,15 +1484,11 @@ that a plan was recorded, not who wrote it: the default `nodwyn-turn` has the
 control model plan, and a project's own `nodwyn-turn` may record a plan of its own
 with `record-plan`, as trusted project code.
 
-**Judged approval.** When the judge answers a session's confirms
-(`nodwyn run --judge`), the decision is Go's (`internal/core/judge.go`): it
-shows the judge the task, the turn's plan and the call, asks `judge-choice`
-whether to allow it, and allows it only at `judge.approve_threshold` (config)
-or above. Scheme cannot approve anything; it may refuse more:
-
-| | |
-|---|---|
-| `(approve-refuse? call)` | optional, defined by a project: asked about a call the judge allowed, with `call` an alist of `task`, `plan`, `prim`, `reasons`, `path`, `argv`, `args` and `detail`; true declines it, and so does an error. Never asked about a call the judge refused |
+**No judged approval.** The judge answers no confirm since it left the loop
+(ADR 46, amended 2026-12-19): `nodwyn run --judge` and `(approve-refuse?
+call)`, which could only refuse more of what it allowed, are gone. Its
+primitives (`judge-yes-no`, `judge-score`, `judge-choice`, the held tools)
+are what a strategy or the model asks.
 
 The model marks each of the plan's steps as its work is done, before the next
 (`plan-step`), and the
@@ -1632,7 +1627,7 @@ the finish review.
 
 `[loop] profile` in `config.toml` chooses: `"lean"`, `"full"`, or `"auto"`,
 the default. `auto` is lean when nobody approves the session's calls
-(`(unattended?)`: `--yolo`, a run's `auto_approve`, judge or unattended) and
+(`(unattended?)`: `--yolo`, a run's `auto_approve` or unattended) and
 full when a person does, since the lean prompt says nobody is watching and
 the lean loop was measured only on runs nobody watched. The environment
 variable `NODWYN_PROFILE`, when it is not empty, overrides the configuration

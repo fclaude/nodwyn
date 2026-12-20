@@ -35,7 +35,7 @@ check(async () => {
   // What a task does without asking leads the page; the transport exception
   // is a key matter and sits on Keys & devices.
   const labels = await page.$$eval("#section-approval .label", (ls) => ls.map((l) => l.textContent));
-  assert.deepStrictEqual(labels.slice(0, 3), ["Writing files", "Running commands", "Don't ask in tasks"], "the approvals' order");
+  assert.deepStrictEqual(labels.slice(0, 2), ["Writing files", "Don't ask in tasks"], "the approvals' order");
   assert.strictEqual(await page.locator("[id='set-policy.allow_insecure_http-default']").count(), 0, "the transport exception is among the approvals");
   await go("#/settings/keys");
   await page.waitForSelector("[id='set-policy.allow_insecure_http-default']");
@@ -73,13 +73,12 @@ check(async () => {
   await page.waitForSelector("[id='set-approval.writes-ask'][aria-pressed=true]");
   step("the Docs upload answer waits in the bar with a setting, and one Save writes both");
 
-  // ---------- the judge alone answers commands ----------
-  await page.click("[id='set-approval.commands-judge-auto']");
-  assert.match(await page.innerText("#section-approval"), /never asked about a command|every command is refused/, "the hint does not say the judge alone answers");
-  await page.click(".save-bar button:text-is('Save')");
-  await until("the judge alone saved", async () => sent.of("settings.write").length === 2 && (await barText()) === "");
-  assert.deepStrictEqual(sent.of("settings.write")[1], { set: { "approval.commands": "judge-auto" } });
-  step("The judge alone is offered for commands and saved as approval.commands");
+  // ---------- nobody but the person answers commands ----------
+  // The judge left the loop (ADR 46, amended 2026-12-19): Approvals offers
+  // no choice of who answers commands, and the Judge tab no threshold.
+  assert.strictEqual(await page.locator("[id^='set-approval.commands']").count(), 0, "Approvals still offers who answers commands");
+  assert.match(await page.innerText("#section-approval"), /Commands run in the task's work box and ask nothing/, "Approvals does not say commands ask nothing");
+  step("Approvals offers no choice of who answers commands");
 
   // ---------- what most people never change is folded away ----------
   assert.strictEqual(await page.$eval("#advanced", (d) => d.open), false, "Advanced starts open");

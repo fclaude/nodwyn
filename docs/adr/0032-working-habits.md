@@ -3150,3 +3150,12 @@ saying the request did not offer the tool. A call that was offered is still
 refused until it is run or skipped, and the strategies that tell the model
 why a stray call was skipped do so first, as before.
 `TestAddMessageAnswersACallTheRequestDidNotOffer` holds it.
+
+## Amendment 2026-12-19: the plan gate asks no judge
+
+The judge left the loop (ADR 46, amended 2026-12-19): `plan-judge?` answers
+false, so the full profile's gate neither asks whether a message needs a
+plan nor scores a draft. A run's turn still drafts its plan, unjudged; a
+chat's turn plans when the model writes one with `plan-write`. No working
+rule was added or removed; a project that wants the judged gate back
+redefines `plan-judge?` in its `init.scm`.

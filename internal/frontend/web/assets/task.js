@@ -10,7 +10,7 @@ import { Attachments, attachmentChip } from "./attach.js";
 import { renderInspector } from "./inspectors.js";
 import { policyChoices, renderPolicyEditor } from "./policy.js";
 import { keychainForm } from "./setup.js";
-import { ModelPicker, choiceNamed, effortLabel, commandsLabel } from "./modelpicker.js";
+import { ModelPicker, choiceNamed, effortLabel } from "./modelpicker.js";
 import { limitsPanel, parseLimit } from "./limits.js";
 
 const drafts = new Map(); // per task, this tab only
@@ -95,7 +95,6 @@ export class TaskView {
     this.uploading = false; // attachments on their way, an image perhaps waiting for its confirm
     this.changing = false; // a model or effort is being changed (session.model.set)
     this.judging = false; // the judge is being changed (session.judge.set)
-    this.answering = false; // who answers commands is being changed (session.commands.set)
     this.modelChanged = false; // a choice made between turns, which the next message is the first to use
     this.logModel = null; // the model and effort the log last names, for a task that is not open
     this.timer = 0;
@@ -916,38 +915,7 @@ export class TaskView {
             onJudge: (name) => this.chooseJudge(name),
           }
         : {}),
-      // Who answers the task's commands (ADR 35, amended 2026-10-30) is
-      // read at each confirm, so it changes during a response too.
-      ...(this.conn.has("session.commands.set") && this.info?.answering
-        ? {
-            commands: this.info.answering.commands,
-            commandsDisabled: this.answering,
-            onCommands: (mode) => this.chooseCommands(mode),
-          }
-        : {}),
     });
-  }
-  // chooseCommands makes mode who answers the task's commands, from its next
-  // question; one already waiting keeps waiting for its answer.
-  async chooseCommands(mode) {
-    const item = this.item,
-      version = this.version;
-    if (!item || this.answering) return;
-    this.answering = true;
-    this.controls();
-    try {
-      const state = await this.conn.call("session.commands.set", { id: item.id, commands: mode });
-      if (version === this.version && this.info) this.info.answering = state;
-      toast(`Approvals: ${commandsLabel(state.commands).toLowerCase()}, from this task's next command.`);
-    } catch (error) {
-      toastError(`${error.message} Nothing was retried; the task keeps who answered its commands.`);
-    } finally {
-      this.answering = false;
-      if (version === this.version) {
-        await this.loadInfo();
-        this.controls();
-      }
-    }
   }
   // chooseJudge makes name the task's judge, or none with "", from its next
   // question. Nothing is retried; the picker is drawn again from what the
@@ -961,7 +929,7 @@ export class TaskView {
     try {
       const state = await this.conn.call("session.judge.set", { id: item.id, judge: name });
       if (version === this.version && this.info) this.info.judge = state;
-      toast(name ? `${name} judges this task from its next question.` : "This task has no judge now: you answer its commands.");
+      toast(name ? `${name} judges this task from its next question.` : "This task has no judge now: its Scheme cannot ask one.");
     } catch (error) {
       toastError(`${error.message} Nothing was retried; the task keeps the judge it had.`);
     } finally {
@@ -1218,7 +1186,7 @@ export class TaskView {
     if (!item) return { label: "", cls: "" };
     if (this.failed) return { label: "Not loaded", cls: "warn" };
     if (this.activePrompt()) return { label: "Waiting for you", cls: "warn" };
-    if (item.run?.status === "running") return { label: `${item.run.unattended ? "Unattended run" : "Run"}${item.run.judge ? ", judged" : ""} · turn ${item.run.turns}${item.run.max_turns > 0 ? ` of ${item.run.max_turns}` : ""}`, cls: "run" };
+    if (item.run?.status === "running") return { label: `${item.run.unattended ? "Unattended run" : "Run"} · turn ${item.run.turns}${item.run.max_turns > 0 ? ` of ${item.run.max_turns}` : ""}`, cls: "run" };
     if (this.busy) return { label: this.statusDetail && this.statusDetail !== "busy" ? oneWord(this.statusDetail) : "Working", cls: "run" };
     if (item.open) return { label: "Idle", cls: "" };
     return { label: "Saved", cls: "" };

@@ -287,11 +287,12 @@
                            (else (take (cdr bs) used out))))))
         (if (null? kept) "" (string-append plan-excerpts-intro (string-join kept "\n"))))))
 
-;; Whether the task has a judge it can ask now: one chosen for it, or
-;; [judge]'s, whose key is stored (ADR 46, ADR 47). The primitive is
-;; registered only where a judge could be asked at all.
-(define (plan-judge?)
-  (guard (e (else #f)) (judge-available?)))
+;; Whether the gate asks the judge: never. The judge left the loop on
+;; 2026-12-19 (ADR 46, amended): it did not pay its way, and it stays a
+;; tool a strategy or the model asks (judge-yes-no, judge-score,
+;; judge-choice). A project that wants the gate judged redefines this in
+;; its init.scm.
+(define (plan-judge?) #f)
 
 ;; A plan from the control model, asked in a context of its own that is then
 ;; folded away: the conversation keeps only the plan the gate records. The

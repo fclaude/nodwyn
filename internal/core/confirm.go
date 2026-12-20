@@ -92,13 +92,13 @@ func (s *Session) ApproveAll() (bool, string) {
 // confirms a standing approval could answer (ordinary writes and commands);
 // security confirms and protected paths still ask, and nothing the guard
 // refuses is allowed. It is never saved: a resumed session starts with it
-// off. A session whose confirms something else answers (--yolo, a judge,
+// off. A session whose confirms something else answers (--yolo,
 // --no-confirm, an unattended run) refuses it.
 func (s *Session) SetApproveAll(on bool, actor string) error {
 	if actor == "" {
 		return fmt.Errorf("core: answering actor is required")
 	}
-	if s.opts.NoConfirm || s.opts.AutoApprove || s.opts.JudgeApprove || s.opts.Unattended {
+	if s.opts.NoConfirm || s.opts.AutoApprove || s.opts.Unattended {
 		return fmt.Errorf("core: this session's confirms are not asked of a person, so there is nothing to stop asking")
 	}
 	s.mu.Lock()
@@ -214,7 +214,7 @@ func (s *Session) confirmPrompt(ctx context.Context, p guard.Prompt) (guard.Appr
 // scheduledApproval may only revoke session-wide approval. Keeping that
 // revocation here preserves the boundary that no primitive can enable it.
 func (s *Session) scheduledApproval() error {
-	if s.opts.NoConfirm || s.opts.AutoApprove || s.opts.JudgeApprove || s.opts.Unattended {
+	if s.opts.NoConfirm || s.opts.AutoApprove || s.opts.Unattended {
 		return fmt.Errorf("scheduled runs require normal chat approvals")
 	}
 	return s.SetApproveAll(false, "scheduler")

@@ -153,8 +153,8 @@ func (s *Session) confirmImage(ctx context.Context, p guard.Prompt) (guard.Appro
 	case s.opts.AutoApprove:
 		allowed, err := guard.AutoAllow.Confirm(ctx, p)
 		return guard.Approval{Allowed: allowed}, err
-	case s.opts.JudgeApprove || s.opts.Unattended:
-		// Nobody to ask, and the judge never answers a security confirm.
+	case s.opts.Unattended:
+		// Nobody to ask.
 		return guard.Approval{}, nil
 	}
 	return s.ConfirmApproval(ctx, p)
@@ -169,7 +169,7 @@ func (s *Session) declined(err error) string {
 		return "canceled"
 	case s.opts.NoConfirm:
 		return "declined: this session answers every confirm with no"
-	case s.opts.AutoApprove, s.opts.JudgeApprove, s.opts.Unattended:
+	case s.opts.AutoApprove, s.opts.Unattended:
 		return "declined: a session that answers confirms itself never answers a security confirm"
 	}
 	return "declined"

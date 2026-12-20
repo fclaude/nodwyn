@@ -72,21 +72,20 @@ unbound = "confirm"
 
 func TestLoadRejectsBadValues(t *testing.T) {
 	cases := map[string]string{
-		"bad policy":        "[policy]\nunbound = \"allow\"\n",
-		"unknown key":       "[control]\napikey = \"x\"\n",
-		"reply cap >= ctx":  "[control]\nprovider = \"ollama\"\nurl = \"http://localhost:11434\"\nmodel = \"m\"\nnum_ctx = 32768\nmax_output = 32768\n",
-		"low >= high":       "[window]\nlow_water = 70000\n",
-		"unknown provider":  "[control]\nprovider = \"gemini\"\nurl = \"https://a.test\"\nmodel = \"m\"\nnum_ctx = 8192\n",
-		"partial control":   "[control]\nmodel = \"m\"\n",
-		"models.control":    "[models.control]\nprovider = \"ollama\"\nurl = \"http://localhost:11434\"\nmodel = \"m\"\n",
-		"docs plain http":   "[docs]\ngoogle_upload_url = \"http://upload.example.com/files\"\n",
-		"docs query":        "[docs]\ngoogle_upload_url = \"https://www.googleapis.com/upload/drive/v3/files?uploadType=media\"\n",
-		"docs relative":     "[docs]\ngoogle_upload_url = \"/upload/drive/v3/files\"\n",
-		"approval writes":   "[approval]\nwrites = \"judge\"\n",
-		"approval commands": "[approval]\ncommands = \"yes\"\n",
-		"approval unknown":  "[approval]\nreads = \"ask\"\n",
-		"browser wildcard":  "[browser]\nsites = [\"*.example.com\"]\n",
-		"browser url":       "[browser]\nsites = [\"https://example.com/\"]\n",
+		"bad policy":       "[policy]\nunbound = \"allow\"\n",
+		"unknown key":      "[control]\napikey = \"x\"\n",
+		"reply cap >= ctx": "[control]\nprovider = \"ollama\"\nurl = \"http://localhost:11434\"\nmodel = \"m\"\nnum_ctx = 32768\nmax_output = 32768\n",
+		"low >= high":      "[window]\nlow_water = 70000\n",
+		"unknown provider": "[control]\nprovider = \"gemini\"\nurl = \"https://a.test\"\nmodel = \"m\"\nnum_ctx = 8192\n",
+		"partial control":  "[control]\nmodel = \"m\"\n",
+		"models.control":   "[models.control]\nprovider = \"ollama\"\nurl = \"http://localhost:11434\"\nmodel = \"m\"\n",
+		"docs plain http":  "[docs]\ngoogle_upload_url = \"http://upload.example.com/files\"\n",
+		"docs query":       "[docs]\ngoogle_upload_url = \"https://www.googleapis.com/upload/drive/v3/files?uploadType=media\"\n",
+		"docs relative":    "[docs]\ngoogle_upload_url = \"/upload/drive/v3/files\"\n",
+		"approval writes":  "[approval]\nwrites = \"judge\"\n",
+		"approval unknown": "[approval]\nreads = \"ask\"\n",
+		"browser wildcard": "[browser]\nsites = [\"*.example.com\"]\n",
+		"browser url":      "[browser]\nsites = [\"https://example.com/\"]\n",
 	}
 	for name, body := range cases {
 		p := filepath.Join(t.TempDir(), "config.toml")

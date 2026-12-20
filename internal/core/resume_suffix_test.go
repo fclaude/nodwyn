@@ -130,9 +130,6 @@ func TestResumeHoldsTheEndOfALongLog(t *testing.T) {
 	if limits, actor := s.TaskLimits(); limits.Wall != int64(time.Hour) || actor != "desk" {
 		t.Fatalf("the limits set near the log's start: %+v by %q", limits, actor)
 	}
-	if a, b := earlierRequests(held), earlierRequests(whole); !reflect.DeepEqual(a, b) {
-		t.Fatalf("the judge's earlier requests %q, the whole log's %q", a, b)
-	}
 	plan, err := s.Eval(t.Context(), "(assoc-ref (unfinished-plan) 'plan)")
 	if err != nil || plan.String() != `"1. Read the failure\n2. Fix it"` {
 		t.Fatalf("the unfinished turn's plan: %v, %v", plan, err)

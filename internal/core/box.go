@@ -5,9 +5,8 @@ package core
 // system and the workspace, writes the workspace, and reaches the network
 // only through the session's proxy. Inside it nothing is asked. What
 // crosses its edge, a connection to a host the project has not been
-// allowed, waits while someone is asked: the person, whose yes adds the
-// host to the project's list, or the judge, whose yes lasts for the task
-// (approval.network).
+// allowed, waits while the person is asked, whose yes adds the host to the
+// project's list.
 
 import (
 	"context"
@@ -179,7 +178,6 @@ type hostAsker struct {
 
 	mu      sync.Mutex
 	project map[string]bool   // host:port, as egress.Allow keys them
-	task    map[string]bool   // the judge's yes, for this task
 	refused map[string]string // host:port: why, for the rest of the session
 	waiting map[string]*hostWait
 	records int
@@ -205,7 +203,7 @@ type projectHost struct {
 }
 
 func newHostAsker(s *Session) (*hostAsker, error) {
-	h := &hostAsker{s: s, project: map[string]bool{}, task: map[string]bool{}, refused: map[string]string{}, waiting: map[string]*hostWait{}, reached: map[string]bool{}}
+	h := &hostAsker{s: s, project: map[string]bool{}, refused: map[string]string{}, waiting: map[string]*hostWait{}, reached: map[string]bool{}}
 	h.global = append(slices.Clone(registries), s.opts.Config.Box.Hosts...)
 	h.file = ProjectHostsFile(s.opts.Paths, s.project())
 	list, err := readProjectHosts(h.file)
@@ -318,7 +316,7 @@ func (h *hostAsker) known(host string, port int) bool {
 	key := net.JoinHostPort(host, strconv.Itoa(port))
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.project[key] || h.task[key]
+	return h.project[key]
 }
 
 // ask is the proxy's question about host:port. It holds the connection
@@ -326,7 +324,7 @@ func (h *hostAsker) known(host string, port int) bool {
 func (h *hostAsker) ask(ctx context.Context, host string, port int) (bool, string) {
 	key := net.JoinHostPort(host, strconv.Itoa(port))
 	h.mu.Lock()
-	if h.project[key] || h.task[key] {
+	if h.project[key] {
 		h.mu.Unlock()
 		return true, ""
 	}
@@ -356,8 +354,7 @@ func (h *hostAsker) ask(ctx context.Context, host string, port int) (bool, strin
 	return w.ok, w.why
 }
 
-// decide asks about host:port as approval.network says: the judge first
-// when it is "judge", and the person unless nobody is there.
+// decide asks the person about host:port, unless nobody is there.
 func (h *hostAsker) decide(ctx context.Context, host string, port int) (bool, string) {
 	s := h.s
 	key := net.JoinHostPort(host, strconv.Itoa(port))
@@ -365,17 +362,6 @@ func (h *hostAsker) decide(ctx context.Context, host string, port int) (bool, st
 	prompt := guard.Prompt{
 		Prim: "network", Args: name, Security: true,
 		Reasons: []string{fmt.Sprintf("a program in the task's work box is connecting to %s, which this project has not been allowed; a yes adds it to the project's hosts, for its later tasks too", key)},
-	}
-	mode := s.approval().Network
-	if mode == config.ApproveJudge && s.judgeAvailable() {
-		allowed, why := s.judgeCall(ctx, prompt, false)
-		h.note(fmt.Sprintf("network: the judge %s %s for this task: %s", map[bool]string{true: "allowed", false: "did not allow"}[allowed], name, why))
-		if allowed {
-			h.mu.Lock()
-			h.task[key] = true
-			h.mu.Unlock()
-			return true, ""
-		}
 	}
 	if s.opts.unattended() || s.opts.NoConfirm {
 		why := fmt.Sprintf("%s is not on this project's hosts and nobody is here to allow it: a person allows it in a task they watch, or adds it to [box] hosts in config.toml", name)

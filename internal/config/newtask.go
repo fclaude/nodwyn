@@ -36,10 +36,6 @@ type NewTaskForHost struct {
 	Judge    *string          `toml:"judge,omitempty" json:"judge,omitempty"`
 	Helpers  []string         `toml:"helpers,omitempty" json:"helpers,omitempty"`
 	Worktree []WorktreeChoice `toml:"worktree,omitempty" json:"worktree,omitempty"`
-	// Commands is who answers the task's commands, one of
-	// approval.commands' values (ADR 35, amended 2026-10-30); empty is
-	// Settings'.
-	Commands string `toml:"commands,omitempty" json:"commands,omitempty"`
 }
 
 // WorktreeChoice is whether a new task in Folder starts in a worktree of it.
@@ -98,11 +94,6 @@ func CheckNewTask(c NewTaskChoices) error {
 		seen[h.Host] = true
 		if long(h.Host) || long(h.Model) || long(h.Effort) || h.Judge != nil && long(*h.Judge) {
 			return errors.New("new task: a name is too long")
-		}
-		if h.Commands != "" {
-			if err := CheckCommands(h.Commands); err != nil {
-				return fmt.Errorf("new task: commands %w", err)
-			}
 		}
 		if h.Effort != "" && h.Model == "" {
 			return errors.New("new task: an effort needs its model")

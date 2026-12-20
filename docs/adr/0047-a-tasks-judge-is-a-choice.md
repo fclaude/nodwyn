@@ -199,3 +199,10 @@ note linking Settings › Judge) when the host lists none, *Not known* when its
 settings were not read, and is disabled with a hint, rather than removed, on a
 host or in a task that does not let this window choose. The note for "no judge
 is set up" now also covers *Judge + me*, whose answer then falls to the person.
+
+## Amendment 2026-12-19: the judge leaves the loop
+
+What this record says of the judge answering confirms (approval.commands, a
+judged run, a task's own answer to its commands) no longer holds: the judge
+answers no confirm and stands in no loop of its own, and stays a tool a
+strategy or the model asks (ADR 46, amended 2026-12-19).

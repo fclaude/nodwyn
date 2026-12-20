@@ -561,7 +561,7 @@ func TestLinkWidens(t *testing.T) {
 		{"an approval", "settings.write", `{"set":{"approval.commands":"judge-auto"}}`, ""},
 		{"Don't ask offered", "settings.write", `{"set":{"approval.dont_ask":true}}`, ""},
 		{"the policy", "settings.write", `{"set":{"policy.allow_insecure_http":false}}`, "policy.allow_insecure_http"},
-		{"the judge", "settings.write", `{"set":{"notify.desktop":true,"judge.approve_threshold":0.5}}`, "judge.approve_threshold"},
+		{"the judge", "settings.write", `{"set":{"notify.desktop":true,"judge.timeout":"20s"}}`, "judge.timeout"},
 		{"the default judge", "settings.write", `{"set":{"judge.server":"jev"}}`, ""},
 		{"no default judge", "settings.write", `{"set":{"judge.server":null}}`, ""},
 		{"the default judge with its tuning", "settings.write", `{"set":{"judge.server":"jev","judge.content":"full"}}`, "judge.content"},

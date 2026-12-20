@@ -1209,54 +1209,33 @@ check(async () => {
   assert.ok(await page.locator("#default-model a[href='#/settings/judge'], #section-models a[href='#/settings/judge']").count(), "Models links to the Judge tab");
   step("Jev is added as a judge in place, its model and price known, and becomes the default; Models keeps it out");
 
-  // A new task and a conversation choose their approvals beside their model
-  // (ADR 35, amended 2026-10-30): who answers commands says whether the
-  // judge is asked at all; the judge's field is beside them whatever the
-  // number of judges, showing the one set up, and asking or allowing all asks
-  // it nothing: the tasks here start on "Allow all", so nothing asks
-  // typesafe.ai.
+  // A new task and a conversation choose their judge beside their model
+  // (ADR 47), and nothing chooses who answers their commands: the judge
+  // answers none (ADR 46, amended 2026-12-19), so starting a task here asks
+  // typesafe.ai nothing.
   await go("#/");
-  await page.waitForSelector("#new-task-model-commands");
-  assert.strictEqual(await page.inputValue("#new-task-model-commands"), "judge", "a new task does not start as Settings answers commands");
-  assert.strictEqual(await page.locator("#new-task-model-judge").isVisible(), true, "the judge is not shown with only one set up");
+  await page.waitForSelector("#new-task-model-judge", { state: "visible" });
+  assert.strictEqual(await page.locator("#new-task-model-commands").count(), 0, "the picker still chooses who answers commands");
   assert.strictEqual(await page.inputValue("#new-task-model-judge"), "Jev", "the judge shown is not the one set up");
   assert.strictEqual(await page.locator("#new-task-model-judge").isDisabled(), false, "the judge cannot be picked with one set up");
-  assert.strictEqual(await page.locator("#new-task-commands").count(), 0, "Options still has a Commands select");
-  await page.selectOption("#new-task-model-commands", "allow");
-  assert.strictEqual(await page.locator("#new-task-model-judge").isVisible(), true, "the judge's field went away beside Allow all");
-  assert.strictEqual(await page.inputValue("#new-task-model-judge"), "Jev", "the judge changed with the approvals");
-  await until("the choice kept for the next task", () => sent.of("newtask.last").at(-1)?.choices?.hosts?.some((e) => e.host === "" && e.commands === "allow"));
   await page.fill("#task", "Say hello");
   await page.click("button[aria-label='Start the task']");
   await page.waitForSelector(".task[data-loaded]", { timeout: 20000 });
-  assert.strictEqual(sent.of("session.open").at(-1).commands, "allow", "who answers commands was not sent");
-  const judged = sent.of("session.send").at(-1).id;
+  assert.ok(!("commands" in sent.of("session.open").at(-1)), "who answers commands was sent");
   await idle();
   await openPicker();
-  assert.strictEqual(await page.inputValue("#task-model-commands"), "allow", "the task does not answer its commands as it was opened to");
-  assert.strictEqual(await page.locator("#task-model-judge").isVisible(), true, "the task's judge is not shown beside Allow all");
+  assert.strictEqual(await page.locator("#task-model-commands").count(), 0, "the task still chooses who answers its commands");
   assert.strictEqual(await page.inputValue("#task-model-judge"), "Jev", "the task's judge is not the one it has");
-  await shows("#task-model summary", "allow all");
-  await page.selectOption("#task-model-commands", "judge-auto");
-  await page.waitForSelector(".toast >> text=Approvals: judge only, from this task's next command.", { timeout: 10000 });
-  assert.deepStrictEqual(sent.of("session.commands.set").at(-1), { id: judged, commands: "judge-auto" });
-  assert.strictEqual(sent.of("session.judge.set").length, 0, "the task's judge was chosen again though it had one");
-  await shows("#task-model summary", "judge only · judged by Jev");
-  step("a new task and a conversation choose their approvals beside their model, with the judge always shown beside them");
+  await shows("#task-model summary", "judge Jev");
+  step("a new task and a conversation choose their judge beside their model, and nobody but the person answers commands");
 
-  // The next task starts with the choice made last, after an app restart
-  // too.
+  // A judge model the provider does not answer to, after an app restart.
   app.kill("SIGTERM");
   assert.strictEqual(await app.exited, 0, "the app's exit on SIGTERM");
   fs.writeFileSync(configFile, config().replace('[judge]\nserver = "Jev"\n', '[judge]\nserver = "Jev"\nmodel = "Jev"\n'));
   ({ app, url } = await startApp());
   await reopen(url);
   await page.waitForSelector("#task", { timeout: 15000 });
-  await page.waitForSelector("#new-task-model-commands", { timeout: 15000 });
-  assert.strictEqual(await page.inputValue("#new-task-model-commands"), "allow", "the next task did not start with the approvals chosen last");
-  await page.selectOption("#new-task-model-commands", "judge");
-  await until("the default kept for the next task", () => !sent.of("newtask.last").at(-1)?.choices?.hosts?.some((e) => e.commands));
-  step("the approvals chosen last are the next task's, after an app restart too");
   await go("#/settings/judge");
   await page.waitForSelector("#judge-model-warning", { timeout: 10000 });
   await shows("#judge-model-warning", "config.toml asks Jev for the model “Jev”", "Jev answers to jev-latest");
@@ -1288,17 +1267,11 @@ check(async () => {
   await page.waitForSelector("#section-judge >> text=New tasks start with no judge", { timeout: 10000 });
   step("a price for the default judge overrides the published one, and the default is put back to none");
 
-  // With no default judge, an answer that asks one says a judge is still to
-  // be chosen, and choosing such an answer chooses the judge that can be
-  // asked, so the answer picked is the one the task gets.
+  // With no default judge a new task starts with none, and the model keeps
+  // its column in a narrow window beside the effort and the judge.
   await go("#/");
-  await page.waitForSelector("#new-task-model-commands");
-  assert.strictEqual(await page.inputValue("#new-task-model-commands"), "judge", "the approvals Settings starts tasks with");
   await page.waitForSelector("#new-task-model-judge", { state: "visible" });
   assert.strictEqual(await page.inputValue("#new-task-model-judge"), "", "a judge is shown as chosen with no default");
-  // With the effort, the approvals and the judge beside it, the model keeps
-  // its column in a narrow window: as a fraction of what they left, it had
-  // none, and its label lay under the effort's.
   await page.setViewportSize({ width: 860, height: 1000 });
   const narrow = await page.evaluate(() => {
     const fields = [...document.querySelectorAll("#new-task-model .mp-field")].filter((f) => !f.hidden);
@@ -1307,18 +1280,15 @@ check(async () => {
   });
   await page.locator("form.ask").screenshot({ path: `${out}/models-new-task-narrow.png` });
   await page.setViewportSize({ width: 1280, height: 1000 });
-  assert.strictEqual(narrow.fields, 4, "the picker is not the model, the effort, the approvals and the judge");
+  assert.strictEqual(narrow.fields, 3, "the picker is not the model, the effort and the judge");
   assert.ok(narrow.model >= 140, `the model's column is ${narrow.model}px wide in a narrow window`);
   assert.ok(narrow.contained, "a field of the picker lies outside it in a narrow window");
-  await page.selectOption("#new-task-model-commands", "judge-auto");
-  await until("the judge kept with the approvals", () => sent.of("newtask.last").at(-1)?.choices?.hosts?.some((e) => e.host === "" && e.commands === "judge-auto" && e.judge === "Jev"));
-  // Jev's key is locked since the restart: it is chosen all the same, and
-  // the picker says it cannot be asked yet.
-  await shows("#new-task-model .mp-notes", "Until it can be asked, you answer the commands.");
-  await page.selectOption("#new-task-model-commands", "allow");
-  await page.waitForFunction(() => !document.querySelector("#new-task-model .mp-notes").textContent.includes("you answer the commands"), null, { timeout: 10000 });
-  await page.selectOption("#new-task-model-commands", "judge");
-  step("an answer that asks a judge, chosen with none, chooses one, and says when it cannot be asked yet");
+  // Jev's key is locked since the restart: chosen, the picker says it
+  // cannot be asked yet.
+  await page.selectOption("#new-task-model-judge", "Jev");
+  await shows("#new-task-model .mp-notes", "Until it can be asked, the task's Scheme gets no answer from it.");
+  await page.selectOption("#new-task-model-judge", "");
+  step("with no default judge a task starts with none, and a judge chosen says when it cannot be asked yet");
 
   // The ChatGPT setup UI uses synthetic RPC consent and account replies;
   // provider persistence and binding are checked by the RPC integration test.

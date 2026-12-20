@@ -38,11 +38,6 @@ type Options struct {
 	// confirms with "no" (guard.AutoAllow). Denials are unaffected: this
 	// answers the guard's questions, it does not overrule its refusals.
 	AutoApprove bool
-	// JudgeApprove has the judge answer ordinary confirms, decided in Go
-	// (judge.go) so no Scheme can approve a call; security confirms are
-	// declined without asking, and a failure is a no. It needs a judge: a
-	// [judge] server whose key is stored (ADR 18 §5, ADR 20 Seam C, ADR 46).
-	JudgeApprove bool
 	// Unattended means nobody is there to answer anything (an unattended
 	// run, ADR 18 §5): no prompt ever waits for a person. Tool confirms are
 	// declined, or answered as AutoApprove answers them when it is set too;
@@ -76,10 +71,6 @@ type Options struct {
 	// none set, is none. A session resumed takes back the latest its log
 	// recorded instead.
 	Limits *LimitsChoice
-	// Commands is who answers the task's commands (ADR 35, amended
-	// 2026-10-30); nil is config.toml's approval.commands. A session
-	// resumed takes back the latest its log recorded instead.
-	Commands *CommandsChoice
 	// EventBuffer is the events channel capacity (default 256).
 	EventBuffer int
 	// LogWriter overrides the session log destination (tests).
@@ -104,18 +95,18 @@ type Options struct {
 	// container is (nodwyn run --sandbox container). The guard then lets
 	// the tools reach any path but nodwyn's own directories and credential
 	// files, what a command starts in the background keeps running, and
-	// nobody is asked anything: it implies AutoApprove and Unattended, and
-	// excludes JudgeApprove. Nothing turns it on but the run's flag.
+	// nobody is asked anything: it implies AutoApprove and Unattended.
+	// Nothing turns it on but the run's flag.
 	Sandbox bool
 }
 
 // unattended is whether nobody approves this session's calls: it answers
-// ordinary confirms itself (--yolo, a run's auto_approve, judged approval),
-// or nobody is there at all. (unattended?) tells the same to Scheme, and the
+// ordinary confirms itself (--yolo, a run's auto_approve), or nobody is
+// there at all. (unattended?) tells the same to Scheme, and the
 // default loop's profile follows it unless config.toml or the environment
 // choose (config.Loop.ResolveProfile).
 func (o Options) unattended() bool {
-	return o.AutoApprove || o.JudgeApprove || o.Unattended
+	return o.AutoApprove || o.Unattended
 }
 
 // New assembles a session, loads initialization under the guard, freezes the
@@ -137,9 +128,6 @@ func New(o Options) (*Session, error) {
 	}
 	if o.Limits != nil {
 		s.taskLimits, s.limitsActor = o.Limits.Limits, o.Limits.Actor
-	}
-	if o.Commands != nil {
-		s.commands, s.commandsActor = o.Commands.Mode, o.Commands.Actor
 	}
 	// The worktree comes first: it is the root everything else loads from
 	// (init.scm, allow.toml). A session that never starts
@@ -202,11 +190,6 @@ func New(o Options) (*Session, error) {
 		// schedule does for every run, keeps them (ADR 49).
 		_, err = s.Record(log.KindSessionLimits, log.SessionLimits{Actor: s.limitsActor, Task: s.taskLimits})
 	}
-	if err == nil && s.commands != "" {
-		// A task opened with its own answer to commands records it, so
-		// resuming it keeps it whatever approval.commands says later.
-		_, err = s.Record(log.KindSessionCommands, log.SessionCommands{Actor: s.commandsActor, Commands: s.commands})
-	}
 	if c := s.opts.Model; err == nil && (c.Name != loop.ControlModel || s.effort != "") {
 		// A conversation opened on a chosen model, or asking for an effort,
 		// records the choice as a switch does, so resuming it talks to that
@@ -239,11 +222,6 @@ func resolveOptions(o Options) (Options, error) {
 			return Options{}, err
 		}
 	}
-	if o.Commands != nil {
-		if err := config.CheckCommands(o.Commands.Mode); err != nil {
-			return Options{}, fmt.Errorf("commands %w", err)
-		}
-	}
 	// The choice is resolved once, here, so a refusal says what is wrong
 	// before a session exists; initialize resolves it into the model the
 	// conversation talks to. config.toml's [control] model stays where it
@@ -274,8 +252,8 @@ func resolveOptions(o Options) (Options, error) {
 	if o.Sandbox {
 		// Nobody watches a sandbox: its ordinary confirms are answered yes
 		// and its security ones declined, as --yolo --unattended has them.
-		if o.JudgeApprove || o.NoConfirm {
-			return Options{}, errors.New("core: sandbox mode answers ordinary confirms itself (as --yolo), so it excludes the judge and --no-confirm")
+		if o.NoConfirm {
+			return Options{}, errors.New("core: sandbox mode answers ordinary confirms itself (as --yolo), so it excludes --no-confirm")
 		}
 		o.AutoApprove, o.Unattended = true, true
 	}
@@ -386,7 +364,7 @@ func (s *Session) primitiveOptions() prim.Options {
 	if s.keychain != nil && judgeContent(o.Config) != config.JudgeContentNone {
 		po.Judge = s
 		po.JudgeConfig, _ = s.JudgeOptions()
-		po.JudgeConfig.Tools = judgeContent(o.Config) == config.JudgeContentFull && !s.judgeBenched() && s.judgeKey() != nil
+		po.JudgeConfig.Tools = judgeContent(o.Config) == config.JudgeContentFull && s.judgeKey() != nil
 	}
 	// W5 documents: google-doc-upload is offered only when a credential of
 	// the configured class is stored now, since the tool list is fixed for
@@ -549,9 +527,6 @@ func (s *Session) initialize() (err error) {
 	// Interpreter: output becomes an event, never stdout.
 	s.interp = scheme.New(scheme.WithOutput(outputWriter{s}), scheme.WithBaseDir(o.Repo))
 	po := s.primitiveOptions()
-	if o.JudgeApprove && po.Judge == nil {
-		return errors.New("core: judged approval needs a judge: a [judge] server whose key is stored, judge.content other than none, and an unlocked keychain")
-	}
 	if err := prim.Register(s.interp, po); err != nil {
 		return err
 	}
@@ -618,12 +593,8 @@ func (s *Session) initialize() (err error) {
 		confirmer = guard.DenyAll
 	case o.AutoApprove:
 		confirmer = guard.AutoAllow
-	case o.JudgeApprove:
-		confirmer = judgeConfirmer{s: s}
 	case o.Unattended:
 		confirmer = guard.DenyAll
-	default:
-		confirmer = approvalConfirmer{s: s}
 	}
 	g.SetConfirmer(confirmer)
 	return nil

@@ -28,8 +28,9 @@ func TestModelMarksPlanSteps(t *testing.T) {
 		fake.Turn{Content: "1. read main.go\n2. edit it\n3. run the tests"},
 		fake.Turn{ToolCalls: []fake.ToolCall{stepCall("a", 1, "done", "read it"), stepCall("b", 3, "skipped", "no tests here"), stepCall("c", 9, "done", "")}},
 		fake.Turn{ToolCalls: []fake.ToolCall{stepCall("d", 2, "done", "edited")}},
-		fake.Turn{Content: "done"})
-	if e := r.turn("change it"); e != "" {
+		// A run's turn that changed nothing is reminded twice before it ends.
+		fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"})
+	if e := r.planned("change it"); e != "" {
 		t.Fatal(e)
 	}
 	// The main request shows the plan under a header that says the harness

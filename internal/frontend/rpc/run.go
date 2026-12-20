@@ -25,9 +25,6 @@ type runParams struct {
 	// Unattended: nobody answers the run's prompts, and it goes on from a
 	// turn only when that turn marked a plan step done (ADR 18 §5).
 	Unattended bool `json:"unattended,omitempty"`
-	// Judge has the judge answer the run's ordinary tool confirms
-	// instead of a person; it excludes auto_approve and needs a judge.
-	Judge bool `json:"judge,omitempty"`
 	// Limits are the run's task's own limits, as session.open takes them:
 	// its spend limit counts the whole run. Left out, none.
 	Limits *budget.Task `json:"limits,omitempty"`
@@ -45,7 +42,6 @@ type resumeParams struct {
 	ID          string `json:"id"`
 	AutoApprove bool   `json:"auto_approve,omitempty"`
 	Unattended  bool   `json:"unattended,omitempty"`
-	Judge       bool   `json:"judge,omitempty"`
 	Sandbox     string `json:"sandbox,omitempty"`
 }
 type runResult struct {
@@ -56,20 +52,17 @@ type runResult struct {
 func (s *server) run(req request, client *peer) (any, *rpcError) {
 	if req.Method == "run.start" {
 		var p runParams
-		if err := params(req.Params, &p, "repo", "task", "wall", "max_turns", "auto_approve", "unattended", "judge", "limits", "sandbox"); err != nil {
+		if err := params(req.Params, &p, "repo", "task", "wall", "max_turns", "auto_approve", "unattended", "limits", "sandbox"); err != nil {
 			return nil, err
 		}
-		sandbox, bad := sandboxMode(p.Sandbox, p.Judge)
+		sandbox, bad := sandboxMode(p.Sandbox)
 		if bad != nil {
 			return nil, bad
 		}
 		if sandbox {
 			p.AutoApprove, p.Unattended = true, true
 		}
-		if p.Judge && p.AutoApprove {
-			return nil, failure(-32602, "judge and auto_approve exclude each other: the judge answers what auto_approve would")
-		}
-		if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended, p.Judge); err != nil {
+		if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended); err != nil {
 			return nil, err
 		}
 		check := s.folder
@@ -90,7 +83,7 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 			}
 			deadline = time.Now().Add(wall)
 		}
-		state := run.State{Task: p.Task, Deadline: deadline, MaxTurns: p.MaxTurns, Unattended: p.Unattended, AutoApprove: p.AutoApprove, Judge: p.Judge, Sandbox: sandbox}
+		state := run.State{Task: p.Task, Deadline: deadline, MaxTurns: p.MaxTurns, Unattended: p.Unattended, AutoApprove: p.AutoApprove, Sandbox: sandbox}
 		if err := state.Validate(); err != nil {
 			return nil, failure(-32602, err.Error())
 		}
@@ -107,7 +100,6 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 		// that may not exist, until its budget kills it.
 		options.AutoApprove = p.AutoApprove
 		options.Unattended = p.Unattended
-		options.JudgeApprove = p.Judge
 		options.Sandbox = sandbox
 		var session *core.Session
 		var err error
@@ -120,22 +112,19 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 	var p resumeParams
 	allowed := []string{"id"}
 	if req.Method == "run.resume" {
-		allowed = append(allowed, "auto_approve", "unattended", "judge", "sandbox")
+		allowed = append(allowed, "auto_approve", "unattended", "sandbox")
 	}
 	if err := params(req.Params, &p, allowed...); err != nil {
 		return nil, err
 	}
-	sandbox, bad := sandboxMode(p.Sandbox, p.Judge)
+	sandbox, bad := sandboxMode(p.Sandbox)
 	if bad != nil {
 		return nil, bad
 	}
 	if sandbox {
 		p.AutoApprove, p.Unattended = true, true
 	}
-	if p.Judge && p.AutoApprove {
-		return nil, failure(-32602, "judge and auto_approve exclude each other: the judge answers what auto_approve would")
-	}
-	if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended, p.Judge); err != nil {
+	if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended); err != nil {
 		return nil, err
 	}
 	owned, open := s.sessions[p.ID]
@@ -178,7 +167,7 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 	if err := state.Validate(); err != nil {
 		return nil, failure(-32000, err.Error())
 	}
-	state.Unattended, state.AutoApprove, state.Judge, state.Sandbox = p.Unattended, p.AutoApprove, p.Judge, sandbox
+	state.Unattended, state.AutoApprove, state.Sandbox = p.Unattended, p.AutoApprove, sandbox
 	if open {
 		delete(s.sessions, p.ID)
 	}
@@ -186,7 +175,7 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 	options := s.options
 	options.Repo = ""
 	options.NoConfirm = false
-	options.AutoApprove, options.Unattended, options.JudgeApprove, options.Sandbox = p.AutoApprove, p.Unattended, p.Judge, sandbox
+	options.AutoApprove, options.Unattended, options.Sandbox = p.AutoApprove, p.Unattended, sandbox
 	var session *core.Session
 	var closeErr error
 	s.slow(p.ID, func() {
@@ -207,29 +196,24 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 }
 
 // sandboxMode reads a run's sandbox parameter: "container" is sandbox mode
-// (ADR 55), "" none, and anything else, or sandbox mode with the judge,
-// which it excludes as auto_approve does, is refused.
-func sandboxMode(value string, judge bool) (bool, *rpcError) {
+// (ADR 55), "" none, and anything else is refused.
+func sandboxMode(value string) (bool, *rpcError) {
 	switch value {
 	case "":
 		return false, nil
 	case "container":
-		if judge {
-			return false, failure(-32602, "sandbox and judge exclude each other: a sandbox run answers its ordinary confirms itself, as auto_approve does")
-		}
 		return true, nil
 	}
 	return false, failure(-32602, `sandbox must be "container" (the machine is a disposable container) or omitted`)
 }
 
 // unwatchedRefusal says why a paired device may not start or resume a run
-// whose requests a person does not answer (auto_approve, judge or
-// unattended). Like "Always allow" for uploads, that is chosen on the
+// whose requests a person does not answer (auto_approve or unattended). Like "Always allow" for uploads, that is chosen on the
 // computer nodwyn runs on (ADR 30): a device answers requests, it does not
 // hand them to no one. The bridge relays a paired device's name as via, so
 // its peer is a device; a process claiming it only limits itself.
-func unwatchedRefusal(client *peer, autoApprove, unattended, judge bool) *rpcError {
-	if !(autoApprove || unattended || judge) {
+func unwatchedRefusal(client *peer, autoApprove, unattended bool) *rpcError {
+	if !(autoApprove || unattended) {
 		return nil
 	}
 	return client.refuseDevice("A run whose requests nobody answers by hand starts only on the computer nodwyn runs on, not from a paired device")

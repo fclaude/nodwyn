@@ -128,7 +128,6 @@ profile         = "auto"    # or "lean" or "full": the default loop (below)
 # server = "jev"            # a [servers.NAME] of provider jev, or openai with
                             #   an API key; unset, there is no judge
 content = "plan"            # none | plan | plan+summaries | full
-approve_threshold = 0.8     # the judge allows a call at or above this
 # price_input   = 0.5       # US dollars per million tokens: the judge reports
 # price_output  = 2.0       #   its tokens, never its cost; unset, its
                             #   questions are priced as its provider publishes
@@ -472,10 +471,8 @@ read a command line are recorded with each call and decide nothing.
 
 What it asks about is a host. A command reaches the package registries,
 \code{[box] hosts} and the project's own hosts without asking; a connection
-to another waits while \code{approval.network} is asked: you
-(\code{"ask"}, the default), whose yes adds the host to the project's list
-for later tasks too, or the judge first (\code{"judge"}), whose yes lasts
-for the task. A task nobody watches is refused a new host. The console's
+to another waits while you are asked, and your yes adds the host to the
+project's list for later tasks too. A task nobody watches is refused a new host. The console's
 Workspaces page and \code{nodwyn hosts} list a
 project's hosts and remove one. Each turn in a git work tree starts by
 keeping the folder in git under \file{refs/nodwyn/turns/}, and \textbf{Undo
@@ -684,10 +681,8 @@ Judge with its key alone, since its model and price are known, the key bound
 for its host by \code{POST} alone and listed with the other providers' keys
 under Connections; \code{[judge]} is the default, and each task chooses its
 own beside its model. A refused judge choice keeps both the task's judge and
-its configuration unchanged. Once a task has a judge whose key is stored, the
-default loop's plan gate runs before each message, and the judge answers
-commands before you are asked (\code{approval.commands = "judge"}, the
-default). Set \code{judge.content = "none"} to send it nothing, or \code{"full"} to
+its configuration unchanged. The judge stands in no loop of its own (\adr{46}, amended 2026-12-19): the
+default plan gate asks it nothing, and it answers no confirm. Set \code{judge.content = "none"} to send it nothing, or \code{"full"} to
 give the model the judge as tools (\code{judge-yes-no}, \code{judge-score},
 \code{judge-choice}, and \code{hold}, \code{held-check} and \code{held-read},
 which let it have the judge screen an email or a page before it reads it,
@@ -840,7 +835,7 @@ The model gets \code{browser-navigate}, \code{browser-snapshot},
 headless Chromium-based one found on this computer, with a fresh profile
 each task and downloads refused. Reading a page asks nothing; a click,
 typing, a key press or a choice in a list asks every time, naming the page
-and the element, and \code{approval.commands} decides who answers. With the
+and the element, and you answer. With the
 work box on, an action asks nothing (the profile holds no login),
 \code{localhost} is the work box's own servers, a page on a host the
 project was not allowed waits while someone is asked, downloads land in
@@ -943,8 +938,8 @@ until you choose, the first upload asks you which:
 \begin{itemize}
 \item \emph{Allow by hand} (\code{ask}): every upload asks, naming the
   file, its size and the destination. It is a security confirm, so no
-  standing approval covers it, \code{approval.commands} does not answer it,
-  and \code{-{}-yolo}, \code{-{}-judge} and an unattended run never upload.
+  standing approval covers it, and \code{-{}-yolo} and an unattended run
+  never upload.
 \item \emph{Always allow} (\code{allow}): uploads go without asking,
   in a run too, wherever the binding table lets them. Only the computer
   \nodwyn{} runs on can choose it, never a paired phone.
@@ -1027,13 +1022,7 @@ between turns. A run
 ends when the model's reply ends with the line \code{NODWYN\_RUN\_COMPLETE},
 which is its claim, not proof. \code{--yolo} answers a run's ordinary tool
 confirms with yes; it does not answer security confirms, and it does not
-continue the run between turns. \code{-{}-judge} has the judge answer them
-instead: it is shown the task, the plan and the call (at
-\code{judge.content = "full"}, also what the call would write or send), and
-the call runs only if the judge's probability of allow is at least
-\code{judge.approve\_threshold} and the project's \code{approve-refuse?}, if
-it defines one, does not refuse it. It needs a judge whose key is stored,
-excludes \code{--yolo}, and declines security confirms. Use either on a
+continue the run between turns. Use it on a
 throwaway checkout: the guard makes an unattended run survivable, not safe.
 \code{-{}-unattended} goes further: nobody answers at all. Tool confirms
 are declined unless a standing approval covers them (by default every
@@ -1086,7 +1075,7 @@ the model loops on a denied call & the progress guard stops it; read the reason 
 \code{hard stop: tool\_calls budget reached} & the turn ended; the log has everything; rephrase smaller, or raise or remove the task's tool-call limit \\
 a tool call errored & the error line printed during the turn, or \code{nodwyn replay ID}, has the exact error the model saw; \code{:log} cuts each event at 120 characters \\
 a file changed without a prompt & by default writes in the folder go ahead (\code{approval.writes}); otherwise \code{:allow}: a standing approval covered it. The \code{guard.decision} line names which; \code{nodwyn undo} or Restore puts the file back \\
-a command ran without a prompt & the judge allowed it (\code{approval.commands = "judge"}, the default), the setting did (\code{"allow"}), or a standing approval covered it; the \code{guard.decision} line says which \\
+a command ran without a prompt & it ran in the work box, which asks nothing, or Don't ask was on, or a standing approval covered it; the \code{guard.decision} line says which \\
 a session died & \code{nodwyn --resume <id>}; everything up to the last fsync is in the log \\
 \bottomrule
 \end{longtable}}

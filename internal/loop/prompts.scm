@@ -4,7 +4,7 @@
 
 ;; The control model's system prompt: interactive-system-prompt when a
 ;; person is there to answer what asks, unattended-system-prompt when nobody
-;; is ((unattended?): --yolo, and a run's auto_approve, judge or unattended).
+;; is ((unattended?): --yolo, and a run's auto_approve or unattended).
 (define (system-prompt repo)
   (cond (lean-prompt (lean-system-prompt repo))
         ((unattended?) (unattended-system-prompt repo))

@@ -553,3 +553,10 @@ stopped turn goes back to its own last passing state. Every turn now starts
 by dropping what an earlier one kept. `TestAHardStopKeepsAnEarlierTurnsFinishedEdits`
 holds it.
 
+
+## Amendment 2026-12-19: the judge leaves the loop
+
+What this record says of the judge answering confirms (approval.commands, a
+judged run, a task's own answer to its commands) no longer holds: the judge
+answers no confirm and stands in no loop of its own, and stays a tool a
+strategy or the model asks (ADR 46, amended 2026-12-19).

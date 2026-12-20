@@ -243,7 +243,7 @@ request with neither is not counted, and the first turn that has one says so
 in a note.
 
 The default loop has two profiles. A session nobody approves (`--yolo`,
-`--judge`, `--unattended`, a run's `auto_approve`) runs the lean one: a short
+`--unattended`, a run's `auto_approve`) runs the lean one: a short
 system prompt, `shell-exec` and `fs-edit` alone, no explorer or planner, and
 nothing said to the model while it works. A session you answer runs the full one.
 
@@ -323,13 +323,9 @@ replays an interrupted tool or restores temporary approvals. See [runs](runs.md)
 for completion semantics and recovery.
 
 Without a person: `--yolo` answers a run's ordinary confirms yes (never a
-security confirm). `--judge` puts each ordinary confirm to the judge
-instead, which allows a call only when its probability of "allow" reaches
-`judge.approve_threshold` (0.8 by default) and declines security confirms; the
-decision is made in Go, so a project's Scheme can only refuse more. It
-needs a judge (`[judge]` naming a provider whose key is stored; see
-[the judge](manual.md#the-judge)) and excludes `--yolo`.
+security confirm). The judge answers no confirm (see
+[the judge](manual.md#the-judge)).
 `--unattended` means nobody answers anything: confirms are declined unless
-`--yolo` or `--judge` answers them, and the run goes on after a turn only if that turn marked a
+`--yolo` answers them, and the run goes on after a turn only if that turn marked a
 plan step done. A resume restores none of these; `nodwyn run resume` takes
 them again.

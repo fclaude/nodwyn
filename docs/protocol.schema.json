@@ -471,9 +471,6 @@
     },
     "config.NewTaskForHost": {
       "properties": {
-        "commands": {
-          "type": "string"
-        },
         "effort": {
           "type": "string"
         },
@@ -4019,9 +4016,6 @@
           "$ref": "#/$defs/request.session.close"
         },
         {
-          "$ref": "#/$defs/request.session.commands.set"
-        },
-        {
           "$ref": "#/$defs/request.session.delete"
         },
         {
@@ -5982,37 +5976,6 @@
       ],
       "type": "object"
     },
-    "request.session.commands.set": {
-      "properties": {
-        "id": {
-          "type": [
-            "string",
-            "number",
-            "null"
-          ]
-        },
-        "jsonrpc": {
-          "const": "2.0"
-        },
-        "method": {
-          "const": "session.commands.set"
-        },
-        "params": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/rpc.commandsSetParams"
-            }
-          ],
-          "unevaluatedProperties": false
-        }
-      },
-      "required": [
-        "jsonrpc",
-        "method",
-        "params"
-      ],
-      "type": "object"
-    },
     "request.session.delete": {
       "properties": {
         "id": {
@@ -7891,9 +7854,6 @@
       "required": [],
       "type": "object"
     },
-    "result.session.commands.set": {
-      "$ref": "#/$defs/rpc.commandsState"
-    },
     "result.session.delete": {
       "properties": {},
       "required": [],
@@ -8537,35 +8497,6 @@
         "actions",
         "wall_ns",
         "cost"
-      ],
-      "type": "object"
-    },
-    "rpc.commandsSetParams": {
-      "properties": {
-        "commands": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "commands"
-      ],
-      "type": "object"
-    },
-    "rpc.commandsState": {
-      "properties": {
-        "actor": {
-          "type": "string"
-        },
-        "commands": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "commands"
       ],
       "type": "object"
     },
@@ -9866,9 +9797,6 @@
     },
     "rpc.openParams": {
       "properties": {
-        "commands": {
-          "type": "string"
-        },
         "delegates": {
           "items": {
             "type": "string"
@@ -10199,9 +10127,6 @@
         "id": {
           "type": "string"
         },
-        "judge": {
-          "type": "boolean"
-        },
         "sandbox": {
           "type": "string"
         },
@@ -10250,9 +10175,6 @@
     "rpc.runParams": {
       "properties": {
         "auto_approve": {
-          "type": "boolean"
-        },
-        "judge": {
           "type": "boolean"
         },
         "limits": {
@@ -10589,9 +10511,6 @@
     },
     "rpc.sessionDetails": {
       "properties": {
-        "answering": {
-          "$ref": "#/$defs/rpc.commandsState"
-        },
         "approve_actor": {
           "type": "string"
         },
@@ -10699,7 +10618,6 @@
         "git",
         "mcp",
         "judge",
-        "answering",
         "delegates",
         "limits"
       ],
@@ -11548,9 +11466,6 @@
         "deadline": {
           "format": "date-time",
           "type": "string"
-        },
-        "judge": {
-          "type": "boolean"
         },
         "max_turns": {
           "type": "integer"

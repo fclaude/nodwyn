@@ -542,40 +542,13 @@ none, the run stops and says so, for you to read the turn and
 \code{nodwyn run resume -{}-unattended SESSION}. A plain resume is
 supervised: how a run goes on is said again at every resume.
 
-\subsection{Judged approval}
+\subsection{No judged approval}
 
-With \code{-{}-judge} instead of \code{-{}-yolo} (the two exclude each
-other), the judge answers the run's ordinary confirms, in an unattended run
-or a supervised one. It needs a judge: \code{[judge]} on a provider whose
-key is stored, and \code{judge.content} other than \code{none}
-(Chapter~\ref{ch:keys}); without
-one the run does not start. The judge is told nobody is watching and shown
-the task, the plan with the steps marked so far and the next one, and the
-call (the tool, why it needs approval when that is more than that the tool
-is irreversible, the path it writes or the command line it runs, what it
-answered about the same call earlier in the turn, and that a script the
-command runs from the session's scratch directory is the session's own; at
-\code{judge.content = "full"} also the script's text and what it would write or
-send) and asked whether to allow it; the call runs only if the probability
-of allow is at least \code{judge.approve\_threshold} (0.8) in your config.
-The answer is for that call only, never a standing one, and the log notes
-each one with the judge's probability. Security confirms are declined
-without asking, and a failed judge is a no.
-
-The decision is made in Go, so no Scheme, a repository's included, can
-approve a call the judge refused. A project may define
-\code{(approve-refuse? call)} in \file{.nodwyn/init.scm}: it is asked about
-a call the judge allowed, with \code{call} an association list of
-\code{task}, \code{plan}, \code{prim}, \code{reasons}, \code{path},
-\code{argv}, \code{args} and \code{detail}, and true, or an error,
-declines it. It can only refuse more.
-
-A chat asks the same judge, in the same way, about the commands no
-standing approval covers (\code{[approval] commands = "judge"}, the
-default; Chapter~\ref{ch:primitives}). There a refusal, or a failed judge,
-is not a no: it is a question for you, and the prompt says what the judge
-answered. Security confirms, writes, calls that carry a credential and
-uploads are never put to it there; they go to you.
+Until 2026-12-19 \code{-{}-judge} had the judge answer a run's ordinary
+confirms, and a chat's commands went to it before you. It did not pay its
+way, and it left the loop (\adr{46}, amended): a run's confirms are answered
+by \code{-{}-yolo}, declined in an unattended run, or put to you, and the
+judge is a tool a strategy or the model asks.
 
 \begin{puzzle}[ 17: plan only for big asks]
 Write a \code{nodwyn-turn} that records your house plan only when the

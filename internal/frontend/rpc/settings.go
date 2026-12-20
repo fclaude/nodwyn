@@ -37,14 +37,14 @@ const (
 // The one transport exception here is an explicit local user choice (ADR 45).
 var settable = map[string]settingKind{
 	"policy.allow_insecure_http": boolean,
-	"approval.writes":            text, "approval.commands": text, "approval.dont_ask": boolean,
+	"approval.writes":            text, "approval.dont_ask": boolean,
 
 	"loop.request_timeout": text, "loop.shell_timeout": text,
 
 	"window.high_water": whole, "window.low_water": whole,
 	"window.max_result_tokens": whole, "window.output_reserve": whole,
 
-	"judge.server": text, "judge.content": text, "judge.approve_threshold": number, "judge.timeout": text, "judge.model": text,
+	"judge.server": text, "judge.content": text, "judge.timeout": text, "judge.model": text,
 	"judge.price_input": number, "judge.price_output": number,
 
 	"mcp.runtime": text,

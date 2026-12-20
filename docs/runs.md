@@ -18,15 +18,15 @@ nodwyn ui
 
 The console does not start or resume runs. It shows a run started here,
 and its Stop ends it; a message afterwards goes on with the task as a chat.
-`run.start` and `run.resume` with `auto_approve`, `judge` or `unattended`
+`run.start` and `run.resume` with `auto_approve` or `unattended`
 are refused to an actor relayed from a paired device, and no browser's
 bridge relays a run method ([browser view](browser.md)).
 
 A run's writes in its folder go ahead without asking, as every session's
 do (`[approval] writes`, ADR 35). A supervised run's other confirms are
-answered as a chat's are, by `[approval] commands`: the judge first by
-default, then the person. Its flags replace that, as below: the judge alone
-with `--judge`, yes with `--yolo`, and declined when it is unattended.
+answered as a chat's are, by the person. Its flags replace that, as below:
+yes with `--yolo`, and declined when it is unattended. The judge answers
+none (ADR 46, amended 2026-12-19); `--judge` is no longer a flag.
 
 Each turn sends the message `(run-turn-prompt task complete-line turn
 max-turns)` makes, a Scheme prompt a project may redefine
@@ -71,9 +71,9 @@ Each turn requires a nonempty, durably recorded plan before execution. The
 Scheme `nodwyn-turn` runs the plan gate first in every run turn, whatever `agent-turn`
 a project defines ([docs/scheme.md](scheme.md) §9.5). The first turn drafts
 the plan: the control model writes it in a context of its own, offered no
-tools, and with a judge (`[judge]` on a provider whose key is stored) the score/revise path runs through the
-guard; the noul decision cannot skip a required plan. Without a judge the
-model still drafts a plan. Judge outages retain the plain-plan fallback.
+tools; the judge does not score it, unless a project defines `plan-judge?`
+to answer true (ADR 46, amended 2026-12-19), and a judged gate's decision
+cannot skip a required plan.
 Each later turn carries the run's plan: it records the same plan again
 (`gate.plan` decision `carried`) with the steps marked so far, and nothing is
 explored, drafted or scored. Only when every step is marked and the run
@@ -161,33 +161,17 @@ fewer, and nothing in it ever waits for a person:
   reason. A mark is the model's word: what the run proves is that the model
   kept claiming progress, step by step, in a log that can be reviewed step by
   step.
-- **With `--judge`, the judge answers instead.** Each ordinary tool confirm is
-  put to the judge: it is shown the task, the turn's plan and the call
-  (the tool, why it needs approval, the file it writes or the command line
-  it runs; at `judge.content = "full"` also what it would write or send), and
-  asked whether a call like this should run with nobody watching. The call
-  runs only if the judge's probability of "allow" is at least
-  `judge.approve_threshold` in config.toml (0.8). The decision is Go's: no
-  Scheme, a repository's `.nodwyn/init.scm` included, can approve a call the
-  judge refused. A project may only refuse more, by defining
-  `(approve-refuse? call)`. A judge that fails or cannot be reached is a no;
-  security confirms are declined without asking it. Each answer is the
-  guard's decision with actor `judge`, a note with the judge's probability,
-  and the judge's `jev.req`. `--judge` needs a judge (`[judge]` on a provider
-  whose key is stored and bound, `judge.content` other than `none`) and
-  excludes `--yolo`; it also
-  works in a supervised run, where you still answer the run checkpoints.
 - Everything else is as for a supervised run: a recorded plan in every turn,
   the run's, carried until every step is marked,
   the turn and wall limits it was given, the progress guard, completion only by the
   model's final line, the same pin, denylist and binding table.
 
 `run.state` records how the run was started (`unattended`, `auto_approve`,
-`judge`, `sandbox`).
+`sandbox`; an older run's `judge` too).
 A resume never brings either back from the log: `nodwyn run resume SESSION`
-resumes a supervised run, and `--unattended` (with `--yolo` or `--judge` if
+resumes a supervised run, and `--unattended` (with `--yolo` if
 wanted) must be said again, as the person resuming decides how it goes on. The console shows
-an unattended or judged run as such ("Unattended run", "judged"), and its
+an unattended run as such ("Unattended run"), and its
 **Stop** ends it. The console does not start or resume runs: `nodwyn run`
 (or `run.start` and `run.resume` over the [protocol](protocol.md)) does.
 
@@ -204,8 +188,7 @@ nodwyn run --sandbox container --task task.txt --repo /app --budget-wall 14m --m
 `--sandbox container` (`run.start {sandbox: "container"}`) says the machine
 is a disposable container whose every file is the run's, as a benchmark's
 task container is (ADR 55, [manual](manual.md#sandbox-mode-a-disposable-machine)).
-The run is unattended and `--yolo` without saying so, and excludes
-`--judge`; its tools may reach any path but nodwyn's own directories and
+The run is unattended and `--yolo` without saying so; its tools may reach any path but nodwyn's own directories and
 credential files; what its commands start in the background keeps running
 after them and after the session; the folder need not be a repository, and
 may be `/` or the home directory. The first turn that ends on the model's

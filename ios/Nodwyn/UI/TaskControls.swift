@@ -1,8 +1,8 @@
 import SwiftUI
 
 // TaskControls is the task's panel of choices, as the console's task page
-// has them: the model and effort its next message asks, its judge, who
-// answers its commands, Don't ask, and its limits. Each is offered when the
+// has them: the model and effort its next message asks, its judge, Don't
+// ask, and its limits. Each is offered when the
 // bridge lets this device make it (ADR 30); the daemon judges every choice
 // again and the panel is drawn from what it says afterwards.
 struct TaskControls: View {
@@ -24,13 +24,6 @@ struct TaskControls: View {
                 if !info["model"]["notice"].str.isEmpty { note(info["model"]["notice"].str) }
                 if !info["model"]["unavailable"].isNull { note("The model this task was on is no longer offered: choose one before the next message.") }
                 if conn.has("session.judge.set") { row("Judge", judgeValue) { judgeMenu } } else { fact("Judge", judgeValue) }
-                if conn.has("session.commands.set") {
-                    row("Approvals", commandsValue) {
-                        ForEach(commandsChoices, id: \.0) { c in
-                            Button(c.1) { set("session.commands.set", ["commands": .string(c.0)]) }
-                        }
-                    }
-                } else { fact("Approvals", commandsValue) }
                 if conn.has("session.approve_all") && (info["approve_all_offered"].bool || info["approve_all"].bool) {
                     Toggle(isOn: Binding(get: { info["approve_all"].bool }, set: { on in set("session.approve_all", ["on": .bool(on)]) })) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -121,13 +114,6 @@ struct TaskControls: View {
             Button(judgeLabel(j)) { set("session.judge.set", ["judge": j["name"]]) }
         }
         Button("No judge") { set("session.judge.set", ["judge": ""]) }
-    }
-
-    private var commandsValue: String {
-        let a = info["answering"]
-        let key = a["commands"].string ?? desk.settings["values"]["approval.commands"]["value"].string ?? "judge"
-        let label = commandsChoices.first { $0.0 == key }?.1 ?? key
-        return a["actor"].str.isEmpty ? "\(label) (Settings)" : label
     }
 
     private func set(_ method: String, _ params: JSON) {

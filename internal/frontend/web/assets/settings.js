@@ -12,7 +12,7 @@
 import { h, icon, toast, toastError, ago, tablist, removal } from "./dom.js";
 import { keychainForm, passphraseForm, noPassphraseWarning } from "./setup.js";
 import { modelsRows, resetModelsUi, stagedDefault, discardDefault } from "./models.js";
-import { judgeStateWords, judgeKinds, judgeLabel, commandsChoices } from "./modelpicker.js";
+import { judgeStateWords, judgeKinds, judgeLabel } from "./modelpicker.js";
 import { uploadLabels } from "./transcript.js";
 import { pairing, passkeysHere, assert } from "./passkey.js";
 
@@ -70,13 +70,6 @@ function writesHint(writes) {
   return "Anywhere in the task's folder, each change shown with its diff; Restore or nodwyn undo puts a file back.";
 }
 
-function commandsHint(commands, judge) {
-  if (commands === "ask") return "You answer each command that no allow list covers, and the judge is asked nothing, its plan score included.";
-  if (commands === "judge-auto") return judge ? "The judge answers every command, one naming a path outside the task's folder or built from what a tool returned included, and what it does not allow is refused: you're never asked about a command. Writes, sending out and keys still ask you." : "No judge is set up, so every command is refused.";
-  if (commands === "allow") return "Commands, and tools that act, run without asking, one naming a path outside the task's folder or built from what a tool returned included: with writes also free, nobody is looking. What nodwyn refuses outright (credential files, unbound sending, a key on a command line) stays refused, and the judge is asked nothing, its plan score included.";
-  return judge ? "The judge decides what it can, a command naming a path outside the task's folder included; you're asked about the rest, and told what it answered." : "No judge is set up, so you're asked.";
-}
-
 // ---------- what each setting takes ----------
 // count: a whole number of 0 or more; integer: any whole number; decimal: a
 // number of 0 or more; duration: Go's, such as 90s, 20m or 2h; text: as typed;
@@ -84,7 +77,6 @@ function commandsHint(commands, judge) {
 const specs = {
   "policy.allow_insecure_http": { kind: "choice", label: "Credentials over remote HTTP" },
   "approval.writes": { kind: "choice", label: "Writing files" },
-  "approval.commands": { kind: "choice", label: "Running commands" },
   "approval.dont_ask": { kind: "choice", label: "Don't ask in tasks" },
   "notify.desktop": { kind: "choice", label: "Desktop notices from the daemon" },
   "budget.tool_calls_soft": { kind: "count", label: "Tool calls, ask at", follows: true },
@@ -101,7 +93,6 @@ const specs = {
   "loop.shell_timeout": { kind: "duration", label: "A command" },
   "judge.server": { kind: "choice", label: "Judge provider" },
   "judge.content": { kind: "choice", label: "What the judge sees" },
-  "judge.approve_threshold": { kind: "decimal", label: "Allows a command at" },
   "judge.price_input": { kind: "decimal", label: "Judge price of input" },
   "judge.price_output": { kind: "decimal", label: "Judge price of output" },
   "judge.timeout": { kind: "duration", label: "Waits for an answer" },
@@ -448,7 +439,6 @@ let confirming = false;
 function loosening(set, docs) {
   const out = [];
   if (set["approval.writes"] === "allow") out.push("write files without asking");
-  if (["allow", "judge-auto"].includes(set["approval.commands"])) out.push(set["approval.commands"] === "allow" ? "run commands without asking" : "run commands the judge allows, with nobody asked");
   if (set["approval.dont_ask"] === true) out.push("offer Don't ask in every task");
   if (docs === "allow") out.push("upload to Google Docs without asking");
   return out;
@@ -528,9 +518,8 @@ function approvalSection(ctx, redraw) {
   return section(
     "approval",
     "Approvals",
-    "What a task does without asking you. Whatever these say, a write to a protected file (git hooks, CI, the Makefile, scripts, .nodwyn/) and content that looks like a credential always ask, and nothing outside the task's folder is written. A command is judged as a command: one that is answered can change a protected file, as git config or sed -i can. Who answers commands answers every command, one naming a path outside the folder or built from what a tool returned included; each task can be given its own, as it starts or since. “Always”, in a question, covers that command or folder for the rest of the task.",
+    "What a task does without asking you. Commands run in the task's work box and ask nothing; a host the project has not been allowed asks you. Whatever these say, a write to git's hooks or nodwyn's own files and content that looks like a credential always ask, and nothing outside the task's folder is written. Every question is answered once.",
     ...row("Writing files", choice(ctx, "approval.writes", writeChoices, redraw), h("p", { class: "hint" }, writesHint(picked(desk, "approval.writes")))),
-    ...row("Running commands", choice(ctx, "approval.commands", commandsChoices, redraw), h("p", { class: "hint" }, commandsHint(picked(desk, "approval.commands"), !!desk.settings?.judge))),
     ...row(
       "Don't ask in tasks",
       choice(ctx, "approval.dont_ask", dontAskChoices, redraw),
@@ -833,11 +822,11 @@ function judgeSection(ctx, redraw, root) {
   const wrongModel = chosen && model?.set && model.value && model.value !== providerModel && edits.get("judge.model") !== "";
   // The tuning is folded away unless something in it is not at its default,
   // or waits in the bar, or the judge has no price to count with.
-  const tuned = ["judge.content", "judge.approve_threshold", "judge.timeout", "judge.price_input", "judge.price_output"].some((name) => own(name) || edits.has(name));
+  const tuned = ["judge.content", "judge.timeout", "judge.price_input", "judge.price_output"].some((name) => own(name) || edits.has(name));
   const page = section(
     "judge",
     "Judge",
-    "The judge scores a task's plan before it acts, and answers its commands before you're asked (General › Approvals). Each task asks the judge chosen for it beside its model; new tasks start with the default here.",
+    "The judge is a tool a task's Scheme asks: judge-yes-no, judge-score, judge-choice and the screen of a held result. It answers no question of yours and stands in no loop on its own. Each task asks the judge chosen for it beside its model; new tasks start with the default here.",
     ...row("Status", h("p", { class: "hint", id: "judge-status" }, status)),
     ...row(
       "Default for new tasks",
@@ -867,13 +856,12 @@ function judgeSection(ctx, redraw, root) {
     h(
       "details",
       { class: "judge-tuning", id: "judge-tuning", open: tuned || odd || (chosen && chosen.price_input === undefined) },
-      h("summary", {}, "Tuning: what it sees, how sure it must be, what it costs"),
+      h("summary", {}, "Tuning: what it sees, how long it may take, what it costs"),
       h(
         "div",
         { class: "settings-grid" },
         ...row("What it sees", choice(ctx, "judge.content", levels, redraw), h("p", { class: "hint" }, odd ? `config.toml has “${content}”, which nothing here sets: choose one of these to replace it.` : contentHint[content] || "")),
-        ...row("Allows a command at", input(ctx, "judge.approve_threshold", { width: "narrow" }), h("p", { class: "hint" }, "How sure the judge must be that a command is safe, from above 0 to 1, for it to go ahead. Below that, or with no answer, you're asked.")),
-        ...row("Waits for an answer", input(ctx, "judge.timeout", { width: "narrow" }), h("p", { class: "hint" }, "For each answer. A judge that doesn't answer in time allows nothing: you're asked instead, or in a judged run, it's a no.")),
+        ...row("Waits for an answer", input(ctx, "judge.timeout", { width: "narrow" }), h("p", { class: "hint" }, "For each answer. A judge that doesn't answer in time fails the Scheme that asked it.")),
         ...(saved
           ? row(
               "Your own prices",

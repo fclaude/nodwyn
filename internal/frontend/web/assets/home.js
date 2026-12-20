@@ -9,7 +9,7 @@ import { keychainForm } from "./setup.js";
 import { firstModel } from "./models.js";
 import { Attachments, isImage } from "./attach.js";
 import { keepDraft } from "./task.js";
-import { ModelPicker, defaultSelection, choicesOf, blocked, defaultJudge, judgesOf, defaultCommands } from "./modelpicker.js";
+import { ModelPicker, defaultSelection, choicesOf, blocked, defaultJudge, judgesOf } from "./modelpicker.js";
 import { hostState } from "./hosts.js";
 
 // The folder the next task starts in, for this tab. A tab that has not
@@ -136,18 +136,6 @@ function pickedOf(host) {
 function pickedJudgeOf(host) {
   const judge = choicesFor(host).judge;
   return typeof judge === "string" ? judge : null;
-}
-// Who answers the next task's commands (ADR 35, amended 2026-10-30), or null
-// for Settings' approval.commands.
-function pickedCommandsOf(host) {
-  const commands = choicesFor(host).commands;
-  return typeof commands === "string" && commands ? commands : null;
-}
-function pickCommands(mode, desk) {
-  keep(desk.host, (e) => {
-    if (mode === defaultCommands(desk)) delete e.commands;
-    else e.commands = mode;
-  });
 }
 function pickJudge(name, desk) {
   keep(desk.host, (e) => {
@@ -316,10 +304,6 @@ export function renderHome(root, ctx, openTimetable = false) {
   const canDelegate = canChoose && conn.has("session.judge.set");
   const canJudge = canDelegate;
   const judgeChoice = () => pickedJudgeOf(target.name) ?? defaultJudge(desk);
-  // Who answers its commands is chosen beside them, on this computer, for a
-  // daemon that takes it.
-  const canAnswer = canChoose && conn.has("session.commands.set");
-  const commandsChoice = () => pickedCommandsOf(target.name) ?? defaultCommands(desk);
 
   // Needs you: each waiting task says what it asks.
   const needs = h("section", { class: "home-section home-needs", "aria-labelledby": "needs" }, h("h2", { class: "eyebrow", id: "needs" }, "Needs you"));
@@ -468,7 +452,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   // composer built before they came, with no picker, no folders and no
   // Options, until the person chose another host and back.
   const settingUp = !desk.configured && ["settings.provider.write", "settings.model.write", "settings.control.write"].every((method) => conn.has(method));
-  const shape = JSON.stringify([entries.map((e) => e.name), target.name, conn.live, canStart, canChoose, canDelegate, canJudge, canAnswer, settingUp, locked, conn.has("worktree.open"), conn.has("schedule.set"), conn.has("session.model.set"), st.chosen, folders.slice(0, 7), desk.workspace(st.chosen)?.git]);
+  const shape = JSON.stringify([entries.map((e) => e.name), target.name, conn.live, canStart, canChoose, canDelegate, canJudge, settingUp, locked, conn.has("worktree.open"), conn.has("schedule.set"), conn.has("session.model.set"), st.chosen, folders.slice(0, 7), desk.workspace(st.chosen)?.git]);
   const keepTop = main && (unlocking || (ctx.keepTop && shape === drawnShape)) && main.firstChild?.contains(document.activeElement);
   if (keepTop) {
     main.classList.toggle("urgent", waiting.length > 0);
@@ -601,18 +585,6 @@ export function renderHome(root, ctx, openTimetable = false) {
         pickJudge(name, desk);
         drawPicker();
       },
-      // Who answers its commands sits beside the judge it may ask, since
-      // the one says whether the other is asked at all (ADR 35, amended
-      // 2026-10-30).
-      ...(canAnswer
-        ? {
-            commands: commandsChoice(),
-            onCommands: (mode) => {
-              pickCommands(mode, desk);
-              drawPicker();
-            },
-          }
-        : {}),
     });
   };
   const options = h(
@@ -695,8 +667,6 @@ export function renderHome(root, ctx, openTimetable = false) {
           // So is a judge chosen here; left alone, the task asks the
           // default of Settings, as a task always did.
           if (canJudge && pickedJudgeOf(target.name) !== null) params.judge = pickedJudgeOf(target.name);
-          // And who answers its commands.
-          if (canAnswer && pickedCommandsOf(target.name) !== null) params.commands = pickedCommandsOf(target.name);
           // And the helpers ticked, if any.
           const helpers = canDelegate ? helpersOf(desk, selection()?.name) : [];
           if (helpers.length) params.delegates = [...helpers].sort();

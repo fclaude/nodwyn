@@ -125,11 +125,10 @@ func TestASandboxTurnIsNotToldThatNoFileChanged(t *testing.T) {
 	}
 }
 
-// Sandbox mode answers ordinary confirms itself, so it excludes the judge
-// and a session that declines every confirm.
-func TestSandboxModeExcludesTheJudgeAndNoConfirm(t *testing.T) {
+// Sandbox mode answers ordinary confirms itself, so it excludes a session
+// that declines every confirm.
+func TestSandboxModeExcludesNoConfirm(t *testing.T) {
 	for _, adjust := range []func(*Options){
-		func(o *Options) { o.Sandbox, o.JudgeApprove = true, true },
 		func(o *Options) { o.Sandbox, o.NoConfirm = true, true },
 	} {
 		o := Options{Config: config.Default(), Repo: t.TempDir()}

@@ -206,90 +206,7 @@ func TestPlanGateWithoutAJudgeDoesNothing(t *testing.T) {
 	}
 }
 
-func TestPlanGateProceedsWhenNoPlanIsNeeded(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, noul(0.2))
-	r := judgedRig(t, judge, "", fake.Turn{Content: "done"})
-	if e := r.turn("what is this?"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Noul != "proceed" || plans[0].Score != 0.2 || plans[0].Plan != "" {
-		t.Fatalf("plans %+v", plans)
-	}
-	if len(r.srv.Requests) != 1 || strings.Join(judge.asked(), " ") != "noul" {
-		t.Fatalf("model requests %d, judge asked %v", len(r.srv.Requests), judge.asked())
-	}
-}
-
-func TestPlanGateAcceptsAGoodPlan(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, noul(0.9), score(3.6))
-	r := judgedRig(t, judge, "", fake.Turn{Content: "1. the plan"}, fake.Turn{Content: "done"})
-	if e := r.turn("build it"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Noul != "plan" || plans[0].Plan != "1. the plan" || plans[0].Score != 0.9 || plans[0].Revisions != 0 {
-		t.Fatalf("plans %+v", plans)
-	}
-	// The plan is in front of the model; the planning conversation is not.
-	main := string(r.srv.Requests[1].Raw)
-	if !strings.Contains(main, "Plan for the current task") || !strings.Contains(main, "1. the plan") ||
-		strings.Contains(main, "Write a short, concrete plan") {
-		t.Fatalf("main request:\n%s", main)
-	}
-	if planner := string(r.srv.Requests[0].Raw); !strings.Contains(planner, "You are nodwyn's planner") {
-		t.Fatalf("planner request:\n%s", planner)
-	}
-}
-
-func TestPlanGateRevisesUntilThePlanScores(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, noul(0.9), score(0.8), score(2), score(3.4))
-	r := judgedRig(t, judge, "", fake.Turn{Content: "v1"}, fake.Turn{Content: "v2"}, fake.Turn{Content: "v3"}, fake.Turn{Content: "done"})
-	if e := r.turn("hard task"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Plan != "v3" || plans[0].Score != 0.85 || plans[0].Revisions != 2 {
-		t.Fatalf("plans %+v", plans)
-	}
-	if revise := string(r.srv.Requests[1].Raw); !strings.Contains(revise, "scored 0.20 out of 1") || !strings.Contains(revise, `Previous plan:\nv1`) {
-		t.Fatalf("revision request:\n%s", revise)
-	}
-}
-
-func TestPlanGateStopsAtTheRevisionBound(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, noul(0.9), score(0.4), score(0.4), score(0.4), score(0.4))
-	r := judgedRig(t, judge, "", fake.Turn{Content: "v0"}, fake.Turn{Content: "v1"}, fake.Turn{Content: "v2"}, fake.Turn{Content: "v3"}, fake.Turn{Content: "done"})
-	if e := r.turn("impossible"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Revisions != 3 || plans[0].Plan != "v0" {
-		t.Fatalf("plans %+v", plans)
-	}
-	if n := len(judge.asked()); n != 5 {
-		t.Fatalf("the judge was asked %d times", n)
-	}
-}
-
-func TestPlanGateDegradesWhenTheJudgeFails(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, http.StatusServiceUnavailable)
-	r := judgedRig(t, judge, "", fake.Turn{Content: "1. degraded plan"}, fake.Turn{Content: "done"})
-	if e := r.turn("do it"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Noul != "degraded" || plans[0].Plan != "1. degraded plan" || !strings.Contains(plans[0].Reason, "judge-yes-no failed") {
-		t.Fatalf("plans %+v", plans)
-	}
-}
-
-// A run's turn plans whatever the judge would say, and does not ask it.
+// A run's turn plans, and the judge is not asked.
 func TestRequiredPlanSkipsTheQuestion(t *testing.T) {
 	t.Parallel()
 	judge := newFakeJudge(t, score(3.2))
@@ -300,10 +217,12 @@ func TestRequiredPlanSkipsTheQuestion(t *testing.T) {
 		t.Fatal(e)
 	}
 	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Noul != "plan" || plans[0].Plan != "1. required plan" {
+	if len(plans) != 1 || plans[0].Noul != "required" || plans[0].Plan != "1. required plan" {
 		t.Fatalf("plans %+v", plans)
 	}
-	if got := strings.Join(judge.asked(), " "); got != "score" {
+	// The judge left the loop (ADR 46, amended 2026-12-19): set up, it is
+	// asked nothing, not even to score the plan.
+	if got := strings.Join(judge.asked(), " "); got != "" {
 		t.Fatalf("the judge was asked %q", got)
 	}
 }
@@ -345,21 +264,6 @@ func TestPlanGateAsksAgainForAnEmptyPlan(t *testing.T) {
 	}
 	if n := strings.Count(r.logb.String(), "planner returned an empty plan, asking again (1/2)"); n != 1 {
 		t.Fatalf("retry notes: %d", n)
-	}
-}
-
-// A revision that comes back empty keeps the best plan instead of replacing
-// it with nothing.
-func TestPlanGateKeepsTheBestPlanWhenARevisionIsEmpty(t *testing.T) {
-	t.Parallel()
-	judge := newFakeJudge(t, noul(0.9), score(0.8))
-	r := judgedRig(t, judge, "", fake.Turn{Content: "first plan"}, fake.Turn{Content: ""}, fake.Turn{Content: ""}, fake.Turn{Content: ""}, fake.Turn{Content: "done"})
-	if e := r.turn("work"); e != "" {
-		t.Fatal(e)
-	}
-	plans := r.gatePlans()
-	if len(plans) != 1 || plans[0].Plan != "first plan" || plans[0].Score != 0.2 || plans[0].Revisions != 0 {
-		t.Fatalf("plans %+v", plans)
 	}
 }
 

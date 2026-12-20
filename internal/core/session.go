@@ -117,13 +117,6 @@ type Session struct {
 	taskLimits  budget.Task
 	limitsActor string
 	limitsMu    sync.Mutex
-	// commands is who answers the task's commands when it was given its own
-	// (ADR 35, amended 2026-10-30), as commandsActor chose it; "" is
-	// config.toml's approval.commands. Under mu, read at each confirm.
-	// commandsMu serializes changes, as limitsMu does.
-	commands      string
-	commandsActor string
-	commandsMu    sync.Mutex
 	// The plan a turn must record before it may do anything irreversible
 	// (SendPlanned; plan.go).
 	planRequired atomic.Bool
@@ -131,16 +124,6 @@ type Session struct {
 	// reviewed: a person reads this turn's answer before anything else
 	// happens (plan.go, (reviewed?)).
 	reviewed atomic.Bool
-	// The turn's task, in a chat with the person's messages before it, its
-	// recorded plan with the steps marked so far, and what was answered
-	// about each call this turn, for the judge when it answers a confirm
-	// (judge.go).
-	turnMu      sync.Mutex
-	turnTask    string
-	turnEarlier []string
-	turnPlan    string
-	turnMarks   map[int]log.PlanStep
-	turnAnswers map[string][]string
 	// The upload setting this session chose (uploads.go), when it has no
 	// config file to keep it in.
 	uploadMu      sync.Mutex
@@ -352,12 +335,6 @@ func (s *Session) runTurn(ctx context.Context, text string, required, reviewed b
 		s.planned.Store(false)
 		s.reviewed.Store(false)
 	}()
-	// A chat's message may answer the model or correct it, so the judge
-	// reads it after the ones before it; a run's turns each repeat its task.
-	var earlier []string
-	if !required {
-		earlier = earlierRequests(s.EventsSoFar())
-	}
 	safe, err := s.Record(log.KindUserMsg, log.UserMsg{Text: text})
 	if err != nil {
 		return err
@@ -366,7 +343,6 @@ func (s *Session) runTurn(ctx context.Context, text string, required, reviewed b
 	if err := safe.Decode(&msg); err != nil {
 		return err
 	}
-	s.setTurnTask(msg.Text, earlier)
 	touchScratch(s.scratch)
 	s.checkpointTurn(ctx, safe.Seq)
 	if err := s.loop.Turn(ctx, msg.Text); err != nil {
@@ -428,11 +404,9 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 	s.turnCancel = cancel
 	s.turns.Add(1)
 	s.mu.Unlock()
-	// Every kind of work starts with no task, plan or marks of its own, and
-	// remembers where in the log it began: an evaluation or a policy read
-	// that fails says where it stopped from its own events, not from the
-	// last chat turn's files and commands (turn() sets the task of a chat).
-	s.setTurnTask("", nil)
+	// Every kind of work remembers where in the log it began: an evaluation
+	// or a policy read that fails says where it stopped from its own
+	// events, not from the last chat turn's files and commands.
 	first := s.eventCount()
 	// A hard stop puts back the state this turn's tests last passed on,
 	// never one an earlier turn kept (keep.go).

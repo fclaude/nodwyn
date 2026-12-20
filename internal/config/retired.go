@@ -17,6 +17,12 @@ var retiredLimits = map[string]bool{
 	// 2026-12-19).
 	"policy.allow_commands": true,
 	"policy.allow_writes":   true,
+	// Who answered a command or a new host besides the person, and the
+	// judge's threshold for answering one: the judge answers no confirm
+	// since it left the loop (ADR 46, amended 2026-12-19).
+	"approval.commands":       true,
+	"approval.network":        true,
+	"judge.approve_threshold": true,
 }
 
 // retiredLimit reports whether k is one of retiredLimits, which a file

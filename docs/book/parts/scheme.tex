@@ -734,10 +734,8 @@ how to split it. Otherwise:
     s))}; a child killed by a signal has status 128.
 \end{itemize}
 
-\code{shell-exec} is irreversible, so every call confirms unless a standing
-approval covers it (Section~\ref{sch:init}); in a session a person
-answers, the judge is asked first by default (\code{approval.commands}),
-and the person when it refuses or there is no judge. \code{shell-start}
+\code{shell-exec} runs in the work box and asks nothing (\adr{65}); with
+the box off every call asks the person. \code{shell-start}
 starts a program the same way\,---\,no shell, the same environment and scratch
 directory, a process group of its own\,---\,and is checked like
 \code{shell-exec}; the process runs until it exits, \code{shell-stop} ends
@@ -1060,9 +1058,8 @@ make checks safe to write:
     session; \code{(reload)} does not change the session's checks.
   \item A \code{"confirm"} check is an ordinary confirm: a standing
     approval covers it (on a write in the folder, \code{approval.writes =
-    "allow"} is one), \code{approval.commands} may have the judge or the
-    setting answer it, \code{-{}-yolo} answers it yes and the judge of a
-    \code{-{}-judge} run may allow it. A rule that must hold with nobody
+    "allow"} is one), "Don't ask" or \code{-{}-yolo} answers it yes, and
+    otherwise the person does. A rule that must hold with nobody
     watching is a \code{"deny"}.
 \end{itemize}
 

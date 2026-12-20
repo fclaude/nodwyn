@@ -170,7 +170,6 @@ struct SettingsView: View {
         Card {
             Eyebrow("Approvals")
             choice("Writing files", "approval.writes", [("allow", "Without asking"), ("ask", "Ask me")])
-            choice("Running commands", "approval.commands", commandsChoices)
             toggle("Don't ask in tasks", "approval.dont_ask", "Offered in each task, off until switched on there.")
             if !values["notify.desktop"].isNull { toggle("Desktop notices from the daemon", "notify.desktop", "When no nodwyn window is open on its computer.") }
             if !editable { hint("These are the settings tasks start with. This device cannot change them.") }
@@ -185,7 +184,6 @@ struct SettingsView: View {
             let judges = desk.settings["judges"].array
             choice("Judge provider", "judge.server", [("", "No judge")] + judges.map { ($0["name"].str, judgeLabel($0)) })
             choice("What the judge sees", "judge.content", [("plan", "The task and plan"), ("full", "Also what calls would send")])
-            number("Allows a command at", "judge.approve_threshold", "0.8")
             text("Waits for an answer", "judge.timeout", "10s")
             if judges.isEmpty { hint("No judge is set up: add a Jev or OpenAI provider in the console's Settings › Judge.") }
         }

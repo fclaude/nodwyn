@@ -40,7 +40,7 @@ nodwyn run stop SESSION
 nodwyn run resume SESSION
 ```
 
-The example sets a two-hour deadline and a maximum of 20 turns. Those limits are optional; without them, a run has neither. You can attach the console to answer its prompts. For a run nobody watches, `--unattended` declines confirms unless `--yolo` approves ordinary ones or `--judge` asks the judge. [Runs](../reference/runs.html) covers completion and recovery.
+The example sets a two-hour deadline and a maximum of 20 turns. Those limits are optional; without them, a run has neither. You can attach the console to answer its prompts. For a run nobody watches, `--unattended` declines confirms unless `--yolo` approves ordinary ones. [Runs](../reference/runs.html) covers completion and recovery.
 
 ## Terminals that aren't on the server
 

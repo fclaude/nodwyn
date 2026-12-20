@@ -98,7 +98,7 @@ func TestJudgeUsageIsRecordedAndPriced(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			judge := newFakeJudge(t, noul(0.2), noul(0.75))
+			judge := newFakeJudge(t, noul(0.75))
 			r := judgedRigWith(t, judge, config.JudgeContentFull, "", tc.setup,
 				fake.Turn{ToolCalls: []fake.ToolCall{{Name: "judge-yes-no", Args: map[string]any{"state": "the diff", "instructions": "is it complete?"}}}},
 				fake.Turn{Content: "done"})
@@ -123,7 +123,9 @@ func TestJudgeUsageIsRecordedAndPriced(t *testing.T) {
 				}
 				total += *u.Cost
 			}
-			if n != 2 {
+			// The model's call alone: the judge left the loop (ADR 46,
+			// amended 2026-12-19), so no gate asks it first.
+			if n != 1 {
 				t.Fatalf("%d judge requests", n)
 			}
 			if got := r.s.knownSpend(); got != total {
@@ -138,14 +140,14 @@ func TestJudgeUsageIsRecordedAndPriced(t *testing.T) {
 // tool's result, and jev.req says the model sent it.
 func TestModelCallsTheJudge(t *testing.T) {
 	t.Parallel()
-	judge := newFakeJudge(t, noul(0.2), noul(0.75))
+	judge := newFakeJudge(t, noul(0.75))
 	r := judgedRigAt(t, judge, config.JudgeContentFull, "",
 		fake.Turn{ToolCalls: []fake.ToolCall{{Name: "judge-yes-no", Args: map[string]any{"state": "the diff", "instructions": "is it complete?"}}}},
 		fake.Turn{Content: "done"})
 	if e := r.turn("check it"); e != "" {
 		t.Fatal(e)
 	}
-	if strings.Join(judge.asked(), " ") != "noul noul" {
+	if strings.Join(judge.asked(), " ") != "noul" {
 		t.Fatalf("judge asked %v", judge.asked())
 	}
 	evs, err := log.Read(bytes.NewReader(r.logb.Bytes()))
@@ -166,7 +168,7 @@ func TestModelCallsTheJudge(t *testing.T) {
 			result = tr.Value + tr.Error
 		}
 	}
-	if len(reqs) != 2 || reqs[0].Tool != "judge-yes-no" || reqs[0].Origin != "harness" || reqs[1].Tool != "judge-yes-no" || reqs[1].Origin != "model" || !reqs[1].OK {
+	if len(reqs) != 1 || reqs[0].Tool != "judge-yes-no" || reqs[0].Origin != "model" || !reqs[0].OK {
 		t.Fatalf("jev.req records: %+v", reqs)
 	}
 	if result != "0.75" {

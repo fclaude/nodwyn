@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/log"
@@ -56,17 +57,36 @@ func (s *Session) whereStopped(first int) string {
 	events := s.EventsSoFar()[first:]
 	var parts []string
 
-	s.turnMu.Lock()
-	plan, marked := s.turnPlan, len(s.turnMarks)
-	next := 0
+	// The turn's plan and its marks, from its own events: the latest
+	// gate.plan (a carried one brings the marks made before) and the
+	// plan.step records after it.
+	var plan string
+	marks := map[int]bool{}
+	for _, ev := range events {
+		switch ev.Kind {
+		case log.KindGatePlan:
+			var p log.GatePlan
+			if ev.Decode(&p) == nil && strings.TrimSpace(p.Plan) != "" {
+				plan, marks = p.Plan, map[int]bool{}
+				for _, m := range p.Marks {
+					marks[m.Step] = true
+				}
+			}
+		case log.KindPlanStep:
+			var m log.PlanStep
+			if ev.Decode(&m) == nil {
+				marks[m.Step] = true
+			}
+		}
+	}
+	marked, next := len(marks), 0
 	steps := log.GatePlan{Plan: plan}.Steps()
 	for i := range steps {
-		if _, ok := s.turnMarks[i+1]; !ok {
+		if !marks[i+1] {
 			next = i + 1
 			break
 		}
 	}
-	s.turnMu.Unlock()
 	if len(steps) > 0 {
 		said := fmt.Sprintf("plan: %d of %d steps marked", marked, len(steps))
 		if next > 0 {
@@ -138,4 +158,16 @@ func (s *Session) whereStopped(first int) string {
 		return "no file written, no command run and no plan step marked in this turn"
 	}
 	return strings.Join(parts, "; ")
+}
+
+// shorten is text cut to at most n bytes at a rune boundary, with "…" when
+// cut.
+func shorten(text string, n int) string {
+	if len(text) <= n {
+		return text
+	}
+	for n > 0 && !utf8.RuneStart(text[n]) {
+		n--
+	}
+	return text[:n] + "…"
 }

@@ -234,21 +234,6 @@ type Approval struct {
 	// Writes is "allow" (the default: a write the pin lets through goes
 	// ahead, its diff logged and its previous content kept) or "ask".
 	Writes string `toml:"writes"`
-	// Commands is who answers any other ordinary confirm no standing
-	// approval covers — a command, input to a running program, an MCP tool
-	// that acts: "judge" (the default: the judge, and the person when it
-	// refuses or there is none), "judge-auto" (the judge alone, security
-	// confirms about a command included, and a refusal or no judge is a no:
-	// the person is never asked about a command, as in a judged run),
-	// "ask" (the person) or "allow" (yes, as --yolo answers).
-	Commands string `toml:"commands"`
-	// Network is who answers when a command in the work box (ADR 65)
-	// connects to a host the project has not been allowed: "ask" (the
-	// default: the person, whose yes adds the host to the project's list)
-	// or "judge" (the judge first, whose yes lasts for the task; the
-	// person when it refuses). The connection waits for the answer. With
-	// nobody to ask, the host is refused.
-	Network string `toml:"network"`
 	// DontAsk offers each task the "Don't ask" switch, which answers every
 	// ordinary write and command yes until it is turned off. Off by
 	// default, and nothing but a person in Settings turns it on: in the
@@ -260,39 +245,17 @@ type Approval struct {
 	DontAsk bool `toml:"dont_ask"`
 }
 
-// The approval.writes and approval.commands settings.
+// The approval.writes settings.
 const (
 	ApproveAllow = "allow"
 	ApproveAsk   = "ask"
-	ApproveJudge = "judge"
-	// ApproveJudgeAuto is approval.commands alone: the judge answers every
-	// command, a security confirm too, and the person is not asked.
-	ApproveJudgeAuto = "judge-auto"
 )
-
-// CheckCommands says whether mode is one approval.commands takes, which a
-// task may also be given as its own (ADR 35, amended 2026-10-30).
-func CheckCommands(mode string) error {
-	switch mode {
-	case ApproveJudge, ApproveJudgeAuto, ApproveAsk, ApproveAllow:
-		return nil
-	}
-	return fmt.Errorf("must be %q, %q, %q or %q, got %q", ApproveJudge, ApproveJudgeAuto, ApproveAsk, ApproveAllow, mode)
-}
 
 func (a Approval) validate() error {
 	switch a.Writes {
 	case ApproveAllow, ApproveAsk:
 	default:
 		return fmt.Errorf("approval.writes must be %q or %q, got %q", ApproveAllow, ApproveAsk, a.Writes)
-	}
-	if err := CheckCommands(a.Commands); err != nil {
-		return fmt.Errorf("approval.commands %w", err)
-	}
-	switch a.Network {
-	case "", ApproveAsk, ApproveJudge:
-	default:
-		return fmt.Errorf("approval.network must be %q or %q, got %q", ApproveAsk, ApproveJudge, a.Network)
 	}
 	return nil
 }
@@ -458,12 +421,6 @@ type Judge struct {
 	Model   string `toml:"model"`   // unset: its provider's judge model (JudgeModels)
 	Timeout string `toml:"timeout"` // per request, e.g. "10s"
 	Content string `toml:"content"` // "none" | "plan" | "plan+summaries" | "full" (default "plan")
-	// ApproveThreshold is the judge's probability of "allow" at which it
-	// approves a call when it answers a run's confirms (--judge, ADR 18):
-	// above 0, at most 1, default 0.8. It is here, in the user's config and
-	// not in any Scheme a repository can ship, so that nothing but the user
-	// moves it.
-	ApproveThreshold float64 `toml:"approve_threshold"`
 	// PriceInput and PriceOutput are the judge's prices, USD per million
 	// tokens: the API reports what a request used, never what it cost, so
 	// these estimate it. Unset, they are what its provider publishes
@@ -795,9 +752,9 @@ func Default() Config {
 		Loop:   Loop{RequestTimeout: "30m", ShellTimeout: "10m", Profile: ProfileAuto},
 		// No judge until judge.server names a provider for it (ADR 46); the
 		// plan gate sees the ask and the plan once one does (ADR 19).
-		Judge:    Judge{Timeout: "10s", Content: JudgeContentPlan, ApproveThreshold: 0.8},
+		Judge:    Judge{Timeout: "10s", Content: JudgeContentPlan},
 		Docs:     Docs{GoogleCredential: "google", GoogleUploadURL: GoogleUploadURL},
-		Approval: Approval{Writes: ApproveAllow, Commands: ApproveJudge, Network: ApproveAsk},
+		Approval: Approval{Writes: ApproveAllow},
 		Box:      Box{Mode: BoxOn},
 	}
 }
@@ -1022,9 +979,6 @@ func (c Config) validateJudge() error {
 	}
 	if d, err := time.ParseDuration(j.Timeout); err != nil || d <= 0 {
 		return fmt.Errorf("judge.timeout must be a positive duration, got %q", j.Timeout)
-	}
-	if j.ApproveThreshold <= 0 || j.ApproveThreshold > 1 {
-		return fmt.Errorf("judge.approve_threshold must be above 0 and at most 1, got %v", j.ApproveThreshold)
 	}
 	for name, p := range map[string]*float64{"price_input": j.PriceInput, "price_output": j.PriceOutput} {
 		if p != nil && (math.IsNaN(*p) || math.IsInf(*p, 0) || *p < 0) {

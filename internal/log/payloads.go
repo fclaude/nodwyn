@@ -515,10 +515,10 @@ type SessionDelegates struct {
 	Models []string `json:"models"`
 }
 
-// SessionCommands records who answers a task's commands, chosen as it
-// opened or since (ADR 35, amended 2026-10-30): one of approval.commands'
-// values, which replaces config.toml's for this task. The latest record
-// counts, and resuming restores it.
+// SessionCommands recorded who answered a task's commands, chosen as it
+// opened or since (ADR 35, amended 2026-10-30). Nothing records it since
+// the judge left the loop (ADR 46, amended 2026-12-19); an older log still
+// holds it, and resuming ignores it.
 type SessionCommands struct {
 	Actor    string `json:"actor,omitempty"`
 	Commands string `json:"commands"`

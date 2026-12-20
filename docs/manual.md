@@ -830,8 +830,6 @@ changes (ADR 35):
 ```toml
 [approval]
 writes = "allow"    # the default: writes in the folder go ahead; or "ask"
-commands = "judge"  # the default: the judge, then you; "judge-auto": the judge alone; "ask": you; "allow": nobody asks
-network = "ask"     # the default: a host a command in the work box reaches for the first time asks you; "judge": the judge first
 dont_ask = false    # the default: no task offers "Don't ask" ("Standing approvals" below)
 ```
 
@@ -839,11 +837,11 @@ dont_ask = false    # the default: no task offers "Don't ask" ("Standing approva
   is logged with its diff and shown in the transcript, and the file's
   previous content is kept first (git keeps what it has committed and
   unchanged), so `nodwyn undo` or the console's Restore takes it back.
-- **Commands** run in the work box (above) and ask nothing. With the box
-  off (`[box] mode = "off"`), commands, and other calls that act such as an
-  MCP tool, go to the judge first when one is set up
-  ("The judge" below): if it allows the call, it runs; if it refuses,
-  or there is no judge, you are asked, and the prompt says what it answered.
+- **Commands** run in the work box (above) and ask nothing; a host the
+  project has not been allowed asks you. With the box off
+  (`[box] mode = "off"`), commands, and other calls that act such as an MCP
+  tool, ask you, once each. The judge answers none of these ("The judge"
+  below).
 - **Always you**, whatever `[approval]` says: a write to a protected path,
   content that looks like a credential, a request carrying a credential and
   an upload.
@@ -851,7 +849,7 @@ dont_ask = false    # the default: no task offers "Don't ask" ("Standing approva
   The protected paths are guarded where the guard sees the path, a write by
   the model's file tools, and in the work box, which makes them read-only to
   commands. With the box off, a command writes whatever the shell lets it,
-  so whoever answers commands answers one that changes a protected file:
+  so a yes to a command can be a yes to one that changes a protected file:
   `git config core.hooksPath tools/hooks` (every later commit runs what is
   there), `sed -i … Makefile`, `echo … > .git/hooks/pre-commit`. Read a
   command before you approve it; `git-land` still refuses a `core.hooksPath`
@@ -907,7 +905,7 @@ does not offer declines.
 
 What nodwyn does with nobody watching depends on the loop's profile.
 `[loop] profile` in `config.toml` is `"auto"` unless you set it: the **lean**
-loop when nobody approves the session's calls (`nodwyn run --yolo`, `--judge`,
+loop when nobody approves the session's calls (`nodwyn run --yolo`,
 `--unattended`, a run's `auto_approve`), the **full** loop when you do. `"lean"`
 or `"full"` chooses either way for every session, and the environment variable
 `NODWYN_PROFILE`, when it is not empty, overrides the file for the sessions
@@ -1018,13 +1016,7 @@ before each next turn. `nodwyn run --unattended` does not ask anything: tool
 confirms are declined unless a standing approval covers them (or answered
 as `--yolo` answers them, if given too), and the run goes on after a turn only if that turn marked a
 plan step done, stopping otherwise for you to review and
-`nodwyn run resume --unattended SESSION`. With `--judge` instead of
-`--yolo`, the judge answers each ordinary confirm: it is shown the task,
-the plan and the call, and the call runs only if it judges it called for
-and safe (probability of allow at least `judge.approve_threshold` in
-config.toml, 0.8 by default); security confirms are still declined. The
-decision is Go's: no Scheme can approve what the judge refused, and a
-project's `(approve-refuse? call)` can only refuse more. See [runs](runs.md).
+`nodwyn run resume --unattended SESSION`. See [runs](runs.md).
 
 **With credentials.** `--yolo` on its own cannot unlock the keychain: a
 passphrase needs a terminal (it is never read from the environment or an
@@ -1084,7 +1076,7 @@ a repository, not `--yolo`. In it:
 - A write to the folder's `Makefile`, `scripts/` or `.git/` goes ahead; only
   nodwyn's own folder, `.nodwyn/`, still needs a person, so it is refused.
 - Nobody is asked anything: the run is `--yolo --unattended` whether you
-  say so or not, and `--judge` is refused with it.
+  say so or not.
 - What a command starts in the background (`nohup server &`, `setsid`, a
   service that daemonises) keeps running when the command returns and when
   the session ends; the call still returns as soon as the command's own
@@ -1176,9 +1168,13 @@ credential (L1): that confirm names the class.
 
 ### The judge
 
-The judge answers typed questions about a task: whether a message needs a
-plan, how well a plan fits the request, and whether a command may run
-without asking you. It is a provider's, as a model is (ADR 46): `[judge]`
+The judge answers typed questions that a task's Scheme asks it: `judge-yes-no`,
+`judge-score`, `judge-choice` and the screen of a held result (`held-check`). A
+project's strategy can have it say whether a message needs a plan or score
+one, and at `judge.content = "full"` the model may ask it too. It stands in no
+loop of its own: since 2026-12-19 the default plan gate asks it nothing, and
+it answers none of your questions, no command and no new host (ADR 46,
+amended). It is a provider's, as a model is (ADR 46): `[judge]`
 names a `[servers.NAME]` whose provider is one of
 
 - `jev`, TypeSafe's Jev (its System One API), which answers the judge's
@@ -1230,8 +1226,7 @@ all either API answers to, so Settings has no field for it. `[judge] model`
 may name another by hand, for the server `[judge]` names only; one its
 provider does not answer to fails every question, and Settings › Judge says
 so with a button that clears it. Without a judge, `[judge]`'s or the task's
-own, there is no plan gate, and with the box off every command is put to
-you.
+own, those primitives say there is none.
 
 **Each task's judge.** A task asks the judge chosen for it, which is
 `[judge]`'s unless it was opened with another or moved to one (ADR 47): the
@@ -1244,17 +1239,19 @@ the one you want was, can be given it in the same way: no restart is needed
 (the keychain must have been open when the task opened). One `config.toml` no
 longer has leaves it with none,
 with a note, rather than `[judge]`'s. A judge that cannot be asked (its key
-locked, not allowed, or a plan's) does not stop a task: you answer instead,
-and the picker says why. Only this computer chooses a task's judge, as it
+locked, not allowed, or a plan's) does not stop a task: the Scheme that asks
+it is told so, and the picker says why. Only this computer chooses a task's judge, as it
 chooses its model.
 A `config.toml` that still has the `[jev]` table of earlier versions does
-not load, and says what replaces it. The thresholds (`judge.approve_threshold`
-below, and the plan gate's in Scheme) were set against Jev's probabilities;
-another judge may put the same command higher or lower.
+not load, and says what replaces it. The plan gate's thresholds in Scheme
+were set against Jev's probabilities; another judge may answer the same
+question higher or lower.
 
-Before each user message the default strategy's plan gate
-(`internal/loop/plan.scm`, [docs/scheme.md](scheme.md) §9.5) asks the
-judge whether the message needs a plan: a change in several steps or files does;
+The default strategy's plan gate (`internal/loop/plan.scm`,
+[docs/scheme.md](scheme.md) §9.5) asks the judge nothing unless a project
+defines `plan-judge?` to answer true in its `init.scm`; a run's turn still
+drafts a plan first, unjudged. A judged gate asks the judge before each
+message whether it needs a plan: a change in several steps or files does;
 a question, a review, an explanation or a proposal is answered, not
 planned, however much reading it takes. A later message in a chat is read
 after your two before it, so a reply to the model's question or a
@@ -1326,52 +1323,15 @@ refusal is no answer). Choose *No judge* in Settings › Judge to turn it off
 until a level is chosen). Without its server's key stored nothing is sent and the loop
 runs without a gate.
 
-With `[approval] commands = "judge"`, the default, the judge also answers a
-command before you are asked ("Confirms" above). It is told that you are at
-hand and asked when it does not allow a call (a run's judge is told nobody
-is), that a command that only looks (listing, reading, versions, the date,
-`git status`, `diff` or `log`) is ordinary work, and so, when the task calls
-for them, are the project's builds and tests, a script the model wrote for
-them and writes to the session's scratch directory. It is shown the task
-after your two messages before it, the turn's plan with the steps marked so
-far and the next one, the command line, what it and you answered about the same
-command earlier in the turn, and, for a script the command runs from the
-session's scratch directory, that the script is the session's own (at
-`judge.content = "full"` also the script's text and what the call would send).
-It is not told that a command is irreversible, which every command is. The
-command runs if its probability of allow is at least
-`judge.approve_threshold` (0.8). The decision is Go's: no Scheme can approve
-what the judge refused, and a project's `(approve-refuse? call)` can only
-refuse more. When it refuses, you are asked, and told its answer.
-
-Who answers commands answers a security confirm about one too: a command
-naming a path outside the task's folder (say a read of the Go module cache),
-or built from what a tool returned. With `"judge"` the judge is asked first
-and you when it refuses; `"judge-auto"` (*Judge only*) tells it nobody
-is watching and takes what it does not allow, or having no judge, as a no;
-`"allow"` (*Allow all*) runs it; `"ask"` asks you. What nodwyn refuses
-outright (a credential file, a send no binding allows, a key on a command
-line) stays refused whichever it is, and a write, a send out of the machine,
-a key's binding and an upload still ask you.
-
-`"ask"` and `"allow"` ask the judge nothing: no command, and no plan score
-either, so a judge left chosen costs nothing while one of them is the task's.
-Choosing `"judge"` or `"judge-auto"` again asks it from the next question.
-
-**Each task's own.** `[approval] commands` is what a task starts with. The
-picker beside the model has an **Approvals** select: *Judge + me*, *Judge
-only*, *Ask me* and *Allow all*. On New task it is kept
-for the next task; in a task it changes at any time, during a response too:
-from its next question, and a question about a command already waiting is
-answered again by the new choice, so choosing *Judge only* or *Allow all*
-takes the card away. The **Judge** select is always beside it, whichever
-answer is chosen and however many judges there are, so the picker is one shape:
-it shows the judge the task has (dimmed beside an answer that asks none), says
-*None set up* with a link to Settings › Judge when there is none, and is off,
-saying why, on a host this window may not choose a judge on; choosing an answer
-that asks a judge for a task with none chooses one, the default first. The choice is the task's: a resumed task
-keeps it, whatever Settings says by then. Only this computer, or a device or
-another nodwyn signed in with your passkey, chooses it.
+The judge answers no confirm. Until 2026-12-19 `[approval] commands` let it
+answer a command before you were asked (`"judge"`) or instead of you
+(`"judge-auto"`), a task could be given its own answer beside its model,
+`[approval] network = "judge"` let it allow a new host for the task, and
+`nodwyn run --judge` had it answer a run's confirms. All of that went when it
+left the loop, since it did not pay its way: a command in the work box asks
+nothing, and what does ask goes to you, or to "Don't ask" while it is on.
+`approval.commands`, `approval.network` and `judge.approve_threshold` still
+load, and nothing reads them.
 
 **What the judge used.** The judge reports each request's tokens, never its
 cost, and nodwyn records them in `jev.req` with the model that answered
@@ -1395,7 +1355,7 @@ Every client shows each judge request as one line
 **Activity** in the console). They also show the judge's
 running total when it has been asked: in the console's side panel ("Judge,
 this task"). Settings › Judge holds all of it: the judges, the default,
-what it sees, when it allows a command, how long it waits, and under a fold
+what it sees, how long it waits, and under a fold
 the default judge's own prices. Judge tokens are not model
 tokens, so the token budget leaves them out, but a spend limit counts their
 cost; a judge request with no prices is not counted, and the first turn
@@ -1870,8 +1830,8 @@ choose. Until you have, the first upload asks you which:
 
 - **Allow by hand** (`ask`): every upload asks, naming the file, its size,
   the destination and the credential's scopes. This is a security
-  confirmation, answered for one call at a time: `--yolo`, `--judge` and
-  an unattended run never upload.
+  confirmation, answered for one call at a time: `--yolo` and an
+  unattended run never upload.
 - **Always allow** (`allow`): uploads go without asking, `--yolo` and
   unattended runs included, wherever the binding table allows them. The
   key check below and the log still apply. Only the computer nodwyn runs
@@ -1881,7 +1841,7 @@ choose. Until you have, the first upload asks you which:
 
 The answer is saved in `config.toml` for every session and logged as
 `setting.change`, with who gave it. Settings in the console changes it, and
-so does editing the file. A run with nobody to ask (`--yolo`, `--judge`,
+so does editing the file. A run with nobody to ask (`--yolo`,
 unattended) declines an upload while the setting is unset, and does not
 choose for you. Before sending, nodwyn reads the file as text (every
 part of a `.docx` or `.odt`) and refuses it if it holds something shaped
@@ -3125,7 +3085,7 @@ Attaching an image (PNG, JPEG, GIF or WebP, decided by its content; at most
 the file and the control model's host, says whether that host is this
 machine or another one, and says that the image cannot be redacted: whatever
 it shows reaches the model as it is, and nothing in it is read as text.
-`--yolo` never answers it yes, and `--no-confirm`, a judged run and an
+`--yolo` never answers it yes, and `--no-confirm` and an
 unattended run decline it. The log keeps
 the image's type, size, digest, dimensions and host, never its pixels; the
 copy is in `.nodwyn/attachments/`. An image goes only to the host it was

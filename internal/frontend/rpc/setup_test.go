@@ -421,17 +421,17 @@ func TestSettingsWriteAppliesToNewTasks(t *testing.T) {
 	}
 	json.Unmarshal(c.ok("settings.write", map[string]any{"set": map[string]any{
 		"window.low_water": 50000, "window.high_water": 100000, "judge.timeout": "20s",
-		"approval.commands": "ask", "approval.writes": "ask", "loop.shell_timeout": "5m",
+		"approval.writes": "ask", "loop.shell_timeout": "5m",
 		"judge.price_input": 0.5, "judge.price_output": 2,
 	}}), &settings)
 	if v := settings.Values["window.high_water"]; v.Value != float64(100000) || !v.Set {
 		t.Fatalf("high_water written: %+v", v)
 	}
-	if v := settings.Values["approval.commands"]; v.Value != "ask" || v.Default != "judge" {
+	if v := settings.Values["approval.writes"]; v.Value != "ask" || v.Default != "allow" {
 		t.Fatalf("approval written: %+v", v)
 	}
 	raw, _ := os.ReadFile(o.Paths.ConfigFile)
-	for _, want := range []string{"# mine\n", "tokens_hard = 200 # retired\n", "low_water = 50000\n", "high_water = 100000\n", "timeout = \"20s\"\n", "[approval]\n", "commands = \"ask\"\nwrites = \"ask\"\n", "[loop]\nshell_timeout = \"5m\"\n", "price_input = 0.5\n", "price_output = 2"} {
+	for _, want := range []string{"# mine\n", "tokens_hard = 200 # retired\n", "low_water = 50000\n", "high_water = 100000\n", "timeout = \"20s\"\n", "[approval]\n", "writes = \"ask\"\n", "[loop]\nshell_timeout = \"5m\"\n", "price_input = 0.5\n", "price_output = 2"} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("config.toml lacks %q:\n%s", want, raw)
 		}
@@ -487,7 +487,7 @@ func TestPairedDeviceRunsAreAnsweredByHand(t *testing.T) {
 	path, _ := start(t, o)
 	phone := connect(t, path)
 	phone.ok("hello", map[string]any{"protocol": 1, "via": "web:phone"})
-	for _, unwatched := range []string{"auto_approve", "unattended", "judge"} {
+	for _, unwatched := range []string{"auto_approve", "unattended"} {
 		run := map[string]any{"repo": "/nonexistent", "task": "t", "wall": "1m", "max_turns": 2, "auto_approve": false}
 		run[unwatched] = true
 		if r := phone.call("run.start", run); r.Error == nil || !strings.Contains(r.Error.Message, "paired device") {

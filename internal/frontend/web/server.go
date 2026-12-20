@@ -936,7 +936,7 @@ func (b *bridge) tierOf(method string) tier {
 	// are secrets the person types, and the passphrase is its own proof.
 	// The folder last picked, and the choices a new task starts with, only
 	// remember.
-	case "session.model.set", "session.judge.set", "session.commands.set", "schedule.set", "session.secret", "keychain.unlock", "workspace.active", "newtask.last", "startup.read", "trust.read":
+	case "session.model.set", "session.judge.set", "schedule.set", "session.secret", "keychain.unlock", "workspace.active", "newtask.last", "startup.read", "trust.read":
 		return tierPerson
 	// A workflow decides what runs with nobody watching, as a schedule does,
 	// and its source is asked with this computer's keys (ADR 53 §9).

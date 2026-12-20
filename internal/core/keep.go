@@ -22,13 +22,13 @@ import (
 // (keep-passing, strategy.scm); this is the other half, which only the core
 // can do, since a hard stop ends the strategy with it.
 //
-// It runs for a session that is --yolo, judged or unattended, the sessions
+// It runs for a session that is --yolo or unattended, the sessions
 // whose turns end on evidence, and never for a chat or a person's own stop.
 // The files it replaces are saved first, and what it did is written to the
 // log and returned for the turn's end, so the person is told. It returns ""
 // when it does not apply or nothing was kept.
 func (s *Session) restoreKept(turnErr error) string {
-	if turnErr == nil || s.keeper == nil || !(s.opts.AutoApprove || s.opts.JudgeApprove || s.opts.Unattended) {
+	if turnErr == nil || s.keeper == nil || !(s.opts.AutoApprove || s.opts.Unattended) {
 		return ""
 	}
 	var stop *budget.Stop

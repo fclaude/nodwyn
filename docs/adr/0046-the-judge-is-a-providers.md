@@ -152,3 +152,37 @@ Decisions API (the first answers, refused, showed it), and has no field for
 the model, which is the provider's; it sets Jev and an OpenAI API key up in
 place, without Models. The "Not built" line on whether a plan's sign-in is
 accepted is answered: it is not.
+
+## Amendment 2026-12-19: the judge leaves the loop
+
+The person judged that the judge was not helping the loop: it answered
+commands that the work box (ADR 65) now contains without a question, it
+scored plans the lean loop does not draft (ADR 32, amended 2026-10-17,
+measured the explorer and planner at 31% of a task's cost for fewer tasks
+resolved), and it cost a request before every message. It stays a useful
+tool for a strategy, and for the model at `judge.content = "full"`.
+
+So the judge answers no confirm and stands in no loop of its own:
+
+- `[approval] commands` (`judge`, `judge-auto`, `ask`, `allow`), a task's own
+  choice of it (`commands` in `session.open`, `session.commands.set`,
+  session details' `answering`, the console's and the iPhone app's
+  **Approvals** select, `new-task.toml`'s `commands`) and its
+  `session.commands` record are gone. A confirm goes to the person, or to
+  "Don't ask" while it is on; with the box on a command asks nothing.
+- `[approval] network = "judge"` is gone: a new host asks the person.
+- `nodwyn run --judge` and `run.start`'s and `run.resume`'s `judge` are gone,
+  with `core.Options.JudgeApprove`, the judge's confirmer, the state it was
+  shown (`internal/core/judge.go`, `judgescripts.go`), `judge.approve_threshold`
+  and `(approve-refuse? call)`.
+- The default plan gate asks the judge nothing: `plan-judge?` answers false,
+  and a project that wants the gate judged redefines it in its `init.scm`.
+- `approval.commands`, `approval.network` and `judge.approve_threshold` still
+  load from an older `config.toml` (`config/retired.go`), and nothing reads
+  them; an older log's `session.commands` events are read and ignored, and a
+  `judge` parameter is refused as unknown.
+
+Kept: `[judge]`, a task's own judge (ADR 47), `judge.content`, the judge's
+prices and spend, and its primitives (`judge-yes-no`, `judge-score`,
+`judge-choice`, `judge-available?`, and `hold`, `held-check`, `held-read`,
+ADR 66), which a strategy or the model asks as any tool.

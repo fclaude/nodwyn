@@ -292,7 +292,6 @@ computer \nodwyn{} runs on only:
 \begin{toml}
 [approval]
 writes = "allow"     # the default: writes in the folder go ahead; or "ask"
-commands = "judge"   # the default: the judge, then you; "ask": you; "allow": nobody asks
 \end{toml}
 
 \begin{description}[leftmargin=1.2em,labelindent=0pt]
@@ -302,34 +301,13 @@ commands = "judge"   # the default: the judge, then you; "ask": you; "allow": no
     logged as an \emph{allow} with its diff and shown in the conversation,
     and the file's previous content is kept first: by git when it has the
     file committed and unchanged, otherwise in \file{.nodwyn/versions/}
-    (Chapter~\ref{ch:workspaces}). At \code{"ask"}, every write asks, and
-    \key{A} and \key{T} answer it as before.
-  \item[commands] Who answers the other ordinary confirms: an MCP tool
-    that acts, and, with the work box off, a command or input to a running
-    program. At \code{"judge"},
-    the judge is asked first, as a run started with \code{-{}-judge} asks
-    it (Chapter~\ref{ch:plans}), but told that a person is at hand, and
-    that a command that only looks (a listing, a version, the date,
-    \code{git status}, \code{diff} or \code{log}) is ordinary work, as are
-    writes to the session's scratch directory the task calls for. It is
-    shown the task after the person's two messages before it, the turn's
-    plan with its marks and next step, the call,
-    what was answered about the same call earlier in the turn, and that a
-    script the call runs from the session's scratch directory is the
-    session's own (its text only at \code{full}); the decision is made in Go
-    against
-    \code{judge.approve\_threshold}, and a project's
-    \code{(approve-refuse? call)} may refuse more. A call it allows runs,
-    recorded with actor \code{judge}. When it refuses or fails, you are
-    asked, and the prompt carries its answer as a reason, \emph{``the judge
-    did not allow it: \ldots''}. Without a judge (no \code{[judge]} provider,
-    its key not stored, \code{judge.content = "none"} or a locked keychain)
-    you are asked. At
-    \code{"ask"}, you are asked. At \code{"allow"}, the call runs, recorded
-    with actor \code{setting}.
+    (Chapter~\ref{ch:workspaces}). At \code{"ask"}, every write asks, once.
+  \item[commands] Nothing to choose since 2026-12-19: an MCP tool that acts,
+    and with the work box off a command or input to a running program, asks
+    you, once. The judge answers no confirm (\adr{46}, amended);
+    \code{approval.commands} still loads, and nothing reads it.
 \end{description}
 
-An answer from the judge or the setting is for that call only.
 Some confirms \code{[approval]} never answers. They go to you, every time,
 and are asked rather than declined:
 
@@ -342,23 +320,20 @@ and are asked rather than declined:
 \end{itemize}
 
 \code{-{}-yolo} and \code{-{}-no-confirm}, and \code{nodwyn run}'s
-\code{-{}-judge} and \code{-{}-unattended}, decide the confirms of their own
+\code{-{}-unattended}, decide the confirms of their own
 sessions as before; \code{writes} applies to every session, runs included.
 (A \file{config.toml} that still has the \code{[tasks]} table of older
 versions loads, and the table is ignored.)
 
 \begin{careful}
-With writes free and the judge allowing commands, the model can write code
-and run it without a person looking at either. The judge decides each
-command with the task and the plan in view, and the fences that do not
-depend on it still hold: the pin, the denylist, the binding table and
-\code{l1} on what leaves, provenance on a command built from tool output,
-protected paths, the scrubbed environment and the hard limits. The
-repository's exfiltration scenarios (\file{test/exfil/}) run with writes in
-the folder allowed, and show that a write to a git hook and a
-credential-shaped write still ask, and that a write through a link out of
-the folder is refused. If you want every command asked, set
-\code{commands = "ask"}.
+With writes free and commands in the work box asking nothing, the model can
+write code and run it without a person looking at either. The fences that
+do not depend on a person still hold: the box, the pin, the denylist, the
+binding table and \code{l1} on what leaves, protected paths and the hard
+limits. The repository's exfiltration scenarios (\file{test/exfil/}) run
+with writes in the folder allowed, in and out of the box, and show that a
+write to a git hook and a credential-shaped write still ask, and that a write
+through a link out of the folder is refused.
 \end{careful}
 
 \section{Provenance: where a value came from}

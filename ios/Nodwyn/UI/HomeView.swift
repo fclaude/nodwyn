@@ -1,9 +1,5 @@
 import SwiftUI
 
-// The choices of who answers a task's commands, as the console's composer
-// names them (modelpicker.js, commandsChoices).
-let commandsChoices: [(String, String)] = [("judge", "Judge + me"), ("judge-auto", "Judge only"), ("ask", "Ask me"), ("allow", "Allow all")]
-
 // effortLabel is how an effort word reads (modelpicker.js).
 func effortLabel(_ effort: String) -> String {
     if effort == "xhigh" { return "Extra high" }
@@ -44,7 +40,6 @@ struct HomeView: View {
     @State private var model = "" // a choice's name, "" for the default
     @State private var effort: String?
     @State private var judge: String? // nil for the default, "" for none
-    @State private var commands = "" // "", or one of commandsChoices
     @State private var worktree: Bool?
     @State private var starting = false
     @State private var failure: String?
@@ -129,7 +124,6 @@ struct HomeView: View {
     // and approvals (ADR 30).
     private var canChoose: Bool { conn.live && conn.has("session.model.set") && !choices.isEmpty }
     private var canJudge: Bool { canChoose && conn.has("session.judge.set") }
-    private var canAnswer: Bool { canChoose && conn.has("session.commands.set") }
     private var worktreeDefault: Bool { desk.workspace(folder)?["git"].bool ?? false }
     private var notGit: Bool { desk.workspace(folder).map { !$0["git"].bool } ?? false }
     private var inWorktree: Bool { conn.has("worktree.open") && !notGit && (worktree ?? worktreeDefault) }
@@ -144,18 +138,10 @@ struct HomeView: View {
     private var ask: some View {
         VStack(alignment: .leading, spacing: 14) {
             AskEditor(draft: draft, focused: $focused)
-            if canChoose || canAnswer {
+            if canChoose {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
                         if canChoose { picker("Model", value: modelLabel) { modelMenu } }
-                        if canChoose && canAnswer { Rectangle().fill(Ink.line).frame(width: 1, height: 44) }
-                        if canAnswer {
-                            picker("Approvals", value: commandsLabel) {
-                                ForEach(commandsChoices, id: \.0) { c in
-                                    Button(c.0 == settingCommands ? "\(c.1) (default)" : c.1) { commands = c.0 == settingCommands ? "" : c.0 }
-                                }
-                            }
-                        }
                     }
                     if canJudge {
                         Rectangle().fill(Ink.line).frame(height: 1)
@@ -247,14 +233,6 @@ struct HomeView: View {
         return effort.map { "\(name) · \(effortLabel($0))" } ?? name
     }
 
-    private var settingCommands: String { desk.settings["values"]["approval.commands"]["value"].string ?? "judge" }
-
-    private var commandsLabel: String {
-        let key = commands.isEmpty ? settingCommands : commands
-        let label = commandsChoices.first { $0.0 == key }?.1 ?? key
-        return commands.isEmpty ? "\(label) (default)" : label
-    }
-
     private var defaultJudge: String { judges.first { $0["default"].bool }?["name"].str ?? "" }
 
     private var judgeValue: String {
@@ -277,7 +255,6 @@ struct HomeView: View {
             if let effort { params["effort"] = .string(effort) }
         }
         if canJudge, let judge { params["judge"] = .string(judge) }
-        if canAnswer && !commands.isEmpty { params["commands"] = .string(commands) }
         var opened = ""
         let text = draft.text
         do {
