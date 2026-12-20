@@ -12,12 +12,13 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
 
-// runBench runs one arm: every task of the manifest, each replicate, one
-// attempt at a time. Each attempt's line is appended to
+// runBench runs one arm: every task of the manifest, each replicate, up to
+// o.jobs attempts at a time. Each attempt's line is appended to
 // OUT/LABEL/results.jsonl as soon as it is graded, and a run started again
 // with the same label skips the attempts that file already has, so an
 // interrupted run goes on where it stopped. summary.md is written at the end.
@@ -81,13 +82,52 @@ func runBench(o options) error {
 	if err := writeSettings(filepath.Join(arm, "settings.json"), o, version, schemeSum); err != nil {
 		return err
 	}
+	type pending struct {
+		t   task
+		rep int
+	}
+	var queue []pending
 	for rep := 1; rep <= o.replicates; rep++ {
 		for _, t := range tasks {
-			if done[fmt.Sprintf("%s#%d", t, rep)] {
-				continue
+			if !done[fmt.Sprintf("%s#%d", t, rep)] {
+				queue = append(queue, pending{t, rep})
 			}
+		}
+	}
+	// A commit-bench task is derived once, before any attempt, so that two
+	// replicates running at once do not both derive it into the cache; an
+	// attempt whose task could not be derived records why, as before.
+	for _, p := range queue {
+		if p.t.kind == "commit" {
 			if ctx.Err() != nil {
 				return ctx.Err()
+			}
+			_, _ = prepareCommit(ctx, o.commitsFrom, p.t.id, cache)
+		}
+	}
+	var (
+		mu       sync.Mutex
+		firstErr error
+		wg       sync.WaitGroup
+	)
+	slots := make(chan struct{}, max(o.jobs, 1))
+	for _, p := range queue {
+		if ctx.Err() != nil {
+			break
+		}
+		mu.Lock()
+		failed := firstErr != nil
+		mu.Unlock()
+		if failed {
+			break
+		}
+		slots <- struct{}{}
+		wg.Add(1)
+		go func(t task, rep int) {
+			defer wg.Done()
+			defer func() { <-slots }()
+			if ctx.Err() != nil {
+				return
 			}
 			r := result{Label: o.label, Task: t.String(), Replicate: rep, Nodwyn: version, Scheme: schemeSum}
 			dir := filepath.Join(arm, "attempts", fmt.Sprintf("%s-r%d", t.slug(), rep))
@@ -99,17 +139,30 @@ func runBench(o options) error {
 			}
 			if ctx.Err() != nil {
 				// An attempt the person interrupted is no measurement.
-				return ctx.Err()
+				return
 			}
 			r.Reason, r.Error, r.How = o.endpoint.scrub(r.Reason), o.endpoint.scrub(r.Error), o.endpoint.scrub(r.How)
 			for i := range r.Failed {
 				r.Failed[i] = o.endpoint.scrub(r.Failed[i])
 			}
+			// One line at a time: results.jsonl is read back line by line.
+			mu.Lock()
+			defer mu.Unlock()
 			if err := appendResult(resultsFile, r); err != nil {
-				return err
+				if firstErr == nil {
+					firstErr = err
+				}
+				return
 			}
 			fmt.Fprintf(os.Stderr, "bench: %s %s r%d: %s, %s, %d requests, %d tool calls\n", o.label, t, rep, verdict(r), r.Status, r.Requests, r.ToolCalls)
-		}
+		}(p.t, p.rep)
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	results, err := readResults(resultsFile)
 	if err != nil {

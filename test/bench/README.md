@@ -89,6 +89,7 @@ make bench BENCH_FLAGS="--tasks test/bench/tasks/commit-bench-10.txt --out ~/ben
 | `--out DIR` | `$NODWYN_BENCH_OUT` | where everything goes, outside the repository |
 | `--label NAME` | `baseline` | the arm: its results go in `OUT/NAME/` |
 | `--replicates N` | 1 | attempts per task |
+| `--jobs N` | 1 | attempts run at once; each has its own checkout, configuration, data and daemon, so they share only the endpoint (mind its rate limits) |
 | `--scheme FILE` | | a variant's Scheme, appended to each checkout's `.nodwyn/init.scm` |
 | `--nodwyn-src DIR` | this checkout | where nodwyn is built from |
 | `--commits-from DIR` | this checkout | where commit-bench's commits are read |
@@ -105,7 +106,7 @@ its container. A checkout's `.nodwyn/init.scm` (this repository has one) is
 trusted for the attempt, in the attempt's own configuration, so a project
 runs as its people run it.
 
-Attempts run one at a time, replicate by replicate. Each is a line of
+Attempts run replicate by replicate, `--jobs` of them at once (one by default); commit-bench tasks are derived first, once each. Each is a line of
 `OUT/LABEL/results.jsonl` as soon as it is graded; started again with the same
 label, a run skips the attempts the file has, so an interrupted run goes on
 where it stopped. At the end `OUT/LABEL/summary.md` is written and printed:
@@ -141,8 +142,8 @@ variant from a branch with the rule removed:
 
 ```sh
 printf '(define lean-empty-reminders 0)\n' > no-empty-reminder.scm
-make bench BENCH_FLAGS="--tasks test/bench/tasks/commit-bench.txt --out ~/bench --label baseline --replicates 2"
-make bench BENCH_FLAGS="--tasks test/bench/tasks/commit-bench.txt --out ~/bench --label no-empty-reminder --replicates 2 --scheme no-empty-reminder.scm"
+make bench BENCH_FLAGS="--tasks test/bench/tasks/commit-bench.txt --out ~/bench --label baseline --replicates 2 --jobs 8"
+make bench BENCH_FLAGS="--tasks test/bench/tasks/commit-bench.txt --out ~/bench --label no-empty-reminder --replicates 2 --jobs 8 --scheme no-empty-reminder.scm"
 go run ./test/bench compare ~/bench/baseline/results.jsonl ~/bench/no-empty-reminder/results.jsonl
 ```
 

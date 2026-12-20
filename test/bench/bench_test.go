@@ -195,6 +195,64 @@ func TestACommitBenchTaskIsRunGradedAndCompared(t *testing.T) {
 	}
 }
 
+// With --jobs, attempts run at once: two replicates of one task, with
+// --jobs 2, each hold a request at the endpoint at the same time (one at a
+// time, the second would not start while the first is held), and both are
+// graded and written as whole lines of results.jsonl.
+func TestAttemptsRunAtOnceWithJobs(t *testing.T) {
+	source, fix := fixture(t)
+	out := t.TempDir()
+	manifest := filepath.Join(t.TempDir(), "fixture.txt")
+	must.WriteFile(t, manifest, []byte("commit:"+fix[:12]+"\n"), 0o644)
+	const key = "bench-key-jobs-0123456789"
+	echo := chat.New(key, chat.Model{ID: "echo", Context: 65536})
+	t.Cleanup(echo.Close)
+	t.Setenv("NODWYN_BENCH_PROVIDER", "openai")
+	t.Setenv("NODWYN_BENCH_URL", echo.V1())
+	t.Setenv("NODWYN_BENCH_MODEL", "echo")
+	t.Setenv("NODWYN_BENCH_KEY", key)
+	scheme := filepath.Join(t.TempDir(), "no-empty-reminder.scm")
+	must.WriteFile(t, scheme, []byte("(define lean-empty-reminders 0)\n"), 0o644)
+	endpoint, err := endpointFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, _ := filepath.Abs(filepath.Join("..", ".."))
+	o := options{tasks: manifest, out: out, label: "jobs", replicates: 2, jobs: 2, scheme: scheme, nodwynSrc: src, commitsFrom: source,
+		wall: 2 * time.Minute, maxTurns: 1, resumes: 0, poll: 100 * time.Millisecond, endpoint: endpoint}
+	echo.Hold()
+	ran := make(chan error, 1)
+	go func() { ran <- runBench(o) }()
+	together := false
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if echo.Waiting() >= 2 {
+			together = true
+			break
+		}
+	}
+	echo.Release()
+	if err := <-ran; err != nil {
+		t.Fatal(err)
+	}
+	if !together {
+		t.Fatal("the two attempts never held a request at the endpoint at the same time")
+	}
+	results, err := readResults(filepath.Join(out, "jobs", "results.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reps := map[int]bool{}
+	for _, r := range results {
+		if r.Resolved == nil || r.Error != "" {
+			t.Errorf("replicate %d was not graded: %+v (error %q)", r.Replicate, r.grade, r.Error)
+		}
+		reps[r.Replicate] = true
+	}
+	if len(results) != 2 || !reps[1] || !reps[2] {
+		t.Fatalf("results %+v, want replicates 1 and 2", results)
+	}
+}
+
 // A staged checkout is the parent's tree in a repository of one commit:
 // the fix is not among its objects, so no git command finds the answer.
 func TestAStagedCheckoutHasNoHistory(t *testing.T) {

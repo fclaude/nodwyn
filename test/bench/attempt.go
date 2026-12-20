@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -222,7 +224,11 @@ func runInContainer(ctx context.Context, o options, linuxBin string, inst sweIns
 		scheme = "/out/variant.scm"
 		variantIn(o, dir)
 	}
-	name := "nwbench-" + strings.ToLower(strings.NewReplacer("__", "-", ".", "-").Replace(inst.InstanceID))
+	// The container is named after the attempt, not the instance: two
+	// replicates of one instance, or two arms, may run at once (--jobs), and
+	// each removes a container of its own name before it starts.
+	sum := sha256.Sum256([]byte(dir))
+	name := "nwbench-" + strings.ToLower(strings.NewReplacer("__", "-", ".", "-").Replace(inst.InstanceID)) + "-" + hex.EncodeToString(sum[:4])
 	_ = exec.Command("docker", "rm", "-f", name).Run()
 	defer func() { _ = exec.Command("docker", "rm", "-f", name).Run() }()
 	args := []string{"run", "--rm", "--name", name, "--network", network,

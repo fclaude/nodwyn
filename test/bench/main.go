@@ -100,6 +100,9 @@ type options struct {
 	out        string
 	label      string
 	replicates int
+	// jobs is how many attempts run at once. Each has its own checkout,
+	// configuration, data and daemon, so they share only the endpoint.
+	jobs int
 	// scheme is a variant's Scheme, appended to each staged checkout's
 	// .nodwyn/init.scm and trusted for the attempt: how a working rule is
 	// left out (its switch redefined) for an A/B against the baseline.
@@ -126,6 +129,7 @@ func parseRun(args []string) (options, error) {
 	fs.StringVar(&o.out, "out", os.Getenv("NODWYN_BENCH_OUT"), "where attempts and results go, outside the repository (default $NODWYN_BENCH_OUT)")
 	fs.StringVar(&o.label, "label", "baseline", "the name of this arm, the directory under --out its results go in")
 	fs.IntVar(&o.replicates, "replicates", 1, "attempts per task")
+	fs.IntVar(&o.jobs, "jobs", 1, "attempts run at once")
 	fs.StringVar(&o.scheme, "scheme", "", "a Scheme file appended to each checkout's .nodwyn/init.scm (a variant)")
 	fs.StringVar(&o.nodwynSrc, "nodwyn-src", root, "the checkout nodwyn is built from")
 	fs.StringVar(&o.commitsFrom, "commits-from", root, "the repository commit-bench's commits are read from")
@@ -146,6 +150,8 @@ func parseRun(args []string) (options, error) {
 		return o, errors.New("run needs --out DIR (or NODWYN_BENCH_OUT), a directory outside the repository")
 	case o.replicates < 1:
 		return o, errors.New("--replicates is at least 1")
+	case o.jobs < 1:
+		return o, errors.New("--jobs is at least 1")
 	case strings.ContainsAny(o.label, `/\`) || o.label == "" || o.label == "." || o.label == "..":
 		return o, errors.New("--label is a plain name")
 	case o.wall <= 0 || o.maxTurns < 1 || o.resumes < 0 || o.costCap < 0:
