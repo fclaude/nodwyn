@@ -741,46 +741,28 @@ given a notifier (WithNotify) shows fixed notices when a session's
 needs\_answer turns on with no local client in session.watch, and once per
 locked period when a locked keychain skips a scheduled run.
 
-\paragraph{Workflows that watch a source (\adr{53}).}
-Both timetables and event definitions choose exactly one message or
-\texttt{program}, at most 1 MiB. Saving a program reads Scheme syntax without
-executing it. The console shares a highlighted textarea editor for both.
-The program is authored by the person saving the definition through the
-local or passkey-authorised API, stored in the daemon's data directory;
-no repository or event supplies its executable source. It runs with user
-origin in the harness's active turn, with normal approvals, budget,
-cancellation, worktree catch-up and run markers. The host records eval.req
-and eval.result, resets turn-start with an empty request and calls no default
-strategy. Thus model-turn and the context operations work, but no model is
-asked implicitly. Definitions persist only while the interpreter is open.
-Only model replies between this run's marker and turn.end reach its outbox;
-output and Scheme values remain in the task, and no previous answer is reused.
+\paragraph{A timetable's program (\adr{53}).}
+A timetable chooses exactly one message or \texttt{program}, at most 1 MiB.
+Saving a program reads Scheme syntax without executing it, and the console's
+Schedule dialog edits it in a highlighted textarea. The program is authored
+by the person saving the schedule through the local or passkey-authorised
+API, stored in the task's log; no repository supplies its executable source.
+It runs with user origin in the harness's active turn, with normal approvals,
+budget, cancellation, worktree catch-up and run markers. The host records
+eval.req and eval.result, resets turn-start with an empty request and calls
+no default strategy. Thus model-turn and the context operations work, but no
+model is asked implicitly. Definitions persist only while the interpreter is
+open. The command line lays the timetables out with one package,
+internal/frontend/workflows, from session.list, so it says what the console
+says.
 
-\texttt{internal/watch} reads a forge's open pull requests with the key the
-binding table allows at that host for GET (the table's own lookup, as the
-guard makes it for http-request; no redirect is followed and the body is
-bounded) or the JSON lines of a command run with no shell; it fires what is
-new against what was seen, by id and version, after the filters.
-\texttt{internal/workflow} keeps each workflow's log in the data directory,
-written by the daemon that holds scheduler.lock, redacted as a task's records
-are. A run attaches the event as a file, so the window frames it as data, and
-sends the instruction as an ordinary scheduled turn: the event is never a
-user message, and no primitive makes or changes a workflow. A run whose
-answer is to be posted is tracked in memory until its task goes idle; the
-host then reads the final reply from the log into a workflow.outbox record
-with the source that triggered the run,
-and only on a decision, or the workflow's own choice made on this computer,
-posts it with the binding table's lookup for POST, so a run that read a
-hostile pull request has nothing to send with. Every poll and post goes
-through core.Keyed.Authorize, the check a task's model requests meet: the
-binding table read afresh, the credential's granted scopes against the row, the
-transport rule and an OAuth2 refresh. A Gmail source keys a thread by its id
-with its newest message's id as the version, reads a message in full only for
-a change, and writes a draft reply whose headers are built from the sender's
-address, parsed, and values with their line breaks removed. The terminal
-clients decode the daemon's views as rpc.WorkflowView and rpc.OutboxView and
-lay them out with one package, internal/frontend/workflows, so the command line
-says what the console says.
+Workflows that watched a source (a forge's pull requests, a Gmail search, a
+command's JSON lines), polled through core.Keyed.Authorize, and the outbox
+that held their answers for a person to post were removed on 2026-12-19,
+with \texttt{internal/watch} and \texttt{internal/workflow}: nothing had used
+them beyond the test suite's fakes. Their logs in the data directory are left
+alone and read no more; session.origin and a schedule.run's workflow and
+event fields stay readable in older task logs.
 
 A successful turn that added more than a quarter-window since its last note
 asks compact-note for a handover focused on the scheduled request. It keeps

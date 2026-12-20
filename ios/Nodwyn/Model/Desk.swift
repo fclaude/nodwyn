@@ -28,7 +28,7 @@ struct Session: Identifiable, Hashable {
 
 // Desk is what every screen reads, as desk.js is the page's: the task list,
 // which tasks need an answer and what they ask, the folders, the settings
-// the composer needs, and the workflows. It is refreshed from the daemon
+// the composer needs. It is refreshed from the daemon
 // and updated by the content-free session.watch feed; it is never an
 // authority for anything.
 @MainActor
@@ -44,7 +44,6 @@ final class Desk {
     private(set) var workspaces: [JSON] = []
     private(set) var forgotten: Set<String> = []
     private(set) var lastFolder = ""
-    private(set) var outbox: [JSON] = []
     private(set) var models: JSON = .null
     var error: String?
     private var version = 0
@@ -57,7 +56,6 @@ final class Desk {
             guard let self, method == "session.event" else { return }
             switch params["kind"].str {
             case "session.state": self.watch(params["payload"])
-            case "outbox.changed": Task { await self.refreshOutbox() }
             default: break
             }
         }
@@ -67,7 +65,6 @@ final class Desk {
         sessions = [:]
         states = [:]
         pending = [:]
-        outbox = []
     }
 
     func start() async {
@@ -75,7 +72,6 @@ final class Desk {
         states = [:]
         await refreshSetup()
         await refresh()
-        await refreshOutbox()
         if conn.has("session.watch"), let list = try? await conn.call("session.watch") {
             for state in list.array { watch(state, notify: false) }
         }
@@ -113,11 +109,6 @@ final class Desk {
             }
         }
         pending = next
-    }
-
-    func refreshOutbox() async {
-        guard conn.has("outbox.list"), let list = try? await conn.call("outbox.list") else { return }
-        outbox = list.array
     }
 
     func refreshSetup() async {
@@ -202,7 +193,7 @@ final class Desk {
         return out
     }
 
-    var needsYou: Int { waiting.count + outbox.count }
+    var needsYou: Int { waiting.count }
 
     // folders are where a new task may start: the workspaces the person
     // named, then the folders tasks used, newest first, less the ones

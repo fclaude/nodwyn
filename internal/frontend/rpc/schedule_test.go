@@ -739,3 +739,13 @@ func TestOwnerComputerMakesThisComputersChoices(t *testing.T) {
 		t.Fatalf("the owner schedule's actor: %+v", state.Definition)
 	}
 }
+
+// taskEvents is a task's log as its store holds it.
+func taskEvents(t *testing.T, s *server, id string) []log.Event {
+	t.Helper()
+	page, err := s.store().ReadLog(id, 0, 0, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return page.Events
+}

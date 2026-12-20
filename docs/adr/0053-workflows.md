@@ -4,7 +4,8 @@
   amendment to ADR 49, §11 (slice 0), slice 2, slice 3 (pull requests and
   commands), slice 4 (the outbox), slice 5 (Gmail) and slice 6 (the TUI and the
   command line) the same day, amended below; the rest not built (see "Not
-  built")
+  built"); slices 3, 4 and 5 and the outbox removed 2026-12-19, unused
+  beyond fakes (see the last amendment)
 - Date: 2026-10-17
 - Amends: 49 (a schedule becomes a workflow whose runs all go to one task;
   schedules stop being read from every task's log), 30 (a daemon may start at
@@ -604,3 +605,42 @@ starts afresh: its first check is recorded as a new workflow's is, and the
 old subjects are dropped (the one task of one-task routing stays). Changing
 only the key, the events (`on`) or anything else keeps what was seen.
 
+
+## Amendment 2026-12-19: workflows that watch a source, and the outbox, are removed
+
+§4 (watchers that poll), §5 and §6 as they apply to events, §7 (the
+outbox), §8 (a workflow's log) and the slices that built them (3, 4, 5 and
+the outbox half of 6) are withdrawn. They were built and tested against
+fakes of Gitea, GitHub and Gmail, and nothing records a use of them beyond
+the tests: the Go tests, the `workflows` and `mail` browser checks and the
+live suite's two workflow scenarios (a command source printing a file the
+test wrote) are the only callers there ever were. Code that no one runs still has to be
+kept working, reviewed and explained, so it is parked rather than kept.
+
+Removed: `internal/watch`, `internal/workflow`, the daemon's poller (a loop
+every 30 seconds beside the scheduler), the `workflow.*` methods
+(`list`, `read`, `write`, `remove`, `pause`, `check`, `test`), `outbox.list`,
+`outbox.decide` and the `outbox.changed` event, their entries in the
+bridge's tiers, the console's builder (**Watch for events**), held-answer
+cards on Home and `outbox.js`, the iPhone app's held answers, `nodwyn
+outbox` and `nodwyn workflows check`, the fakes of a forge and of Gmail, and
+the `mail` and `workflow-empty-credentials` browser checks.
+
+Kept: timetables, which are scheduled tasks (ADR 49, slice 2 of this ADR):
+the `schedule.*` methods, `internal/schedule`, the Workflows page, which now
+lists timetables only, the daily spend limit, `nodwyn workflows` with
+`pause`, `resume` and `run`, the login item and the desktop notices
+(slice 0). The iPhone app's Workflows page lists the timetables from
+`session.list` and pauses, resumes or runs one now, where it used to list
+only the workflows that watched a source.
+
+A daemon that has workflow logs in its data directory, `workflows/<id>.jsonl`,
+leaves them as they are: it reads and writes them no more, and nothing
+deletes them. Task logs keep what those workflows wrote into them, and still
+read: `session.origin` stays a known kind, `schedule.run` keeps its
+`workflow` and `event` fields, and the console and the app still show an
+attachment a workflow made and its run marker. Configuration had no key of
+its own for these workflows, so no key is retired.
+
+The code is in git before the commit that removed it; bringing it back is a
+revert of that commit, plus the record of the use that asks for it.

@@ -120,11 +120,11 @@ check(async () => {
   assert.ok(workflow.includes('Write scheduled') && workflow.includes('Tuesdays and Thursdays at 15:00') && workflow.includes('Next: Tue 20 Oct 2099 15:00') && workflow.includes('up to $5.00 a day'), `the Workflows page does not say it: ${workflow}`);
   assert.strictEqual(await page.getAttribute('.nav-link[href="#/workflows"]', 'aria-current'), 'page', 'the sidebar does not mark the Workflows page');
   await page.screenshot({ path: `${out}/schedule-workflows.png` });
-  // New workflow starts one on Home, in the Schedule dialog with every
+  // New timetable starts one on Home, in the Schedule dialog with every
   // choice of a task beside it.
   await page.click('#new-workflow');
   await page.waitForSelector('dialog.schedule-dialog[open] #schedule-message');
-  assert.strictEqual(await page.evaluate(() => location.hash), '#/', 'New workflow did not go to Home');
+  assert.strictEqual(await page.evaluate(() => location.hash), '#/', 'New timetable did not go to Home');
   await page.click('button[aria-label="Close schedule"]');
   await page.evaluate((hash) => location.hash = hash, taskHash);
   await page.waitForSelector('.task[data-loaded]');

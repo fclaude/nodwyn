@@ -106,12 +106,11 @@ it is built.
    moved into core; and the exfil scenarios and the two-session race that
    prove it (WT5).
 3. **Workflows (ADR 53).** The timetable, slice 0 (a login item, the
-   daemon's desktop notices), the Workflows page and a daily limit, workflows
-   that watch pull requests, Gmail or a command, the outbox (a review posted,
-   or a draft reply saved, when the person says yes), and the TUI's and the
-   command line's lists and decisions are built, against fakes (no real forge
-   or mailbox yet). Open: IMAP (not offered), and trying each against a real
-   Gitea, GitHub and Gmail.
+   daemon's desktop notices), the Workflows page and a daily limit, and the
+   command line's list are built. Workflows that watched pull requests, Gmail
+   or a command, and the outbox, were built against fakes, never used beyond
+   them, and removed on 2026-12-19; they are in git before that commit if a
+   need for them is recorded.
 4. **Retrieval beyond words (ADR 51, 50).** The measurement of what words
    alone find, then vectors from a small model shipped inside nodwyn, fused
    with the words (R4), model-written summaries, and providers' embeddings

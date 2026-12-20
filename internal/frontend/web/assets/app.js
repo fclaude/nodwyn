@@ -291,7 +291,7 @@ function draw(routeChanged, what) {
   renderSidebar($("sidebar"), { desk, hosts, route, conn, rerender: () => render() });
   // What waits, on every host (ADR 54).
   const waiting = hosts.needsYou();
-  const attention = waiting.length + hosts.outbox().length;
+  const attention = waiting.length;
   $("topbar-count").textContent = attention ? `${attention} need${attention === 1 ? "s" : ""} you` : "";
   $("topbar-count").hidden = !attention;
   // On a phone the sidebar is a drawer, so this is the way to what waits.
@@ -351,12 +351,12 @@ function draw(routeChanged, what) {
     if (route.name === "settings") renderSettings(view, settingsCtx(ctx, entry));
     else if (route.name === "workspaces") renderWorkspaces(view, ctx);
     else if (route.name === "connections") renderConnections(view, { ...ctx, tab: route.tab });
-    else if (route.name === "workflows") renderWorkflows(view, { ...ctx, tab: route.tab });
+    else if (route.name === "workflows") renderWorkflows(view, ctx);
     else if (route.name === "hosts") renderHosts(view, ctx);
   } else if (route.name === "hosts" && !editing(view)) {
     // A host's state changes while the page is open.
     renderHosts(view, ctx);
-  } else if (route.name === "workflows" && !route.tab) {
+  } else if (route.name === "workflows") {
     // Its rows follow the list: a run starting, ending or skipped changes
     // what they say.
     renderWorkflows(view, ctx);

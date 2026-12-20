@@ -15,49 +15,52 @@ struct PageHeader: View {
 }
 
 // WorkflowsView is the console's Workflows page as a paired device has it
-// (protocol.md, ADR 53): every workflow with its state and today's runs, to
-// pause, check or run now. Making and changing one stays with the console.
+// (protocol.md, ADR 53): every timetable, which is a scheduled task, with
+// when it runs next and today's runs, to pause, resume or run now. Making
+// and changing one stays with the console.
 struct WorkflowsView: View {
     @Environment(AppModel.self) private var app
     let desk: Desk
-    @State private var list: [JSON] = []
     @State private var error: String?
-    @State private var loading = true
     private var conn: Connection { desk.conn }
+    // timetables are the tasks with a schedule, as session.list says them:
+    // those not archived first, by name.
+    private var timetables: [Session] {
+        desk.all.filter { !$0.raw["schedule"]["definition"].isNull }
+            .sorted { ($0.archived ? 1 : 0, $0.title) < ($1.archived ? 1 : 0, $1.title) }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(title: "Workflows", lede: "Timetables and the workflows that watch a source. Make or change one in the console.")
+                PageHeader(title: "Workflows", lede: "Timetables: each sends a message or runs a Scheme program in its task when its time comes. Make or change one in the console.")
                 if let error { Banner(text: error, bad: true) { self.error = nil } }
-                if loading { ProgressView() } else if list.isEmpty { Text("No workflows yet.").font(Face.sans(16)).foregroundStyle(Ink.muted) }
-                ForEach(Array(list.enumerated()), id: \.offset) { _, w in
-                    let d = w["definition"].isNull ? w : w["definition"]
-                    let paused = d["paused"].bool || w["paused"].bool
+                if timetables.isEmpty { Text("No timetables yet.").font(Face.sans(16)).foregroundStyle(Ink.muted) }
+                ForEach(timetables) { s in
+                    let sc = s.raw["schedule"]
+                    let d = sc["definition"]
+                    let paused = d["paused"].bool
                     Card {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(d["name"].string ?? w["name"].str).font(Face.sans(18, .semibold)).foregroundStyle(Ink.ink)
-                            Spacer()
-                            if w["running"].bool { Text("running").font(Face.sans(12, .semibold)).foregroundStyle(Ink.accentLink) }
-                            if paused { Text("paused").font(Face.sans(12, .semibold)).foregroundStyle(Ink.warnInk) }
-                        }
-                        if !w["sentence"].str.isEmpty { Text(w["sentence"].str).font(Face.sans(15)).foregroundStyle(Ink.ink2) }
-                        if !w["status"].str.isEmpty { Text(w["status"].str).font(Face.sans(13)).foregroundStyle(Ink.faint) }
-                        let today = w["today"]
-                        if !today.isNull { Text("Today: \(today["runs"].int ?? 0) run\(today["runs"].int == 1 ? "" : "s") · \(usd(today["cost"].double ?? 0, estimated: false))").font(Face.sans(13)).foregroundStyle(Ink.faint) }
-                        ForEach(Array(w["recent"].array.prefix(3).enumerated()), id: \.offset) { _, r in
-                            Button {
-                                if !r["task"].str.isEmpty { app.open(.task(r["task"].str)) }
-                            } label: {
-                                Text("• \(r["subject"].string ?? r["summary"].str) · \(ago(parseTime(r["when"].str)))").font(Face.sans(13)).foregroundStyle(Ink.muted).lineLimit(1)
+                            Button { app.open(.task(s.id)) } label: {
+                                Text(s.title).font(Face.sans(18, .semibold)).foregroundStyle(Ink.ink)
                             }.buttonStyle(.plain)
+                            Spacer()
+                            if s.busy { Text("running").font(Face.sans(12, .semibold)).foregroundStyle(Ink.accentLink) }
+                            if paused || s.archived { Text("paused").font(Face.sans(12, .semibold)).foregroundStyle(Ink.warnInk) }
                         }
+                        if !sc["sentence"].str.isEmpty { Text(sc["sentence"].str).font(Face.sans(15)).foregroundStyle(Ink.ink2) }
+                        let next = s.archived ? "Archived, so paused" : paused ? "Paused" : !sc["held"].str.isEmpty ? sc["held"].str : sc["next_words"].array.first.map { "Next: \($0.str)" } ?? "No automatic time pending"
+                        Text(next).font(Face.sans(13)).foregroundStyle(sc["held"].str.isEmpty ? Ink.faint : Ink.warnInk)
+                        let today = sc["today"]
+                        let last = sc["history"].array.first.map { " · Last: \($0["what"].str)" } ?? ""
+                        Text("Today: \(today["runs"].int ?? 0) run\(today["runs"].int == 1 ? "" : "s") · \(usd(today["cost"].double ?? 0, estimated: false))\(last)").font(Face.sans(13)).foregroundStyle(Ink.faint)
                         HStack {
-                            if conn.has("workflow.pause") {
-                                Button(paused ? "Resume" : "Pause") { Task { await act("workflow.pause", ["id": w["id"], "paused": .bool(!paused)]) } }.buttonStyle(PillButton())
+                            if conn.has("schedule.pause") && (!paused || conn.has("schedule.set")) {
+                                Button(paused ? "Resume" : "Pause") { Task { await act("schedule.pause", ["id": .string(s.id), "paused": .bool(!paused)]) } }.buttonStyle(PillButton())
                             }
-                            if conn.has("workflow.check") && !d["source"].isNull {
-                                Button("Check now") { Task { await act("workflow.check", ["id": w["id"]]) } }.buttonStyle(PillButton())
+                            if conn.has("schedule.run") && !s.archived {
+                                Button("Run now") { Task { await act("schedule.run", ["id": .string(s.id)]) } }.buttonStyle(PillButton())
                             }
                         }
                     }
@@ -65,21 +68,16 @@ struct WorkflowsView: View {
             }
             .padding(16)
         }
-        .refreshable { await load() }
+        .refreshable { await desk.refresh() }
         .background(Ink.bg)
         .toolbar(.hidden, for: .navigationBar)
-        .task { await load() }
-    }
-
-    private func load() async {
-        defer { loading = false }
-        do { list = try await conn.call("workflow.list").array } catch { self.error = "Could not read the workflows: \(error.localizedDescription)" }
+        .task { await desk.refresh() }
     }
 
     private func act(_ method: String, _ params: JSON) async {
         do {
             _ = try await conn.call(method, params)
-            await load()
+            await desk.refresh()
         } catch { self.error = error.localizedDescription }
     }
 }

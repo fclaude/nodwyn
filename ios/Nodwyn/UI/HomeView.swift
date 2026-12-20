@@ -58,7 +58,6 @@ struct HomeView: View {
                 ask
                 folders
                 section("Running", desk.active.filter { $0.busy }, empty: "Nothing is running.")
-                if !desk.outbox.isEmpty { outbox }
                 section("Recently finished", Array(desk.active.filter { !$0.busy }.prefix(8)), empty: "Nothing finished yet.")
             }
             .padding(16)
@@ -356,31 +355,6 @@ struct HomeView: View {
         }
     }
 
-    private var outbox: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Eyebrow("Waiting to be posted")
-            ForEach(Array(desk.outbox.enumerated()), id: \.offset) { _, item in
-                Card(warn: true) {
-                    Text(item["subject"].string ?? item["summary"].str).font(Face.sans(16, .semibold)).foregroundStyle(Ink.ink)
-                    Text("\(item["name"].str) · \(item["kind"].str == "draft" ? "a draft reply" : "a review comment")").font(Face.sans(13)).foregroundStyle(Ink.muted)
-                    Text(item["body"].str).font(Face.sans(14)).foregroundStyle(Ink.ink2).lineLimit(6)
-                    if conn.has("outbox.decide") {
-                        HStack {
-                            Button(item["kind"].str == "draft" ? "Save draft" : "Post review") { Task { await decide(item, "post") } }.buttonStyle(PillButton(kind: .accent))
-                            Button("Discard") { Task { await decide(item, "discard") } }.buttonStyle(PillButton(kind: .danger))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func decide(_ item: JSON, _ decision: String) async {
-        do {
-            _ = try await conn.call("outbox.decide", ["workflow": item["workflow"], "id": item["id"], "decision": .string(decision)])
-        } catch { desk.error = error.localizedDescription }
-        await desk.refreshOutbox()
-    }
 }
 
 // AskEditor is the ask box's text field: the only view a keystroke redraws.

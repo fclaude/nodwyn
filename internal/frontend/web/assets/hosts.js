@@ -114,10 +114,6 @@ export class Hosts {
       .flatMap((e) => e.desk.needsYou().map((item) => ({ item, desk: e.desk, host: e })))
       .sort((a, b) => new Date(b.item.last_event) - new Date(a.item.last_event));
   }
-  // outbox is every host's answers waiting to be posted, with their desks.
-  outbox() {
-    return this.live().flatMap((e) => e.desk.outbox.map((held) => ({ held, desk: e.desk, conn: e.conn, host: e })));
-  }
 }
 
 // state is what a host's connection says: a dot's class, the words, and the

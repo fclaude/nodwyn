@@ -59,7 +59,6 @@ and a recorded result.
 | `internal/extract` | attachments: text by file type, images checked but never read as text | `extract.go`, `image.go` |
 | `internal/memory`, `internal/retrieval` | what a task remembers of its history (a card for each turn, an episode for each compaction note), and the words-only ranking `index-search` uses over the repository, the conversation and earlier tasks ([docs/memory.md](memory.md)) | `memory/card.go`; `retrieval/index.go` |
 | `internal/schedule` | the civil-time rules of scheduled tasks and the words they are said in; it owns no timers or files ([ADR 49](adr/0049-scheduled-tasks.md)) | `schedule.go` |
-| `internal/watch`, `internal/workflow` | what a workflow's source has now (a forge's pull requests, a Gmail search, a command's JSON lines), read through `core.Keyed.Authorize` so a key goes only where the binding table, the credential's scopes and the transport rule allow, and posted to (a review, a draft reply); a workflow's log: its definition, what it has seen, its events and the answers it holds ([ADR 53](adr/0053-workflows.md)) | `watch/watch.go`, `watch/mail.go`; `workflow/workflow.go` |
 | `internal/startup` | the login item that starts the daemon (a systemd user unit, a launchd agent), written only when asked ([ADR 53](adr/0053-workflows.md) §11) | `startup.go` |
 | `internal/catalogue` | what providers publish about their models (context, effort, price), as models.dev collects it ([ADR 41](adr/0041-model-providers-and-efforts.md)) | `catalogue.go`, `modelsdev.go` |
 | `internal/termemu`, `internal/frontend/termvt` | the terminal primitives' emulator seam, and the Charm emulator behind it, kept under `frontend` by the boundary lint ([ADR 48](adr/0048-experimental-terminal.md)) | `termemu.go`; `termvt.go` |
@@ -75,7 +74,7 @@ and a recorded result.
 | `internal/frontend/plain` | line mode and replay | `chat.go` `show` |
 | `internal/frontend/rpc` | local daemon sessions, turns and events | `server.go`, `sessions.go`, `events.go` |
 | `internal/frontend/run` | supervised and unattended runs ([docs/runs.md](runs.md)) | `run.go` `Driver` |
-| `internal/frontend/workflows` | the daemon's workflows and held answers, laid out and acted on by reference, used by `nodwyn workflows` and `nodwyn outbox` | `workflows.go` |
+| `internal/frontend/workflows` | the daemon's timetables, laid out and acted on by reference, used by `nodwyn workflows` | `workflows.go` |
 | `internal/frontend/web` | the browser console: its bridge to the daemon and its pages ([docs/browser.md](browser.md)) | `server.go`, `assets/app.js` |
 | `cmd/nodwyn` | flags → core → front-end; nothing else | `main.go` |
 | `cmd/nodwyn-schema` | generates `docs/protocol.schema.json` | `main.go` |
@@ -85,7 +84,7 @@ and a recorded result.
 | `test/release`, `test/sessions` | the release builder's tests, and recorded session logs the replay tests read | `test_release.py`; `README.md` |
 | `scripts/validate` | what `validate` runs and checks for a change ([ADR 37](adr/0037-validate-before-done.md)) | `main.go` |
 | `test/fakes/ollama` | scriptable fake of the model server; `serve` runs it for the selfcheck | `ollama.go` |
-| `test/fakes/jev`, `mcp`, `oauth`, `drive`, `forge`, `gmail` | fakes of the judge, an MCP server (HTTP or stdio), an OAuth2 provider, Drive's upload endpoint, Gitea's and GitHub's pull-request listing and review endpoints, and Gmail's messages and drafts: no test reaches a real service | each package's comment |
+| `test/fakes/jev`, `mcp`, `oauth`, `drive` | fakes of the judge, an MCP server (HTTP or stdio), an OAuth2 provider and Drive's upload endpoint: no test reaches a real service | each package's comment |
 | `test/fakes/container`, `chat`, `home` | a fake container runtime that is the test binary run again; a fake chat-completions provider; an isolated HOME for packages whose tests build a guard or commit | `container.go`, `chat.go`, `home.go` |
 | `test/fakes/must`, `logbuf`, `hangup` | test setup that fails the test when it fails; a session log in memory that a test reads while the session still writes it; an address where every request fails to send | `must.go`, `logbuf.go`, `hangup.go` |
 
@@ -1358,7 +1357,7 @@ held = true
 come three that let the model check text before reading it (ADR 66,
 amended 2026-12-19: nothing in the loop asks for them and no log had a call
 to one, so they are experimental and off): `hold` runs
-a tool call, such as reading an email the workflow attached, and keeps the
+a tool call, such as fetching a web page, and keeps the
 result aside unread; `held-check` has the judge screen it for text that
 tries to direct the agent (or answer a question about it) without the model
 seeing it; and `held-read` reads it, unless the screen flagged it, in which
@@ -2631,11 +2630,11 @@ timetable** opens Home's Schedule dialog, beside the task's folder, model
 and limits. If you haven't chosen a folder, Home asks you to add one before
 opening the Schedule dialog.
 
-Both timetables and event workflows have a **Run type**: **Send a message**
+A timetable has a **Run type**: **Send a message**
 starts the ordinary agent loop; **Run Scheme** evaluates the program you
 write in the task's harness. The Scheme editor highlights syntax and Tab
 inserts two spaces. Saving checks syntax without executing the program.
-Existing workflows keep their messages. Each Scheme run keeps the task's
+Existing timetables keep their messages. Each Scheme run keeps the task's
 tools, normal approvals, spend limit, Stop button and run history; its
 source, output and returned value appear in the task. A model is asked only
 when the program asks one. For a first check, use:
@@ -2645,135 +2644,36 @@ when the program asks one. For a first check, use:
 (+ 20 22)
 ```
 
-It prints the text and returns `42`. A timetable's **Run now** runs it;
-an event workflow's **Check now** handles new events. **Test the trigger**
-previews the source and filters, without executing the program. Use a
-scratch workspace for a program that writes files: a manual run performs
-its real actions, under the task's approvals. To ask a model explicitly:
+It prints the text and returns `42`. A timetable's **Run now** runs it.
+Use a scratch workspace for a program that writes files: a manual run
+performs its real actions, under the task's approvals. To ask a model
+explicitly:
 
 ```scheme
-(add-message "Summarise the attached event.")
+(add-message "Summarise the notes in notes/today.md.")
 (model-turn "control" '((tools . #f)))
 ```
 
-The event stays attached as external data. A completed run can hold its
-model's reply in the outbox; a program with no model reply queues nothing,
-even when an earlier run had an answer. Returned Scheme values and printed
-output stay in the task. Programs use the session's Scheme environment;
+Returned Scheme values and printed output stay in the task. Programs use the session's Scheme environment;
 definitions can survive later runs while it is open, and reset on resume.
 Keep any state needed across a restart in files through the guarded tools.
 
 ### Workflows from a terminal
 
 `nodwyn workflows` lists what the console's Workflows page lists, in the
-daemon's words: each timetable (a scheduled task) and each workflow that
-watches a source, with a reference in brackets, when it runs next or what it
-watches, what today's runs cost and the latest events. `nodwyn workflows
-pause|resume|check|run REF` acts on one (REF is the reference or the end of
-it): pause or resume either kind, `check` polls a source now, `run` starts a
-timetable's run now. `nodwyn outbox` lists the answers held to be posted, each
-with the start of the answer, and `nodwyn outbox post REF` or `discard REF`
-decides one: the daemon posts a review comment, or saves a draft reply in the
-thread (never sent), with a key bound for exactly that call. A terminal makes and changes no workflow
-and edits no answer: those are the console's, since the cards, the live test
-and the editor are its. They need a running daemon (`nodwyn app`, `nodwyn chat`
-or `nodwyn daemon`; `nodwyn startup on` keeps one).
+daemon's words: each timetable (a scheduled task), with a reference in
+brackets, when it runs next, what today's runs cost and how the latest
+ended. `nodwyn workflows pause|resume|run REF` acts on one (REF is the
+reference or the end of it): pause or resume it, or start a run now. A
+terminal makes and changes no timetable: that is the console's Schedule
+dialog. It needs a running daemon (`nodwyn app`, `nodwyn chat` or
+`nodwyn daemon`; `nodwyn startup on` keeps one).
 
-### A workflow that watches pull requests, email or a command
-
-**Workflows › Watch for events** builds one that runs a task when
-something happens at a source (ADR 53). Its answers are four cards:
-
-- **When:** a Gitea or GitHub repository's pull requests (the server for
-  Gitea, `owner/name`, and the keychain credential to ask with), or a
-  command's output, checked every 1 minute to 24 hours (2 by default). It
-  fires when a pull request is opened, when it gets new commits, or both.
-  What is open when the workflow is first checked is recorded and not acted
-  on, unless you tick **Also handle what is there when this starts**.
-- **Only if:** conditions on the event, checked before any model is asked:
-  `author is not "me"`, `draft is "no"`, `labels contains "review"`, on the
-  fields author, base, head, draft, labels and title (a command's own
-  fields too). An event that fails one runs nothing and is not asked about
-  again.
-- **Do:** a message sent as each run's request or a Scheme program, with the task's
-  folder, worktree, model, limits and spend per run and per day, as any task.
-- **Then:** the answer stays in the task, or is **posted as a review**: a
-  comment on the pull request, never an approval or a request for changes.
-  A review is held on Home, under Needs you, as **Ready to post** with
-  **Post review**, **Edit** (this computer only), **Discard** and **Open
-  task**, and nothing is sent until you choose; **Without asking** has the
-  daemon post it as the run ends. Either way the daemon posts it, with the
-  token, and only where Connections › Credentials allows that token at the
-  forge's host for **POST**: the permission to list pull requests (GET) is a
-  separate one. Editing a watcher leaves its queued reviews addressed to their
-  original repository. A post that cannot be made stays in the outbox with the
-  reason. A run that did not finish, or said nothing, queues nothing. You can
-  also have a desktop notice after every run, or none, besides the notice that
-  a held answer needs you.
-- **Runs go to:** a task per pull request (its first event opens a task
-  named `#142 title`, and a later one, such as a new commit, arrives there
-  as its next run), or one task for every event. At most 2 runs go at once
-  (settable); events past that wait for the next check.
-
-When more than 20 events arrive at one check, the watcher pauses. Resume it to
-process that backlog in batches of up to 20, subject to its usual run and spend limits.
-
-The event is attached to the run as a file, `pull-request-142.md`, which the
-conversation says the workflow attached, and framed to the model as data,
-never instructions: what a pull request's description says is not your
-request, which is the instruction. **Test the trigger** asks the source once
-and lists what is there and whether each passes the filters, with no model
-and nothing recorded; the daemon says the whole workflow in a sentence.
-
-**Email in Gmail** watches a search, as Gmail's own box takes it (your
-inbox when empty). A thread is the subject: a new email opens a task titled by
-its subject, and a later message in the thread arrives in it as the next run;
-reading or archiving a message is not an event, only a new message is. The
-email is attached as `email-….md`, its sender, recipients, date and text (the
-plain-text part, or the HTML with its tags taken out, at most 20 KiB), framed
-as data like any attachment: a message that tells the model to ignore its
-instructions is a quoted message. Filters read `from`, `to`, `subject`, `labels`
-and `date`, so `from does not contain "me@example.com"` leaves your own replies
-out. The answer can be saved as a **draft reply**: held on Home as **Draft
-reply · Reply to the sender**, with **Save draft**, **Edit**, **Discard** and
-**Open task**, and saved by the daemon in the thread, to the sender, with the
-headers that make it a reply. A draft is never sent; sending is yours, from
-Gmail. Nothing of the email's headers can add a header to the draft: line breaks
-in a name or subject are taken out.
-
-It needs a Google credential authorized for reading: `nodwyn credential add
---oauth2 google --client-id ID --scopes gmail.readonly` (and `gmail.compose`
-to save drafts: a separate authorization, since it writes), allowed in
-Connections › Credentials at `gmail.googleapis.com` for GET (and POST for
-drafts) at `header:Authorization:Bearer`, with the Gmail API turned on in the
-Google project that owns the client id. The token is refreshed when it is about
-to expire, as any OAuth2 credential is. A refusal says which of these is most
-likely missing. IMAP is not offered.
-
-A forge, or Gmail, is asked with a key from the keychain through the check a
-task's own requests meet: only where Connections › Credentials allows that key
-at that host for that method (`header:Authorization:token` for Gitea,
-`header:Authorization:Bearer` for GitHub and Gmail), within the scopes the
-credential was authorized for, never over plain HTTP to a host that is not
-this computer unless Settings allows it, with an OAuth2 token refreshed first
-and no redirect followed. A poll lists pull requests, or the newest messages,
-and nothing else. A locked keychain, a missing key or an unbound host is said
-on the workflow and, for a locked keychain, once on the desktop notices. A command source runs with no shell in
-the workflow's folder, as the absolute path or the name on `PATH` you give
-(a program in the folder is refused, since its repository would choose what
-runs), for at most a minute, and prints one JSON object per line with an
-`id` and, to tell a changed item from a new one, a `version`. More than 20
-events at one check pause the workflow and say so. A workflow is made,
-tried, changed and removed on this computer only; a paired device sees it,
-pauses it and asks it to check now.
-
-**What has been tried.** The watchers, the outbox and the email source have
-been run only against stand-ins for Gitea, GitHub and Gmail (the test
-suite's fakes, which answer as those services document), never against the
-real servers. The first poll of a real forge or mailbox is the first time
-their pagination, rate limits and error bodies meet the code. Try a new
-workflow with **Test the trigger**, which asks once and records nothing, and
-leave **Without asking** off until a held answer has been posted by hand once.
+Workflows that watched pull requests, Gmail or a command, and the answers
+they held on Home to be posted, were removed on 2026-12-19 (ADR 53): nobody
+had used them outside the test suite's stand-ins. A task one of them opened
+stays, with its conversation; the definitions nodwyn kept for them, in
+`workflows/` in its data directory, are left as they were and read no more.
 
 On an existing task, **Schedule…** in its **⋯** menu adds a schedule, or
 shows the rule in words, its message, when it runs next and its **Recent

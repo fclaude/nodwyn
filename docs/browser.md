@@ -138,23 +138,14 @@ top right and the edit form folded behind **Edit**; the transcript shows a
 `session.schedule` record by its `words`. Schedule creation and
 changes are local-only; devices can pause and run now. A pause survives reload,
 as do edits and removal. Runs discard Don’t ask and use normal approvals.
-The **Workflows** page (`#/workflows`, `workflows.js`) lists every workflow:
-those that watch a source (`workflow.list`, with their sentence, status, the
-latest events linking to their tasks, and Pause, Check now, Edit and
-Remove, which asks first) and every schedule
+The **Workflows** page (`#/workflows`, `workflows.js`) lists every timetable,
+each schedule
 from the desk's list with its sentence, next time or why not, `today` (runs
 and cost against `day_cost`) and the latest `history` entry, with Pause or
 Resume, Run now and Schedule…; it follows the list as runs start and end.
 **New timetable** goes to Home and opens its Schedule dialog once Home is
-drawn. A held answer is a card on Home under Needs you (`outbox.js`): **Ready to post**,
-the workflow's name, the pull request, the first lines of the answer, with
-**Post review**, **Edit** (a dialog with the whole text, so a redraw of Home
-does not lose it; this computer only), **Discard** and **Open task**. The
-topbar counts held answers with the tasks that need you, and the desk reads
-`outbox.list` at the start and on the pushed `outbox.changed`. The builder's
-**Then** card chooses leaving the answer in the task or posting it as a review
-(held, or **Without asking**) and the notice after each run.
-Both the timetable dialog and the builder's **Do** card offer **Run type**:
+drawn. With none, it says a timetable starts from Home.
+The timetable dialog offers **Run type**:
 **Send a message** or **Run Scheme**. `runeditor.js` shares the editor:
 a native textarea over a highlighted layer of text nodes, with comments,
 strings, keywords and literals coloured in either theme, Tab indentation
@@ -162,18 +153,12 @@ and scrolling kept together. Only the selected message or program is sent.
 The saved program is highlighted in the schedule dialog and the task's
 evaluation record. Syntax is checked before saving; a run records
 `eval.req`, output and `eval.result` under the normal task lifetime.
-**Run now** executes a timetable's program; **Check now** handles new
-events. **Test the trigger** does not execute Scheme. A program can ask a
-model with `add-message` and `model-turn`, and only that run's model reply
-can enter its outbox.
-**Watch for events** opens the builder, `#/workflows/new` (and
-`#/workflows/<id>` to change one): cards for When, Only if, Do and Runs go
-to, the credential names from `credentials.list`, and **Test the trigger**,
-which shows `workflow.test`'s sentence and what is there, and says nothing
-is recorded. The page works out no words of its own. Its state is kept while
-the page is redrawn by the desk, and dropped when it is left. The transcript
-labels an event the workflow attached "Attached by workflow “name”", never
-"You attached", and its run marker "Workflow run · the event". The dialog has a daily spend limit beside the one per run and says
+**Run now** executes a timetable's program. A program can ask a
+model with `add-message` and `model-turn`. The page works out no words of
+its own. In an older log, written while workflows could watch a source
+(until 2026-12-19, ADR 53), the transcript labels an event such a workflow
+attached "Attached by workflow “name”", never "You attached", and its run
+marker "Workflow run · the event". The dialog has a daily spend limit beside the one per run and says
 what today's runs came to.
 Home lists each schedule's sentence and next time, or Paused, each card with Pause or Resume and
 Run now. The daemon coalesces missed times,

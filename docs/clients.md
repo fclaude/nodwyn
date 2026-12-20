@@ -25,7 +25,8 @@ ADR 47, a task's helpers, ADR 27, a task's own limits, ADR 49 amended
 retrieval, ADR 50, line mode on the daemon, the console as a phone's
 app, ADR 52, devices that pair by invitation and sign in with a passkey,
 ADR 30 amended 2026-10-17 twice, workflows, ADR 53, and several hosts in one
-window, ADR 54, included; the terminal UI was removed on 2026-12-19, ADR 67), so work on a client starts from it instead of a
+window, ADR 54, included; the terminal UI was removed on 2026-12-19, ADR 67, and
+the workflows that watched a source and their outbox the same day, ADR 53), so work on a client starts from it instead of a
 fresh survey of the code. It does not
 replace the per-client docs. A change that gives one client something
 updates its row here in the same commit, and a gap is either **not built**,
@@ -56,10 +57,8 @@ it can see the thing but not change it.
 | Installed on a phone's Home Screen (ADR 52) | yes, over https: the console is a web app; the iPhone app is native (ADR 64, below) | — | — |
 | Create and manage schedules (ADR 49) | yes, Home’s **Options › Schedule…** and a task’s **Schedule…** (in its **⋯** menu): set times on chosen weekdays, an interval within hours of the day, monthly dates or weekday, once, a first minute and a last day; the daemon's sentence, next times and zone name; Home’s cards pause and run now; a device signed in with a passkey creates and changes them, and other paired devices can pause or run now | not built | not built |
 | A schedule's recent runs: when, how each ended or why it was skipped, cost (`history` in `schedule.read`, ADR 49 amended 2026-10-17) | yes, **Recent runs** in a task's **Schedule…** | — | `replay` shows the records |
-| Every workflow in one place, with today's runs and spend and a daily spend limit (ADR 53, slices 2 and 6): timetables and the ones that watch a source, pause, resume, check or run now | yes, the **Workflows** page; **New timetable** opens Home's Schedule dialog or prompts for a folder | — | `nodwyn workflows`, `nodwyn workflows pause\|resume\|check\|run REF` |
-| Workflow run type: a message or a Scheme program (ADR 53 amended 2026-11-11) | yes, **Run type** in the timetable dialog and event builder; Scheme syntax highlighting, validation on save, recorded source/output/result; Run now for timetables, Check now for new events | — | read and act through existing workflow commands; deliberate gap: no builder |
-| A workflow's answer held to be posted or saved as a draft reply (ADR 53, slices 4, 5 and 6): post, edit, discard | yes, Home's Needs you (**Post review** or **Save draft**, **Edit** on this computer, **Discard**); a paired device posts or discards what the run wrote | — | `nodwyn outbox`, `nodwyn outbox post\|discard REF`; the same gap |
-| A workflow that watches pull requests, email or a command (ADR 53, slices 3 and 5): build with Test the trigger, change, remove | yes, **Workflows › Watch for events**, on this computer; a paired device sees, pauses and checks | — | the same gap |
+| Every timetable in one place, with today's runs and spend and a daily spend limit (ADR 53, slices 2 and 6): pause, resume or run now | yes, the **Workflows** page; **New timetable** opens Home's Schedule dialog or prompts for a folder | — | `nodwyn workflows`, `nodwyn workflows pause\|resume\|run REF` |
+| Timetable run type: a message or a Scheme program (ADR 53 amended 2026-11-11) | yes, **Run type** in the timetable dialog; Scheme syntax highlighting, validation on save, recorded source/output/result; Run now | — | read and act through `nodwyn workflows`; deliberate gap: no editor |
 | Name a task | yes (`session.rename`); a task nobody named shows the title the model wrote from its first message (ADR 39, amended 2026-10-23) | — | `nodwyn sessions` lists first messages |
 | Archive, delete (ADR 39) | yes; delete on this computer, or on a device signed in with a passkey after a touch of it | — | — |
 | Quit while a turn runs | the task goes on in an independently running daemon; closing `nodwyn app` (or Ctrl+Q in its Linux window) ends tasks its own process serves | aborts it | — |
@@ -251,7 +250,6 @@ the bridge grants the device it paired as; it offers a control only when
 | Sign in with a passkey: make one with an invitation, sign in with one already made, the touch before a setup change | yes, where the console names the app (`--apple-app`) and the app is built for its host (ADR 64 §7); otherwise it pairs as a device that answers |
 | Home: Needs you (Review, Allow once), start a task in a folder, in a worktree when offered, the model and effort, the judge and who answers commands when the bridge offers them, running and finished tasks | yes |
 | Add a folder (`workspace.save`) | yes, when the bridge offers it (this computer's) |
-| Answers waiting to be posted (ADR 53): post or discard | yes; editing the words is the console's |
 | Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
 | A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes |
 | Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
@@ -259,7 +257,7 @@ the bridge grants the device it paired as; it offers a control only when
 | The plan, spend, turn time, context | read |
 | A task's model and effort, judge, approvals, Don't ask, limits | yes, when the bridge offers each |
 | A worktree's changes (`worktree.diff`) | read; comments for a review are the console's |
-| Workflows: pause, resume, check now | yes; making and changing one is the console's |
+| Workflows (timetables): their next time and today's runs; pause, resume, run now | yes; making and changing one is the console's |
 | Conversation search (ADR 51) | yes; opening a match opens the task, not its history |
 | Settings: approvals, the judge, timeouts, the default model, unlocking the keychain, inviting and revoking devices | yes, when the bridge offers each; read otherwise |
 | Attachments, schedules, providers and models, credentials, MCP servers, workspaces, the policy files | not built: the console's |

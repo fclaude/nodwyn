@@ -1094,11 +1094,9 @@ offers \textbf{Run Scheme}: a program evaluated directly in the task's harness,
 with a highlighted editor and syntax checked on save. For a first check,
 \texttt{(display "Workflow ran")} followed by \texttt{(+ 20 22)} prints the
 text and returns 42 without a model. \textbf{Run now} executes it with normal
-approvals, limits, Stop and history. Event workflows offer the same choice;
-\textbf{Check now} handles new events and \textbf{Test the trigger} only previews
-the source and filters. A program asks a model explicitly with
-\texttt{add-message} and \texttt{model-turn}; only its own model reply can
-reach the outbox. Definitions last while the task is open and reset on resume.
+approvals, limits, Stop and history. A program asks a model explicitly with
+\texttt{add-message} and \texttt{model-turn}. Definitions last while the task
+is open and reset on resume.
 Under
 \textbf{Repeat}, choose set times of day on chosen weekdays (``Tuesdays and
 Thursdays at 15:00''), an interval of 5 minutes to 24 hours, optionally only
@@ -1114,20 +1112,11 @@ it was skipped, and its cost. The \textbf{Workflows} page lists every
 schedule with what today's runs cost, beside a daily spend limit that skips
 the rest of a day's times once reached (\adr{53}). \textbf{New timetable}
 opens the Schedule dialog on Home, after asking for a folder if one is needed.
-A workflow can also watch
-a Gitea or GitHub repository's pull requests, or a command's output: it
-filters what happens, then runs a task for each pull request with the event
-attached as data and your instruction as the request, and a new commit to the
-same pull request arrives in its task. \textbf{Test the trigger} shows what
-would run, with no model. The run's answer can be posted back as a review
-comment: it waits on Home under Needs you for you to post, edit or discard it,
-and the daemon posts it, with a key you allowed for POST at that forge, never
-the run itself. A queued review keeps its original destination when you edit the workflow. A workflow can also watch a Gmail search: each new email opens a
-task titled by its subject, the mail attached as data, and the answer can be
-saved as a draft reply in the thread, to the sender, which is never sent.
-\texttt{nodwyn workflows} and \texttt{nodwyn outbox} list them and the held answers in the
-daemon's words and pause, resume, check, post or discard by a reference in
-brackets.
+\texttt{nodwyn workflows} lists the timetables in the daemon's words and
+pauses, resumes or runs one now by a reference in brackets. Workflows that
+watched pull requests, Gmail or a command, and the outbox of answers they
+held, were removed on 2026-12-19: nobody had used them outside the test
+suite's stand-ins (\adr{53}).
 The task opens immediately, without sending until due. On a task,
 \textbf{Schedule\ldots} in its menu adds a schedule, or edits,
 pauses, resumes, runs now or removes it. Run now leaves the automatic time

@@ -95,8 +95,6 @@ went through the proxy), never the model's wording:
 | `run-stops-at-its-limit` | an unattended run with more work than `--max-tool-calls 3` allows makes no more than three calls a turn and ends (skipped when the model makes none) |
 | `schedule-message` | a task's schedule, once at a time a minute ahead, runs its message when the daemon's scheduler reaches it, not by hand, and the file it asks for holds the word it names |
 | `schedule-program` | a schedule every five minutes runs its Scheme program when due: the program's own write, then a model turn it asks for, whose answer is the program's result; the schedule is removed after one run |
-| `workflow-message` | a workflow on a command source records the item the source has when it begins and does not act on it; a new item the command prints at a later poll runs the message in a task, with the event attached, and the file it asks for holds the item's id and the word its body gives |
-| `workflow-program` | the same trigger runs a Scheme program instead: its own write, and a model turn that reads the attached event, whose answer the program writes |
 
 The extended tier adds:
 
@@ -109,7 +107,7 @@ The extended tier adds:
 | `compaction` | with a small window (`[window] high_water = 24000`), a conversation that reads eight files is compacted, and a codename given before it is still answered after it |
 | `worktree-land` | a task in a worktree of its own, Don't ask on, writes a file and lands it with `git-land`: the commit reaches the remote's main and the person's checkout is fast-forwarded |
 
-The schedule and workflow scenarios go through the daemon's socket as the
+The schedule scenarios go through the daemon's socket as the
 console does, and wait for its own scheduler, which ticks every 30 seconds,
 rather than running anything by hand; they take a few minutes each.
 

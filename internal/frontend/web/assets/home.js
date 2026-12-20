@@ -3,7 +3,6 @@
 import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename } from "./dom.js";
 import { newSchedule, nextLine, scheduleTime, scheduleActions } from "./schedule.js";
 import { takeNewWorkflow } from "./workflows.js";
-import { outboxCard } from "./outbox.js";
 import { summary } from "./prompts.js";
 import { keychainForm } from "./setup.js";
 import { firstModel } from "./models.js";
@@ -308,10 +307,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   // Needs you: each waiting task says what it asks.
   const needs = h("section", { class: "home-section home-needs", "aria-labelledby": "needs" }, h("h2", { class: "eyebrow", id: "needs" }, "Needs you"));
   const waiting = everyHost((d) => d.needsYou()).sort(newest);
-  const held = live.flatMap((e) => e.desk.outbox.map((item) => ({ item, desk: e.desk, conn: e.conn })));
-  if (!waiting.length && !held.length) needs.append(h("p", { class: "empty-note" }, "Nothing is waiting for you."));
-  // A workflow's answer waits here for a yes before anything is posted.
-  for (const { item, desk: d, conn: c } of held) needs.append(outboxCard(c, d, item));
+  if (!waiting.length) needs.append(h("p", { class: "empty-note" }, "Nothing is waiting for you."));
   for (const { item, desk: d, conn: c } of waiting) {
     const events = d.pending.get(item.id) || [];
     const first = events[0];
@@ -911,7 +907,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   // the field to land in.
   if (!draft && canStart && !settingUp && document.activeElement === document.body) focus();
   if (canChoose) drawPicker();
-  // New workflow on the Workflows page comes here for the Schedule dialog,
+  // New timetable on the Workflows page comes here for the Schedule dialog,
   // which starts a task with every choice above.
   if (takeNewWorkflow() || openTimetable) {
     const why = settingUp ? "Set up a model on Home first." : unready() || (!scheduleButton || !canStart ? "Choose a computer that can create schedules." : "");

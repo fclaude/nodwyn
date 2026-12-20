@@ -15,16 +15,12 @@ import (
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/schedule"
-	"github.com/fclaude/nodwyn/internal/watch"
-	"github.com/fclaude/nodwyn/internal/workflow"
 )
 
-// nodwyn workflows and nodwyn outbox read what the console shows, in the same
-// words, and decide the same way: a held answer is discarded, a workflow paused
-// and resumed, and a reference that means nothing is refused. The daemon is in
-// this process; the workflow and its held answer are written where it reads
-// them, so no forge is needed.
-func TestWorkflowsAndTheOutboxFromTheCommandLine(t *testing.T) {
+// nodwyn workflows reads what the console's Workflows page shows, in the same
+// words, and acts the same way: a timetable is paused and resumed, and a
+// reference that means nothing is refused. The daemon is in this process.
+func TestWorkflowsFromTheCommandLine(t *testing.T) {
 	dir, err := os.MkdirTemp("/tmp", "nodwyn-wf-cli-")
 	if err != nil {
 		t.Fatal(err)
@@ -63,8 +59,7 @@ func TestWorkflowsAndTheOutboxFromTheCommandLine(t *testing.T) {
 		}
 		return stdout.String(), nil
 	}
-	// A scheduled task is a timetable: listed, paused and resumed like a
-	// workflow that watches a source.
+	// A scheduled task is a timetable: listed, paused and resumed.
 	cfg := config.Default()
 	session, err := core.New(core.Options{Config: cfg, Paths: paths, Repo: repo})
 	if err != nil {
@@ -91,60 +86,19 @@ func TestWorkflowsAndTheOutboxFromTheCommandLine(t *testing.T) {
 	if out, err := invoke("workflows", "--socket", socket, "resume", tableRef); err != nil || !strings.Contains(out, "resumed.") {
 		t.Fatalf("%q %v", out, err)
 	}
+	if out, err := invoke("workflows", "--socket", socket, "pause", "zzzzzzzz"); err == nil || !strings.Contains(out, "no timetable ends with") {
+		t.Fatalf("%q %v", out, err)
+	}
 	if err := (core.Store{Dir: paths.SessionsDir}).SetSchedule(taskID, log.SessionSchedule{Removed: true}); err != nil {
 		t.Fatal(err)
 	}
-	// Nothing else yet.
-	if out, err := invoke("workflows", "--socket", socket); err != nil || !strings.Contains(out, "No workflows") {
+	if out, err := invoke("workflows", "--socket", socket); err != nil || !strings.Contains(out, "No timetables") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if out, err := invoke("outbox", "--socket", socket); err != nil || !strings.Contains(out, "Nothing is waiting") {
+	if out, err := invoke("workflows", "--socket", socket, "frobnicate"); err == nil || !strings.Contains(out, "use nodwyn workflows") {
 		t.Fatalf("%q %v", out, err)
 	}
-	// A workflow that watches a command, and an answer it holds.
-	store := workflow.Store{Dir: filepath.Join(paths.DataDir, "workflows")}
-	id := workflow.NewID()
-	def := workflow.Definition{Name: "Check staging", Every: 1440, Message: "Look at it.", Routing: workflow.OneTask, Repo: repo, Source: watch.Source{Kind: watch.Command, Command: []string{"/usr/bin/true"}, Dir: repo}}
-	if _, err := store.Append(id, workflow.KindDefine, workflow.Define{Definition: def, Actor: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	held := workflow.Outbox{ID: workflow.NewID(), Kind: "review", Item: "142", Task: "t-1", Summary: "Pull request #142 opened: fix: login loop", Body: "Needs a test for the empty case.", At: time.Now()}
-	if _, err := store.Append(id, workflow.KindOutbox, held); err != nil {
-		t.Fatal(err)
-	}
-	ref := workflowRef(id)
-	out, err := invoke("workflows", "--socket", socket)
-	if err != nil || !strings.Contains(out, "Check staging  ["+ref+"]") || !strings.Contains(out, "When /usr/bin/true prints a new or changed item") || !strings.Contains(out, "1 answer waiting to be posted") {
-		t.Fatalf("%q %v", out, err)
-	}
-	if out, err = invoke("workflows", "--socket", socket, "pause", ref); err != nil || !strings.Contains(out, "Check staging: Paused") {
-		t.Fatalf("%q %v", out, err)
-	}
-	if out, err = invoke("workflows", "--socket", socket, "resume", ref); err != nil || strings.Contains(out, "Paused") {
-		t.Fatalf("%q %v", out, err)
-	}
-	if out, err = invoke("workflows", "--socket", socket, "pause", "zzzzzzzz"); err == nil || !strings.Contains(out, "no workflow ends with") {
-		t.Fatalf("a reference that means nothing was taken: %q %v", out, err)
-	}
-	heldRef := workflowRef(held.ID)
-	if out, err = invoke("outbox", "--socket", socket); err != nil || !strings.Contains(out, "["+heldRef+"] Review for #142 · Check staging") || !strings.Contains(out, "> Needs a test for the empty case.") {
-		t.Fatalf("%q %v", out, err)
-	}
-	if out, err = invoke("outbox", "--socket", socket, "discard", heldRef); err != nil || !strings.Contains(out, "Discarded. Nothing was posted.") {
-		t.Fatalf("%q %v", out, err)
-	}
-	state, err := store.Read(id)
-	if err != nil || len(state.Outbox) != 0 || len(state.Delivered) != 1 || state.Delivered[0].Fate != "discarded" || state.Delivered[0].By == "" {
-		t.Fatalf("%+v %v", state, err)
-	}
-	if out, err = invoke("outbox", "--socket", socket, "discard", heldRef); err == nil || !strings.Contains(out, "no held answer ends with") {
-		t.Fatalf("a decided answer was decided again: %q %v", out, err)
-	}
-	if out, err = invoke("outbox", "--socket", socket, "frobnicate"); err == nil || !strings.Contains(out, "use nodwyn outbox") {
-		t.Fatalf("%q %v", out, err)
-	}
-	// Without a daemon it says so.
-	if out, err = invoke("workflows", "--socket", filepath.Join(dir, "none")); err == nil || !strings.Contains(out, "needs a running nodwyn daemon") {
+	if out, err := invoke("workflows", "--socket", filepath.Join(dir, "none")); err == nil || !strings.Contains(out, "needs a running nodwyn daemon") {
 		t.Fatalf("%q %v", out, err)
 	}
 }

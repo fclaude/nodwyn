@@ -557,7 +557,7 @@ func (b *bridge) pair(w http.ResponseWriter, r *http.Request) {
 
 func readOnly(method string) bool {
 	switch method {
-	case "schedule.read", "schedule.next", "workflow.list", "workflow.read", "outbox.list", "hello", "session.list", "session.watch", "session.info", "session.totals", "session.subscribe", "session.unsubscribe", "log.read", "log.runs", "conversation.search", "log.context",
+	case "schedule.read", "schedule.next", "hello", "session.list", "session.watch", "session.info", "session.totals", "session.subscribe", "session.unsubscribe", "log.read", "log.runs", "conversation.search", "log.context",
 		"attention.list", "notes.read", "index.status", "hosts.project.list", "models.status", "models.offered", "models.published", "keychain.status", "settings.read",
 		"workspace.list", "workspace.forgotten", "versions.list", "versions.diff", "worktree.diff", "mcp.list", "mcp.runtime", "credentials.list":
 		return true
@@ -858,10 +858,6 @@ func reply(id uint64, result json.RawMessage, err error) map[string]any {
 var slowCalls = map[string]time.Duration{
 	"mcp.pull":    31 * time.Minute,
 	"models.test": 65 * time.Second,
-	// A workflow's source is a forge's answer or a command's, which may take
-	// up to a minute each.
-	"workflow.test":  65 * time.Second,
-	"workflow.check": 65 * time.Second,
 }
 
 // slowCall relays one of slowCalls over a daemon connection of its own.
@@ -919,7 +915,7 @@ func (b *bridge) tierOf(method string) tier {
 	}
 	switch method {
 	case "session.open", "worktree.open", "worktree.review", "session.resume", "session.send", "session.abort", "session.close", "session.answer", "session.policy.read",
-		"schedule.pause", "schedule.run", "workflow.pause", "workflow.check", "outbox.decide", "session.notes.write", "session.restore", "session.undo_turn", "session.rename", "session.archive":
+		"schedule.pause", "schedule.run", "session.notes.write", "session.restore", "session.undo_turn", "session.rename", "session.archive":
 		return tierAnswer
 	// "Don't ask" can be turned off from a device, the safe direction; the
 	// daemon refuses to turn it on for one (ADR 30), so a device can stop a
@@ -937,10 +933,6 @@ func (b *bridge) tierOf(method string) tier {
 	// The folder last picked, and the choices a new task starts with, only
 	// remember.
 	case "session.model.set", "session.judge.set", "schedule.set", "session.secret", "keychain.unlock", "workspace.active", "newtask.last", "startup.read", "trust.read":
-		return tierPerson
-	// A workflow decides what runs with nobody watching, as a schedule does,
-	// and its source is asked with this computer's keys (ADR 53 §9).
-	case "workflow.write", "workflow.remove", "workflow.test":
 		return tierPerson
 	// A linked host's link is this computer's authority there (ADR 54): the
 	// person uses it, from this computer or their passkey's device, and a

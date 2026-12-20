@@ -453,7 +453,9 @@ type SessionTitle struct {
 
 // SessionOrigin is the workflow that opened a session and the subject it
 // opened it for (a pull request's number; empty when every event of the
-// workflow goes to one task), written by the daemon as it opens it (ADR 53).
+// workflow goes to one task), written by the daemon as it opened it (ADR 53).
+// Workflows that watch a source were removed on 2026-12-19: nothing writes it
+// now, and it stays so that the logs those workflows wrote still read.
 type SessionOrigin struct {
 	Workflow string `json:"workflow"`
 	Name     string `json:"name"`
@@ -790,9 +792,11 @@ type ScheduleRun struct {
 	Actor       string    `json:"actor"`
 	Cost        float64   `json:"cost"`
 	SpendBefore float64   `json:"spend_before"`
-	// Workflow and Event are a workflow's run's: the workflow and what
-	// happened, in a line ("Pull request #142 opened: …"), the event itself
-	// attached before the run's message (ADR 53).
+	// Workflow and Event were a run's of a workflow that watched a source:
+	// the workflow and what happened, in a line ("Pull request #142 opened:
+	// …"), the event itself attached before the run's message (ADR 53).
+	// Nothing writes them since those workflows were removed on 2026-12-19;
+	// the console still shows them in older logs.
 	Workflow string `json:"workflow,omitempty"`
 	Event    string `json:"event,omitempty"`
 }

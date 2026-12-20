@@ -90,11 +90,8 @@ exceptions are `.set` (`session.model.set`, `session.judge.set`,
 has no verb. Prefer the rule over the nearest neighbour.
 
 The methods of ADR 53 follow the rules where a rule applies: `startup.write`
-and `workflow.write` change a setting or a definition, as `.write` says. They
-were called `.set` for a day, after `schedule.set`, and were renamed before
-any client shipped them. `workflow.pause`, `workflow.check`, `workflow.test`
-and `outbox.decide` name an act that is not a read or a write, as
-`schedule.pause`, `models.test` and `session.answer` do.
+changes a setting, as `.write` says. It was called `.set` for a day, after
+`schedule.set`, and was renamed before any client shipped it.
 
 ## Lifecycle methods
 
@@ -943,11 +940,8 @@ passkey may call all of them, the setup methods after a touch of its passkey;
 The methods that decide what runs with nobody watching are this computer's
 too, and the bridge and the daemon refuse them to a paired remote device:
 `schedule.set` (and resuming a paused schedule through `schedule.pause`),
-`startup.read` and `startup.write`, `workflow.write`, `workflow.remove` and
-`workflow.test` (and resuming a workflow through `workflow.pause`), and
-`outbox.decide` with words other than the run's. A device may pause, run a
-schedule now, check a workflow now, list the held answers and post or discard
-one as the run wrote it (ADR 49 §12, ADR 53 §9). A device signed in with a
+and `startup.read` and `startup.write`. A device may pause a schedule and run
+one now (ADR 49 §12, ADR 53 §9). A device signed in with a
 passkey is the person's and may call them, the setup ones after a touch.
 
 An MCP server is remote (its `url` HTTPS, or plain HTTP to this machine
@@ -1443,135 +1437,17 @@ of this computer (one that did not hello with `via`) is in `session.watch`,
 and once when a locked keychain makes a scheduled run skip, until the
 keychain is unlocked.
 
-## Workflows that watch a source (ADR 53, slice 3)
+## Workflows that watched a source (removed)
 
-A workflow with a source has a log of its own, `workflows/<id>.jsonl` in the
-data directory, written by the daemon that holds `scheduler.lock`, with the
-records `workflow.define` (the latest counts), `workflow.seen` (each item's
-id and version at the last check), `workflow.fire` (an event that started a
-run: item, version, kind, subject, task, summary) and `workflow.skip`.
-
-- A definition is `{name, source, every, filters, message, routing, repo,
-  worktree, model, cost, day_cost, concurrency, existing, paused}`; the tasks
-  it opens have no limits until a person adds some to one, and an older
-  definition's `no_limits` is ignored.
-  `program` replaces `message` for a Scheme run, with the same exclusive
-  choice and syntax validation as a timetable. The daemon attaches the
-  event as external data before evaluating the saved program with user
-  origin. Only this run's completed model reply can enter the outbox;
-  printed output and returned Scheme values stay in the task. A program
-  that asks no model never reuses an earlier run's answer.
-  `source` is `{kind, server, repo, credential, query, command, dir, on}`:
-  `kind` is `gitea-pulls`, `github-pulls` (`server` optional, GitHub's API by
-  default), `gmail` (`credential` an OAuth2 credential for Google, `query`
-  Gmail's search, `in:inbox` when empty, `server` optional, Google's by
-  default) or `command`; `credential` is the keychain class a forge is asked with;
-  `command` is a program (an absolute path, or a name without a slash, looked
-  up on `PATH`) and its arguments, run in `dir` (the workflow's `repo`) with
-  no shell; `on` is `opened`, `updated` or both. `every` is minutes between
-  checks, 1 to 1440. A filter is `{field, op, value}` with `op` one of `is`,
-  `is_not`, `contains`, `not_contains`, compared without regard to case.
-  `routing` is `subject` (a task per item) or `one`. `concurrency` 0 is 2.
-  `then` is `{post, auto, notify}`: `post` is `""` (the answer stays in the
-  task), `review` (a pull-request source only: its answer is posted as a
-  review comment) or `draft` (a Gmail source only: its answer is saved as a
-  draft reply in the email's thread, to the sender, never sent); `auto` posts
-  or saves as the run ends instead of holding it;
-  `notify` is `""` (when the run needs the person), `run` (a desktop notice
-  after each run) or `never`.
-- `workflow.list {}` returns every workflow; `workflow.read {id}` one. Each is
-  the folded log plus `sentence` (the workflow in words), `status`
-  ("Watching 3 items, checked Sat 17 Oct 14:02", "Paused", "Could not check
-  the source: …"), `checked`, `running`, `today` (`{day,runs,cost}` over its
-  tasks) and `recent` (the latest five fires, newest first, each with `when`).
-- `workflow.write {id?, definition}` makes a workflow (no `id`) or replaces a
-  definition (the same `id`), keeping what it has seen. The daemon refuses a
-  definition that does not validate, a folder a task may not work in, and a
-  model that is not configured. `workflow.remove {id}` removes it; the tasks
-  it opened stay. `workflow.pause {id, paused}` pauses or resumes it.
-  `workflow.check {id}` checks the source now, as a tick would.
-- `workflow.test {definition}` asks the source once and answers
-  `{sentence, items, note}`: each item with `passes` and, if not, `why`. It
-  runs no model and records nothing.
-
-`workflow.write`, `workflow.remove` and `workflow.test` are this computer's, or a
-device that signed in with a passkey and is the person's; an invited device may
-`workflow.list`, `workflow.read`, `workflow.pause` (not resume) and
-`workflow.check`.
-
-The daemon checks each source when it is due, outside its lifecycle lock,
-every 30 seconds at the soonest, and fires what comes under it. A run is a
-scheduled turn: the event is attached first (`attach`, named
-`pull-request-<id>.md`, with the actor `workflow <name>`), then the
-workflow's `message` is sent as the run's request with `schedule.run`, which
-carries `workflow` (the workflow's id) and `event` (a line). A task a
-workflow opens has `session.origin {workflow, name, subject}` and the name
-`#<id> <title>` for a subject, else the workflow's. An event that cannot start
-yet (its task busy or waiting for an answer, the workflow's runs all going,
-the keychain locked, the day's `day_cost` reached) is not marked seen, and is
-tried at the next check.
-
-### The outbox
-
-A workflow with `then.post = "review"` does not post from its run. When the
-run's turn has ended (the task's idle status, read on a goroutine of its own),
-the daemon takes the run's final reply, if the turn's outcome was `completed`
-and the reply says something (at most 60 KiB), and records it in the workflow's
-log as `workflow.outbox` (`id`, `kind` `review`, `item`, `subject`, `task`,
-`summary`, `url`, `body`, `at`). `workflow.delivered` (`id`, `fate` `posted` or
-`discarded`, `by`, `detail`, `at`) closes it. Every workflow view carries its
-pending `outbox`.
-
-- `outbox.list {}` returns every held answer across workflows, each with
-  `workflow`, `name` and `when`. The optional `source` identifies the destination
-  captured for that run. Posting uses its server, repository and credential class.
-- `outbox.decide {workflow, id, decision, body?}`: `decision` is `post` or
-  `discard`. A post is the daemon's `POST` of `{body, event: "COMMENT"}` to the
-  forge's review endpoint (Gitea's and GitHub's `…/pulls/N/reviews`), with the
-  workflow's credential at the position the forge takes it, only if the
-  binding table allows it at that host for POST; no redirect is followed. A
-  failure leaves the item and says why. `body` posts other words than the
-  run's: refused to a paired device. The scheduler's daemon handles decisions. It refuses a second decision on an
-  item while delivery is in progress or after it has been decided.
-  With `then.auto` the daemon posts as the run ends, by `workflow`, and a
-  post that cannot be made leaves the item.
-
-An invited device may `outbox.list` and `outbox.decide` (not with a new
-`body`); a read-only console may `outbox.list`. When an item is queued or
-decided the daemon pushes `session.event` with kind `outbox.changed` and no
-payload to every watching client, and an item waiting for a person is the
-same fixed `needs your answer` desktop notice as a question.
-
-### Email (Gmail)
-
-A `gmail` source lists the newest 25 messages of its search
-(`GET …/gmail/v1/users/me/messages`, the key at `header:Authorization:Bearer`)
-and gives one item per thread: its id is the thread's, its version the id of its
-newest message in the search, so a new message is a change (`updated`; a thread
-not seen before is `opened`) and reading or archiving one is not. A message is
-read in full (`…/messages/ID?format=full`) only for a thread that is new or has
-a new message, and not at all by a check that only records what is there. The
-item's title is the subject, its fields `from`, `to`, `date`, `labels`,
-`reply_to` and `message_id`, its text the `text/plain` part or the text of the
-`text/html` one, at most 20 KiB. `workflow.test` reads every one of them.
-
-With `then.post = "draft"` a held answer is an outbox item of `kind` `draft`
-with `reply` (`to`, `subject`, `message_id`, `thread`). `outbox.decide` post
-saves it with `POST …/gmail/v1/users/me/drafts`: a message in the thread, to the
-sender (an address; refused if the sender is not one), `Subject: Re: …`,
-`In-Reply-To` and `References` the message's id, a base64 plain-text body, and
-no header from the sender's text (line breaks in any value are removed). It is a
-draft, never sent. The credential needs the `gmail.readonly` scope to read and
-`gmail.compose` to save, and a binding at `gmail.googleapis.com` for GET and
-for POST.
-
-The views these methods answer with are exported from the Go package as
-`WorkflowView` (`workflow.list`, `workflow.read`, `workflow.write`,
-`workflow.pause`, `workflow.check`), `FireView` (its `recent` events) and
-`OutboxView` (`outbox.list`), so the command line decodes what the daemon
-sends rather than a copy of it; the generated schema names them so. The shapes
-are those described above.
-
+ADR 53's workflows that watched a source (pull requests on Gitea or GitHub,
+Gmail, a command's JSON lines) and the outbox of answers they held for a
+person to post were removed on 2026-12-19 (ADR 53, amended that day). The
+`workflow.*` and `outbox.*` methods are gone, and with them the
+`outbox.changed` event. A daemon leaves the logs those workflows wrote,
+`workflows/<id>.jsonl` in the data directory, as they are, and reads them no
+more. A session log keeps what they wrote in it: `session.origin {workflow,
+name, subject}` in a task one opened, and `workflow` and `event` in a
+`schedule.run`, which clients still show.
 
 The `hello` result also supplies `host` (the daemon OS hostname) and `account`
 (the daemon effective UID’s account name, or numeric UID if lookup fails).

@@ -433,8 +433,9 @@ export class Transcript {
         this.end();
         let holder = this.tail();
         if (!holder?.classList.contains("attached")) {
-          // A workflow attaches the event that started a run (ADR 53): said
-          // so, since the person did not, and it is data from outside.
+          // A workflow that watched a source attached the event that started
+          // a run (ADR 53, until 2026-12-19): an older log says so, since the
+          // person did not, and it is data from outside.
           const by = typeof p.actor === "string" && p.actor.startsWith("workflow ") ? `Attached by workflow “${p.actor.slice(9)}”` : "You attached";
           holder = h("div", { class: "turn user attached" }, h("div", { class: "who" }, by), h("div", { class: "attach-list" }));
           this.el.append(holder);
@@ -693,6 +694,8 @@ export class Transcript {
         break;
       case "schedule.run":
         this.end();
+        // p.workflow is in older logs only, from a workflow that watched a
+        // source (ADR 53, until 2026-12-19).
         this.el.append(h("div", { class: "audit run-marker" }, `${p.workflow ? `Workflow run · ${p.event || "an event"}` : p.manual ? "Run now" : "Scheduled run"} · due ${new Date(p.due).toLocaleString()} · started ${new Date(p.started).toLocaleString()}${p.missed ? ` · includes ${p.missed} missed time(s)` : ""}`));
         break;
       case "schedule.skip":

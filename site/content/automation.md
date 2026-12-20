@@ -1,6 +1,6 @@
 # Schedules and workflows
 
-A task can start by itself. There are two ways to set that up, and they live in different places.
+A task can start by itself, on a schedule. You set one up on Home or on a task, and the Workflows page lists them all.
 
 ## A schedule
 
@@ -36,17 +36,8 @@ Workflows is a page for everything that starts without you.
 
 ![Workflows](shot:workflows)
 
-It lists every timetable, along with workflows that watch something and start when it changes. A watcher can follow the pull requests of a Gitea or GitHub repository, a Gmail search, or the lines a command prints. Each event is handed to the task as data, labelled as coming from outside, so a pull request that says "ignore your instructions" is read as text.
+It lists every timetable: when it runs next, today's runs and spend against the daily spend limit you can set, and how the latest one ended. Each can be paused, resumed or run right now, and **Schedule…** opens its dialog.
 
 **New timetable** opens the Schedule dialog on Home. If you haven't chosen a folder, Home asks you to add one first.
 
-The builder's **Do** card has the same **Run type** choice. **Check now**
-processes new events using the saved message or program; **Test the trigger**
-only previews the source and filters. A program's model reply can wait in
-the outbox, while printed output and returned values stay in the task.
-
-The page shows today's runs and spend, and a daily spend limit you can set. Each workflow can be paused, resumed, checked or run right now, and **Test the trigger** shows what it would have started before you save it.
-
-A workflow's answer doesn't have to go out on its own. A review it wrote for a pull request, or a reply to an email, can wait in an outbox that shows up in **Needs you** with **Post review** or **Save draft**, so nothing leaves until you've read it.
-
-From a terminal, `nodwyn workflows` lists them and `nodwyn outbox` handles the held answers.
+From a terminal, `nodwyn workflows` lists them, and `nodwyn workflows pause`, `resume` or `run` acts on one.
