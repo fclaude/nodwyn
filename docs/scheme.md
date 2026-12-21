@@ -1518,8 +1518,7 @@ environment hint (`lean-no-envhint`); a sandbox session's finish check
 (`sandbox-finish-message`, §9) is still said. A turn that changed nothing is
 told so once (`lean-empty-reminders`), in the words of
 `finish-no-change-lean-message`, and a `shell-exec` call that only
-reads (`grep`, `sed -n`, `cat`) counts toward the rounds that only look
-(`lean-shell-look`).
+reads (`grep`, `sed -n`, `cat`) counts toward the rounds that only look.
 
 What follows who is there is `lean-prompt`, `(unattended?)` by default
 (`--yolo`, a run's `auto_approve` or unattended): a session nobody approves
@@ -1552,7 +1551,6 @@ gone.
 | `lean-empty-reminders` | how many times a turn that changed nothing is told so (§9), 1 by default |
 | `lean-plan-hidden` | true: the one-line plan of `plan-minimal` is recorded with `hidden` (`gate.plan`), where it is recorded, carried to a run's later turn or brought back after a compaction, so the window shows the model no plan and no plan header, and `run-turn-prompt` drops its sentences about the plan's steps |
 | `lean-no-read-reminder`, `lean-no-envhint` | true: no reading reminder (§9), and no environment hint on a missing module (`envhint.scm`) |
-| `lean-shell-look` | true: `look-call?` counts a `shell-exec` call that reads, searches or lists and writes, runs and changes nothing, so the reading reminder (§9) comes after rounds of `grep` and `sed -n` as after rounds of `fs-read` |
 
 A project turns a switch back by redefining it in `init.scm`, which loads
 after the defaults: `(define lean-prompt #t)` in a session a person approves

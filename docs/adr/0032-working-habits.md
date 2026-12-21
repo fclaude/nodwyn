@@ -3285,6 +3285,13 @@ nothing, so the three are removed with everything only they reached:
   review is made once a turn where a person reads the answer
   (`(reviewed?)`), as before, and nowhere else.
 
-`lean-empty-reminders` (a count, tied at 0) stays at 1. The switches the
-benchmark still measures, `lean-shell-look`, `lean-no-read-reminder` and
-`lean-no-envhint`, are decided by their own arms.
+`lean-empty-reminders` (a count, tied at 0) stays at 1.
+
+`lean-shell-look` off came to 16 of 20 (+10% requests), losing one of two
+attempts on two tasks. It changed nothing an unattended run does: it feeds
+only the reading reminder, which is off, and the turn's shown commands,
+which only the finish review reads. So its arm ran the baseline's loop
+again, and two tasks in twenty is this benchmark's noise; the ties above
+are ties within it, not proof of no effect. The switch is removed and a
+shell command that only reads keeps counting as looking.
+`lean-no-read-reminder` and `lean-no-envhint` are decided by their own arms.
