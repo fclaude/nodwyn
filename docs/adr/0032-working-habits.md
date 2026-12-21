@@ -3294,4 +3294,11 @@ which only the finish review reads. So its arm ran the baseline's loop
 again, and two tasks in twenty is this benchmark's noise; the ties above
 are ties within it, not proof of no effect. The switch is removed and a
 shell command that only reads keeps counting as looking.
-`lean-no-read-reminder` and `lean-no-envhint` are decided by their own arms.
+
+`lean-no-read-reminder` off, so the reading reminder given, came to 20 of
+20, with 14% fewer output tokens and 17% less time per attempt than the
+default. It was given in 12 of the 20 attempts. That is the only arm above
+the default, by the noise's two tasks, and the one task it alone resolved
+(`38ad9ec4b194`) is a change to this very reminder, so the switch is kept,
+at its default, until the reminder is measured again on the trimmed loop.
+`lean-no-envhint` is decided by its own arm.
