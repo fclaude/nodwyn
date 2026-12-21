@@ -201,7 +201,20 @@ class RunnerTests(unittest.TestCase):
     def test_test_failure_propagates(self):
         code, text = self.run_command(mode="fail-test")
         self.assertNotEqual(code, 0, text)
-        self.assertIn("failed", text)
+        self.assertRegex(text, r"== failed in \S+\.log:\n--- FAIL: TestHeavy")
+
+    def test_a_failure_far_from_the_logs_end_is_named_with_what_it_said(self):
+        log = "\n".join(["=== RUN   TestLoud", "=== PAUSE TestLoud", "=== RUN   TestQuiet",
+                         "=== CONT  TestLoud", "    loud_test.go:7: want 1, got 2",
+                         "=== CONT  TestQuiet", "    quiet_test.go:3: nothing wrong",
+                         "=== NAME  TestLoud", "    loud_test.go:9: and this", "--- FAIL: TestLoud (0.01s)"]
+                        + ["--- PASS: TestQuiet (0.01s)"] + ["=== RUN   TestLater", "--- PASS: TestLater (0.00s)"] * 100 + ["FAIL"])
+        want = ["    loud_test.go:7: want 1, got 2", "    loud_test.go:9: and this", "--- FAIL: TestLoud (0.01s)"]
+        self.assertEqual(want, runner.failures(log))
+        events = "\n".join(json.dumps({"Action": "output", "Output": line + "\n"}) for line in log.splitlines())
+        self.assertEqual(want, runner.failures(events))
+        self.assertEqual([], runner.failures("--- PASS: TestQuiet (0.01s)\nPASS"))
+        self.assertIn("panic: boom", runner.failures("=== RUN   TestLoud\npanic: boom\ngoroutine 1"))
 
     def test_sigterm_cleans_up_the_started_workers(self):
         log = self.root/"cancel.log"

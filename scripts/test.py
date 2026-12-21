@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOT = {"internal/core": 16, "internal/prim": 8,
        "internal/frontend/rpc": 8, "cmd/nodwyn": 4, "scripts/validate": 4}
 RESULT = re.compile(r"^--- (PASS|SKIP|FAIL): (\S+) \([\d.]+s\)", re.M)
+SPEAKER = re.compile(r"^\s*(?:=== (?:RUN|CONT|NAME|PAUSE)\s+|--- (?:PASS|SKIP|FAIL): )(\S+)")
 
 
 def profile_name(go_environment=None):
@@ -77,6 +78,37 @@ def check_worker(names, text):
         raise ValueError("a test failed")
     return {status.lower(): sum(s == status for s, _ in outcomes)
             for status in ("PASS", "SKIP", "FAIL")}
+
+
+def failures(text, keep=30):
+    """The failed tests of a log and what each said, or how it panicked.
+
+    Parallel tests share one log, so a failure can be thousands of lines from
+    the log's end; go test names the test that speaks before its output. A
+    package run with -json carries the same lines as output events."""
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("{"):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if event.get("Action") == "output":
+                lines += event.get("Output", "").splitlines()
+        else:
+            lines.append(line)
+    said, failed, speaker = {}, [], None
+    for i, line in enumerate(lines):
+        if line.startswith(("panic: ", "fatal error: ")):
+            return ["the process ended here, in " + str(speaker) + ":"] + lines[i:i + keep]
+        named = SPEAKER.match(line)
+        if named:
+            speaker = named[1].split("/")[0]
+            if re.match(r"\s*--- FAIL: ", line) and speaker not in failed:
+                failed.append(speaker)
+        if speaker and not line.startswith("==="):
+            said.setdefault(speaker, []).append(line[:500])
+    return [line for name in failed for line in said[name][-keep:]]
 
 
 class MacRamWorkspace:
@@ -538,6 +570,10 @@ def main(arguments):
         code = 0
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         print("FAIL make test: " + str(error) + "; logs: " + str(directory), file=sys.stderr)
+        for log in sorted(directory.glob("*.log")):
+            said = failures(log.read_text(errors="replace"))
+            if said:
+                print("== failed in " + log.name + ":\n" + "\n".join(said), file=sys.stderr)
     finally:
         try:
             supervisor.close()
