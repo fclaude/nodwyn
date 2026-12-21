@@ -554,3 +554,28 @@ Known gaps and not built:
 - If nodwyn is killed, a boxed server ends when its input does, as MCP
   servers do; one that does not keeps running on macOS until stopped by
   hand, and on Linux ends with its box.
+
+## Amendment 2026-12-20: a boxed server reads only its mounts, wherever the workspace is
+
+The amendment above says a boxed server reads of the workspace the folders
+`mounts` lists. That held only for a workspace in a place every box hides:
+the box shows the system read-only and hides a list of directories (on Linux
+`/home`, `/root`, `/tmp`, `/srv`, `/mnt` and others; on macOS `/Users`,
+`/Volumes` and others), and a workspace anywhere else, such as `/data/project`,
+was part of the system to it. The server read any file of it, and could send
+it to a host on its own network list. It could not write there. Gitea's
+runner, whose temporary directory is under `/data`, failed
+`TestABoxedServerIsKeptToItsBox` for it from the first run (e641f74d); its log
+did not name the test, and "Linux was not run" above was still the record. No
+release carries the feature.
+
+A box apart (`sandbox.Policy.Apart`) is now told the workspace
+(`Policy.Workspace`) and hides it before it shows the mounts, and hides every
+top-level directory that is not one of the system's (`systemDirs`): people's
+files are in those, and a list of names to hide cannot know them. The task's
+own box is unchanged. `TestABoxApartReadsOnlyItsMountsOfTheWorkspace` runs on
+both systems, and the core test was run on Linux with its workspace in a
+`/data` of its own: the server read the secret before, and does not now.
+
+Not covered: another project kept inside a system directory (`/opt/other`)
+is still read as the system is.

@@ -130,7 +130,7 @@ func (s *seatbelt) build() string {
 	line(`(allow file-read* (subpath "/"))`)
 	line("(deny file-read* %s)", paths("subpath", deniedReads))
 	if p.Apart {
-		line("(deny file-read* %s)", paths("subpath", []string{"/private/tmp"}))
+		line("(deny file-read* %s)", paths("subpath", append([]string{"/private/tmp"}, s.b.shut...)))
 	}
 	line("(allow file-read-metadata)")
 	var seeds, seedFiles []string
@@ -226,7 +226,8 @@ func (s *seatbelt) command(cmd *exec.Cmd, name string, args []string) error {
 var deniedReads = []string{"/Users", "/Volumes", "/private/var/folders", "/private/var/tmp", "/Library/Keychains", "/private/var/db/dslocal"}
 
 // unreadable reports whether the profile keeps the box from reading dir:
-// under one of deniedReads, or hidden, and not under a place it allows
+// under one of deniedReads or a box apart's shut places, or hidden, and not
+// under a place it allows
 // again (the home directory's seeds, the workspace, its mounts and the
 // box's own directories).
 func (s *seatbelt) unreadable(dir string) bool {
@@ -240,7 +241,7 @@ func (s *seatbelt) unreadable(dir string) bool {
 		}
 	}
 	denied := p.Apart && within("/private/tmp", dir)
-	for _, d := range deniedReads {
+	for _, d := range append(slices.Clone(deniedReads), s.b.shut...) {
 		denied = denied || within(d, dir)
 	}
 	if !denied {

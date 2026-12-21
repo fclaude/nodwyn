@@ -172,6 +172,14 @@ func (s *bubblewrap) steps() []mountStep {
 			st = append(st, mountStep{Kind: "tmpfs", Dst: hidden})
 		}
 	}
+	// Before the mounts, which are places in it.
+	covered := []string{"/home", "/root", "/run", "/tmp", "/var/tmp", "/mnt", "/media", "/srv"}
+	for _, dir := range s.b.shut {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() && !underAny(dir, covered...) {
+			st = append(st, mountStep{Kind: "tmpfs", Dst: dir})
+			covered = append(covered, dir)
+		}
+	}
 	for _, seed := range s.b.seeds() {
 		st = append(st, mountStep{Kind: "ro-bind", Src: seed, Dst: seed, Try: true})
 	}

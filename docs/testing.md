@@ -140,8 +140,8 @@ caches remain enabled. Platform-dependent skips remain skips. Each test binary
 has a five-minute timeout; the runner has a fifteen-minute outer deadline.
 Logs, assignments, results and process-cleanup receipts are written under a
 private temporary directory whose path is printed. Failures retain those logs,
-and the runner prints each failed test and the last 30 lines it said, wherever
-in its shard's log they are, so a CI job whose logs are gone still names it.
+and the runner prints each failed test and the start and end of what it said,
+wherever in its shard's log they are, so a CI job whose logs are gone still names it.
 The supervisor cleans up only processes it started, checking identity before
 signalling them.
 

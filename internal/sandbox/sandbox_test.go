@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -547,5 +548,71 @@ func TestABoxApartMeetsNothingOfTheTasks(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(shared, "planted")); err == nil {
 			t.Fatal("wrote /tmp")
 		}
+	}
+}
+
+// A box apart reads its mounts and nothing else of the task's workspace,
+// wherever that is. The box shows the system read-only, so a workspace out of
+// the places it always hides, such as /data/project on a CI runner, was
+// readable whole (2026-12-20). Here a folder of the system stands for one: it
+// needs no privilege, and no box hides it.
+func TestABoxApartReadsOnlyItsMountsOfTheWorkspace(t *testing.T) {
+	const workspace = "/usr/share"
+	files := map[string]string{} // a folder of the workspace, and a file in it
+	entries, _ := os.ReadDir(workspace)
+	for _, e := range entries {
+		inside, _ := os.ReadDir(filepath.Join(workspace, e.Name()))
+		for _, f := range inside {
+			if info, err := f.Info(); e.IsDir() && err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o004 != 0 && info.Size() > 0 {
+				files[filepath.Join(workspace, e.Name())] = filepath.Join(workspace, e.Name(), f.Name())
+				break
+			}
+		}
+	}
+	if len(files) < 2 {
+		t.Skipf("%s has no two folders with a file each", workspace)
+	}
+	var folders []string
+	for dir := range files {
+		folders = append(folders, dir)
+	}
+	slices.Sort(folders)
+	mounted, other := folders[0], folders[1]
+	root := t.TempDir()
+	open := func(workspace string) *fixture {
+		dir := filepath.Join(root, fmt.Sprint(len(workspace)))
+		b, err := Open(Policy{ID: fmt.Sprintf("mounts-%d", time.Now().UnixNano()), Work: filepath.Join(dir, "work"), Tmp: filepath.Join(dir, "tmp"), Cache: filepath.Join(dir, "cache"),
+			Mounts: []Mount{{Path: mounted}}, Apart: true, Workspace: workspace})
+		if err != nil {
+			t.Skipf("no work box here: %v", err)
+		}
+		t.Cleanup(func() { b.Close() })
+		return &fixture{box: b, work: filepath.Join(dir, "work")}
+	}
+	read := func(path string) string { return "cat '" + path + "' > /dev/null" }
+	if code, out := open("").run(t, read(files[other])); code != 0 {
+		t.Fatalf("a folder no workspace covers is the system's: status %d, output %q", code, out)
+	}
+	f := open(workspace)
+	if code, out := f.run(t, read(files[mounted])); code != 0 {
+		t.Errorf("the mount: status %d, output %q", code, out)
+	}
+	if code, out := f.run(t, read(files[other])); code == 0 {
+		t.Errorf("read %s, which is not a mount: %q", files[other], out)
+	}
+}
+
+func TestOtherTopLevelDirectoriesAreNotTheSystems(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"usr", "etc", "data", "workspace"} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "swapfile"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := otherDirs(root), []string{filepath.Join(root, "data"), filepath.Join(root, "workspace")}; !slices.Equal(got, want) {
+		t.Fatalf("other directories: %q, want %q", got, want)
 	}
 }

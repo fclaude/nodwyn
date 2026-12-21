@@ -102,6 +102,30 @@ type Policy struct {
 	// meets the task's box nowhere but through nodwyn: on Linux every box
 	// has a loopback and a /tmp of its own anyway.
 	Apart bool
+	// Workspace, for a box apart, is the task's workspace, of which the box
+	// reads its Mounts and nothing else, wherever on the computer it is.
+	Workspace string
+}
+
+// systemDirs are the top-level directories of the systems nodwyn runs on.
+// A box apart reads no other one: a computer's own (/data, /workspace,
+// /projects) holds people's files, the task's workspace among them.
+var systemDirs = []string{
+	"Applications", "Library", "System", "Users", "Volumes", "bin", "boot", "cores", "dev", "etc", "gnu", "home",
+	"lib", "lib32", "lib64", "libx32", "media", "mnt", "nix", "opt", "private", "proc", "root", "run", "sbin",
+	"snap", "srv", "sys", "tmp", "usr", "var",
+}
+
+// otherDirs are root's top-level directories that are not the system's.
+func otherDirs(root string) []string {
+	entries, _ := os.ReadDir(root)
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() && !slices.Contains(systemDirs, e.Name()) {
+			dirs = append(dirs, filepath.Join(root, e.Name()))
+		}
+	}
+	return dirs
 }
 
 // homeSeeds are the places under the home directory a box may read: the
@@ -125,6 +149,7 @@ type Box struct {
 	policy  Policy
 	backend string
 	gitDirs []string // the workspace's git directory and its common one
+	shut    []string // a box apart's: what it reads only its Mounts of
 
 	mu     sync.Mutex
 	closed bool
@@ -206,6 +231,15 @@ func Open(p Policy) (*Box, error) {
 	b := &Box{policy: p}
 	if !p.Apart {
 		b.gitDirs = gitDirs(p.Work)
+	} else {
+		b.shut = otherDirs("/")
+		if r, err := filepath.EvalSymlinks(p.Workspace); err == nil {
+			p.Workspace = r
+		}
+		// The whole computer cannot be shut: the server runs on it.
+		if filepath.IsAbs(p.Workspace) && p.Workspace != "/" {
+			b.shut = append(b.shut, p.Workspace)
+		}
 	}
 	open := openPlatform
 	if p.Container != nil {

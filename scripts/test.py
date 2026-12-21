@@ -80,7 +80,7 @@ def check_worker(names, text):
             for status in ("PASS", "SKIP", "FAIL")}
 
 
-def failures(text, keep=30):
+def failures(text, keep=40):
     """The failed tests of a log and what each said, or how it panicked.
 
     Parallel tests share one log, so a failure can be thousands of lines from
@@ -108,7 +108,10 @@ def failures(text, keep=30):
                 failed.append(speaker)
         if speaker and not line.startswith("==="):
             said.setdefault(speaker, []).append(line[:500])
-    return [line for name in failed for line in said[name][-keep:]]
+    # The first line says what is wrong and the last ones how it ended.
+    half = keep // 2
+    return [line for name in failed for line in (said[name] if len(said[name]) <= keep else
+            said[name][:half] + ["    ... " + str(len(said[name]) - keep) + " lines are in the log ..."] + said[name][-half:])]
 
 
 class MacRamWorkspace:

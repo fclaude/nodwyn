@@ -32,7 +32,7 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0020](./0020-jev-egress-primitives-register-check.md) — Jev as egress primitives; register-check (amends plan P5; implemented, amended for the judge tools and judged approval)
 - [0021](./0021-ui-after-v0.md) — A real UI after v0: daemon, protocol, clients (implemented)
 - [0022](./0022-cowork-workspaces-attachments-mcp.md) — Cowork: workspaces, attachments, MCP servers (implemented; amended: a chat-completions model takes images unless it says not)
-- [0023](./0023-untrusted-mcp-servers.md) — Untrusted MCP servers: isolation, pinning, fail-closed (implemented: remote servers, and contained ones in podman or docker; amended 2026-12-19: a local server can run in a work box of its own, with its own proxy and only the folders it is given)
+- [0023](./0023-untrusted-mcp-servers.md) — Untrusted MCP servers: isolation, pinning, fail-closed (implemented: remote servers, and contained ones in podman or docker; amended 2026-12-19: a local server can run in a work box of its own, with its own proxy and only the folders it is given; 2026-12-20: it reads only those folders wherever the workspace is)
 - [0024](./0024-oauth2-credentials.md) — OAuth2 credentials: acquisition, refresh, scopes (implemented, from the console too; W5 builds on it)
 - [0025](./0025-ingress-redaction.md) — Log-derived ingress redaction and buffered model output (amended 2026-12-19: replies stream, redacted piece by piece)
 - [0026](./0026-the-loop-is-scheme.md) — The agent loop is a Scheme procedure

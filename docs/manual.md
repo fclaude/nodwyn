@@ -2144,7 +2144,10 @@ It is not the task's box: the server reads the system and your toolchains
 (`~/.nvm`, `~/.cargo/bin`, `~/.local/bin` and the others a command reads),
 and nothing else of your home folder, nodwyn's folders or the task's
 workspace but the folders `mounts` lists, which it sees where they are and
-writes only where they say `:write`. It writes a temporary folder of its
+writes only where they say `:write`. A top-level folder of your computer that
+is not the system's (`/data`, `/projects`) is hidden from it too, so a server
+installed in one does not start: install it in the system or a toolchain, or
+in a workspace folder it mounts. It writes a temporary folder of its
 own, its working directory, and caches of its own, one folder per project
 and server under your cache directory (`nodwyn/mcp/`), so `npx` does not
 download again every task. It gets `PATH`, `HOME`, `LANG`, `LC_ALL` and

@@ -130,7 +130,7 @@ func startBoxed(ctx context.Context, server config.MCPServer, o boxedStart) (_ *
 	}
 	b.box, err = openServerBox(sandbox.Policy{
 		ID: "mcp-" + server.Name + "-" + o.id, Work: tmp, Tmp: tmp, Cache: cache, Mounts: mounts,
-		Hidden: privateDirs(o.paths), Proxy: proxy, Apart: true,
+		Hidden: privateDirs(o.paths), Proxy: proxy, Apart: true, Workspace: o.repo,
 	})
 	if errors.Is(err, sandbox.ErrUnavailable) {
 		return nil, nil, unavailable{fmt.Errorf("a boxed server runs only in a work box, and none can run here: %w", err)}

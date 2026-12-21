@@ -214,6 +214,8 @@ class RunnerTests(unittest.TestCase):
         events = "\n".join(json.dumps({"Action": "output", "Output": line + "\n"}) for line in log.splitlines())
         self.assertEqual(want, runner.failures(events))
         self.assertEqual([], runner.failures("--- PASS: TestQuiet (0.01s)\nPASS"))
+        long = runner.failures("\n".join(["=== RUN   TestLoud"] + [str(i) for i in range(50)] + ["--- FAIL: TestLoud (0.01s)"]), keep=4)
+        self.assertEqual(["0", "1", "    ... 47 lines are in the log ...", "49", "--- FAIL: TestLoud (0.01s)"], long)
         self.assertIn("panic: boom", runner.failures("=== RUN   TestLoud\npanic: boom\ngoroutine 1"))
 
     def test_sigterm_cleans_up_the_started_workers(self):
