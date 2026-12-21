@@ -266,7 +266,7 @@ unless a call names an agent tool. The working habits of \adr{32}
 (\file{shell.scm}, \file{hygiene.scm}, \file{readdef.scm},
 \file{checkloop.scm}) are Scheme loaded after these
 defaults; the first three wrap \code{run-calls}, and \file{checkloop.scm} wraps
-\code{nodwyn-turn}. A project may redefine any of it in
+\code{turn-start}. A project may redefine any of it in
 \file{.nodwyn/init.scm}. What a strategy cannot change is in the
 primitives, which follow.
 
