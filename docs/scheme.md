@@ -1039,10 +1039,11 @@ Both loops, the chat's and `evidence-loop`, count the rounds in a row whose
 calls only look, at the repository or the conversation: every call names
 one of `look-tools` (`fs-read`, `fs-list`, `fs-find`, `index-grep`,
 `read-definition`, `git-status`, `git-diff`, `index-search`, `recall`; a
-project adds the tools of its own that only look). After `reading-reminder-after` (12; a table, §9.7; never under `lean-no-read-reminder`, the default) such rounds the model gets
+project adds the tools of its own that only look). After `reading-reminder-after` (12; a table, §9.7) such rounds, unless `lean-no-read-reminder` (§9.8), the model gets
 `(reading-reminder-message n)`, or `(reading-reminder-reviewed-message n)`
 when `(reviewed?)`: its thinking may not come back to it, so write down what it found
-now, as a plan with `plan-write`, or, when a person reads the answer and the
+now, as a plan with `plan-write` (under `lean-prompt`, which does not offer
+it, in its reply), or, when a person reads the answer and the
 request asks a question or needs their decision, as the answer. A turn that
 has a plan (`(plan-recorded?)`) is told instead to make the change for the
 plan's next unmarked step, and to write the plan again only if it must
@@ -1510,7 +1511,8 @@ or as it ends: no finish reminders, no question on an edited test, no hint on
 failures the unchanged code has (their switch, `lean-quiet`, and
 `finish-reminders` and `finish-review-limit` went on 2026-12-20, when turning
 each back on tied on commit-bench-10), no finish review but in a turn a person
-reads (`(reviewed?)`) and no reading reminder (`lean-no-read-reminder`); a
+reads (`(reviewed?)`), and no reading reminder but where nobody answers
+(`lean-no-read-reminder`; since 2026-12-21, when it was measured); a
 sandbox session's finish check (`sandbox-finish-message`, §9) is still said. A turn that changed nothing is
 told so once (`lean-empty-reminders`), in the words of
 `finish-no-change-lean-message`, and a `shell-exec` call that only
@@ -1546,7 +1548,7 @@ gone.
 | `plan-minimal`, `plan-minimal-text` | a run's turn that must plan records `plan-minimal-text` as its plan and goes on, unless the run already has one (§9.5) |
 | `lean-empty-reminders` | how many times a turn that changed nothing is told so (§9), 1 by default |
 | `lean-plan-hidden` | true: the one-line plan of `plan-minimal` is recorded with `hidden` (`gate.plan`), where it is recorded, carried to a run's later turn or brought back after a compaction, so the window shows the model no plan and no plan header, and `run-turn-prompt` drops its sentences about the plan's steps |
-| `lean-no-read-reminder` | true: no reading reminder (§9) |
+| `lean-no-read-reminder` | `(not (unattended?))` by default. True: no reading reminder (§9) |
 
 A project turns a switch back by redefining it in `init.scm`, which loads
 after the defaults: `(define lean-prompt #t)` in a session a person approves

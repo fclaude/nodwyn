@@ -1116,9 +1116,12 @@ in a note.
 There is one default loop since 2026-12-19 (ADR 32, amended): the one measured
 on the 121 clean SWE-bench Verified tasks. A run's plan is one line, and
 nothing is said to the model while it works or as it
-ends: no reminders to test or to stop reading, no hints, a turn that changed
+ends: no reminders to test, no hints, a turn that changed
 nothing told so once, and the finish review only in a turn you read before
-anything else happens (a chat's, or a run's turn a checkpoint follows). What differs is who is there. A
+anything else happens (a chat's, or a run's turn a checkpoint follows). A
+session nobody answers is also told to start the change after twelve rounds in
+a row that only read (since 2026-12-21; `(define lean-no-read-reminder #t)` in
+`init.scm` turns it off). What differs is who is there. A
 session nobody approves (`nodwyn run --yolo`, `--unattended`, a run's
 `auto_approve`) gets a system prompt of about 90 tokens (who and where, that
 nobody approves or answers the calls, the tools, where throwaway files go, one

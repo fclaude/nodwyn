@@ -138,12 +138,12 @@ func TestAnAttendedSessionHasTheInteractivePromptAndEveryTool(t *testing.T) {
 }
 
 // The loop's switches (docs/scheme.md §9.8) are the lean ones in every
-// session; only lean-prompt, and with it the prompt and the tools, follows
-// whether anyone answers.
+// session; only lean-prompt, and with it the prompt and the tools, and the
+// reading reminder follow whether anyone answers.
 func TestTheLoopsSwitchesAreTheLeanOnesInEverySession(t *testing.T) {
 	for who, adjust := range map[string]func(*Options){"unattended": unattendedOptions, "attended": attendedOptions} {
 		r := profileRig(t, adjust, "")
-		want := map[string]string{"lean-prompt": map[string]string{"unattended": "#t", "attended": "#f"}[who], "lean-empty-reminders": "1", "lean-tools": `("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close")`}
+		want := map[string]string{"lean-prompt": map[string]string{"unattended": "#t", "attended": "#f"}[who], "lean-no-read-reminder": map[string]string{"unattended": "#f", "attended": "#t"}[who], "lean-empty-reminders": "1", "lean-tools": `("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close")`}
 		for name, value := range want {
 			if got := r.eval(name); got != value {
 				t.Errorf("%s: %s = %s, want %s", who, name, got, value)

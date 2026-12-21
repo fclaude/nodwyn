@@ -262,11 +262,14 @@
 ;; rounds in a row (2 to 3 calls a round; longest runs 7 and 5), claude-sonnet
 ;; once. Add a row when a family's logs show 12 is wrong for it.
 (define reading-reminder-after '((default . 12)))
-;; The lean profile has no reading reminder (2026-10-17): of 47 firings read,
-;; about 8 weakly helped, 20 changed nothing, 15 were false alarms and up to 4
-;; may have hurt, and it told the model to use plan-write, which the lean
-;; profile does not offer (ADR 32, amended 2026-10-17).
-(define lean-no-read-reminder #t)
+;; Given where nobody answers (2026-12-21). It was off everywhere from
+;; 2026-10-17, on a reading of 47 firings: about 8 weakly helped, 20 changed
+;; nothing, 15 were false alarms and up to 4 may have hurt. Measured on
+;; commit-bench-10 with Muse Glimmer, two arms with it took a fifth fewer
+;; output tokens and less time than three without it on the same server, and
+;; lost no task by it. A session a person answers was not measured, and keeps
+;; none (ADR 32, amended 2026-12-21).
+(define lean-no-read-reminder (not (unattended?)))
 
 ;; The rounds in a row that only looked, counting this round's calls: when
 ;; they reach reading-reminder-after the reminder is added, after the

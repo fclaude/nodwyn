@@ -3308,3 +3308,48 @@ never given: the arm ran the default loop again, and says nothing about the
 hint. It is removed (`envhint.scm`) because it was off in every session, on
 the reading of 2026-10-17 (added in 99% of sessions, of use in 2 or 3 of
 20).
+
+## Amendment 2026-12-21: the reading reminder is given where nobody answers
+
+The trimmed loop (the amendments of 2026-12-19 and 20) was run on
+commit-bench-10 as the arms before it were, with the reading reminder off
+(`trimmed`) and on (`trimmed-reminder`), side by side. Checking that the
+server was the arms' found that it was not one server: tarro's daily image
+update moved llama.cpp from build b13499 to b13537 on 2026-12-20 at 11:11,
+during the `finish-reminders` arm, the model file and settings unchanged. The
+baseline and the first four arms ran on the first build, everything from
+`finish-review-limit` on on the second. So the table of 2026-12-20 compares
+across builds for that arm and those after it, and is weaker evidence than it
+reads. The arms compared here all ran on the second; the control is
+`lean-shell-look` and the environment hint's arm, which ran the default loop
+unchanged.
+
+One task is left out: `38ad9ec4b194` is a change to this reminder, and two of
+its three hidden tests check the reminder's words, which the reminder shows
+the model. Every attempt with it passed (4) and none without it (6). The
+amendment of 2026-12-20 counted that task for it. The other nine:
+
+| Arm | Resolved | Output tokens per attempt | Minutes per attempt |
+|---|---|---|---|
+| default loop (control, 2 arms) | 32/36 | 37.1k | 21.4 |
+| `trimmed` | 18/18 | 37.4k | 21.0 |
+| `trimmed-reminder` | 18/18 | 30.1k | 16.3 |
+| default loop with the reminder (2026-12-20) | 18/18 | 29.5k | 17.3 |
+
+- **The trimmed loop stands.** It resolves no fewer and costs the same as the
+  loop it replaces, with the planner, the switches and their messages gone.
+- **The reminder is on where nobody answers** (`lean-no-read-reminder` is
+  `(not (unattended?))`). With it an attempt took 20% fewer output tokens and
+  21% less time, output lower on 8 of 9 tasks (sign test p = 0.04), in the two
+  runs alike. That it resolved 36 of 36 against 50 of 54 may be chance (Fisher,
+  one-sided, p = 0.12). It was given in 13 of the 20 attempts of
+  `trimmed-reminder`, always in the words for a turn with a plan, which are
+  unchanged. This reverses 2026-10-17's reading of 47 firings.
+- **Without a plan it no longer names `plan-write`** under `lean-prompt`, which
+  does not offer it (`reading-reminder-start`). Those words were not measured.
+- **A session a person answers keeps none**: nothing here measured one.
+
+Ten tasks, one model and one repository: another model may read otherwise, and
+the count is a table by family for that (`reading-reminder-after`). The
+terminal's tools were called in 25 of the 40 attempts; no arm went without
+them, so what they are worth is not known.

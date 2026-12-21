@@ -135,13 +135,18 @@ func TestALeanRunShowsTheModelNoPlan(t *testing.T) {
 	}
 }
 
-// The lean harness says little (ADR 32, amended 2026-10-17): twelve rounds in a
-// row that only read get no reading reminder, and a turn that changed nothing
-// is told so once, generically. With its switch off the reading reminder comes
-// back; the no-change reminder is the same, since its old words went with
-// lean-quiet (ADR 32, amended 2026-12-20).
+// The lean harness says little (ADR 32, amended 2026-10-17). Where nobody
+// answers, twelve rounds in a row that only read get the reading reminder
+// (amended 2026-12-21), which names no tool the lean prompt leaves out, and a
+// turn that changed nothing is told so once, generically. A project can turn
+// the reading reminder off.
 func TestTheLeanHarnessSaysLittle(t *testing.T) {
-	for _, init := range []string{"", "(define lean-no-read-reminder #f)"} {
+	const off = "(define lean-no-read-reminder #t)"
+	for _, c := range []struct {
+		name, init string
+		adjust     func(*Options)
+		reminded   bool
+	}{{"unattended", "", unattendedOptions, true}, {"unattended, off", off, unattendedOptions, false}} {
 		var turns []fake.Turn
 		for i := 0; i < 12; i++ {
 			turns = append(turns, shell(fmt.Sprint("r", i), fmt.Sprintf("sed -n '%d,%dp' main.go", i+1, i+2)))
@@ -149,20 +154,43 @@ func TestTheLeanHarnessSaysLittle(t *testing.T) {
 		for i := 0; i < 6; i++ {
 			turns = append(turns, fake.Turn{Content: "done"})
 		}
-		r := profileRig(t, unattendedOptions, init, turns...)
-		_ = r.turn("fix it")
+		r := profileRig(t, c.adjust, c.init, turns...)
+		if e := r.turn("fix it"); e != "" {
+			t.Fatalf("%s: %s", c.name, e)
+		}
 		var all []string
 		for i := range r.srv.Requests {
 			all = append(all, lastMessage(r, i))
 		}
 		said := strings.Join(all, "\n---\n")
-		lean := init == ""
-		if strings.Contains(said, "You have only read") == lean {
-			t.Errorf("lean %v: the reading reminder: %v", lean, !lean)
+		if n := strings.Count(said, "You have only read"); (n == 1) != c.reminded || n > 1 {
+			t.Errorf("%s: %d reading reminders", c.name, n)
+		}
+		if strings.Contains(said, "plan-write") {
+			t.Errorf("%s: told to use plan-write:\n%s", c.name, said)
 		}
 		const generic = "No file has changed. If the request needs a change, make it; if it does not, say what you ran that shows the code already does what is asked."
 		if strings.Count(said, generic) != 1 {
-			t.Errorf("lean %v: the no-change reminder %d times in\n%s", lean, strings.Count(said, generic), said)
+			t.Errorf("%s: the no-change reminder %d times in\n%s", c.name, strings.Count(said, generic), said)
 		}
+	}
+}
+
+// A session a person answers gets no reading reminder: only sessions nobody
+// answers were measured with it (ADR 32, amended 2026-12-21).
+func TestAnAttendedSessionGetsNoReadingReminder(t *testing.T) {
+	var turns []fake.Turn
+	for i := 0; i < 14; i++ {
+		turns = append(turns, look(fmt.Sprint("r", i), "index-grep", map[string]any{"path": ".", "pattern": fmt.Sprint("word", i)}))
+	}
+	r := profileRig(t, attendedOptions, "", append(turns, fake.Turn{Content: "done"})...)
+	if e := r.turn("what does main.go do?"); e != "" {
+		t.Fatal(e)
+	}
+	if len(r.srv.Requests) != 15 {
+		t.Fatalf("%d requests, want 15", len(r.srv.Requests))
+	}
+	if n := requestsMention(r, "You have only read"); n != 0 {
+		t.Errorf("%d requests carry the reading reminder", n)
 	}
 }

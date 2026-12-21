@@ -653,12 +653,17 @@
    " rounds. Your thinking comes back to you only as the server reported it, often as a summary or not at all, so what you found is lost unless you "))
 (define reading-reminder-plan
   "your plan is in front of you: make the change for its next unmarked step now, and read more only for that step. Write the plan again only if it must change: a step you reword starts unmarked.")
+;; Without a plan. The lean prompt's model is not offered plan-write.
+(define (reading-reminder-start)
+  (if lean-prompt
+      "say what you found and start the change now, and read more only for what it needs."
+      "write your plan with plan-write now and start the change, and read more only for a step of the plan."))
 (define (reading-reminder-message rounds)
   (string-append
    (reading-reminder-lost rounds)
    (if (plan-recorded?)
        (string-append "act on it, and " reading-reminder-plan)
-       "write it down: write your plan with plan-write now and start the change, and read more only for a step of the plan.")))
+       (string-append "write it down: " (reading-reminder-start)))))
 (define (reading-reminder-reviewed-message rounds)
   (string-append
    (reading-reminder-lost rounds)
@@ -666,7 +671,7 @@
    " If the request asks a question or needs a decision from the person (whether to build what it says is missing, or which way to build it), answer now: say what exists, what is missing and what you propose, and finish; a person reads your answer before anything else happens. "
    (if (plan-recorded?)
        (string-append "Otherwise " reading-reminder-plan)
-       "Otherwise write your plan with plan-write now and start the change, and read more only for a step of the plan.")))
+       (string-append "Otherwise " (reading-reminder-start)))))
 
 ;; The headers under which the window shows the user's request, at the
 ;; head of their message, and the plan for it, as a message of its own

@@ -297,7 +297,10 @@ the evidence loop, count the rounds in a row whose calls all name one of
 \code{git-diff}, \code{index-search}, \code{recall}). After \code{reading-reminder-after} (12, a table by model
 family that has only its default row) of them the model
 gets \code{(reading-reminder-message n)}: write down the plan with
-\code{plan-write} and start. When a person reads the answer
+\code{plan-write} and start. It is given where nobody answers
+(\code{lean-no-read-reminder}), which is where it was measured; the lean
+prompt's model, which has no \code{plan-write}, is told to say what it found
+and start. When a person reads the answer
 (\code{(reviewed?)}) it gets \code{(reading-reminder-reviewed-message n)}
 instead, which also says to answer now when the request asks a question or
 needs the person's decision. A turn that has a plan is told instead to make
