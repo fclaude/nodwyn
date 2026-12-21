@@ -184,8 +184,6 @@ var (
 	habitHygiene string
 	//go:embed readdef.scm
 	habitReadDef string
-	//go:embed envhint.scm
-	habitEnvHint string
 	//go:embed checkloop.scm
 	habitCheckLoop string
 )
@@ -193,7 +191,7 @@ var (
 // defaultHabits names each habit for load errors.
 var defaultHabits = []struct{ name, src string }{
 	{"shell", habitShell}, {"hygiene", habitHygiene}, {"read-definition", habitReadDef},
-	{"environment hint", habitEnvHint}, {"check loop", habitCheckLoop},
+	{"check loop", habitCheckLoop},
 }
 
 // New builds a loop and installs its primitives and the default strategy

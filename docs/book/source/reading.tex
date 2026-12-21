@@ -370,10 +370,6 @@ procedure can refer to a global that will exist by the time it is called.
 \item[\src{internal/loop/readdef.scm}] Follow definition search into
   bounded file reads, and how those reads feed hygiene's bookkeeping.
   The model's navigation tool is Scheme composition over host primitives.
-\item[\src{internal/loop/envhint.scm}] Follow the dispatch wrapper's
-  detection of missing-module errors and the hint it appends to the folded
-  result. Its per-session counter limits reminders to use the project's
-  own environment. This is advice, not permission to execute a command.
 \item[\src{internal/loop/checkloop.scm}] Read the outer turn wrapper and
   the independent-reading tools. A saved check must represent the user's
   actual example and survive compaction; the introductory comments explain

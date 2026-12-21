@@ -264,8 +264,8 @@ names, and \code{compare} sets a variant beside the baseline task by task.
 the output limit. \code{run-calls} (\file{agents.scm}) is \code{run-tools}
 unless a call names an agent tool. The working habits of \adr{32}
 (\file{shell.scm}, \file{hygiene.scm}, \file{readdef.scm},
-\file{envhint.scm}, \file{checkloop.scm}) are Scheme loaded after these
-defaults; they wrap \code{run-calls}, and \file{checkloop.scm} also wraps
+\file{checkloop.scm}) are Scheme loaded after these
+defaults; the first three wrap \code{run-calls}, and \file{checkloop.scm} wraps
 \code{nodwyn-turn}. A project may redefine any of it in
 \file{.nodwyn/init.scm}. What a strategy cannot change is in the
 primitives, which follow.

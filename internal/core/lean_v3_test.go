@@ -136,15 +136,13 @@ func TestALeanRunShowsTheModelNoPlan(t *testing.T) {
 }
 
 // The lean harness says little (ADR 32, amended 2026-10-17): twelve rounds in a
-// row that only read get no reading reminder, a command that fails for a
-// missing module gets no environment hint, and a turn that changed nothing is
-// told so once, generically. With the switches off the reading reminder and
-// the hint come back; the no-change reminder is the same, since its old words
-// went with lean-quiet (ADR 32, amended 2026-12-20).
+// row that only read get no reading reminder, and a turn that changed nothing
+// is told so once, generically. With its switch off the reading reminder comes
+// back; the no-change reminder is the same, since its old words went with
+// lean-quiet (ADR 32, amended 2026-12-20).
 func TestTheLeanHarnessSaysLittle(t *testing.T) {
-	const missing = `echo "ModuleNotFoundError: No module named 'yaml'" >&2; exit 1`
-	for _, init := range []string{"", "(define lean-no-read-reminder #f)\n(define lean-no-envhint #f)"} {
-		turns := []fake.Turn{shell("mod", missing)}
+	for _, init := range []string{"", "(define lean-no-read-reminder #f)"} {
+		var turns []fake.Turn
 		for i := 0; i < 12; i++ {
 			turns = append(turns, shell(fmt.Sprint("r", i), fmt.Sprintf("sed -n '%d,%dp' main.go", i+1, i+2)))
 		}
@@ -161,9 +159,6 @@ func TestTheLeanHarnessSaysLittle(t *testing.T) {
 		lean := init == ""
 		if strings.Contains(said, "You have only read") == lean {
 			t.Errorf("lean %v: the reading reminder: %v", lean, !lean)
-		}
-		if strings.Contains(said, "[hint: if this interpreter lacks the project's dependencies") == lean {
-			t.Errorf("lean %v: the environment hint: %v", lean, !lean)
 		}
 		const generic = "No file has changed. If the request needs a change, make it; if it does not, say what you ran that shows the code already does what is asked."
 		if strings.Count(said, generic) != 1 {

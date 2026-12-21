@@ -279,8 +279,8 @@
 
 ;; How to work, in both system prompts (ADR 32): the habits that held up
 ;; on the benchmark, each from a failure seen in its logs. The loop's
-;; working habits (shell.scm, hygiene.scm, readdef.scm, envhint.scm,
-;; checkloop.scm) back several of them.
+;; working habits (shell.scm, hygiene.scm, readdef.scm, checkloop.scm)
+;; back several of them.
 (define working-rules
   (string-append
    ;; shell.scm: a command line through cmd/args is answered with the call

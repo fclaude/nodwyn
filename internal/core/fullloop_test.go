@@ -8,8 +8,7 @@ import (
 
 // fullLoop turns back on, for a test, the switches the loop still has from
 // before the lean ladder: the interactive prompt with every tool, the plan
-// shown, the reading reminder and the environment hint (ADR 32, amended
-// 2026-10-17). There is one default loop since 2026-12-19 (amended), and a
+// shown and the reading reminder (ADR 32, amended 2026-10-17). There is one default loop since 2026-12-19 (amended), and a
 // project turns these on in its init.scm as these lines do; the switches
 // that tied on the benchmark are gone (amended 2026-12-20). Most of this package's tests
 // were written against that loop and pin its turns, so the rigs load it, as
@@ -18,7 +17,6 @@ import (
 const fullLoop = `(define lean-prompt #f)
 (define lean-plan-hidden #f)
 (define lean-no-read-reminder #f)
-(define lean-no-envhint #f)
 `
 
 // fullLoopInit is an init file outside the session's folder holding

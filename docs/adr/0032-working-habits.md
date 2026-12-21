@@ -3301,4 +3301,10 @@ default. It was given in 12 of the 20 attempts. That is the only arm above
 the default, by the noise's two tasks, and the one task it alone resolved
 (`38ad9ec4b194`) is a change to this very reminder, so the switch is kept,
 at its default, until the reminder is measured again on the trimmed loop.
-`lean-no-envhint` is decided by its own arm.
+
+`lean-no-envhint` off, so the environment hint given, came to 16 of 20, but
+no command in its 20 attempts failed for a missing module and the hint was
+never given: the arm ran the default loop again, and says nothing about the
+hint. It is removed (`envhint.scm`) because it was off in every session, on
+the reading of 2026-10-17 (added in 99% of sessions, of use in 2 or 3 of
+20).

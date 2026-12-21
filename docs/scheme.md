@@ -1470,9 +1470,6 @@ loaded after the files above in this order. Each wraps `run-calls` (and
 - `readdef.scm`: the tool `read-definition` (path, name) reads a function,
   method or class by name, its whole definition and line range, or the start
   and members of a long class.
-- `envhint.scm`: a command that fails for a missing module gets a hint to
-  find the project's own environment, `envhint-hints` times a session (never
-  under `lean-no-envhint`, the default).
 - `checkloop.scm`: the tool `second-look` (check, saw): when the model's check
   script does not show the problem a request reports, one read-only helper
   reads the request alone and another compares that reading with the check,
@@ -1513,9 +1510,8 @@ or as it ends: no finish reminders, no question on an edited test, no hint on
 failures the unchanged code has (their switch, `lean-quiet`, and
 `finish-reminders` and `finish-review-limit` went on 2026-12-20, when turning
 each back on tied on commit-bench-10), no finish review but in a turn a person
-reads (`(reviewed?)`), no reading reminder (`lean-no-read-reminder`) and no
-environment hint (`lean-no-envhint`); a sandbox session's finish check
-(`sandbox-finish-message`, §9) is still said. A turn that changed nothing is
+reads (`(reviewed?)`) and no reading reminder (`lean-no-read-reminder`); a
+sandbox session's finish check (`sandbox-finish-message`, §9) is still said. A turn that changed nothing is
 told so once (`lean-empty-reminders`), in the words of
 `finish-no-change-lean-message`, and a `shell-exec` call that only
 reads (`grep`, `sed -n`, `cat`) counts toward the rounds that only look.
@@ -1550,7 +1546,7 @@ gone.
 | `plan-minimal`, `plan-minimal-text` | a run's turn that must plan records `plan-minimal-text` as its plan and goes on, unless the run already has one (§9.5) |
 | `lean-empty-reminders` | how many times a turn that changed nothing is told so (§9), 1 by default |
 | `lean-plan-hidden` | true: the one-line plan of `plan-minimal` is recorded with `hidden` (`gate.plan`), where it is recorded, carried to a run's later turn or brought back after a compaction, so the window shows the model no plan and no plan header, and `run-turn-prompt` drops its sentences about the plan's steps |
-| `lean-no-read-reminder`, `lean-no-envhint` | true: no reading reminder (§9), and no environment hint on a missing module (`envhint.scm`) |
+| `lean-no-read-reminder` | true: no reading reminder (§9) |
 
 A project turns a switch back by redefining it in `init.scm`, which loads
 after the defaults: `(define lean-prompt #t)` in a session a person approves
