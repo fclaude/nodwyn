@@ -3353,3 +3353,29 @@ Ten tasks, one model and one repository: another model may read otherwise, and
 the count is a table by family for that (`reading-reminder-after`). The
 terminal's tools were called in 25 of the 40 attempts; no arm went without
 them, so what they are worth is not known.
+
+## Amendment 2026-12-21: the rules on code go only where there is code, and none names what is gone
+
+A session a person answers began with 36 KB in a git repository, about 9,000
+tokens: 23 KB of tools and 10 KB of `working-rules`. Measured cold, that is
+2.9 s on tarro's Muse Glimmer and about 5.6 s on an M4 Max with Qwen4 35B, once
+a conversation, and over half of a 16K context. It costs no quality that was
+seen: the long prompt with 37 tools tied with the lean one on commit-bench-10
+(18 of 20 each, 2026-12-20), and ten everyday requests opened alike with either
+on both models. So the sessions on code keep their rules, and the trims are
+where the text is of no use:
+
+- **`code-rules` go only to a folder that has code** (`(code-folder?)`: a git
+  work tree, or a source or build file at most two folders down). They are
+  three quarters of the rules, and say nothing to work on documents.
+  `general-rules` go everywhere; `working-rules` is still the name a project
+  redefines.
+- **Rules that named what is gone are cut to what holds.** The one on "a plan
+  may be given before you start" described the planner removed on 2026-12-19;
+  what stays is that a run which contradicts the plan wins, and that no test
+  is changed to agree with it. The one on long files named this repository's
+  `docs/scheme.md` in every project, and the explorer's findings.
+- **The terminal's tools but `term-open` wait for a terminal** (ADR 48,
+  amended the same day).
+
+A session nobody answers has the lean prompt, and is unchanged.

@@ -188,8 +188,9 @@ went):
     test ran (126, 127, and pytest's 4 and 5) is no failure, and a run on
     the copy of the last commit (\code{\$TMPDIR/base}) tests nothing of the
     change.
-  \item When a turn a person reads first ends with a change and the
-    reminder is not due, the \textbf{finish review} says what the change lacks, in one
+  \item When a supervised run's turn that a checkpoint follows first ends
+    with a change and the reminder is not due (a chat's turn runs the plain
+    loop, without this review), the \textbf{finish review} says what the change lacks, in one
     message, once a turn: new files git does not track, the plan's steps
     without their evidence, the parts of the change the passing check does
     not test (it runs again with each part taken out in turn,

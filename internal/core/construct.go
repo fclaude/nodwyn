@@ -556,6 +556,9 @@ func (s *Session) initialize() (err error) {
 	if err := s.registerPlanRequired(); err != nil {
 		return err
 	}
+	if err := s.registerCodeFolder(); err != nil {
+		return err
+	}
 	// The loop installs agent-turn before init.scm loads, so a project can
 	// redefine it; the tool list is frozen once init.scm has run.
 	requestTimeout, _ := o.Config.Loop.Durations()

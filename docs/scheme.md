@@ -855,9 +855,10 @@ path it could not find, no tests collected). A run on the copy of the last
 commit (`$TMPDIR/base`, `base-run?`) tests nothing of the change.
 In sandbox mode (`(sandbox?)`, ADR 55) no turn is told that nothing
 changed: the whole machine is the workspace, and a command may change a file
-anywhere on it that neither git nor the file tools see. When a turn a person
-reads (`(reviewed?)`) first ends with a change and the reminder is not due,
-the finish review
+anywhere on it that neither git nor the file tools see. When a turn of a
+supervised run that a checkpoint follows (`(reviewed?)`; a chat's turn is
+read too, but runs the plain loop, not this one) first ends with a change and
+the reminder is not due, the finish review
 (`finish-review-points`) gathers what the change lacks and says it in one
 message, `(finish-review-message points)`: one point as it is, several
 numbered, closed by `finish-review-close` (asked once; run the check again
@@ -1053,6 +1054,7 @@ call starts the count again, and so does the reminder; 0 turns it off.
 | | |
 |---|---|
 | `(unattended?)` | true when nobody approves this session's calls: it answers ordinary confirms itself (`nodwyn run --yolo`, a run's `auto_approve`), or nobody is there at all (`nodwyn run --unattended`). `[approval]` (ADR 35) does not make it true: a chat whose commands the judge answers still has a person to ask |
+| `(code-folder?)` | true when the session's folder holds code: a git work tree, or a folder with a source or build file at most two folders down; read once, as the session starts. The default prompts give `code-rules` only then |
 | `(sandbox?)` | true in sandbox mode (`nodwyn run --sandbox container`, ADR 55): the machine is the session's disposable sandbox, its tools reach any path but nodwyn's own directories and credential files, and nobody approves anything (`(unattended?)` is true too). The lean prompt says so (§9.8), the default loop does not tell a turn that no file changed, since a command may change any file on the machine, and asks the model once to check its result as someone who did not watch it work would (`sandbox-finish-message`, §9) |
 
 A reply's `done` is `"length"` when the model reached the output cap (the
@@ -1124,7 +1126,9 @@ strings (§1.1):
 | `(run-turn-prompt task complete-line turn max-turns)` | the message a supervised run sends for each turn; `complete-line` is the marker the run looks for. It asks for the plan's next unmarked step and says the plan carries over to the next turn (§9.5); under `lean-plan-hidden` it says nothing of a plan |
 | `compact-summary-prompt`, `(compact-handover-prompt request note)` | compaction's request for a handover note and the start of the compacted context (§9.2) |
 | `(optimizer-system-prompt)`, `(optimizer-task history focus)` | the optimizer's system prompt and task (§9.4) |
-| `working-rules` | how to work, added to both system prompts (§9.6): shell command lines, programs that keep running or may hang (`shell-start`), the project's environment, reading with the file tools, calls that do not depend on each other in one reply, a plan as a first guess, the check loop, following the request's conclusion, widening in general form, whole test modules (and code a browser runs checked by the project's browser checks; a build or a syntax check is not a check that it works), comparing failures with the unchanged code only when tests fail, on a copy of the last commit and never with `git stash`, finding regressions file by file, keeping what a later session would need in the project notes (`project-notes-save`) |
+| `working-rules` | how to work, added to both system prompts (§9.6): `general-rules`, and `code-rules` after them where `(code-folder?)` |
+| `general-rules` | the rules for any work: shell command lines, programs that keep running or may hang (`shell-start`), names taken as the request gives them, long files read in parts, calls that do not depend on each other in one reply, a run that contradicts the plan winning over it, keeping what a later session would need in the project notes (`project-notes-save`) |
+| `code-rules` | the rules on changing code, left out of a folder with none (ADR 32, amended 2026-12-21): the project's environment, reading with the file tools, the check loop, what decides a detail put in view at the edit, a test that tells the fix from its nearest wrong version, following the request's conclusion, widening in general form, whole test modules (and code a browser runs checked by the project's browser checks; a build or a syntax check is not a check that it works), comparing failures with the unchanged code only when tests fail, on a copy of the last commit and never with `git stash`, finding regressions file by file |
 | `(git-rule)` | in both system prompts after `working-rules`, only where `git-diff` is offered: look at the change with `git-status` and `git-diff` before finishing; it holds nothing it does not use |
 | `(worktree-section)` | in both system prompts after `(git-rule)`, only in a session given a git worktree of its own (`(worktree)` is not `#f`, ADR 34): the folder is a worktree made for the session, on its branch, from its base, of the repository at its path; other sessions may work in other worktrees of it at the same time, so work only here and leave other branches alone; the changes reach the repository only through the branch, which the answer names; before landing it says to run `validate` first, only where the session has a tool of that name (nodwyn's own repository does, most do not). It also says never to use `git stash` there, since every worktree shares one stash, and to compare with the unchanged code on a copy of the last commit (`git archive HEAD \| tar -x -C "$TMPDIR/base"`) instead. `""` in any other session, so their prompts are unchanged (ADR 32, amended 2026-10-03) |
 | `(user-instructions)` | the person's own instructions for every session, `AGENTS.md` in nodwyn's configuration directory, which no repository and no model can write, `""` when there is none; capped at 32 KiB and redacted (ADR 36, amended 2026-12-19) |
@@ -1542,7 +1546,7 @@ gone.
 
 | | |
 |---|---|
-| `lean-prompt` | `(unattended?)` by default. True: `system-prompt` is `lean-system-prompt` and the control model is offered `lean-tools` (`model-turn`'s `tools` option, when the strategy gives none). False: the interactive prompt, every tool |
+| `lean-prompt` | `(unattended?)` by default. True: `system-prompt` is `lean-system-prompt` and the control model is offered `lean-tools` (`model-turn`'s `tools` option, when the strategy gives none). False: the interactive prompt, every tool but five of the terminal's: `terminal-later-tools` (`term-type`, `term-keys`, `term-screen`, `term-wait`, `term-close`) are offered from the request after the model calls `term-open` (ADR 48, amended 2026-12-21) |
 | `lean-tools` | the tools the control model is offered under `lean-prompt`, default `("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close")`; the lean prompt's second sentence names what they do. A project's own tools (`register-tool`), MCP tools and the other built-ins are not offered under `lean-prompt` unless it adds them: `(define lean-tools (append lean-tools '("validate")))`. A name no tool has is an error when the first request is made |
 | `lean-cli`, `lean-cli-name` | when `lean-cli` is true the lean prompt names three commands of the binary, `outline`, `symbol` and `tests-for` (`lean-cli-name`, default `nodwyn`), for the model to run through `shell-exec`; the same code index as the `outline` and `tests-for` tools without a schema in any request. False by default; experimental |
 | `plan-minimal`, `plan-minimal-text` | a run's turn that must plan records `plan-minimal-text` as its plan and goes on, unless the run already has one (§9.5) |

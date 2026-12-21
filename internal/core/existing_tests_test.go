@@ -23,7 +23,7 @@ import (
 func TestThePromptsDecideWhichSideOfAFailingTestIsWrong(t *testing.T) {
 	t.Parallel()
 	for name, sys := range map[string]string{
-		"unattended":  unattendedRig(t).s.loop.WindowContext().System,
+		"unattended":  unattendedRigIn(t, codeRepo(t)).s.loop.WindowContext().System,
 		"interactive": newRig(t, true).s.loop.WindowContext().System,
 	} {
 		for _, want := range []string{

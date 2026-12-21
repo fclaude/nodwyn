@@ -10,14 +10,14 @@ your own strategy is wrapping.
 \section{The working rules}
 
 \code{working-rules} (in \file{prompts.scm}) is added to both system
-prompts. It is the text form of the habits: run command lines through
+prompts: \code{general-rules} everywhere, and \code{code-rules} after them
+where the folder holds code (\code{(code-folder?)}). It is the text form of the habits: run command lines through
 \code{bash -c}; start a program that keeps running or may hang with
 \code{shell-start} instead of waiting on \code{shell-exec}; find the project's own interpreter and environment before
 running its code, and never patch the standard library to make tests run;
 read with the file tools, not with scripts; ask for the calls that do not
 depend on each other in one reply, since every reply sends the whole
-conversation again; treat a plan written before
-anything ran as a first guess; keep \textbf{one check script} in
+conversation again; let a run that contradicts the plan win over it; keep \textbf{one check script} in
 \code{\$TMPDIR} that shows the problem before the fix and is rerun
 unchanged after every change; follow the conclusion of a request that
 weighs options; widen a fix in the general form, not just for the example;

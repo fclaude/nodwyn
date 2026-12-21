@@ -202,3 +202,14 @@ The tools also join `lean-tools`, the list a session nobody answers is
 offered (ADR 32, amended the same day), each named in the lean prompt in
 one phrase, so that a benchmark of the trimmed loop measures what they are
 worth there. `TestTerminalToolsAreOnByDefault` checks the default.
+
+## Amendment 2026-12-21: where a person answers, five of the tools wait for a terminal
+
+The six tools are 4.7 KB of schema in every request, a fifth of the tools a
+session a person answers sends. It is now offered `term-open` alone, and the
+other five (`terminal-later-tools`) from the request after the model calls it,
+for the rest of the session. The tool list then changes once, and with it the
+cached prefix (ADR 9): the conversation is read again that one time, in a
+session that uses a terminal. A session nobody answers keeps all six in
+`lean-tools`, which is what the benchmark of 2026-12-21 measured.
+`TestTheTerminalsOtherToolsComeWithATerminal` holds it.

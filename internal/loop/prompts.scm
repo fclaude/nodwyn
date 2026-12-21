@@ -280,8 +280,11 @@
 ;; How to work, in both system prompts (ADR 32): the habits that held up
 ;; on the benchmark, each from a failure seen in its logs. The loop's
 ;; working habits (shell.scm, hygiene.scm, readdef.scm, checkloop.scm)
-;; back several of them.
-(define working-rules
+;; back several of them. These hold for any work; the ones about changing
+;; code (code-rules) go only to a folder that has code, since they are three
+;; quarters of the prompt and say nothing to work on documents (amended
+;; 2026-12-21).
+(define general-rules
   (string-append
    ;; shell.scm: a command line through cmd/args is answered with the call
    ;; that runs it; say so up front.
@@ -297,32 +300,12 @@
    ;; with the change broken (ADR 32, amended 2026-10-16).
    "\n- shell-exec waits for its command to end, however long a test suite or a build takes, and stops one that runs past the shell timeout. A program that keeps running (a server, a watcher) goes to shell-start instead: read its output with shell-read, which can wait for it, and end it with shell-stop."
    "\n- shell-exec and shell-read report a command's exit status, and a bash -c line runs with pipefail. Let a check's status be its result: do not end it with ; echo $?, || true or anything else that exits 0 when the check fails."
-   ;; The example used to list /opt/*/envs, a path outside the repository,
-   ;; which the guard asks a person about and an unattended turn is refused:
-   ;; on the long-context benchmark (nodwyn d64209d, 107 attempts on 40
-   ;; SWE-bench tasks, 2026-10-07 to 10) 223 shell commands were refused in
-   ;; 94 attempts: 98 for naming the environment's interpreter, 55 for
-   ;; listing /opt or / as this line said. conda env list names no path, and
-   ;; the guard lets an environment's interpreter run by its full path
-   ;; (guard.ArgvTrigger, ADR 17, amended 2026-10-10).
-   "\n- Before running the project's code, find the interpreter and environment it uses, in one command (for example: which -a python python3; conda env list; ls -d .venv venv 2>/dev/null), then run that environment's interpreter by the full path it shows, or with conda run -n NAME. Listing folders outside the repository asks for approval; running an environment's interpreter does not."
-   "\n- If the project's code or tests do not import with the default interpreter, the project most likely has its own environment (a virtualenv, a conda environment, tox or nox settings): find it and use its interpreter before working around missing packages. Do not patch the standard library or install packages to make tests run."
    ;; The main loop shared the planner's belief on 556d6d12 (session-id read
    ;; as X-Session-Id) and never tested it (ADR 32, amended 2026-10-16).
    "\n- Take each name the request gives (a header, a flag, a field, a file) as meant literally. If you conclude it is a different name the code already has, show that with a run before you rely on it."
-   ;; index-search comes from ADR 50 (ADR 32, amended 2026-10-15): 57% of
-   ;; the regular-expression searches in the 78 local logs were
-   ;; alternations of three or more guessed names, a concept looked for by
-   ;; listing what it might be called.
-   ;; Right after the explorer and the planner were folded away, the model
-   ;; read again what the explorer had read: on commit-bench (dsl20r, 2026-10-16)
-   ;; 33,000 to 280,000 characters of a run's reads were of files the explorer
-   ;; had read, and docs/scheme.md (53,000 characters) was read nine times in
-   ;; one run, twice whole (7513f7eb). What the explorer read now goes with
-   ;; its findings (plan.scm, plan-excerpts); the rule says to read the rest
-   ;; in ranges (ADR 32, amended 2026-10-16).
-   "\n- Read code with the file tools: read-definition for a function or class by name, fs-read with start and count for lines of a file, index-search with scope \"repo\" and plain words to find code by what it does or under names you would have to guess, index-grep for an exact string or pattern, and fs-find for file names. Use the shell to run code, not to read files."
-   "\n- Read a long file or document (docs/scheme.md, a manual, a large source file) by the part you need, not whole: index-grep for a heading, a definition or a name finds its line, then fs-read with start and count reads that part. What you have already read, and the lines you were given with the explorer's findings, are in front of you: read a range again only when it changed or a result of yours was folded."
+   ;; On commit-bench a 53,000-character document was read nine times in one
+   ;; run, twice whole (7513f7eb; ADR 32, amended 2026-10-16).
+   "\n- Read a long file or document (a manual, a report, a large source file) by the part you need, not whole: index-grep for a heading, a definition or a name finds its line, then fs-read with start and count reads that part. What you have already read is in front of you: read a range again only when it changed or a result of yours was folded."
    ;; project-notes-save was the person's alone, so no model ever kept a
    ;; note, and each session found out again how the tests run (ADR 32,
    ;; amended 2026-10-05).
@@ -335,18 +318,35 @@
    ;; muse-spark in 261 and qwen3.8-max had 9 of 15 steps after 164 (ADR
    ;; 32, amended 2026-10-05).
    "\n- Calls that do not depend on each other go in the same reply: the reads and searches you already know you need, several at once, or a read beside the test it waits for. They run in the order you give them and their results come back together, and every reply sends the whole conversation again, so one call a reply is the slow way to look around."
-   ;; plan.scm writes its plan without running anything; on one task the
-   ;; model reverted a right edit to follow it. The rule used to call the
-   ;; plan's author "someone who read the code", and on the long-context
-   ;; benchmark (ADR 32, amended 2026-10-10) a model quoted that back as
-   ;; authority: on xarray-6599 it had shown with a round trip and a NaT probe
-   ;; that the plan's offset=None was wrong, then wrote "The plan (written by
-   ;; someone who read the code) proposed offset=None ... the hidden reference
-   ;; patch likely uses offset=None" and shipped it. Elsewhere a run that
-   ;; contradicted the plan was edited until it agreed (django-15916) and
-   ;; tests were rewritten to fit the plan's design (scikit-learn-13124,
-   ;; matplotlib-25960).
-   "\n- A plan may be given before you start. It was written before anything ran, from reading alone: it says where to work and what to cover, and each choice it makes (which helper, which literal, which of several fixes) is a guess to check. When a run contradicts it, the run wins: write the plan again with plan-write, saying what you saw, and never change a test, a reproduction or an expected value to make them agree with the plan. A choice is not right because the plan made it."
+   ;; On the long-context benchmark a run that contradicted the plan was
+   ;; edited until it agreed (django-15916), and tests were rewritten to fit
+   ;; the plan's design (scikit-learn-13124, matplotlib-25960; ADR 32, amended
+   ;; 2026-10-10). The rule also said who wrote the plan, until the planner was
+   ;; removed: the plan is the model's own (amended 2026-12-21).
+   "\n- When a run contradicts your plan, the run wins: write the plan again with plan-write, saying what you saw, and never change a test, a reproduction or an expected value to make them agree with the plan."
+   ;; plan.scm: thinking was not sent back, and a model re-derived one
+   ;; design at every request of a turn without changing anything. It is
+   ;; sent back since window recipe v14, but only as the server reported
+   ;; it (ADR 9, amended 2026-10-02).
+   "\n- Your thinking comes back to you only as the server reported it, often as a summary or not at all, and a reply that only calls tools keeps nothing else. Once you know what to change, write your plan with plan-write instead of working it out again at every step, then make the change."))
+
+(define code-rules
+  (string-append
+   ;; The example used to list /opt/*/envs, a path outside the repository,
+   ;; which the guard asks a person about and an unattended turn is refused:
+   ;; on the long-context benchmark (nodwyn d64209d, 107 attempts on 40
+   ;; SWE-bench tasks, 2026-10-07 to 10) 223 shell commands were refused in
+   ;; 94 attempts: 98 for naming the environment's interpreter, 55 for
+   ;; listing /opt or / as this line said. conda env list names no path, and
+   ;; the guard lets an environment's interpreter run by its full path
+   ;; (guard.ArgvTrigger, ADR 17, amended 2026-10-10).
+   "\n- Before running the project's code, find the interpreter and environment it uses, in one command (for example: which -a python python3; conda env list; ls -d .venv venv 2>/dev/null), then run that environment's interpreter by the full path it shows, or with conda run -n NAME. Listing folders outside the repository asks for approval; running an environment's interpreter does not."
+   "\n- If the project's code or tests do not import with the default interpreter, the project most likely has its own environment (a virtualenv, a conda environment, tox or nox settings): find it and use its interpreter before working around missing packages. Do not patch the standard library or install packages to make tests run."
+   ;; index-search comes from ADR 50 (ADR 32, amended 2026-10-15): 57% of
+   ;; the regular-expression searches in the 78 local logs were
+   ;; alternations of three or more guessed names, a concept looked for by
+   ;; listing what it might be called.
+   "\n- Read code with the file tools: read-definition for a function or class by name, fs-read with start and count for lines of a file, index-search with scope \"repo\" and plain words to find code by what it does or under names you would have to guess, index-grep for an exact string or pattern, and fs-find for file names. Use the shell to run code, not to read files."
    ;; Where the request leaves a detail open, the harnesses that won on the
    ;; long-context benchmark chose it at the edit, with what decides it in
    ;; view, and nodwyn chose it in the plan: django-16877 (conditional_escape,
@@ -368,13 +368,8 @@
    ;; The same, for a choice: a check that passes for the option rejected
    ;; as well does not decide it (django-16877 r2 chose by recall and its
    ;; test asserted the recalled output; ADR 32, amended 2026-10-11).
-   "\n- When you chose between options (the plan's, or your own), run your check once against the option you rejected too: if it passes there as well, the check does not decide the choice, so extend it until it fails for the rejected option."
+   "\n- When you chose between options, run your check once against the option you rejected too: if it passes there as well, the check does not decide the choice, so extend it until it fails for the rejected option."
    "\n- A test or check that is to show your change is right includes an input that tells it apart from the nearest wrong version: the one you considered and rejected, or the simpler fix. A value that does not start at zero, an item already marked safe, a dict where the example used an object, the second call site, the expected value with its exact type. A check built only from the case you designed for passes for the wrong fix as readily as for the right one."
-   ;; plan.scm: thinking was not sent back, and a model re-derived one
-   ;; design at every request of a turn without changing anything. It is
-   ;; sent back since window recipe v14, but only as the server reported
-   ;; it (ADR 9, amended 2026-10-02).
-   "\n- Your thinking comes back to you only as the server reported it, often as a summary or not at all, and a reply that only calls tools keeps nothing else. Once you know what to change, write your plan with plan-write instead of working it out again at every step, then make the change."
    "\n- Your check loop, for a request that asks you to change code (a question needs no script): before changing code, write one script in $TMPDIR (for example $TMPDIR/check.sh) that runs everything you use to judge your work, with the project's own interpreter or build: the example from the request exactly as written, the nearby cases it implies (other inputs of the same kind, the edges), and the existing tests that cover the code you will touch. Run it and see it show what is wrong or missing. If the request reports something broken, reproducing it is the first step: before you change anything, the check must fail on the current code the way the request describes; if it passes, you have not reproduced the problem yet, so compare your input with the request's, character for character, until you find one that fails. If reproducing the whole scenario needs something the repository does not have (another project, a service, real data), reproduce the smallest part you can: call the function or class that makes the wrong output directly, with inputs like the request's. After every change, run that same script, never a retyped variant, and extend it when you learn a new case. It lives on disk, so it survives when older context is cleared. When the request shows outputs (printed results, errors) rather than the inputs behind them, work out which input produces the wrong output it shows, not one that produces the right output, and put that input in the check. If your check still does not show a reported problem and you cannot see why, call second-look with your check script: a helper compares it with the request word for word and suggests what you may have read differently."
    ;; The second sentence was quoted to leave eight existing tests red
    ;; (django-16938) and read as licence to rewrite a pinned test the request
@@ -424,6 +419,9 @@
    ;; django-10914 and about 50 on django-16938 (ADR 32, amended 2026-10-10).
    "\n- Only when tests fail after your change, run the same command on the unchanged code and compare, on a copy of the last commit so your change is never touched: mkdir -p \"$TMPDIR/base\" && git archive HEAD | tar -x -C \"$TMPDIR/base\", then the same command in $TMPDIR/base. If the project is installed in development (editable) mode, the copy still imports the repository's code: put the copy first on the import path (for Python, PYTHONPATH=$TMPDIR/base) and print where the module was loaded from before you trust the comparison. A test that passes before and fails after is yours to fix; one that fails both times is not. Never use git stash for this."
    "\n- When your changes break tests and the cause is not clear, find regressions by applying changes one file at a time."))
+
+(define working-rules
+  (if (code-folder?) (string-append general-rules code-rules) general-rules))
 
 ;; The evidence the default loop asks for before a turn ends (strategy.scm):
 ;; a change, or a word on what shows none is needed, said once (2026-10-17):

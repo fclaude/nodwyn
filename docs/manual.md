@@ -551,7 +551,10 @@ and `term-keys` presses keys (`Enter`, `Escape`, `Up`, `C-w`, `F5`, ...);
 scrolled off; `term-wait` waits for a line of the screen to match a pattern,
 or for the program to go quiet, or exit; `term-close` hangs up. The screen
 comes back as text with each row numbered, and the cursor's row and column
-in the header.
+in the header. In a session you answer the model is offered `term-open`
+alone, and the other five once it has asked to open a terminal, since they
+are a tenth of what each request would carry; a session nobody answers is
+offered all six.
 
 With the work box on (the default, "The work box" below), the terminal's
 program runs in it, and opening one asks nothing: what the model types is
@@ -1117,8 +1120,8 @@ There is one default loop since 2026-12-19 (ADR 32, amended): the one measured
 on the 121 clean SWE-bench Verified tasks. A run's plan is one line, and
 nothing is said to the model while it works or as it
 ends: no reminders to test, no hints, a turn that changed
-nothing told so once, and the finish review only in a turn you read before
-anything else happens (a chat's, or a run's turn a checkpoint follows). A
+nothing told so once, and the finish review only in a supervised run's turn
+that a checkpoint follows (not a chat's). A
 session nobody answers is also told to start the change after twelve rounds in
 a row that only read (since 2026-12-21; `(define lean-no-read-reminder #t)` in
 `init.scm` turns it off). What differs is who is there. A

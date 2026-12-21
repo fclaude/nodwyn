@@ -116,8 +116,10 @@ func TestAnUnattendedSessionHasTheLeanPromptAndTools(t *testing.T) {
 }
 
 // A session a person approves has the prompt written for someone following
-// the work and the whole catalogue of tools, offered in every request; it
-// runs the same loop otherwise (ADR 32, amended 2026-12-19).
+// the work and the whole catalogue of tools, offered in every request but for
+// the terminal's, which come with a terminal
+// (TestTheTerminalsOtherToolsComeWithATerminal); it runs the same loop
+// otherwise (ADR 32, amended 2026-12-19).
 func TestAnAttendedSessionHasTheInteractivePromptAndEveryTool(t *testing.T) {
 	r := profileRig(t, attendedOptions, "", fake.Turn{Content: "It is a Go main package."})
 	sys := r.s.loop.WindowContext().System
@@ -132,8 +134,9 @@ func TestAnAttendedSessionHasTheInteractivePromptAndEveryTool(t *testing.T) {
 	if e := r.turn("what is main.go?"); e != "" {
 		t.Fatal(e)
 	}
-	if got, all := offeredTools(t, r, 0), toolCatalogue(r); !slices.Equal(got, all) {
-		t.Errorf("the request offered %v, want the whole catalogue %v", got, all)
+	all := slices.DeleteFunc(toolCatalogue(r), func(n string) bool { return strings.HasPrefix(n, "term-") && n != "term-open" })
+	if got := offeredTools(t, r, 0); !slices.Equal(got, all) {
+		t.Errorf("the request offered %v, want the whole catalogue but the terminal's %v", got, all)
 	}
 }
 

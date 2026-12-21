@@ -303,7 +303,7 @@ func TestThePromptsAskForIndependentCallsTogether(t *testing.T) {
 func TestThePromptsCompareWithACopyNotAStash(t *testing.T) {
 	t.Parallel()
 	for name, sys := range map[string]string{
-		"unattended":  unattendedRig(t).s.loop.WindowContext().System,
+		"unattended":  unattendedRigIn(t, codeRepo(t)).s.loop.WindowContext().System,
 		"interactive": newRig(t, true).s.loop.WindowContext().System,
 	} {
 		if strings.Contains(sys, "git stash;") || !strings.Contains(sys, "git archive HEAD | tar -x -C") || !strings.Contains(sys, "Never use git stash for this") {
@@ -420,11 +420,11 @@ func TestNewFilesThePlanNamesAreNotNamed(t *testing.T) {
 func TestThePromptsLeaveThePlansChoicesToTheRuns(t *testing.T) {
 	t.Parallel()
 	for name, sys := range map[string]string{
-		"unattended":  unattendedRig(t).s.loop.WindowContext().System,
+		"unattended":  unattendedRigIn(t, codeRepo(t)).s.loop.WindowContext().System,
 		"interactive": newRig(t, true).s.loop.WindowContext().System,
 	} {
 		for _, want := range []string{
-			"A choice is not right because the plan made it",
+			"When a run contradicts your plan, the run wins",
 			"Before an edit that settles a detail the request leaves open",
 			"includes an input that tells it apart from the nearest wrong version",
 			"the existing tests that encode the old behaviour the request changes",

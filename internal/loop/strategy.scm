@@ -103,18 +103,28 @@
               (ask-stopping)
               (cons (cons 'tool-calls kept) reply))))))
 
-(define (lean-args args)
-  (if (and lean-prompt (null? args))
-      (list "control" (list (cons 'tools lean-tools)))
-      args))
+;; The terminal's tools but term-open, offered once the model has asked to
+;; open one: they were 3.5 KB of every request in a session a person answers.
+;; The list then changes, which the server reads again once (ADR 48, amended 2026-12-21). lean-tools keeps all six: that is
+;; what was measured.
+(define terminal-later-tools '("term-type" "term-keys" "term-screen" "term-wait" "term-close"))
+(define terminal-asked #f)
+
+(define (offered-args args)
+  (cond ((pair? args) args)
+        (lean-prompt (list "control" (list (cons 'tools lean-tools))))
+        (terminal-asked args)
+        (else (list "control" (list (cons 'tools (filter (lambda (n) (not (member n terminal-later-tools))) (tool-names))))))))
 
 (define (ask-model-with args)
-  (let again ((reply (apply model-turn (lean-args args))) (left output-cut-retries))
+  (let again ((reply (apply model-turn (offered-args args))) (left output-cut-retries))
+    (when (pair? (filter (lambda (c) (equal? (assoc-ref c 'name) "term-open")) (assoc-ref reply 'tool-calls '())))
+      (set! terminal-asked #t))
     (if (and (equal? (assoc-ref reply 'done "") "length")
              (null? (assoc-ref reply 'tool-calls '()))
              (> left 0))
         (begin (add-message output-cut-message)
-               (again (apply model-turn (lean-args args)) (- left 1)))
+               (again (apply model-turn (offered-args args)) (- left 1)))
         (begin (set! last-reasoning (assoc-ref reply 'reasoning-tokens 0))
                reply))))
 

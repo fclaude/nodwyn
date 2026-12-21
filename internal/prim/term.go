@@ -533,7 +533,7 @@ func termPrims(o Options, ts *Terms) []*scheme.Prim {
 			Meta: scheme.Meta{
 				Doc: "Open a real terminal (a pseudo-terminal, 100 columns by 30 rows unless cols and rows say otherwise) running a program in the repository root, and return its screen. Unlike shell-start it is a terminal, so full-screen programs work: tmux, neovim, less, htop; run cmd \"bash\" for a shell, or the program itself. " +
 					"Nothing typed into it is checked: it runs with the person's privileges, and a refusal from another tool is the answer, not something to get around through a terminal. " +
-					"Press keys with term-keys and type text with term-type, look with term-screen (scrolling back through history if you need to) and term-wait, and end it with term-close. At most 3 are open, and all are closed when the session ends. For a command that finishes, use shell-exec.",
+					"Press keys with term-keys and type text with term-type, look with term-screen (scrolling back through history if you need to) and term-wait, and end it with term-close (any of these you do not see is offered once you have opened a terminal). At most 3 are open, and all are closed when the session ends. For a command that finishes, use shell-exec.",
 				Params: []scheme.Param{
 					{Name: "cmd", Type: "string", Doc: "one program name or path, without its arguments", Role: "argv"},
 					{Name: "args", Type: "list", Doc: "list of argument strings", Role: "argv"},
