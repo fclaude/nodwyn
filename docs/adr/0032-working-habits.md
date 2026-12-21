@@ -3248,3 +3248,43 @@ join the list, each named in the lean prompt in one phrase, which grows the
 prompt by about 290 bytes. This is the owner's decision, not a measured
 rule: the benchmark of the trimmed loop that follows (`test/bench`, arm
 `trimmed`) measures it against the baseline of the same day.
+
+## Amendment 2026-12-20: the quiet loop's switches are removed
+
+The S1 benchmark (`test/bench`, commit-bench-10, two replicates each, tarro's
+Muse Glimmer 1.5 30B) turned each of the one loop's switches back on, one arm
+at a time, against the default loop's 18 of 20. Three tied:
+
+| Arm | Resolved | Requests per attempt | Output tokens per attempt |
+|---|---|---|---|
+| default (baseline) | 18/20 | 91.6 | 34.3k |
+| `lean-quiet` off | 18/20 | 94.0 (+3%) | 36.7k (+7%) |
+| `finish-reminders` 2 | 18/20 | 96.5 (+5%) | 35.7k (+4%) |
+| `finish-review-limit` 2 | 18/20 | 104.9 (+15%) | 39.3k (+15%) |
+
+The one task no arm resolved (`38ad9ec4b194`) is the model reporting done on
+an unfinished change, in every arm. A switch that ties is code that buys
+nothing, so the three are removed with everything only they reached:
+
+- `lean-quiet`, and what it kept silent: the question on an edited
+  expectation of an existing test (`test-edit-nudge`,
+  `edited-expectations-message`), the reading of its answer (`edit-answers`,
+  the `edit-support` primitive, `edited-expectations-firm-message`) and the
+  review point for rows it did not support
+  (`finish-unsupported-edits-message`); the hint on failures the unchanged
+  code had (`failure-known-hint`); the hint to use `read-definition` on a
+  script that reads a file (`readdef-hint`) and the hint to call
+  `second-look` on a history search (`second-look-hint`).
+- `finish-reminders`, and the reminders it counted: `finish-untested-message`,
+  `finish-failing-message`, `finish-failing-known-message`, and the old
+  wordings of the no-change reminder (`finish-no-change-message`,
+  `finish-no-change-reviewed-message`). The one reminder left is
+  `finish-no-change-lean-message`, at most `lean-empty-reminders` (1) times;
+  a turn a person reads may end unchanged after it whatever it ran.
+- `finish-review-limit`, and the review in a run nobody reads: the finish
+  review is made once a turn where a person reads the answer
+  (`(reviewed?)`), as before, and nowhere else.
+
+`lean-empty-reminders` (a count, tied at 0) stays at 1. The switches the
+benchmark still measures, `lean-shell-look`, `lean-no-read-reminder` and
+`lean-no-envhint`, are decided by their own arms.

@@ -30,7 +30,7 @@ func TestAPlansEvidenceIsCheckedBeforeTheTurnEnds(t *testing.T) {
 (none docs "no document describes calc")
 (names "answer_ten")
 (check "grep -q 'return 10' calc.py")`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "import unittest\nfrom calc import one\n\nclass CalcTest(unittest.TestCase):\n    def test_one(self):\n        self.assertEqual(one(), 10)\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
@@ -78,7 +78,7 @@ func TestAPlannedTestThatPassesBeforeTheChangeIsSaid(t *testing.T) {
 (test "calc_test.py" "test_one" "one() is 10" (fails-today "it is 1") (run "grep -q 'def test_one' calc_test.py"))
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py")`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "def test_one():\n    pass\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
@@ -131,7 +131,7 @@ func TestAWholeCheckStandsForThePlansTests(t *testing.T) {
 (test "calc_test.py" "test_one" "one() is 10" (fails-today "it is 1") (run "python3 -m pytest calc_test.py -k test_one"))
 (docs "NOTES.md" "say one() is 10")
 (check "grep -q 'return 10' calc.py")`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "def test_one():\n    assert __import__('calc').one() == 10\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
@@ -161,7 +161,7 @@ func TestAPlanWrittenInProseDropsTheFormsItLeftOut(t *testing.T) {
 (docs "NOTES.md" "say one() is 10")
 (check "grep -q 'return 10' calc.py # make validate")`
 	prose := "1. Change: calc.py one — return 10.\n2. Test: none — a one-line change.\n3. Docs: none — nothing a person reads changes.\n4. Check: grep -q 'return 10' calc.py # make validate"
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", forms)}}, // the model writes the plan
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "p", Name: "plan-write", Args: map[string]any{"plan": prose}}}},
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
@@ -195,7 +195,7 @@ func TestADocumentOnWhatTheChangeAltersIsSaid(t *testing.T) {
 (none test "a one-line change")
 (none docs "nothing describes it")
 (check "grep -q 'return 10' calc.py # make validate")`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py # make validate"),
@@ -224,7 +224,7 @@ func TestAChangeWithADocumentIsNotToldOfOthers(t *testing.T) {
 (none test "a one-line change")
 (docs "NOTES.md" "say one() is 10")
 (check "grep -q 'return 10' calc.py # make validate")`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		write("d", "NOTES.md", "one() is 10\n"),
@@ -254,7 +254,7 @@ func TestANewFileIsListedByGitAndStillSaidNew(t *testing.T) {
 (test "calc_test.py" "test_one" "one() is 10" (fails-today "it is 1") (run "grep -q 'return 10' calc.py && grep -q test_one calc_test.py"))
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py && echo checked")`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc_test.py", "def test_one():\n    pass\n"),
 		write("s", "scratch_repro.py", "print(1)\n"),
@@ -302,7 +302,7 @@ func TestAPlanWrittenInProseKeepsTheFormsItHolds(t *testing.T) {
 (docs "NOTES.md" "say one() is 10")
 (check "grep -q 'return 10' calc.py # make validate")`
 	prose := "1. Test: calc_test.py test_one — one() is 10; fails today: it is 1.\n2. Change: calc.py one — return 10.\n3. Docs: none — nothing a person reads changes.\n4. Check: grep -q 'return 10' calc.py # make validate"
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", forms)}}, // the model writes the plan
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "p", Name: "plan-write", Args: map[string]any{"plan": prose}}}},
 		write("t", "calc_test.py", "def test_one():\n    pass\n"),
@@ -352,7 +352,7 @@ func TestAFileThePlanWillChangeStaysReadUntilItIsEdited(t *testing.T) {
 	read := func(id, path string) fake.Turn {
 		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-read", Args: map[string]any{"path": path}}}}
 	}
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		read("big", "big.py"),
 		read("test", "big_test.py"),
@@ -516,7 +516,7 @@ func TestAWholeCheckStandsOnlyForTheChecksItRuns(t *testing.T) {
 (none docs "no document describes calc")
 (check "python3 inventory.py --check")
 (check "go vet ./...")`
-	r := trustedRigIn(t, repo, trustedTools,
+	r := trustedRigIn(t, repo, trustedTools+"(define (reviewed?) #t)\n",
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("i", "bash", "-c", "true # python3 inventory.py --check"),
@@ -556,7 +556,7 @@ func TestARunWhoseStatusHidesItsTestsIsNoEvidence(t *testing.T) {
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py")`
 	failing := `printf -- '--- FAIL: TestOne (0.00s)\nFAIL\tgithub.com/x/y/calc\t0.010s\nFAIL\n'`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("t", "calc/calc_test.go", "package calc\n\nfunc TestOne(t *testing.T) {}\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),

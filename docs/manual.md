@@ -1116,13 +1116,14 @@ in a note.
 There is one default loop since 2026-12-19 (ADR 32, amended): the one measured
 on the 121 clean SWE-bench Verified tasks. A run's plan is one line, and
 nothing is said to the model while it works or as it
-ends: no finish review, no reminders to test or to stop reading, no hints, and
-a turn that changed nothing told so once. What differs is who is there. A
+ends: no reminders to test or to stop reading, no hints, a turn that changed
+nothing told so once, and the finish review only in a turn you read before
+anything else happens (a chat's, or a run's turn a checkpoint follows). What differs is who is there. A
 session nobody approves (`nodwyn run --yolo`, `--unattended`, a run's
 `auto_approve`) gets a system prompt of about 90 tokens (who and where, that
 nobody approves or answers the calls, the tools, where throwaway files go, one
-sentence on the work and one on the answer) and the model offered `shell-exec`
-and `fs-edit` alone (the repository's own tools, MCP tools and the other
+sentence on the work and one on the answer) and the model offered `shell-exec`,
+`fs-edit` and the terminal's six tools alone (the repository's own tools, MCP tools and the other
 built-ins are not offered unless the project adds them to `lean-tools`), its
 one-line plan recorded for you and not shown to it. A session you answer gets
 the interactive prompt, every tool, and its run's plan shown. A command the

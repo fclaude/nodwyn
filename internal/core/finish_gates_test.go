@@ -212,7 +212,7 @@ func TestAValidateRunInTheShellIsNotTakenApart(t *testing.T) {
 	t.Parallel()
 	repo := codeRepo(t)
 	commitFiles(t, repo, map[string]string{"Makefile": "validate:\n\t@echo 'validate: PASS (0 warnings)'\n"})
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("v", "bash", "-c", "make validate 2>&1 | tail -n 5"),
 		fake.Turn{Content: "done: validate: PASS (0 warnings)"},
@@ -248,168 +248,6 @@ func TestDeletingWhatABackgroundValidateLeftIsNoChange(t *testing.T) {
 	}
 }
 
-// oldFailure prints what go test prints for TestOld failing, and exits 1.
-const oldFailure = "echo '--- FAIL: TestOld (0.01s)'; echo FAIL; echo \"FAIL\texample.com/x\t0.1s\"; exit 1 # go test ./..."
-
-// newFailure is oldFailure with a second failing test, TestNew.
-const newFailure = "echo '--- FAIL: TestOld (0.01s)'; echo '--- FAIL: TestNew (0.01s)'; echo FAIL; echo \"FAIL\texample.com/x\t0.1s\"; exit 1 # go test ./..."
-
-// The first full test run of a turn, before any edit, runs on the unchanged
-// code: the tests it fails fail there. A later run that fails only those
-// is not told as a failing run (ADR 32, amended 2026-10-16). On commit-bench
-// (dsl20r, 7513f7eb) 14 calls went on proving a failure was also on a
-// pristine copy, after "your last test run after your last edit failed".
-func TestAFailureTheUnchangedCodeHadIsNotTold(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		shell("t0", oldFailure), // before any edit: TestOld fails on the unchanged code
-		writeFile("w"),
-		shell("t1", oldFailure), // after the edit: the same failure
-		fake.Turn{Content: "TestOld failed before my change too."},
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 4 {
-		t.Fatalf("%d requests, want 4; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-	// The later run's result says so, where the model can act on it; the
-	// first run, which is the unchanged code's own, does not.
-	if got := lastMessage(r, 3); !strings.Contains(got, "also failed on the unchanged code") {
-		t.Fatalf("the failing run's result does not say TestOld failed before: %q", got)
-	}
-	if got := lastMessage(r, 1); strings.Contains(got, "also failed on the unchanged code") {
-		t.Fatalf("the first run, on the unchanged code, was told it failed there before: %q", got)
-	}
-}
-
-// A failure the unchanged code did not have is told, with the ones it did.
-func TestANewFailureIsToldWithTheSharedOnes(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		shell("t0", oldFailure),
-		writeFile("w"),
-		shell("t1", newFailure),
-		fake.Turn{Content: "done"}, // told TestNew is new
-		fake.Turn{Content: "TestNew is mine to fix; TestOld failed before."},
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	msg := lastMessage(r, 4)
-	for _, want := range []string{"last test run after your last edit failed", "These also fail on the unchanged code", "TestOld", "do not fix them", "These do not: TestNew"} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("the failing-run reminder lacks %q: %q", want, msg)
-		}
-	}
-}
-
-// A comparison the model made on the copy of the last commit is remembered
-// across its later edits: the same failure after another edit needs no new
-// comparison.
-func TestAComparisonOnTheCopyIsRememberedAcrossEdits(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		writeFile("w"),
-		shell("t1", oldFailure),
-		shell("b", "echo '--- FAIL: TestOld (0.01s)'; echo FAIL; echo \"FAIL\texample.com/x\t0.1s\"; exit 1 # cd $TMPDIR/base && go test ./..."),
-		write("w2", "fix.txt", "y\n"), // another edit
-		shell("t2", oldFailure),       // the same failure, already compared
-		fake.Turn{Content: "TestOld fails on the unchanged code too."},
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 6 {
-		t.Fatalf("%d requests, want 6; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-}
-
-// A test the request names is the task's to fix: failing before and after
-// is not the unchanged code's failure to excuse.
-func TestAFailingTestTheRequestNamesIsStillTold(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		shell("t0", oldFailure),
-		writeFile("w"),
-		shell("t1", oldFailure),
-		fake.Turn{Content: "done"}, // told: TestOld is what the request asks to fix
-		fake.Turn{Content: "TestOld still fails; the fix is incomplete."},
-	)
-	if e := r.turn("make TestOld pass"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 5 || !strings.Contains(lastMessage(r, 4), "last test run after your last edit failed") {
-		t.Fatalf("%d requests; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-}
-
-// A test the turn wrote fails on the copy of the last commit as it should,
-// which says nothing about it failing again after the change.
-func TestAFailingTestTheTurnWroteIsStillTold(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		write("w", "old_test.go", "package x\n\nfunc TestOld(t *testing.T) {}\n"),
-		shell("b", "echo '--- FAIL: TestOld (0.01s)'; echo FAIL; echo \"FAIL\texample.com/x\t0.1s\"; exit 1 # cd $TMPDIR/base && go test ./..."),
-		write("w2", "fix.txt", "y\n"),
-		shell("t1", oldFailure),
-		fake.Turn{Content: "done"}, // told: TestOld is the turn's own test
-		fake.Turn{Content: "TestOld is mine and fails."},
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 6 || !strings.Contains(lastMessage(r, 5), "last test run after your last edit failed") {
-		t.Fatalf("%d requests; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-}
-
-// A turn that began with uncommitted changes did not run its first tests on
-// the last commit: what failed there is no failure of the unchanged code.
-func TestAFailureBeforeTheFirstEditIsNotTheLastCommitsIfTheTurnBeganDirty(t *testing.T) {
-	t.Parallel()
-	repo := gitWorkTree(t)
-	if err := os.WriteFile(filepath.Join(repo, "tracked.txt"), []byte("edited by the last turn\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	r := unattendedRigIn(t, repo,
-		shell("t0", oldFailure),
-		write("w", "tracked.txt", "x\n"),
-		shell("t1", oldFailure),
-		fake.Turn{Content: "done"}, // told: the first run was not on the last commit
-		fake.Turn{Content: "TestOld fails; it may be the last turn's."},
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 5 || !strings.Contains(lastMessage(r, 4), "last test run after your last edit failed") {
-		t.Fatalf("%d requests; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-}
-
-// A validate run that fails is the latest run, whatever failed in the run
-// before it: known failures of that one excuse nothing about this.
-func TestAFailingValidateAfterAKnownFailureIsStillTold(t *testing.T) {
-	t.Parallel()
-	repo := gitWorkTree(t)
-	commitFiles(t, repo, map[string]string{"Makefile": "validate:\n\t@echo 'FAIL  make accept: exit 2'; exit 1\n"})
-	r := unattendedRigIn(t, repo,
-		shell("t0", oldFailure),
-		write("w", "tracked.txt", "two\n"),
-		shell("t1", oldFailure), // TestOld, known
-		shellArgs("v", "make", "validate"),
-		fake.Turn{Content: "done"}, // told: validate failed
-		fake.Turn{Content: "validate fails; I will look at it."},
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	msg := lastMessage(r, len(r.srv.Requests)-1)
-	if !strings.Contains(msg, "last test run after your last edit failed") || strings.Contains(msg, "These also fail") {
-		t.Fatalf("%d requests; last message %q", len(r.srv.Requests), msg)
-	}
-}
-
 // What a test run's output says failed, for Go, pytest and unittest; a
 // package line is named as a package.
 func TestFailureNamesReadWhatTheOutputSays(t *testing.T) {
@@ -442,7 +280,7 @@ func TestAScenarioFileMeetsItsTestStep(t *testing.T) {
 (test "test/exfil/scenarios/007-old.scm" "TestExfilScenario007" "the existing scenario still holds" (passes-today "it guards the old case") (run "go test ./test/exfil/"))
 (none docs "no document describes calc")
 (check "go test ./test/exfil/")`
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		write("s", "test/exfil/scenarios/019-key-before-private-key.scm", "(scenario 19)\n"),
@@ -471,7 +309,7 @@ func TestABackupOfAPlannedFileIsStillNamed(t *testing.T) {
 (none test "a one-line change")
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py")`
-	r := unattendedRigIn(t, codeRepo(t),
+	r := reviewedRigIn(t, codeRepo(t),
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		write("b", "calc.py.orig", "def one():\n    return 1\n"),
@@ -485,72 +323,4 @@ func TestABackupOfAPlannedFileIsStillNamed(t *testing.T) {
 	if msg := lastMessage(r, len(r.srv.Requests)-1); !strings.Contains(msg, "git does not track them: calc.py.orig") {
 		t.Fatalf("the backup was not named: %q", msg)
 	}
-}
-
-// The finish review is made at most finish-review-limit (2) times in a run
-// nobody reads as it goes, whatever the turns: each is the passing check run
-// again with each part taken out, and what it asks for. A turn after the
-// second ends on its report. The count is the session's; a chat's turn,
-// which a person reads, is not held to it (ADR 32, amended 2026-10-16).
-func TestTheFinishReviewIsMadeAtMostTwiceInARun(t *testing.T) {
-	t.Parallel()
-	planned := func(t *testing.T, reviewsSoFar string) *rig {
-		r := unattendedRigIn(t, gitWorkTree(t),
-			fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", "1. Add a file.")}}, // the model writes the plan
-			write("w", "stray.txt", "left behind\n"),
-			shell("t", "true # pytest"),
-			fake.Turn{Content: "done"},
-			fake.Turn{Content: "stray.txt is part of the change."}, // answers a review, if there is one
-		)
-		r.eval("(set! finish-reviews " + reviewsSoFar + ")")
-		if e := r.planned("add a file"); e != "" {
-			t.Fatal(e)
-		}
-		return r
-	}
-	t.Run("the first review", func(t *testing.T) {
-		r := planned(t, "0")
-		if n := requestsMention(r, "git does not track them"); n != 1 {
-			t.Fatalf("%d reviews, want 1", n)
-		}
-		if got := r.eval("finish-reviews"); got != "1" {
-			t.Fatalf("finish-reviews = %s after one review", got)
-		}
-	})
-	t.Run("the second review", func(t *testing.T) {
-		r := planned(t, "1")
-		if n := requestsMention(r, "git does not track them"); n != 1 {
-			t.Fatalf("%d reviews, want 1", n)
-		}
-	})
-	t.Run("a third turn ends on its report", func(t *testing.T) {
-		r := unattendedRigIn(t, gitWorkTree(t),
-			fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", "1. Add a file.")}}, // the model writes the plan
-			write("w", "stray.txt", "left behind\n"),
-			shell("t", "true # pytest"),
-			fake.Turn{Content: "done"},
-		)
-		r.eval("(set! finish-reviews 2)")
-		if e := r.planned("add a file"); e != "" {
-			t.Fatal(e)
-		}
-		if n := requestsMention(r, "git does not track them"); n != 0 || len(r.srv.Requests) != 4 {
-			t.Fatalf("%d reviews in %d requests, want none in 5", n, len(r.srv.Requests))
-		}
-	})
-	t.Run("a chat's turn is not held to the limit", func(t *testing.T) {
-		r := unattendedRigIn(t, gitWorkTree(t),
-			write("w", "stray.txt", "left behind\n"),
-			shell("t", "true # pytest"),
-			fake.Turn{Content: "done"},
-			fake.Turn{Content: "stray.txt is part of the change."},
-		)
-		r.eval("(set! finish-reviews 2)")
-		if e := r.turn("add a file"); e != "" {
-			t.Fatal(e)
-		}
-		if n := requestsMention(r, "git does not track them"); n != 1 {
-			t.Fatalf("%d reviews, want 1", n)
-		}
-	})
 }

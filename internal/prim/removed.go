@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/fclaude/brote/scheme"
 )
@@ -123,8 +124,7 @@ type removedLine struct {
 	// repl is the line the change puts in its place, "" for none: of the
 	// lines a change block adds, the one that shares most of its words with
 	// this one, if it shares half of them (a row rewritten, a map
-	// rewrapped), each used once. edit-support reads what a rewrite adds
-	// and cuts from it (ADR 32, amended 2026-10-16).
+	// rewrapped), each used once.
 	repl string
 }
 
@@ -620,6 +620,12 @@ func removedExpectations(c changeFiles) []removedLine {
 	return out
 }
 
+// lineWords is the words of a line in small letters, a word being a run of
+// letters and digits.
+func lineWords(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
 // pairRewrites pairs the lines a change block removes with the ones it adds
 // in their place: the most alike first, a pair only if half the words of
 // the two lines stand in both, each line once. It returns, for each removed
@@ -627,7 +633,7 @@ func removedExpectations(c changeFiles) []removedLine {
 func pairRewrites(gone, put []op) map[int]int {
 	words := func(o op) map[string]bool {
 		m := map[string]bool{}
-		for _, w := range supportWords(o.line) {
+		for _, w := range lineWords(o.line) {
 			m[w] = true
 		}
 		return m

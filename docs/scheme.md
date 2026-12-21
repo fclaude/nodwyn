@@ -831,49 +831,42 @@ of cut replies and the evidence loop for unattended turns (all below, and in
 | `(window-limits)` | The window's sizes, in tokens as the window estimates them: an alist of `high-water` (past it older context is trimmed), `low-water` (what trimming goes down to), `ceiling` (the most a request with headroom may carry: the control model's context less the reply cap, or the high water when nothing is known above it), `max-result-tokens` (a longer tool result is shortened) and `output-reserve` (the default reply cap). The water marks grow with a large context unless config.toml sets them, and shrink to fit a small one whether set or not (manual, "Choosing models"). Compaction's default threshold is read from it (§9.2). |
 | `(context-tokens)` `(context-tokens result)` | The size of the context the next `model-turn` would send, in the units of `(window-limits)`, before any trimming. Unlike a reply's `prompt-tokens` it counts as the window does, whatever the server's tokenizer, and includes the tool results added since the last request. Compaction measures it (§9.2). With a tool result (its seq, or the id of the call it answers, as for `fold-result`), only the part from that result to the end: what a server with a prompt cache reads again when the result is folded, since the prompt before it is unchanged. `#f` when the window does not show the result (a narrowed context or a compaction left it out). `hygiene.scm` weighs its folds with it (§9.6). |
 
-When nobody reviews the work as it happens — `(unattended?)` (`nodwyn run`'s
-`--yolo`, a run's `auto_approve`, `--unattended`) or a supervised run's turn
-(`plan-required?`) — the
-default `agent-turn` ends a turn on evidence, not on the model's word
-(`evidence-loop`): a reply that stops before anything changed, or with a
-change and no test run after it, gets `finish-no-change-message` or
-`finish-untested-message`, at most `finish-reminders` (0 under `lean-quiet`, the default, §9.8; 2 otherwise) times; one whose
-last test or check run after the last edit exited non-zero gets
-`finish-failing-message` once until the next edit, and may answer that the
-tests fail on the unchanged code too and end. The loop reads the tests a run
-reports failing (`failure-names`: Go's `--- FAIL:` and `FAIL<tab>package`,
-pytest's `FAILED`, unittest's `FAIL:` and `ERROR:`) and keeps those of the
-runs it knows are on the unchanged code through the edits after: any run on
-`$TMPDIR/base`, and a full test run (not `-run`, `-k` or a node id) before the
-turn's first edit, in a turn that began on the last commit. A run that fails
-only such tests, none of which the request, the plan or a file the turn wrote
-names (`failures-known?`), is not told: its result says they failed on the
-unchanged code (`failure-known-hint`) and the reminder is not due. When only
-some are such, the reminder names them (`finish-failing-known-message`: say
-so in your answer, do not fix them) and the others (ADR 32, amended
-2026-10-16). An exit that says no test ran
+The default `agent-turn` ends a turn on the model's word, with one reminder
+(`evidence-loop`; ADR 32, amended 2026-12-20): a reply that stops before
+anything changed gets `finish-no-change-lean-message`, at most
+`lean-empty-reminders` (1) times, and after it a turn that has run a test or
+check may end unchanged, since the code may already do what the request asks
+(ADR 32, amended 2026-10-10); a turn whose answer a person reads
+(`(reviewed?)`) may end unchanged after it whatever it ran, since the request
+may ask for a proposal first. Test commands that fail to run
+`unrunnable-after` (6) times in a row get `(finish-unrunnable-message n)`
+once, so a broken environment ends in an honest report. The loop reads the
+tests a run reports failing (`failure-names`: Go's `--- FAIL:` and
+`FAIL<tab>package`, pytest's `FAILED`, unittest's `FAIL:` and `ERROR:`) and
+keeps those of the runs it knows are on the unchanged code through the edits
+after: any run on `$TMPDIR/base`, and a full test run (not `-run`, `-k` or a
+node id) before the turn's first edit, in a turn that began on the last
+commit. A run that fails only such tests, none of which the request, the plan
+or a file the turn wrote names (`failures-known?`), is compared, not failed,
+for the finish review below. An exit that says no test ran
 is no failure: `not-run-statuses` (126 and 127, a program not found or not
 executable) and, for a pytest command, `pytest-not-run-statuses` (4 and 5, a
 path it could not find, no tests collected). A run on the copy of the last
-commit (`$TMPDIR/base`, `base-run?`) tests nothing of the change; one that
-fails after the change's run failed is the comparison done, and the failing
-run is not told. After `finish-no-change-message` a turn that has run a test
-or check may end unchanged: the code may already do what the request asks,
-and the message says to show it with a check (ADR 32, amended 2026-10-10).
+commit (`$TMPDIR/base`, `base-run?`) tests nothing of the change.
 In sandbox mode (`(sandbox?)`, ADR 55) no turn is told that nothing
 changed: the whole machine is the workspace, and a command may change a file
-anywhere on it that neither git nor the file tools see. When such a turn first ends with a change
-and none of those reminders is due, the finish review
+anywhere on it that neither git nor the file tools see. When a turn a person
+reads (`(reviewed?)`) first ends with a change and the reminder is not due,
+the finish review
 (`finish-review-points`) gathers what the change lacks and says it in one
 message, `(finish-review-message points)`: one point as it is, several
 numbered, closed by `finish-review-close` (asked once; run the check again
 after any change; the next reply without tool calls ends the turn). It is
-made once a turn, and the turn is accepted after it: an answer ends it, and
-the reminders above are not asked again (ADR 32, amended 2026-10-15). In a run
-nobody reads as it goes it is made at most `finish-review-limit` (0 under `lean-quiet`, the default; 2 otherwise) times in
-all, counted in `finish-reviews` over the session's turns; a turn after the
-second ends on its report. A turn whose answer a person reads
-(`(reviewed?)`) is not held to it (ADR 32, amended 2026-10-16). Its
+made once a turn, and the turn is accepted after it: an answer ends it (ADR
+32, amended 2026-10-15). A turn nobody reads ends on its report: commit-bench
+spent 9-38% of its runs' tokens in the review's rounds, and two reviews a run
+tied with none on commit-bench-10 (ADR 32, amended 2026-10-16 and
+2026-12-20). Its
 points: files new since the turn began that git does not track
 (`(finish-new-files-message files)`, below); a plan's steps without their
 evidence (§9.5, `plan-language-unmet-message`; a test step may name a
@@ -911,9 +904,7 @@ package no longer defines and the request does not name
 through it, unless removing it is the task), and lines of existing tests that
 stated an expectation, a case of a table or an assertion, removed or
 rewritten (`finish-removed-expectations-message`: restore each the request
-does not change, or quote the words that change it; not the lines whose answer
-to the question at the edit was read and supported, and, as the review's first
-point, the lines it was not: `finish-unsupported-edits-message`, below), and the existing tests
+does not change, or quote the words that change it), and the existing tests
 the turn edited that fail when their files are as HEAD had them
 (`original-tests`, `finish-original-tests-message`: the tests are named; either
 the change is wrong, so change the code, appending to what a test pins rather
@@ -967,16 +958,12 @@ evidence loop, so the turn ends at the model's next answer unless a reminder
 is due: the model is asked to check its result as someone who did not watch
 it work would, and to replace what only makes its checks pass with a real
 solution or remove it and say what does not work. It is said once in the
-session (`sandbox-finish-said`), in either profile and under `lean-quiet`
-too, never after a stop or to a turn that is stopping (`turn-stopping`), and
+session (`sandbox-finish-said`), never after a stop or to a turn that is stopping (`turn-stopping`), and
 the log has a note beginning "sandbox finish check:" (ADR 55, amended
 2026-10-19).
-When a person reads the turn's answer before anything else happens,
-`(reviewed?)` (a chat's turn, or a supervised run's turn that a run
-checkpoint follows; not an unattended run, nor a run's last turn), a reply
-that changed nothing gets `finish-no-change-reviewed-message` instead: make
-the change, unless the request asks for no change yet, such as a proposal to
-review first. After it the turn may end unchanged.
+`(reviewed?)` is true when a person reads the turn's answer before anything
+else happens: a chat's turn, or a supervised run's turn that a run checkpoint
+follows; not an unattended run, nor a run's last turn.
 Where `git-status` exists, it names every changed file, credential files
 included (a name is no secret; `git-diff` leaves their contents out), so a
 file changed through the shell counts.
@@ -1020,52 +1007,18 @@ is not said for a deletion. A file still there when the finish review is made
 is named in it as one whose deletion needs no new run (ADR 32, amended
 2026-10-16).
 
-The loop also asks about an expectation of an existing test as the edit is
-made, not only at the finish. After a round whose calls wrote a test file
-(`test-file-path?`: `x_test.go`, `test_x.py`, `x.test.js`, a file under
-`tests/`) not yet asked about in the turn, it sets the change against HEAD with
-`change-removals` and, for the lines of that file, adds
-`(edited-expectations-message lines)` before the next request (`test-edit-nudge`,
-which returns `(files . lines)`): which sentence of the request requires the new
-expectation, for that input or case, answered in a form, one line for each
-row, the row and then a sentence copied word for word from the request that
-names the input or case the row tests; if none does, `none`, restore the line
-and change the code (appending to the phrase a test pins, not rewording it).
-The expectation lines are a case of a table, an assertion that carries
-one, a literal assigned to `want`, `expect`, `expected` or a name that starts
-with one (`wantErr`, `expected_msg`), and in Go a `strings` or `bytes` check
-(`Contains`, `ContainsAny`, `HasPrefix`, `HasSuffix`, `EqualFold`) of a string
-literal that is not a `case` line; a line whose
-string literals all stand on one line the change adds (a case moved from a map
-to a direct assertion) is not removed. The edit is never refused. The lines are HEAD's, so a test
-the turn added, or a case it adds to a table, is not asked about, and a file is
-asked about once in a turn.
-
-The answer is read, not weighed (`edit-answers`, `edit-support`). The rows the
-question named are kept for the turn, each in the state `asked`, `firm` or `ok`.
-After every round whose reply has words, the rows still changed (the model may
-have restored one: then it is answered) are set against the reply with
-`(edit-support lines request reply)`: a quote is a run of three words or more of
-the reply that stands in the request in the same order, case, punctuation and
-white space aside, and it supports a row when it shares a distinctive token with
-the row's string literals, its input and the message it expects, and with the
-line that replaces it (a word of three letters or more, or a number from 2 up,
-lightly stemmed, that is no stop word and no part of the name of a function the
-row calls; the words of its identifiers when its literals give none). A row
-whose replacement cuts words out of the phrase it expects, or puts words inside
-it, needs more: a quote with most of the words cut or all of the words put, so
-that appending to a pinned phrase is supported by the sentence that asks for the
-addition, and cutting or splitting it is not. A supported row is `ok`; a row
-with no token to judge it by is left to the review's other point. A reply that
-quotes the request and supports no more of a row gets one firmer message for it
-(`edited-expectations-firm-message`: what the request does not mention, the
-default of restoring the old expectation and changing the code, and that the row
-is kept only by quoting the sentence that names it), and its state becomes
-`firm`. A reply that quotes nothing is no answer yet, and the reply that ends the
-turn is read for the rows it supports and says nothing more. At the finish, the
-rows still unsupported are the review's first point, with the original tests that
-fail (`finish-unsupported-edits-message`). Nothing is reverted or refused: the
-model may keep an edit, against the evidence (ADR 32, amended 2026-10-16).
+The loop asked, until 2026-12-20, about an expectation of an existing test as
+the edit was made (`test-edit-nudge`, `edited-expectations-message`), read the
+answer against the request (`edit-answers`, the `edit-support` primitive) and
+named the rows it did not support as the review's first point. It was given
+only with `lean-quiet` off, and went with it (ADR 32, amended 2026-12-20). The
+expectation lines the finish review names are a case of a table, an assertion
+that carries one, a literal assigned to `want`, `expect`, `expected` or a name
+that starts with one (`wantErr`, `expected_msg`), and in Go a `strings` or
+`bytes` check (`Contains`, `ContainsAny`, `HasPrefix`, `HasSuffix`,
+`EqualFold`) of a string literal that is not a `case` line; a line whose string
+literals all stand on one line the change adds (a case moved from a map to a
+direct assertion) is not removed.
 
 The finish review used to ask for the lines of the change that no test ran
 (`finish-uncovered-lines-message`, with `coverage-extensions`, `branch-words`
@@ -1161,10 +1114,10 @@ strings (§1.1):
 | | |
 |---|---|
 | `(system-prompt repo)` | the control model's system prompt: `(lean-system-prompt repo)` when `lean-prompt` is true (`(unattended?)` by default, §9.8; about 90 tokens, and it says nobody approves or answers the calls), else `(unattended-system-prompt repo)` when `(unattended?)`, else `(interactive-system-prompt repo)`. Unattended, it is how to work — understand the request, set up a check that runs, make the whole change, validate by running it, report honestly — instead of announcing each call to an approver. Interactive, the answer says what changed, how it was checked and what was not, and names the choices made when the user went ahead without answering them; a question is answered, and a request for something never built is told so, with what exists, what is missing and what the model would build, before it builds anything |
-| `finish-no-change-message`, `finish-no-change-reviewed-message`, `finish-untested-message`, `finish-failing-message`, `(finish-unrunnable-message n)`, `(finish-new-files-message files)`, `(finish-untested-parts-message check parts omitted)`, `(finish-stale-citations-message spans)`, `(finish-removed-definitions-message defs)`, `(finish-removed-expectations-message lines)`, `(finish-original-tests-message failures)`, `(finish-regressed-tests-message names)`, `(finish-dropped-conditions-message dropped)`, `(finish-unshown-claims-message claims)`, `(finish-unsupported-edits-message rows original)`, `(finish-review-message points)`, `finish-review-close`, `(edited-expectations-message lines)`, `(edited-expectations-firm-message verdicts)` | what the evidence loop tells the model (§9); from `finish-new-files-message` to `finish-unsupported-edits-message`, points of the finish review, and the one message that carries them; `edited-expectations-message` is said as a test file is edited, once for each file, and `edited-expectations-firm-message` once for a row whose answer quoted the request and did not support it |
+| `finish-no-change-lean-message`, `(finish-unrunnable-message n)`, `(finish-new-files-message files)`, `(finish-untested-parts-message check parts omitted)`, `(finish-stale-citations-message spans)`, `(finish-removed-definitions-message defs)`, `(finish-removed-expectations-message lines)`, `(finish-original-tests-message failures)`, `(finish-regressed-tests-message names)`, `(finish-dropped-conditions-message dropped)`, `(finish-unshown-claims-message claims)`, `(finish-review-message points)`, `finish-review-close` | what the evidence loop tells the model (§9); from `finish-new-files-message` on, points of the finish review, and the one message that carries them |
 | `sandbox-finish-message` | what the default loop tells the model once in a sandbox session, the first time a turn ends on its word: check the result as someone who did not watch you work would (§9) |
 
-| `finish-no-change-message`, `finish-no-change-reviewed-message`, `finish-untested-message`, `finish-failing-message`, `(finish-unrunnable-message n)`, `(finish-new-files-message files)`, `(finish-untested-parts-message check parts omitted)`, `(finish-stale-citations-message spans)`, `(finish-removed-definitions-message defs)`, `(finish-removed-expectations-message lines)`, `(finish-original-tests-message failures)`, `(finish-regressed-tests-message names)`, `(finish-dropped-conditions-message dropped)`, `(finish-unshown-claims-message claims)`, `(finish-unsupported-edits-message rows original)`, `(finish-review-message points)`, `finish-review-close` | what the evidence loop tells the model (§9); from `finish-new-files-message` on, points of the finish review, and the one message that carries them |
+| `finish-no-change-lean-message`, `(finish-unrunnable-message n)`, `(finish-new-files-message files)`, `(finish-untested-parts-message check parts omitted)`, `(finish-stale-citations-message spans)`, `(finish-removed-definitions-message defs)`, `(finish-removed-expectations-message lines)`, `(finish-original-tests-message failures)`, `(finish-regressed-tests-message names)`, `(finish-dropped-conditions-message dropped)`, `(finish-unshown-claims-message claims)`, `(finish-review-message points)`, `finish-review-close` | what the evidence loop tells the model (§9); from `finish-new-files-message` on, points of the finish review, and the one message that carries them |
 | `(reading-reminder-message n)`, `(reading-reminder-reviewed-message n)` | what the default loop tells a model whose last `n` rounds only looked (§9) |
 | `task-header` `plan-header` | the headers under which the window shows the user's request, at the head of their message, and its plan, as a message of its own after the calls it came with are answered; neither is ever trimmed away. The system prompt stays the same, so a new request or a plan keeps the server's cached prefix (window recipe v15); before v15 the system prompt carried both |
 | `(run-turn-prompt task complete-line turn max-turns)` | the message a supervised run sends for each turn; `complete-line` is the marker the run looks for. It asks for the plan's next unmarked step and says the plan carries over to the next turn (§9.5); under `lean-plan-hidden` it says nothing of a plan |
@@ -1430,7 +1383,6 @@ no test or no doc to change says so in a step, with the reason, and
 | `(docs-mentioning names [packages])` | the repository's documents (Markdown, LaTeX, reStructuredText, AsciiDoc, as HEAD has them) that hold one of `names` whole, and the ADRs whose file name has a word starting with one of `packages` (`0025-ingress-redaction.md` for `redact`), most names first, at most 4, as a list of `(path . "the names it holds")`; a name in more than 8 documents, or shorter than 4 characters, is left out. Hidden; registered in a git work tree. Before an unattended turn ends, when the change edited no document, planspec.scm says which documents describe a function or package the plan's change steps name |
 | `(git-intend paths)` | mark the files of `paths` that are new (untracked, inside the repository, not ignored) as intended for the next commit (`git add -N`), so tools that list the tracked files see them; returns the paths it marked. Nothing is staged. Hidden; registered in a git work tree. planspec.scm marks the new files the plan names as the model writes them: the book's catalogue generator lists files with `git ls-files` |
 | `(change-removals request)` | what the uncommitted change takes away that its own check cannot show, as an alist: `definitions`, the top-level definitions (Go functions, methods as `Type.Method`, types, variables and constants; Python functions and classes; Scheme defines) HEAD has in a changed non-test file that no file of the same language in its directory defines now, at most 6, each an alist of `path`, `name`, `kind` and `line` (at HEAD), leaving out a name `request` gives whole or in words that spell it (`workspace-kind` for `WorkspaceKind`; a method by its type unless the type is a plain word); and `expectations`, the lines of existing tests (test files by name or folder, in Go, Python, JavaScript and TypeScript, Ruby, Rust, Java, Kotlin, C#, PHP and others: `x_test.go`, `test_x.py`, `tests.py`, `x.test.js`, `x.spec.ts`, anything under `test`, `tests` or `__tests__`) that state an expectation (a case of a table, a line ending in a comma that holds a literal; an assertion that carries it: testify's `assert.`/`require.`, Python's `assert`, `expect(`, `assert_eq!`, `assertEquals(`; a literal assigned to `want`, `expect`, `expected` or a name that starts with one, such as `wantErr` or `expected_msg`; or, in Go, a `strings` or `bytes` check (`Contains`, `ContainsAny`, `HasPrefix`, `HasSuffix`, `EqualFold`) of a string literal) and that the change removes and adds back nowhere in its test files, white space and trailing comments aside, or whose string literals all stand on one line it adds (a case moved into another shape), at most 8, each an alist of `path`, `line` (at HEAD), `text` and `new` (the line the change puts in its place: of the lines its change block adds, the one that shares most of its words with this one, if half of them; each used once; `""` for none). Hidden; registered in a git work tree. The finish review names them when the latest run since the last edit passed, and the test-edit question reads them as a test file is edited (ADR 32, amended 2026-10-15, 2026-10-16 and 2026-10-16) |
-| `(edit-support lines request reply)` | the reply to the question "which sentence of the request requires the new expectation?" read against the request, for `lines` (the expectations of `change-removals`, with their `text` and `new`): a list with an alist for each line, in order, of `path`, `line`, `text`, `status`, `quote`, `quoted`, `unmentioned`, `cut` and `put`. The reply quotes the request when a run of three words or more of it stands in the request in the same order, case, punctuation and white space aside (`quoted`: whether it does so at all). `status` is `"supported"` when a quote shares a distinctive token with the line and its replacement (a word of three letters or more, or a number from 2 up, lightly stemmed, that is no stop word and no part of the name of a function the line calls; its identifiers' words when its string literals give none), `quote` being the best one; `"unsupported"` when none does; `"unchecked"` when the line has no token. When the replacement cuts words out of the phrase the line expects, or puts words inside it, a supporting quote also holds most of the words cut or all of the words put (`cut`, `put`: the phrases). `unmentioned` lists the string literals of the line that the request does not contain. Pure; hidden from the model. The evidence loop reads the reply that follows the question with it (ADR 32, amended 2026-10-16) |
 | `(original-tests cmd args paths)` | run a check again with the existing test files the turn edited as the last commit had them, and name the tests that then fail and pass on the unchanged repository. `cmd` and `args` are the check as it was run (the evidence loop passes the passing run that runs the edited files). Within 5 minutes in all: once with HEAD's version of each of `paths` that HEAD has and the working tree edited or deleted, and the test files the turn made taken away; if that run fails, once more with every changed file as HEAD had it, and a test that fails there too is left out. Tests are named from the run's output (pytest, unittest and Django, `go test`, cargo, jest, vitest, rspec); a run that fails without naming a test, where the unchanged repository passes, is named by its exit status. With an empty `paths` the check runs as the turn left it and only the second run is made, to name the tests the change itself breaks. Every file is put back to the bytes and the time the turn left, after each run. An alist of `failures`, each an alist of `path` (the edited test file the tests belong to, or all of them, comma-separated; empty for an empty `paths`) and `tests` (their names, at most 12), and `unrun`, strings saying why a run could not tell. Hidden; registered in a git work tree. The finish review names the failures (`finish-original-tests-message`, `finish-regressed-tests-message`; ADR 32, amended 2026-10-16, the original tests in any language) |
 | `(change-claims request runs edits declared)` | the lines the uncommitted change adds to documents (under `docs/`, or `.md`, `.tex`, `.rst`, `.adoc`, `.txt`) and to Go and Scheme comments that state what nothing in the turn showed, at most 6, each an alist of `path`, `line` (now), `kind`, `text` and `why`. Kinds: `run`, a sentence reporting a run (past tense or "passes with": passed, N or zero warnings, found nothing, executions, a fuzz or benchmark figure; not a caveat such as "not run") when no run of each command it names (`make validate`, `make accept`, `go test`, a fuzz, a benchmark, or any test command) exited 0, or none printed its figures within 5% among its last 6 lines (of a fuzz run's progress lines the last only); `date`, an amendment date the file did not have that no run printed and `request` does not give (as `2026-10-15` or `20261015`), each date once; `repeat`, three or more non-blank lines, 120 characters or more, a document's edit inserted that stand word for word elsewhere in it; `generated`, a file in `edits` whose head says Code generated or Generated by, or names a `"source"` address, or that `declared` lists, with no command after its last edit holding `go generate`, its generator, or its source's address or host. `runs` is the turn's commands, each `(line status output)` (`status` `#f` when it did not run to an exit or ran on the copy of the last commit); `edits` an alist of each path edited by hand and the command lines run after its last edit; `declared` a list of `(path command)` rows. Hidden; registered in a git work tree (ADR 32, amended 2026-10-15) |
 | `(change-dropped-conditions request)` | the parts of conditions the uncommitted change stopped checking, at most 3: for each Go function of a changed non-test file whose body changed, the operands of the `&&` and `\|\|` of its old body, and the conditions of its old guards (an `if` whose block ends in a return), that neither its new body holds (white space and a leading `!` aside) nor the body of a function of its package it calls that the change added or rewrote; error and ok checks, literals, one-letter names and operands with a word `request` names (four characters or more, not a word every condition uses) left out. A list of alists of `path`, `function` (`Type.Method` for a method), `operand` and `guard` (`#t` for a guard's whole condition). Hidden; registered in a git work tree. The finish review names them when the latest run since the last edit passed (ADR 32, amended 2026-10-15) |
@@ -1517,17 +1469,14 @@ loaded after the files above in this order. Each wraps `run-calls` (and
   context only, and `model-turn`, to read the cache counts of its requests.
 - `readdef.scm`: the tool `read-definition` (path, name) reads a function,
   method or class by name, its whole definition and line range, or the start
-  and members of a long class; a shell script that only reads a file to print
-  it gets a hint naming the file tools, `readdef-hints` times a session.
+  and members of a long class.
 - `envhint.scm`: a command that fails for a missing module gets a hint to
   find the project's own environment, `envhint-hints` times a session (never
   under `lean-no-envhint`, the default).
 - `checkloop.scm`: the tool `second-look` (check, saw): when the model's check
   script does not show the problem a request reports, one read-only helper
   reads the request alone and another compares that reading with the check,
-  listing what may have been read differently. A history search (`git log`,
-  `git blame`) before any code edit gets a hint to use it,
-  `second-look-hints` times a session.
+  listing what may have been read differently.
 
 ### 9.7 Per-model tuning
 
@@ -1559,13 +1508,16 @@ default, and the reminder's table has only a default row.
 
 There is one default loop (ADR 32, amended 2026-12-19): the one measured on
 the 121 clean SWE-bench Verified tasks (amended 2026-10-17). A run's plan is
-the one line `plan-minimal-text`; nothing is said to the model while it works or as it ends
-(`lean-quiet`): no finish review, no finish reminders, no question on an
-edited test, no hint on failures the unchanged code has, no reading reminder
-(`lean-no-read-reminder`) and no environment hint (`lean-no-envhint`); a
-sandbox session's finish check (`sandbox-finish-message`, §9) is still said. A
-turn that changed nothing is told so once (`lean-empty-reminders`), in the
-words of `finish-no-change-lean-message`, and a `shell-exec` call that only
+the one line `plan-minimal-text`; little is said to the model while it works
+or as it ends: no finish reminders, no question on an edited test, no hint on
+failures the unchanged code has (their switch, `lean-quiet`, and
+`finish-reminders` and `finish-review-limit` went on 2026-12-20, when turning
+each back on tied on commit-bench-10), no finish review but in a turn a person
+reads (`(reviewed?)`), no reading reminder (`lean-no-read-reminder`) and no
+environment hint (`lean-no-envhint`); a sandbox session's finish check
+(`sandbox-finish-message`, §9) is still said. A turn that changed nothing is
+told so once (`lean-empty-reminders`), in the words of
+`finish-no-change-lean-message`, and a `shell-exec` call that only
 reads (`grep`, `sed -n`, `cat`) counts toward the rounds that only look
 (`lean-shell-look`).
 
@@ -1577,7 +1529,8 @@ or `/tmp`, one sentence on the work and one on the answer, then the
 repository's `AGENTS.md` when it has one, by `(project-instructions-section)`,
 but not the project notes; in sandbox mode, `(sandbox?)`, it names the folder
 without calling it a repository and says the machine is a disposable sandbox),
-the control model offered `shell-exec` and `fs-edit` alone (`lean-tools`), its
+the control model offered `shell-exec`, `fs-edit` and the terminal's six
+tools (`lean-tools`; the terminal's since 2026-12-19, ADR 48 amended), its
 one-line plan recorded hidden (`lean-plan-hidden`, also `(unattended?)` by
 default), `/tmp` to write to and read from as its scratch directory
 (`prim.Options.Temp`), and the lean primitives (§5): `scheme`, `outline` and
@@ -1593,11 +1546,10 @@ gone.
 | | |
 |---|---|
 | `lean-prompt` | `(unattended?)` by default. True: `system-prompt` is `lean-system-prompt` and the control model is offered `lean-tools` (`model-turn`'s `tools` option, when the strategy gives none). False: the interactive prompt, every tool |
-| `lean-tools` | the tools the control model is offered under `lean-prompt`, default `("shell-exec" "fs-edit")`; the lean prompt's second sentence names what they do. A project's own tools (`register-tool`), MCP tools and the other built-ins are not offered under `lean-prompt` unless it adds them: `(define lean-tools (append lean-tools '("validate")))`. A name no tool has is an error when the first request is made |
+| `lean-tools` | the tools the control model is offered under `lean-prompt`, default `("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close")`; the lean prompt's second sentence names what they do. A project's own tools (`register-tool`), MCP tools and the other built-ins are not offered under `lean-prompt` unless it adds them: `(define lean-tools (append lean-tools '("validate")))`. A name no tool has is an error when the first request is made |
 | `lean-cli`, `lean-cli-name` | when `lean-cli` is true the lean prompt names three commands of the binary, `outline`, `symbol` and `tests-for` (`lean-cli-name`, default `nodwyn`), for the model to run through `shell-exec`; the same code index as the `outline` and `tests-for` tools without a schema in any request. False by default; experimental |
 | `plan-minimal`, `plan-minimal-text` | a run's turn that must plan records `plan-minimal-text` as its plan and goes on, unless the run already has one (§9.5) |
-| `lean-quiet` | true: the edit of an existing test is not asked about as it is made (`test-edit-nudge`), a failing run's result does not say that the tests it fails fail on the unchanged code too (`failure-known-hint`), a script that reads a file gets no hint to use `read-definition` (`readdef-hint`), and a history search before any change gets no hint to call `second-look` (`second-look-hint`): the lean model is offered none of those tools. It does not itself bring back `finish-reminders`, `finish-review-limit` or `lean-empty-reminders`, which are numbers: a project that sets `lean-quiet` to `#f` sets those three as well |
-| `finish-reminders`, `finish-review-limit`, `lean-empty-reminders` | how many times a turn is reminded to change and test, how many finish reviews a run nobody reads as it goes makes in all, and how many times a turn that changed nothing is told so (the larger of this and `finish-reminders`) (§9) |
+| `lean-empty-reminders` | how many times a turn that changed nothing is told so (§9), 1 by default |
 | `lean-plan-hidden` | true: the one-line plan of `plan-minimal` is recorded with `hidden` (`gate.plan`), where it is recorded, carried to a run's later turn or brought back after a compaction, so the window shows the model no plan and no plan header, and `run-turn-prompt` drops its sentences about the plan's steps |
 | `lean-no-read-reminder`, `lean-no-envhint` | true: no reading reminder (§9), and no environment hint on a missing module (`envhint.scm`) |
 | `lean-shell-look` | true: `look-call?` counts a `shell-exec` call that reads, searches or lists and writes, runs and changes nothing, so the reading reminder (§9) comes after rounds of `grep` and `sed -n` as after rounds of `fs-read` |
@@ -1606,8 +1558,7 @@ A project turns a switch back by redefining it in `init.scm`, which loads
 after the defaults: `(define lean-prompt #t)` in a session a person approves
 gives it the lean prompt and tools; `(define lean-tools (append lean-tools
 '("fs-read")))` adds a tool to the lean prompt, which then says the model can
-read files; Under `lean-quiet` the finish review of a turn a person reads
-(`(reviewed?)`: a chat's turn) is still made.
+read files.
 
 ### 9.9 Workflow programs
 

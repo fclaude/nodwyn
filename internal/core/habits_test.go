@@ -366,14 +366,14 @@ func TestUnreviewedReadingRoundsAreToldToPlan(t *testing.T) {
 	for i := 0; i < 12; i++ {
 		turns = append(turns, look(fmt.Sprint("r", i), "index-grep", map[string]any{"path": ".", "pattern": fmt.Sprint("word", i)}))
 	}
-	turns = append(turns, fake.Turn{Content: "done"}, fake.Turn{Content: "done"}, fake.Turn{Content: "done"})
+	turns = append(turns, fake.Turn{Content: "done"}, fake.Turn{Content: "done"}) // told nothing changed, once; then ends
 	r := newRigCalls(t, true, 20, nil, turns...)
 	if err := r.s.SendPlanned("change main.go"); err != nil {
 		t.Fatal(err)
 	}
 	r.drain("n")
-	if len(r.srv.Requests) != 16 {
-		t.Fatalf("%d requests, want 16", len(r.srv.Requests))
+	if len(r.srv.Requests) != 15 {
+		t.Fatalf("%d requests, want 15", len(r.srv.Requests))
 	}
 	if got := lastMessage(r, 12); strings.Contains(got, "You have only read") {
 		t.Fatalf("reminded after 11 rounds: %q", got)

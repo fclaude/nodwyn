@@ -16,10 +16,6 @@ import (
 // build their sessions without it.
 const fullLoop = `(define lean-prompt #f)
 (define lean-plan-hidden #f)
-(define lean-quiet #f)
-(define finish-reminders 2)
-(define finish-review-limit 2)
-(define lean-empty-reminders 0)
 (define lean-shell-look #f)
 (define lean-no-read-reminder #f)
 (define lean-no-envhint #f)

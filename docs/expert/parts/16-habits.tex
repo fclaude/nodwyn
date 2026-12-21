@@ -109,9 +109,7 @@ sweep.
 Fifteen of sixteen Python scripts that opened a source file were finding a
 definition with a regular expression and printing it. \code{read-definition}
 (path, name) is that, in one call: the whole function, method or class and
-its line range, or for a long class its start and members. And a script
-that only reads a file to print it gets a hint naming the file tools, at
-most \code{readdef-hints} (3) times a session.
+its line range, or for a long class its start and members.
 
 \subsection{\file{envhint.scm}: find the project's environment}
 
@@ -155,8 +153,6 @@ Most habits have a setting that switches them off cleanly:
 
 \begin{scm}
 (define envhint-hints 0)        ; no environment hints
-(define readdef-hints 0)        ; no hints about scripts that read files
-(define second-look-hints 0)    ; no hints to use second-look
 (define (hygiene-sweep) #f)     ; never fold old reads
 \end{scm}
 

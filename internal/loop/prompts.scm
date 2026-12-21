@@ -425,65 +425,14 @@
    "\n- Only when tests fail after your change, run the same command on the unchanged code and compare, on a copy of the last commit so your change is never touched: mkdir -p \"$TMPDIR/base\" && git archive HEAD | tar -x -C \"$TMPDIR/base\", then the same command in $TMPDIR/base. If the project is installed in development (editable) mode, the copy still imports the repository's code: put the copy first on the import path (for Python, PYTHONPATH=$TMPDIR/base) and print where the module was loaded from before you trust the comparison. A test that passes before and fails after is yours to fix; one that fails both times is not. Never use git stash for this."
    "\n- When your changes break tests and the cause is not clear, find regressions by applying changes one file at a time."))
 
-;; The evidence the default loop asks for before an unattended turn ends
-;; (strategy.scm): a change, a test run after the last edit, and a way out
-;; when the tests cannot run at all.
-;; A request whose fix the repository already has is answered with no
-;; change: on django-13513 every harness found the fix in place, and
-;; OpenCode and pi ended in 2 to 4 minutes while this reminder sent all
-;; three nodwyn runs back to change something anyway, one of them breaking
-;; five tests for a while (ADR 32, amended 2026-10-10). The way out is a
-;; check, so a reply that stops early ("Let me look at …") is still sent on.
-(define finish-no-change-message
-  "No file has changed yet. Make the change in the repository before finishing. If you have found that the code already does what the request asks, show it instead: run a check with the request's own example on the unchanged code, say in your report what it showed, and finish.")
-;; The same when a person reads the answer before anything else happens
-;; ((reviewed?)): the request may ask for no change yet.
-(define finish-no-change-reviewed-message
-  "No file has changed yet. Make the change in the repository before finishing, unless the request asks for no change yet (to propose something first and wait for review, or to answer a question): then say so in your report and finish, since a person reads it before anything else happens.")
-;; The lean profile's (lean-quiet), said once (2026-10-17): generic, and with
-;; no instruction on how to show that the code already does what is asked.
+;; The evidence the default loop asks for before a turn ends (strategy.scm):
+;; a change, or a word on what shows none is needed, said once (2026-10-17):
+;; generic, and with no instruction on how to show that the code already does
+;; what is asked. A request whose fix the repository already has is answered
+;; with no change: on django-13513 every harness found the fix in place
+;; (ADR 32, amended 2026-10-10).
 (define finish-no-change-lean-message
   "No file has changed. If the request needs a change, make it; if it does not, say what you ran that shows the code already does what is asked.")
-(define finish-untested-message
-  "You changed files after your last test run. Run the tests that cover what you changed, and a check of the behaviour you fixed or added, then finish.")
-;; A run with failures counted as a run (shell.scm), so a turn could end with
-;; its last test run red and the evidence satisfied. The way out is the
-;; working rules' comparison on the unchanged code: a failure that is there
-;; too is not the change's (ADR 32, amended 2026-10-06). "Fix them" was read
-;; as fix the tests: on matplotlib-25960 a run rewrote two existing tests
-;; and copied its own renders over five baseline images until the turn was
-;; cancelled (ADR 32, amended 2026-10-10).
-(define finish-failing-message
-  "Your last test run after your last edit failed. If those failures come from your change, fix the change and run the tests again; do not edit an existing test's expectations to make it pass unless the request asks for the behaviour it checks to change. If the same tests fail on the unchanged code too (compare on a copy of the last commit, as the rules ask), say so in your report and finish.")
-
-;; The tests (strategy.scm, failure-names) at most eight at a time.
-(define (failure-list names)
-  (let take ((ns names) (n 0) (out '()))
-    (cond ((null? ns) (string-join (reverse out) ", "))
-          ((>= n 8) (string-append (string-join (reverse out) ", ") ", …"))
-          (else (take (cdr ns) (+ n 1) (cons (car ns) out))))))
-
-;; The failing-run reminder when some of the failures are the unchanged
-;; code's: seen before the first edit or on the copy of the last commit
-;; (strategy.scm, failures-known?). On commit-bench (dsl20r, 7513f7eb) the
-;; model had shown that an existing test failed on a pristine copy, and the
-;; reminder sent it back to prove it again: about 14 calls in dsl20r and 30
-;; in dsl16r (ADR 32, amended 2026-10-16).
-(define (finish-failing-known-message known fresh)
-  (string-append
-   "Your last test run after your last edit failed. These also fail on the unchanged code (say so in your answer, do not fix them): "
-   (failure-list known)
-   (if (null? fresh)
-       ". The run failed in other ways too, such as a package that does not build: if that comes from your change, fix it and run the tests again."
-       (string-append ". These do not: " (failure-list fresh)
-                      ". If they come from your change, fix the change and run the tests again; do not edit an existing test's expectations to make it pass unless the request asks for the behaviour it checks to change."))))
-
-;; Said in a failing run's own result when every failure in it is one the
-;; unchanged code showed earlier in the turn, so the model need not compare
-;; again and the reminder above is not due.
-(define (failure-known-hint known)
-  (string-append "\n[hint: these also failed on the unchanged code earlier in this turn: " (failure-list known)
-                 ". Say so in your answer; do not fix them.]"))
 
 (define (finish-unrunnable-message attempts)
   (string-append
@@ -616,69 +565,6 @@
    "Your last test run failed, and these tests pass on the last commit: "
    (string-join (map (lambda (n) (format "~a" n)) names) ", ")
    ". The same command was run again with every file you changed as the last commit had it, and they passed there: your change breaks them, whatever the other failures of that run are. Either your change is wrong (change the code, and run them again); or the request changes what they check: say which sentence of the request requires it."))
-
-;; The same lines, said as the edit that changes them is made rather than at
-;; the finish (strategy.scm, test-edit-nudge), once for each test file. At the
-;; finish the review had named them on 94f5cac4, as one of four points, and
-;; the answer defended every one of the six by quoting the request's rule
-;; for a skipped argument, the wrong count row among them: the request names
-;; a skipped argument, and that row's count was given as 0. So the question is
-;; asked of the input or case the line tests, with the edit still in view
-;; (ADR 32, amended 2026-10-16). On the next run (dsl22) it fired three times
-;; in 16 seconds and was answered the same way, in prose the loop did not read.
-;; So the answer has a form, a line for each row: the row, then a sentence
-;; copied from the request that names its input or case; the loop checks it
-;; against the request (edit-answers), and what it cannot support gets one
-;; firmer message (edited-expectations-firm-message) and, at the finish, the
-;; review's first point (finish-unsupported-edits-message). Nothing is
-;; refused: the model may keep the edit, against the evidence (ADR 32,
-;; amended 2026-10-16).
-(define (edited-expectations-message lines)
-  (string-append
-   "You changed these expectations of existing tests (the line numbers are the last commit's):"
-   (expectation-lines lines)
-   "\nWhich sentence of the request requires the new expectation, for that input or case? Answer with one line for each line above: the line, then a sentence copied word for word from the request that names the input or case that line tests, as in `(f 0)`: \"the sentence\". A rule the request states in general words does not cover an input it does not name. If none does, write the line and none, restore the line and change the code to meet it (to add to what a test pins, append to the phrase it checks; do not reword it). Your answer is checked against the request's text. Answer in your next reply, beside a call. This is asked once for each test file."))
-
-;; One row of the firmer message: the line, and what the request does not
-;; say of it. verdict: an alist of edit-support's.
-(define (edit-unmentioned-text verdict)
-  (let ((missing (assoc-ref verdict "unmentioned" '()))
-        (cut (assoc-ref verdict "cut" '()))
-        (put (assoc-ref verdict "put" '())))
-    (string-append
-     (if (null? missing)
-         "no sentence you quoted names it"
-         (string-append "the request does not mention "
-                        (string-join (map (lambda (m) (string-append "`" m "`")) missing) " or ")))
-     (apply string-append (map (lambda (c) (string-append "; nor does it say that `" c "` goes")) cut))
-     (apply string-append (map (lambda (p) (string-append "; nor does it put `" p "` in that phrase")) put)))))
-
-;; Said once for each row the answer to the question above did not support,
-;; when the reply quoted the request and still answered with a sentence about
-;; something else (94f5cac4: the request's rule for a skipped argument, for a
-;; count of 0 it never mentions). verdicts: alists of edit-support's.
-(define (edited-expectations-firm-message verdicts)
-  (string-append
-   "No sentence you quoted from the request names the input or case of "
-   (if (null? (cdr verdicts)) "this change" "these changes")
-   " to an existing test:"
-   (apply string-append
-          (map (lambda (v)
-                 (string-append "\n- " (format "~a" (assoc-ref v "path" "")) ":" (number->string (assoc-ref v "line" 0)) ": "
-                                (format "~a" (assoc-ref v "text" "")) " (" (edit-unmentioned-text v) ")"))
-               verdicts))
-   "\nThe default is to restore the old expectation and change the code to meet it: the last commit's version of that test is what a grader runs against your change. Keep the new expectation only by quoting, word for word, the sentence of the request that names this input or case, and saying why it requires the new result. This is said once."))
-
-;; The review's first point: the rows the question named whose answer the
-;; check could not support, with the original tests that fail on the change
-;; (original: finish-original-tests-message's failures), the grader's side
-;; of the same rows.
-(define (finish-unsupported-edits-message rows original)
-  (string-append
-   "You changed these expectations of existing tests, and no sentence you quoted from the request names their input or case:"
-   (expectation-lines rows)
-   "\nThe default is to restore each such line and change the code to meet it; keep one only by quoting, in your report, the sentence of the request that names its input or case."
-   (if (pair? original) (string-append "\n" (finish-original-tests-message original)) "")))
 
 ;; The parts of a condition the change no longer checks (strategy.scm,
 ;; change-dropped-conditions), a point of the finish review. On commit-bench
@@ -909,7 +795,6 @@
   (string-append
    request
    """
-
 
    The conversation so far was cleared to make room; this is your own handover note from before it was cleared. The repository still holds every change you made. If the note names an edit you had decided on and not yet made, make it first. The note may contain mistakes: before building on it, re-run its reproduction with the task's own example exactly as given, which also shows whether that edit works, and check that the findings you rely on still hold. Then continue the task; re-read files when you need their exact content.
 

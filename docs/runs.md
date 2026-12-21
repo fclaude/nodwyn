@@ -53,12 +53,12 @@ not counted against the token limit; its cost, when its prices are known
 (`[judge]`, else its provider's), counts against a spend limit. Requests
 with no known cost are not counted (the manual, "Choosing models").
 
-A run's turn ends on evidence (docs/scheme.md §9): the default loop reminds a
-model that stops before changing anything, or without a test run after its
-last change, and offers an honest way out when the tests cannot run at all.
-Running its own check script in the scratch directory counts as a test run.
-In a git work tree git decides what changed, and files left in the
-repository that git does not track are named once before the turn ends.
+A run's turn ends on the model's word (docs/scheme.md §9): the default loop
+reminds a model that stops before changing anything, once, and offers an
+honest way out when the tests cannot run at all. In a git work tree git
+decides what changed. A turn a run checkpoint follows, whose answer a person
+reads, also gets the finish review, which names, among other things, files
+left in the repository that git does not track.
 
 A turn is one message to the model and the work it does until it replies
 without a tool call, or a budget stops it. It is the unit of the per-turn

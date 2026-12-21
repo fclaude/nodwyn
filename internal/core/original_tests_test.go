@@ -65,11 +65,10 @@ const originalTestsHead = "These original tests fail on your change (the last co
 // had them against the change and names the tests that fail, with the way
 // out: change the code, appending to what a test pins, or change the setup
 // and cite the request. Here the turn's own run passes (the test was edited
-// to match), as on 5040f9fe. The question about the edited want line was
-// asked at the edit as well, since a want string is an expectation now.
+// to match), as on 5040f9fe.
 func TestTheReviewNamesOriginalTestsTheChangeBreaks(t *testing.T) {
 	t.Parallel()
-	r := unattendedRigIn(t, msgModule(t, msgTest),
+	r := reviewedRigIn(t, msgModule(t, msgTest),
 		write("w", "calc/calc.go", rewordedMsg),
 		write("t", "calc/calc_test.go", editedWant),
 		shellArgs("r", "go", "test", "./calc/"),
@@ -84,9 +83,6 @@ func TestTheReviewNamesOriginalTestsTheChangeBreaks(t *testing.T) {
 	}
 	if len(r.srv.Requests) != 5 {
 		t.Fatalf("%d requests, want 5; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-	if msg := lastMessage(r, 2); !strings.Contains(msg, editedLines+" (the line numbers are the last commit's):\n- calc/calc_test.go:9: want := \"stream ended without a terminal response\"") {
-		t.Errorf("the edited want line was not asked about at the edit: %q", msg)
 	}
 	msg := lastMessage(r, 4)
 	for _, want := range []string{originalTestsHead + "TestMsg (calc/calc_test.go).",
@@ -113,7 +109,7 @@ func TestTheReviewNamesOriginalTestsTheChangeBreaks(t *testing.T) {
 // originals, whatever it does.
 func TestTheReviewIsQuietWhenTheOriginalTestsPass(t *testing.T) {
 	t.Parallel()
-	r := unattendedRigIn(t, msgModule(t, pinnedTest),
+	r := reviewedRigIn(t, msgModule(t, pinnedTest),
 		write("w", "calc/calc.go", appendedMsg),
 		write("t", "calc/calc_test.go", addedTest),
 		write("n", "calc/own_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestOwnFile(t *testing.T) { t.Log(Msg()) }\n"),
@@ -133,7 +129,7 @@ func TestTheReviewIsQuietWhenTheOriginalTestsPass(t *testing.T) {
 	if n := requestsMention(r, "original tests fail"); n != 0 {
 		t.Fatalf("%d requests named original tests that pass", n)
 	}
-	if n := requestsMention(r, editedLines) + requestsMention(r, "removes or rewrites these expectations"); n != 0 {
+	if n := requestsMention(r, "removes or rewrites these expectations"); n != 0 {
 		t.Fatalf("%d requests asked about a row that only moved into a direct check", n)
 	}
 }
@@ -154,7 +150,7 @@ func TestOriginalTestsAreRunForPython(t *testing.T) {
 		"calc.py":      "def one():\n    return 1\n",
 		"test_calc.py": "import unittest\nfrom calc import one\n\n\nclass CalcTest(unittest.TestCase):\n    def test_one(self):\n        self.assertEqual(one(), 1)\n",
 	})
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		write("w", "calc.py", "def one():\n    return 2\n"),
 		write("t", "test_calc.py", "import unittest\nfrom calc import one\n\n\nclass CalcTest(unittest.TestCase):\n    def test_one(self):\n        self.assertEqual(one(), 2)\n"),
 		shellArgs("r", "python3", "-m", "unittest", "test_calc"),
@@ -191,7 +187,7 @@ func TestOriginalTestsAreNotRunWithoutACheckThatRunsThem(t *testing.T) {
 		"calc.py":      "def one():\n    return 1\n",
 		"test_calc.py": "def test_one():\n    assert one() == 1\n",
 	})
-	r := unattendedRigIn(t, repo,
+	r := reviewedRigIn(t, repo,
 		write("w", "calc.py", "def one():\n    return 2\n"),
 		write("t", "test_calc.py", "def test_one():\n    assert one() == 2\n"),
 		shell("r", "true # go test ./other/"),
@@ -213,35 +209,6 @@ func TestOriginalTestsAreNotRunWithoutACheckThatRunsThem(t *testing.T) {
 	}
 }
 
-// A want string beside a Contains check is an expectation: the question is
-// asked as the edit is made, with the line as the last commit had it. Before,
-// only the cases of a table and testify's asserts were (ADR 32, amended
-// 2026-10-16, the original tests).
-func TestAnEditedWantStringOfAnExistingTestIsAskedAbout(t *testing.T) {
-	t.Parallel()
-	repo := gitWorkTree(t)
-	commitFiles(t, repo, map[string]string{
-		"calc/msg_test.go": "package calc\n\nfunc TestMsg(t *testing.T) {\n\twant := \"Responses stream ended without a terminal response\"\n\tif !strings.Contains(err.Error(), want) {\n\t\tt.Fatal(err)\n\t}\n}\n",
-	})
-	r := unattendedRigIn(t, repo,
-		write("t", "calc/msg_test.go", "package calc\n\nfunc TestMsg(t *testing.T) {\n\twant := \"ended without a terminal response\"\n\tif !strings.Contains(err.Error(), want) {\n\t\tt.Fatal(err)\n\t}\n}\n"),
-		shell("r", "true # go test ./..."),
-		fake.Turn{Content: "done"},
-		fake.Turn{Content: "The request does not require it; restored."},
-	)
-	if e := r.turn("add the response's Content-Type to the error"); e != "" {
-		t.Fatal(e)
-	}
-	msg := lastMessage(r, 1)
-	for _, want := range []string{editedLines + " (the line numbers are the last commit's):\n- calc/msg_test.go:4: want := \"Responses stream ended without a terminal response\"",
-		"Which sentence of the request requires the new expectation, for that input or case?",
-		"to add to what a test pins, append to the phrase it checks; do not reword it"} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("the question lacks %q: %q", want, msg)
-		}
-	}
-}
-
 // The check check-without takes apart is the
 // passing command that runs the most of what the turn changed, not the last
 // passing one. On 855e90e7 the last was the exfiltration suite alone: check-
@@ -252,7 +219,7 @@ func TestAnEditedWantStringOfAnExistingTestIsAskedAbout(t *testing.T) {
 func TestTheReviewTakesApartTheBroadestPassingCheck(t *testing.T) {
 	t.Parallel()
 	const changed = "package calc\n\nfunc evalOr(p string) string { return p }\n\nfunc Root(p string) string { return evalOr(p) + \"x\" }\n"
-	r := unattendedRigIn(t, goRepo(t),
+	r := reviewedRigIn(t, goRepo(t),
 		write("w", "calc/calc.go", changed),
 		shellArgs("a", "bash", "-c", "grep -q 'evalOr(p) + \"x\"' calc/calc.go # go test ./calc/"), // the changed package's tests
 		shellArgs("b", "bash", "-c", "true # go test ./test/exfil/"),                               // another package's, last
@@ -273,7 +240,7 @@ func TestTheReviewTakesApartTheBroadestPassingCheck(t *testing.T) {
 func TestTheLastOfEqualPassingChecksIsTheOneTakenApart(t *testing.T) {
 	t.Parallel()
 	const changed = "package calc\n\nfunc evalOr(p string) string { return p }\n\nfunc Root(p string) string { return evalOr(p) + \"x\" }\n"
-	r := unattendedRigIn(t, goRepo(t),
+	r := reviewedRigIn(t, goRepo(t),
 		write("w", "calc/calc.go", changed),
 		shellArgs("a", "bash", "-c", "true # go test ./elsewhere/"),
 		shellArgs("b", "bash", "-c", "true # go test ./test/exfil/"),
@@ -303,13 +270,13 @@ func TestFailingTestsAreNotCommandsThatDidNotRun(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		turns = append(turns, failingTest("t"+string(rune('a'+i)), "TestScratchSearch", i))
 	}
-	turns = append(turns, fake.Turn{Content: "done"}, fake.Turn{Content: "done"}) // told the last run failed, then ends
+	turns = append(turns, fake.Turn{Content: "done"}) // ends
 	r := unattendedRig(t, turns...)
 	if e := r.turn("fix it"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 9 {
-		t.Fatalf("%d requests, want 9", len(r.srv.Requests))
+	if len(r.srv.Requests) != 8 {
+		t.Fatalf("%d requests, want 8", len(r.srv.Requests))
 	}
 	if n := requestsMention(r, "did not run successfully"); n != 0 {
 		t.Fatalf("%d requests said the tests did not run, after runs that failed tests", n)
@@ -375,7 +342,7 @@ func TestGrowingEditsFollowedByFailingRunsStillCountAsUnrunnable(t *testing.T) {
 // for a skip the request does not ask for: take it out, or cite the request.
 func TestTheUntestedPartsPointDoesNotTestASkipIntoPlace(t *testing.T) {
 	t.Parallel()
-	r := unattendedRigIn(t, codeRepo(t),
+	r := reviewedRigIn(t, codeRepo(t),
 		write("c", "$TMPDIR/check.sh", "grep -q 'return 10' calc.py\n"),
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 20\n"),
 		shellArgs("t", "bash", "$TMPDIR/check.sh"),
@@ -509,7 +476,7 @@ func TestThePlansRunIsMatchedByWhatItRuns(t *testing.T) {
 func TestAWriteOutsideTheRepositoryAfterARunIsARefusedCall(t *testing.T) {
 	t.Parallel()
 	const changed = "package calc\n\nfunc evalOr(p string) string { return p }\n\nfunc Root(p string) string { return evalOr(p) + \"x\" }\n"
-	r := unattendedRigIn(t, goRepo(t),
+	r := reviewedRigIn(t, goRepo(t),
 		shell("a", "true # go test ./calc/"),
 		write("t", "/var/tmp/nodwyn-outside-check.py", "print(1)\n"),
 		write("w", "calc/calc.go", changed),
@@ -532,7 +499,7 @@ func TestAWriteOutsideTheRepositoryAfterARunIsARefusedCall(t *testing.T) {
 // on psf-requests-2931 (ADR 32, amended 2026-10-16).
 func TestTheReviewNamesWhatTheChangeBrokeAfterAFailedRun(t *testing.T) {
 	t.Parallel()
-	r := unattendedRigIn(t, msgModule(t, msgTest),
+	r := reviewedRigIn(t, msgModule(t, msgTest),
 		write("w", "calc/calc.go", rewordedMsg),
 		shellArgs("r", "go", "test", "./calc/"),
 		fake.Turn{Content: "done"},                                     // told the last run failed

@@ -48,7 +48,7 @@ const manyPartsChanged = "def f1():\n    return 10\n\n\ndef f2():\n    x = 20\n 
 func TestTheReviewDoesNotAskForTheChangedLinesNoTestRan(t *testing.T) {
 	t.Parallel()
 	const branch = "package calc\n\nfunc evalOr(p string) string { return p }\n\nfunc Root(p string) string {\n\tif p == \"\" {\n\t\treturn \"\"\n\t}\n\treturn evalOr(p) + \"x\"\n}\n"
-	r := unattendedRigIn(t, goRepo(t),
+	r := reviewedRigIn(t, goRepo(t),
 		write("c", "$TMPDIR/check.sh", "grep -q 'evalOr(p) + \"x\"' calc/calc.go\n"),
 		write("w", "calc/calc.go", branch),
 		shellArgs("r", "bash", "$TMPDIR/check.sh"),
@@ -72,7 +72,7 @@ func TestTheReviewDoesNotAskForTheChangedLinesNoTestRan(t *testing.T) {
 // part the request asks for, and nothing else.
 func TestTheUntestedPartsPointNamesTheLargestThree(t *testing.T) {
 	t.Parallel()
-	r := unattendedRigIn(t, manyPartsRepo(t),
+	r := reviewedRigIn(t, manyPartsRepo(t),
 		write("c", "$TMPDIR/check.sh", "grep -q 'return 10' calc.py\n"),
 		write("w", "calc.py", manyPartsChanged),
 		shellArgs("t", "bash", "$TMPDIR/check.sh"),
@@ -133,7 +133,7 @@ func TestThePlansUnwrittenTestsAreNamedThreeAtATime(t *testing.T) {
 (test "e_test.py" "test_e" "e" (fails-today "it is 1") (run "true"))
 (none docs "no document describes calc")
 (check "grep -q 'return 10' calc.py")`
-	r := unattendedRigIn(t, codeRepo(t),
+	r := reviewedRigIn(t, codeRepo(t),
 		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
 		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
 		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py # python3 -m pytest"),

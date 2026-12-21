@@ -404,3 +404,26 @@ func TestChangeRemovalsReadsTheWorkingTree(t *testing.T) {
 		t.Errorf("a removal the request names was named: %s", got)
 	}
 }
+
+// A rewrite is paired with the line it replaces by the words they share: the
+// most alike first, each line once, so a block that moves several rows pairs
+// each with its own, and a line put in place of nothing alike has none.
+func TestRewritesArePairedByWhatTheyShare(t *testing.T) {
+	head := map[string]string{"a_test.go": "package a\n\nvar t = map[string]string{\n\t`(f \"x\" 0)`: \"start is a number\",\n\t`(f \"x\" 1 0)`: \"count must be at least 1\",\n\t`(g \"y\")`: \"unrelated phrase here\",\n}\n"}
+	now := map[string]string{"a_test.go": "package a\n\nvar t = map[string]string{\n\t`(f \"x\" 1 -1)`: \"count must be at least 1\",\n\t`(f \"x\" -1)`: \"start is a number\",\n}\n"}
+	rows := removedExpectations(fakeChange(head, now))
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.text] = r.repl
+	}
+	want := map[string]string{
+		"`(f \"x\" 0)`: \"start is a number\",":          "`(f \"x\" -1)`: \"start is a number\",",
+		"`(f \"x\" 1 0)`: \"count must be at least 1\",": "`(f \"x\" 1 -1)`: \"count must be at least 1\",",
+		"`(g \"y\")`: \"unrelated phrase here\",":        "",
+	}
+	for text, repl := range want {
+		if got[text] != repl {
+			t.Errorf("%s is replaced by %q, want %q", text, got[text], repl)
+		}
+	}
+}

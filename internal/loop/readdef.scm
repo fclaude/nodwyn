@@ -1,17 +1,14 @@
-;; read-definition: read a function or class by name, and a hint when a shell
-;; script reads a file (ADR 32; after hygiene.scm, which folds its results
-;; like reads). On the benchmark's dev set, 15 of the 16 Python scripts that
+;; read-definition: read a function or class by name (ADR 32; after
+;; hygiene.scm, which folds its results like reads). On the benchmark's dev set, 15 of the 16 Python scripts that
 ;; opened a source file in a run with hygiene found a
 ;; definition by regular expression and printed its body: one call where the
 ;; file tools take two (index-grep for the line, then fs-read with a guessed
-;; count). read-definition is that call. A script that reads a file to print
-;; it gets a one-line hint naming the file tools, a few times per session;
-;; scripts that load, inspect or parse the code are left alone.
+;; count). read-definition is that call. A hint that named it to a script that
+;; read a file only to print it was given nowhere since the lean loop became
+;; the only one, and was removed on 2026-12-20 (ADR 32, amended).
 
 (define readdef-max-lines 200)   ; lines of a definition shown; a longer one shows its members
 (define readdef-read-lines 600)  ; lines read from the definition's start to find its end
-(define readdef-hints 3)         ; script-read hints per session
-(define readdef-hints-given 0)
 
 (define readdef-name-chars "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
 
@@ -206,45 +203,6 @@
     (guard (e (else (string-append "read-definition failed: " (format "~a" (assoc-ref e 'message "")))))
       (readdef-find (format "~a" (assoc-ref args "path" ".")) (string-trim (format "~a" (assoc-ref args "name" "")))))))
 
-;; A shell command that reads a repository file only to print it: a Python
-;; script that opens a file and prints, importing only text and path modules
-;; (none that load the repository's code, inspect or parse it); or sed, cat,
-;; head or tail on a file.
-(define readdef-plain-modules '("re" "os" "sys" "io" "json" "textwrap" "pathlib" "itertools" "collections"))
-
-(define (readdef-plain-imports? text)
-  (let each ((ss (apply append (map (lambda (l) (string-split l ";")) (string-split text "\n")))))
-    (or (null? ss)
-        (let* ((st (string-trim (car ss)))
-               (mods (cond ((string-prefix? "import " st)
-                            (map (lambda (m) (car (string-split (car (string-split (string-trim m) " ")) ".")))
-                                 (string-split (substring st 7 (string-length st)) ",")))
-                           ((string-prefix? "from " st)
-                            (list (car (string-split (car (string-split (substring st 5 (string-length st)) " ")) "."))))
-                           (else '()))))
-          (and (let all ((ms mods)) (or (null? ms) (and (member (car ms) readdef-plain-modules) (all (cdr ms)))))
-               (each (cdr ss)))))))
-
-(define (readdef-script-read? call)
-  (and (equal? (assoc-ref call 'name) "shell-exec")
-       (let* ((a (guard (e (else '())) (json-parse (format "~a" (assoc-ref call 'args "{}")))))
-              (cmd (format "~a" (if (pair? a) (assoc-ref a "cmd" "") "")))
-              (argv (if (pair? a) (assoc-ref a "args" '()) '()))
-              (argv (if (list? argv) (map (lambda (x) (format "~a" x)) argv) '()))
-              (code (let find ((as argv)) (cond ((null? as) #f) ((equal? (car as) "-c") (and (pair? (cdr as)) (cadr as))) (else (find (cdr as))))))
-              (text (or code (string-join argv " ")))
-              (base (car (reverse (string-split cmd "/")))))
-         (or (and (string-contains? (string-append cmd " " text) "python")
-                  (or (string-contains? text "open(") (string-contains? text "read_text("))
-                  (string-contains? text "print")
-                  (not (string-contains? text "exec("))
-                  (readdef-plain-imports? text))
-             (and (member base '("sed" "cat" "head" "tail"))
-                  (not (string-contains? text "|")))))))
-
-(define readdef-hint
-  "\n[hint: read-definition (path, name) returns a function or class by name, and fs-read (path, start, count) reads lines of a file; neither needs a script]")
-
 ;; The path in a read-definition result's header "[lines A-B of PATH]".
 (define (readdef-header-path text)
   (let ((head (car (string-split text "]"))))
@@ -265,15 +223,7 @@
                              (>= (string-length text) hygiene-min-read))
                     (set! hygiene-reads
                           (cons (list (assoc-ref c 'id) (readdef-header-path text) (hygiene-first-line text) text hygiene-round)
-                                hygiene-reads)))))
-               ;; Not under lean-quiet: the lean profile says nothing to the
-               ;; model while it works, and its model is offered neither
-               ;; read-definition nor fs-read, which the hint names (a review,
-               ;; 2026-11-21).
-               ((and (< readdef-hints-given readdef-hints) (not (guard (e (else #f)) lean-quiet))
-                     (assoc-ref r 'ok #f) (readdef-script-read? c))
-                (set! readdef-hints-given (+ readdef-hints-given 1))
-                (fold-result (assoc-ref c 'id) (string-append (format "~a" (assoc-ref r 'value "")) readdef-hint)))))
+                                hygiene-reads)))))))
        calls results))
     results))
 

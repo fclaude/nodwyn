@@ -38,7 +38,6 @@
 (define checkloop-base-turn-start turn-start)
 (define (turn-start request)
   (set! checkloop-request (format "~a" request))
-  (set! checkloop-code-edited #f)
   (checkloop-base-turn-start request))
 
 (define second-look-rounds 8)
@@ -104,60 +103,3 @@
                                                      "\n\nWhat they ran and saw:\n" (format "~a" (assoc-ref args "saw" ""))))))
       (string-append "Independent reading of the request:\n" reading "\n\nCompared with your check:\n" compared
                      (if readable "" (string-append "\n\n(Your check at " path " could not be shown to the helpers: keep it in $TMPDIR, such as $TMPDIR/check.sh, where it can be read.)"))))))
-
-;; The model did not call second-look on its own (hrcel-1, try 3): with a
-;; check that passed on the current code it went through the repository's
-;; history instead. Searching the history (git log, git blame) before any
-;; change to the code, tests aside, is the sign it has not reproduced the
-;; problem; that result gets a hint to call second-look, a few times at most.
-;; Only in a turn that works toward evidence, a run or an unattended turn or
-;; one with a recorded plan: in a chat that asks what changed in the last five
-;; commits, reading the history is the answer, and the hint to call second-look
-;; with a check script was meaningless (ADR 32, amended 2026-10-16).
-(define second-look-hints 2)
-(define second-look-hinted 0)
-(define checkloop-code-edited #f)
-
-(define second-look-hint
-  "\n[hint: searching the history before changing anything usually means the problem is not reproduced yet. If your check does not show the problem the request reports, call second-look with your check script and what it showed: a helper compares it with the request word for word and suggests what you may have read differently]")
-
-(define (checkloop-args call)
-  (let ((a (guard (e (else '())) (json-parse (format "~a" (assoc-ref call 'args "{}"))))))
-    (if (pair? a) a '())))
-
-;; A git command whose subcommand, after options such as -C DIR, is log or blame.
-(define (checkloop-history-search? call)
-  (and (equal? (assoc-ref call 'name) "shell-exec")
-       (let* ((a (checkloop-args call))
-              (cmd (format "~a" (assoc-ref a "cmd" "")))
-              (argv (let ((v (assoc-ref a "args" '()))) (if (list? v) (map (lambda (x) (format "~a" x)) v) '()))))
-         (and (equal? (car (reverse (string-split cmd "/"))) "git")
-              (let skip ((as argv))
-                (cond ((null? as) #f)
-                      ((equal? (car as) "-C") (and (pair? (cdr as)) (skip (cddr as))))
-                      ((string-prefix? "-" (car as)) (skip (cdr as)))
-                      (else (and (member (car as) '("log" "blame")) #t))))))))
-
-;; An edit to the code itself: a repository file that is not a test.
-(define (checkloop-code-edit? call result)
-  (and (member (assoc-ref call 'name) '("fs-edit" "fs-write"))
-       (assoc-ref result 'ok #f)
-       (let ((p (format "~a" (assoc-ref (checkloop-args call) "path" ""))))
-         (not (or (string-prefix? "$TMPDIR" p) (string-prefix? "/" p) (string-contains? p "test"))))))
-
-(define checkloop-base-run-calls run-calls)
-(define (run-calls calls)
-  (let ((results (checkloop-base-run-calls calls)))
-    (for-each
-     (lambda (c r)
-       (when (checkloop-code-edit? c r) (set! checkloop-code-edited #t))
-       ;; Not under lean-quiet, as readdef-hint is not: the lean model is
-       ;; offered no second-look to call.
-       (when (and (not checkloop-code-edited) (< second-look-hinted second-look-hints)
-                  (not (guard (e (else #f)) lean-quiet))
-                  (or (unattended?) (plan-required?) (plan-recorded?))
-                  (checkloop-history-search? c))
-         (set! second-look-hinted (+ second-look-hinted 1))
-         (fold-result (assoc-ref c 'id) (string-append (format "~a" (assoc-ref r 'value "")) second-look-hint))))
-     calls results)
-    results))

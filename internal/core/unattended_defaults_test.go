@@ -35,6 +35,27 @@ func unattendedRigIn(t *testing.T, repo string, turns ...fake.Turn) *rig {
 	return &rig{t: t, s: s, srv: srv, repo: repo, logb: logb}
 }
 
+// reviewedRigIn is unattendedRigIn whose turns a person reads before anything
+// else happens, as a chat's or a checkpointed run's are: the finish review is
+// made only then (ADR 32, amended 2026-12-20), and nobody is asked to approve
+// a call, so the tests of the review need no answers.
+func reviewedRigIn(t *testing.T, repo string, turns ...fake.Turn) *rig {
+	t.Helper()
+	srv := fake.NewT(t, turns...)
+	t.Cleanup(srv.Close)
+	logb := &logbuf.Buffer{}
+	init := filepath.Join(t.TempDir(), "init.scm")
+	if err := os.WriteFile(init, []byte(fullLoop+"(define (reviewed?) #t)\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(Options{Config: config.Default(), Repo: repo, Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: logb, InitFile: init})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return &rig{t: t, s: s, srv: srv, repo: repo, logb: logb}
+}
+
 func shell(id, script string) fake.Turn {
 	return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []string{"-c", script}}}}}
 }
@@ -43,7 +64,14 @@ func writeFile(id string) fake.Turn {
 	return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-write", Args: map[string]any{"path": "fix.txt", "content": "x\n"}}}}
 }
 
+// lastMessage is the last message of request i. A request the loop never
+// made fails the test that asked for it rather than panicking, which would
+// end the package's run and hide every later test's result.
 func lastMessage(r *rig, i int) string {
+	r.t.Helper()
+	if i < 0 || i >= len(r.srv.Requests) {
+		r.t.Fatalf("request %d was never made: %d requests", i, len(r.srv.Requests))
+	}
 	msgs := requestMessages(r.t, r.srv.Requests[i])
 	return msgs[len(msgs)-1].Content
 }
@@ -63,72 +91,6 @@ func TestUnattendedSessionsGetTheUnattendedPrompt(t *testing.T) {
 	const answer = "When the request asks a question, answer it."
 	if !strings.Contains(i.s.loop.WindowContext().System, answer) || strings.Contains(u.s.loop.WindowContext().System, answer) {
 		t.Fatal("the rule on questions is not the interactive prompt's alone")
-	}
-}
-
-// Unattended, a turn ends on evidence: a change, then a test run after it.
-func TestUnattendedTurnEndsOnEvidence(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		fake.Turn{Content: "done"},         // nothing changed: reminded
-		writeFile("w"),                     // a change
-		fake.Turn{Content: "done"},         // untested: reminded
-		shell("t", "true # go test ./..."), // a test run after the change
-		fake.Turn{Content: "done"},         // ends
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 5 {
-		t.Fatalf("%d requests, want 5", len(r.srv.Requests))
-	}
-	if !strings.Contains(lastMessage(r, 1), "No file has changed yet") {
-		t.Fatalf("no-change reminder: %q", lastMessage(r, 1))
-	}
-	if !strings.Contains(lastMessage(r, 3), "after your last test run") {
-		t.Fatalf("untested reminder: %q", lastMessage(r, 3))
-	}
-}
-
-// A test run that exits non-zero is a run, but it is no evidence that the
-// change works: a turn that ends on one is told once (ADR 32, amended
-// 2026-10-06), and ends after the model has run the tests green.
-func TestUnattendedTurnIsToldOfAFailingTestRun(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		writeFile("w"),                       // a change
-		shell("t1", "false # go test ./..."), // a test run that fails
-		fake.Turn{Content: "done"},           // told the run failed
-		shell("t2", "true # go test ./..."),  // fixed, and run again
-		fake.Turn{Content: "done"},           // ends
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 5 {
-		t.Fatalf("%d requests, want 5", len(r.srv.Requests))
-	}
-	if !strings.Contains(lastMessage(r, 3), "last test run after your last edit failed") {
-		t.Fatalf("failing-run reminder: %q", lastMessage(r, 3))
-	}
-}
-
-// The reminder offers a way out, that the tests fail on the unchanged code
-// too: a model that says so ends the turn without running them again, and
-// is not asked a second time about the run it was told of.
-func TestAFailingTestRunIsToldOnce(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		writeFile("w"),
-		shell("t1", "false # go test ./..."),
-		fake.Turn{Content: "done"}, // told
-		fake.Turn{Content: "TestX fails on the unchanged code too; the change is not the cause."},
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 4 {
-		t.Fatalf("%d requests, want 4", len(r.srv.Requests))
 	}
 }
 
@@ -185,29 +147,24 @@ func gitWorkTree(t *testing.T) string {
 }
 
 // The check script lives in the scratch directory: writing it is not a
-// change, and running it is a test run, failing or not. A failing one is a
-// run, so the turn is told it failed and not that nothing ran.
+// change, so a turn that wrote only the check is told nothing changed.
 func TestCheckScriptIsATestNotAChange(t *testing.T) {
 	t.Parallel()
 	r := unattendedRig(t,
 		write("c", "$TMPDIR/check.sh", "exit 1\n"), // the check, failing
 		fake.Turn{Content: "done"},                 // nothing changed yet: reminded
 		writeFile("w"),                             // a change
-		shellArgs("t", "bash", "$TMPDIR/check.sh"), // the check, after the change: a run, though it fails
-		fake.Turn{Content: "done"},                 // told it failed
+		shellArgs("t", "bash", "$TMPDIR/check.sh"), // the check, after the change
 		fake.Turn{Content: "done"},                 // ends
 	)
 	if e := r.turn("fix it"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 6 {
-		t.Fatalf("%d requests, want 6; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
+	if len(r.srv.Requests) != 5 {
+		t.Fatalf("%d requests, want 5; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	if !strings.Contains(lastMessage(r, 2), "No file has changed yet") {
+	if !strings.Contains(lastMessage(r, 2), "No file has changed.") {
 		t.Fatalf("a write to $TMPDIR counted as a change: %q", lastMessage(r, 2))
-	}
-	if !strings.Contains(lastMessage(r, 5), "last test run after your last edit failed") {
-		t.Fatalf("a failing check was not told as a failing run: %q", lastMessage(r, 5))
 	}
 }
 
@@ -219,13 +176,13 @@ func TestFailingCheckRunsAreNotUnrunnable(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		turns = append(turns, shellArgs("t"+string(rune('a'+i)), "bash", "$TMPDIR/check.sh", string(rune('a'+i))))
 	}
-	turns = append(turns, fake.Turn{Content: "done"}, fake.Turn{Content: "done"}) // told the last run failed, then ends
+	turns = append(turns, fake.Turn{Content: "done"}) // ends
 	r := unattendedRig(t, turns...)
 	if e := r.turn("fix it"); e != "" {
 		t.Fatal(e)
 	}
-	if len(r.srv.Requests) != 10 {
-		t.Fatalf("%d requests, want 10", len(r.srv.Requests))
+	if len(r.srv.Requests) != 9 {
+		t.Fatalf("%d requests, want 9", len(r.srv.Requests))
 	}
 	for i := range r.srv.Requests {
 		if strings.Contains(lastMessage(r, i), "did not run successfully") {
@@ -236,10 +193,11 @@ func TestFailingCheckRunsAreNotUnrunnable(t *testing.T) {
 
 // In a git work tree git says what changed: a write that changes nothing
 // is no change, nor is a file a run leaves behind, and an edit through the
-// shell is one. The leftover is named before the turn ends.
+// shell is one. The leftover is named in the finish review, which a turn a
+// person reads has.
 func TestGitSaysWhatChanged(t *testing.T) {
 	t.Parallel()
-	r := unattendedRigIn(t, gitWorkTree(t),
+	r := reviewedRigIn(t, gitWorkTree(t),
 		write("same", "tracked.txt", "one\n"), // the same content: no change
 		shell("o", "touch run.log"),           // a run's leftover: no change
 		fake.Turn{Content: "done"},            // reminded
@@ -254,7 +212,7 @@ func TestGitSaysWhatChanged(t *testing.T) {
 	if len(r.srv.Requests) != 7 {
 		t.Fatalf("%d requests, want 7; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	if !strings.Contains(lastMessage(r, 3), "No file has changed yet") {
+	if !strings.Contains(lastMessage(r, 3), "No file has changed.") {
 		t.Fatalf("no change counted as one: %q", lastMessage(r, 3))
 	}
 	if !strings.Contains(lastMessage(r, 6), "git does not track them: run.log.") {
@@ -374,7 +332,7 @@ func TestAnUnattendedTurnMayEndUnchangedAfterACheck(t *testing.T) {
 	if len(r.srv.Requests) != 4 {
 		t.Fatalf("%d requests, want 4; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
 	}
-	if !strings.Contains(lastMessage(r, 2), "show it instead: run a check with the request's own example") {
+	if !strings.Contains(lastMessage(r, 2), "say what you ran that shows the code already does what is asked") {
 		t.Fatalf("no-change reminder: %q", lastMessage(r, 2))
 	}
 }
@@ -413,25 +371,6 @@ func TestAnExitThatRanNoTestsIsNoFailure(t *testing.T) {
 		shell("l", "exit 127 # go test ./... && flake8"),
 		shell("p", "exit 4 # pytest tests/missing.py"),
 		fake.Turn{Content: "done"}, // ends
-	)
-	if e := r.turn("fix it"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 5 {
-		t.Fatalf("%d requests, want 5; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-}
-
-// A failing run the model was told of is not told again until it edits:
-// running the same failing tests again says nothing new.
-func TestAFailingRunIsToldOncePerEdit(t *testing.T) {
-	t.Parallel()
-	r := unattendedRig(t,
-		writeFile("w"),
-		shell("t1", "false # go test ./..."),
-		fake.Turn{Content: "done"}, // told
-		shell("t2", "false # go test ./... -run TestX"),
-		fake.Turn{Content: "TestX fails without my change too."}, // ends
 	)
 	if e := r.turn("fix it"); e != "" {
 		t.Fatal(e)
@@ -984,10 +923,10 @@ func TestTheReviewNamesADroppedCondition(t *testing.T) {
 	}
 }
 
-// The loop says nothing to the model while it works (lean-quiet), yet a
-// script that read a file got the hint to call read-definition and fs-read,
-// and a history search the hint to call second-look: tools the lean model is
-// not offered. Neither is given.
+// The loop says little to the model while it works, yet a script that read
+// a file got the hint to call read-definition and fs-read, and a history
+// search the hint to call second-look: tools the lean model is not offered.
+// Neither hint exists since 2026-12-20, and neither is given.
 func TestNoHintAtToolsWhileTheModelWorks(t *testing.T) {
 	repo := gitWorkTree(t)
 	srv := fake.NewT(t,

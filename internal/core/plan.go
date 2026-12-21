@@ -53,7 +53,7 @@ func (s *Session) registerPlanRequired() error {
 		{
 			Name: "reviewed?",
 			Meta: scheme.Meta{
-				Doc:    "True when a person reads this turn's answer before anything else happens: a chat's turn, and a supervised run's turn that a run checkpoint follows. False in an unattended run, in a run's last turn, and outside a turn. The default loop then lets a turn that changes nothing end, if the model says the request asks for no change yet.",
+				Doc:    "True when a person reads this turn's answer before anything else happens: a chat's turn, and a supervised run's turn that a run checkpoint follows. False in an unattended run, in a run's last turn, and outside a turn. The default loop makes the finish review only then, and lets a turn that changed nothing end after its one reminder whatever it ran, since the request may ask for a proposal first.",
 				Hidden: true,
 				Origin: "builtin",
 			},

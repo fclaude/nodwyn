@@ -281,58 +281,42 @@
                                  (reading-reminder-message after)))
                 0))))
 
-;; When nobody reviews the work as it happens (unattended, or a supervised
-;; run), a turn ends on evidence, not on the model's word: something changed,
-;; and a test ran after the last edit, and that run did not fail. A reply that
-;; stops without that gets a reminder, at most finish-reminders times; a
-;; failing run is told once until the next edit (finish-failing-message) and
-;; the model may answer that the tests fail on the unchanged code too. A run
-;; with failures counted as a run (shell.scm), so a turn could end with its
-;; last test run red. The no-change reminder offers a way out with
-;; evidence: after it, a turn that has run a test or check may end
-;; unchanged, since the code may already do what the request asks. When a
-;; person reads the answer before anything else happens ((reviewed?): a
-;; chat, or a run's turn a checkpoint follows), the no-change reminder says
-;; the request may ask for no change yet, a proposal to review first, and
-;; after it the turn may end unchanged. Test commands that keep failing to run get
-;; finish-unrunnable-message once, so a broken environment ends in an honest
-;; report rather than a spent budget.
+;; A turn ends on the model's word, with one reminder: a turn that changed
+;; nothing is told so once (finish-no-change-lean-message), and after it a
+;; turn that has run a test or check may end unchanged, since the code may
+;; already do what the request asks. When a person reads the answer before
+;; anything else happens ((reviewed?): a chat, or a run's turn a checkpoint
+;; follows), the turn may end unchanged after the reminder whatever it ran,
+;; since the request may ask for a proposal first. Test commands that keep
+;; failing to run get finish-unrunnable-message once, so a broken
+;; environment ends in an honest report rather than a spent budget.
 ;; The scratch directory is not the repository: writing the check script
 ;; there is not a change, and running it is a test run, as the check loop
 ;; asks (prompts.scm). In a git work tree git says what changed, edits made
-;; through the shell included, and files new since the turn began that git
-;; does not track get finish-new-files-message once: a stray script or
-;; backup would end up in the change.
-;; The lean ladder, rung 2 (2026-10-16): lean-quiet drops what the harness says
-;; to the model while it works and as it ends: the finish review, its
-;; reminders, the question on an edited test, the hint on failures the
-;; unchanged code has. It keeps what keeps a run safe (the guard, the budget,
-;; the progress guard, the context window). Of dsl23's 4,385 requests in 121
-;; tasks, 707 came after the finish review began, and 17% of its cost.
-(define lean-quiet #t)
-(define finish-reminders (if lean-quiet 0 2))
-;; Even then a turn that changed nothing is told so once: shell2 on
+;; through the shell included; the finish review names files new since the
+;; turn began that git does not track (finish-new-files-message): a stray
+;; script or backup would end up in the change.
+;; The lean ladder, rung 2 (2026-10-16), dropped what the harness says to the
+;; model while it works and as it ends: the finish review where nobody reads
+;; the answer, the reminders that a turn is untested or its last run failed,
+;; the question on an edited test, the hint on failures the unchanged code
+;; has. It keeps what keeps a run safe (the guard, the budget, the progress
+;; guard, the context window). Of dsl23's 4,385 requests in 121 tasks, 707
+;; came after the finish review began, and 17% of its cost. Its switches,
+;; lean-quiet, finish-reminders and finish-review-limit, were removed on
+;; 2026-12-20, when turning each back on tied with the default on
+;; commit-bench-10 (18 of 20 each, the review 15% dearer; ADR 32, amended).
+;; A turn that changed nothing is still told so once: shell2 on
 ;; matplotlib-25960 ended its turn with no edit and no patch.
-(define lean-empty-reminders (if lean-quiet 1 0))
+(define lean-empty-reminders 1)
 (define unrunnable-after 6) ; failed test commands in a row before the way out is offered
 
-;; The finish review (finish-review-points) is made once a turn, and at most
-;; finish-review-limit times in a run nobody reads as it goes: each is the
-;; passing check run again with each part of the change taken out, and what
-;; it asks for. Past the limit a turn that changed something ends on its
-;; report. A turn that edited nothing has no review, so the second needs
-;; new edits as the first does. A run whose answers a person reads
-;; ((reviewed?)) has none of the limit; the count is the session's, and a
-;; resumed run starts it again (ADR 32, amended 2026-10-16: commit-bench
-;; spent 9-38% of its runs' tokens in the closing rounds).
-(define finish-review-limit (if lean-quiet 0 2))
-(define finish-reviews 0)
-
-(define (finish-review-due?)
-  (or (reviewed?) (< finish-reviews finish-review-limit)))
-
-(define (finish-review-counted!)
-  (unless (reviewed?) (set! finish-reviews (+ finish-reviews 1))))
+;; The finish review (finish-review-points) is made once a turn, and only
+;; where a person reads the answer before anything else happens
+;; ((reviewed?)): the passing check run again with each part of the change
+;; taken out, and what it asks for. A run nobody reads ends on its report
+;; (ADR 32, amended 2026-10-16: commit-bench spent 9-38% of its runs' tokens
+;; in the closing rounds; amended 2026-12-20: two reviews a run tied).
 
 ;; Words that mark a command as running tests, across ecosystems; a project
 ;; may redefine the list.
@@ -760,14 +744,6 @@
                     (and (or (not (package-name? (car ns))) (member (car ns) base))
                          (all (cdr ns)))))))))
 
-;; The failing-run reminder for a run's failures: the one it always was, or,
-;; when some of the failures are the unchanged code's, the same naming them.
-(define (failing-reminder names base request written)
-  (let ((split (if (pair? base) (failure-split names base request written) (cons '() '()))))
-    (if (null? (car split))
-        finish-failing-message
-        (finish-failing-known-message (car split) (cdr split)))))
-
 ;; Whether the turn has changed the repository: the file tools wrote to it,
 ;; or git sees a tracked file differ from how the turn found it.
 (define (turn-changed? before edited)
@@ -996,96 +972,6 @@
         (let any ((dirs (if (null? parts) '() (cdr (reverse parts)))))
           (and (pair? dirs) (or (pair? (member (car dirs) '("test" "tests" "__tests__"))) (any (cdr dirs))))))))
 
-;; An existing test whose expectation the turn changes is asked about as the
-;; edit is made, once for each test file, and the edit is never refused. A
-;; round that edited test files (edited: their paths) not yet told (told) is
-;; set against HEAD with change-removals, which reads only the lines HEAD
-;; has: a test the turn added, or a case it added to a table, has none to
-;; name. The lines it names for the fresh files go in one message
-;; (edited-expectations-message); the files that had any, and the lines, are
-;; returned as (files . lines), the files to be added to told and the lines
-;; to the rows the answer is checked for (edit-answers). The finish review
-;; still names every such line the answer did not support when the latest run
-;; passed (finish-review-points): it is the last place to ask.
-;; On 94f5cac4 the review named the wrong count row among six lines, as one
-;; of four points, some twenty rounds after the edits, and the answer
-;; defended all six (ADR 32, amended 2026-10-16).
-(define (test-edit-nudge request edited told)
-  (let ((fresh (let keep ((ps edited) (out '()))
-                 (cond ((null? ps) (reverse out))
-                       ((or (member (car ps) told) (member (car ps) out)) (keep (cdr ps) out))
-                       (else (keep (cdr ps) (cons (car ps) out)))))))
-    (if (or lean-quiet turn-stopping (null? fresh) (not (host-primitive? "change-removals")))
-        (cons '() '())
-        (let* ((removed (guard (e (else (log-note (string-append "change-removals failed: " (format "~a" (assoc-ref e 'message ""))))
-                                        '()))
-                          (change-removals request)))
-               (lines (filter (lambda (l) (member (assoc-ref l "path" "") fresh))
-                              (assoc-ref removed "expectations" '()))))
-          (if (null? lines)
-              (cons '() '())
-              (begin (add-message (edited-expectations-message lines))
-                     (cons (filter (lambda (p) (pair? (filter (lambda (l) (equal? (assoc-ref l "path" "") p)) lines)))
-                                   fresh)
-                           lines)))))))
-
-;; The answer to the question above is read, not weighed (edit-support): a
-;; row is answered when the reply quotes the request, word for word, in a
-;; sentence that shares distinctive words with the row's input and the
-;; message it expects. On 94f5cac4 (dsl22) the question fired three times and
-;; the model went on: it answered with the request's rule for a skipped
-;; argument, which says nothing of a count of 0, and kept the rewritten row
-;; `(fs-read "big.txt" 1 0)` "count must be at least 1" (ADR 32, amended
-;; 2026-10-16). Nothing is reverted or refused. asked is the rows the
-;; question named, each (state . line) with the state asked, firm (the
-;; firmer message was said) or ok (answered, or restored). A reply that
-;; quotes the request and answers no row gets one firmer message for it
-;; (edited-expectations-firm-message), once for each row; a reply that quotes
-;; nothing is no answer yet. The reply that ends the turn (final) is read for
-;; the rows it supports, and says nothing more: the rows it leaves are the
-;; finish review's first point, which is firm enough. Returns (asked . said):
-;; the rows as they are now, and whether it added the message.
-(define (edit-answers request content asked final)
-  (let ((open (filter (lambda (a) (not (eq? (car a) 'ok))) asked)))
-    (if (or (null? open) turn-stopping (string-empty? (string-trim content)) (not (host-primitive? "edit-support")))
-        (cons asked #f)
-        (let* ((removed (guard (e (else (log-note (string-append "change-removals failed: " (format "~a" (assoc-ref e 'message ""))))
-                                        #f))
-                          (change-removals request)))
-               ;; A row the model restored is no longer a change: answered.
-               (now (if removed (assoc-ref removed "expectations" '()) #f))
-               (present? (lambda (row)
-                           (or (not now)
-                               (let any ((ls now)) (and (pair? ls) (or (edit-same-row? row (car ls)) (any (cdr ls))))))))
-               (still (filter (lambda (a) (present? (cdr a))) open))
-               (verdicts (if (null? still)
-                             '()
-                             (map cons (map cdr still)
-                                  (guard (e (else (log-note (string-append "edit-support failed: " (format "~a" (assoc-ref e 'message ""))))
-                                                  (map (lambda (a) '()) still)))
-                                    (edit-support (map cdr still) request content)))))
-               (said '()))
-          (let ((next (filter (lambda (a) a)
-                              (map (lambda (a)
-                                     (let ((v (assoc (cdr a) verdicts)))
-                                       (cond ((eq? (car a) 'ok) a)
-                                             ((not v) #f)
-                                             ;; A row with no word to judge it by is left to
-                                             ;; the finish review's other point.
-                                             ((equal? (assoc-ref (cdr v) "status" "") "unchecked") #f)
-                                             ((not (equal? (assoc-ref (cdr v) "status" "") "unsupported")) (cons 'ok (cdr a)))
-                                             ((and (eq? (car a) 'asked) (not final) (assoc-ref (cdr v) "quoted" #f))
-                                              (set! said (append said (list (cdr v))))
-                                              (cons 'firm (cdr a)))
-                                             (else a))))
-                                   asked))))
-            (when (pair? said) (add-message (edited-expectations-firm-message said)))
-            (cons next (pair? said)))))))
-
-(define (edit-same-row? a b)
-  (and (equal? (assoc-ref a "path" "") (assoc-ref b "path" ""))
-       (equal? (assoc-ref a "text" "") (assoc-ref b "text" ""))))
-
 ;; Source files, by extension, as the finish review reads which directories a
 ;; change touches (changed-dirs); a project may redefine the list.
 (define source-extensions
@@ -1302,7 +1188,7 @@
 ;; point, with a coverage run its message asked for, took 62 of the run's 167
 ;; calls and 1.12M of its 2.38M cost-eq, in tests for branches of the change
 ;; and the model's own defensive code (ADR 32, amended 2026-10-16).
-(define (finish-review-points request reply new passing quiet ran ran-all checked passed shown hand-edits made touched asked-edits passing-all failing-call)
+(define (finish-review-points request reply new passing quiet ran ran-all checked passed shown hand-edits made touched passing-all failing-call)
   (let* ((plan (if (and plan-language (pair? plan-spec))
                    (let ((check (plan-language-check passed)))
                      (plan-language-mark (cadr check))
@@ -1314,28 +1200,15 @@
          (asked (finish-ask part-key (sort found (lambda (a b) (> (part-size a) (part-size b))))))
          (parts (car asked))
          (stale (stale-citations (format "~a" (assoc-ref reply 'content "")) ran ran-all checked))
-         ;; The rows the question at the edit named and the answer did not
-         ;; support, still changed: the review's first point. They are looked
-         ;; for even when the latest run failed, since the question was asked.
-         (open-edits (map cdr (filter (lambda (a) (not (eq? (car a) 'ok))) asked-edits)))
-         (removed (if (and (or quiet (pair? open-edits)) (host-primitive? "change-removals"))
+         (removed (if (and quiet (host-primitive? "change-removals"))
                       (guard (e (else (log-note (string-append "change-removals failed: " (format "~a" (assoc-ref e 'message ""))))
                                       '()))
                         (change-removals request))
                       '()))
          (defs (if quiet (assoc-ref removed "definitions" '()) '()))
-         (current (assoc-ref removed "expectations" '()))
-         (unsupported (filter (lambda (l) (let any ((os open-edits)) (and (pair? os) (or (edit-same-row? l (car os)) (any (cdr os))))))
-                              current))
-         ;; The others are named when the latest run passed, but for the rows
-         ;; whose answer was read and supported.
-         (lines (if quiet
-                    (filter (lambda (l)
-                              (not (or (member l unsupported)
-                                       (let any ((as asked-edits))
-                                         (and (pair? as) (or (and (eq? (car (car as)) 'ok) (edit-same-row? l (cdr (car as)))) (any (cdr as))))))))
-                            current)
-                    '()))
+         ;; Expectations of existing tests the change rewrote, named when the
+         ;; latest run passed.
+         (lines (if quiet (assoc-ref removed "expectations" '()) '()))
          (original (if quiet (original-test-failures touched passing-all) '()))
          (regressed (if (and (not quiet) failing-call) (regression-failures failing-call) '()))
          (dropped (car (finish-ask dropped-key
@@ -1349,14 +1222,13 @@
                                      '()))
                        (change-claims request shown hand-edits generated-files))
                      '())))
-    (append (if (pair? unsupported) (list (finish-unsupported-edits-message unsupported original)) '())
-            (if (pair? new) (list (finish-new-files-message new made)) '())
+    (append (if (pair? new) (list (finish-new-files-message new made)) '())
             (if (pair? plan) (list (plan-language-unmet-message plan)) '())
             (if (pair? parts) (list (finish-untested-parts-message (command-line passing) parts (cdr asked))) '())
             (if (pair? stale) (list (finish-stale-citations-message stale)) '())
             (if (pair? defs) (list (finish-removed-definitions-message defs)) '())
             (if (pair? lines) (list (finish-removed-expectations-message lines)) '())
-            (if (and (pair? original) (null? unsupported)) (list (finish-original-tests-message original)) '())
+            (if (pair? original) (list (finish-original-tests-message original)) '())
             (if (pair? regressed) (list (finish-regressed-tests-message regressed)) '())
             (if (pair? dropped) (list (finish-dropped-conditions-message dropped)) '())
             (if (pair? claims) (list (finish-unshown-claims-message claims)) '()))))
@@ -1571,9 +1443,6 @@
   ;; once a turn, after which an answer ends the turn. shown: the turn's
   ;; commands and what they printed (shown-entry); hand-edits: the files the
   ;; turn edited by hand and the commands run since (hand-edits-add).
-  ;; tests-edited: the test files the latest round's calls wrote; tests-told:
-  ;; the test files asked about once already (test-edit-nudge); edit-asked:
-  ;; the rows that question named and what became of each (edit-answers).
   ;; validate-made: the untracked files the turn's validate runs and tools
   ;; left (validate-settle), validate-print the repository as the latest
   ;; validate run left it, tool-before the status before the latest round
@@ -1581,8 +1450,7 @@
   ;; base-fails: the failing tests of the unchanged code the turn has seen
   ;; (failure-names of its runs before any edit and on the copy of the last
   ;; commit), last-fails the failing tests of the latest run since the last
-  ;; edit, hinted the failures the model was last told were the unchanged
-  ;; code's.
+  ;; edit.
   ;; passing-all: the calls that passed since the last edit (passing is the
   ;; latest of them), newest first, for the broadest of them
   ;; (broadest-passing). sizes: the size of the changes to the files a round's
@@ -1590,23 +1458,20 @@
   ;; of the change out (shrinking-edit?), which makes the next failing run a
   ;; revert experiment, no sign that tests do not run.
   (let ((before (git-state)) (passing #f) (passing-all '()) (ran '()) (ran-all '()) (base-ran '()) (started-ids '()) (started-calls '())
-        (passed '()) (review-made #f) (shown '()) (hand-edits '()) (tests-edited '()) (tests-told '()) (edit-asked '())
+        (passed '()) (review-made #f) (shown '()) (hand-edits '())
         (validate-made '()) (validate-print #f) (tool-before #f) (exited #f)
-        (base-fails '()) (last-fails '()) (hinted '()) (sizes '()) (shrank #f) (failing-call #f))
+        (base-fails '()) (last-fails '()) (sizes '()) (shrank #f) (failing-call #f))
     ;; written: the repository paths the file tools changed, for git to
     ;; place.
     ;; excused: a reviewed turn was told it may end unchanged.
     ;; reading: the rounds in a row that only looked (reading-rounds).
     ;; outcome: what the latest test or check run since the last edit came to
     ;; (run-outcome).
-    ;; told: the failing-run reminder was said since the last edit, so a run
-    ;; that fails the same way again is not told again until something
-    ;; changes.
     ;; unchanged-told: the no-change reminder was said; a turn that has run a
     ;; check since may then end unchanged, the way out the reminder offers.
     (let loop ((reply (ask-model)) (edited #f) (tested #f) (failed-runs 0) (offered #f) (reminders 0)
                (scripts '()) (written '()) (excused #f) (reading 0) (outcome 'none)
-               (told #f) (unchanged-told #f))
+               (unchanged-told #f))
       (let ((calls (assoc-ref reply 'tool-calls '())))
         (if (pair? calls)
             (let walk ((cs calls)
@@ -1614,7 +1479,7 @@
                                   (set! sizes (if (pair? ran-all) (edit-sizes calls) '()))
                                   (run-calls calls)))
                        (edited edited) (tested tested) (failed failed-runs)
-                       (scripts scripts) (written written) (outcome outcome) (told told))
+                       (scripts scripts) (written written) (outcome outcome))
               (cond ((pair? cs)
                      (let* ((c0 (car cs)) (r0 (car rs))
                             (name0 (assoc-ref c0 'name))
@@ -1679,16 +1544,7 @@
                                       (set! base-fails (names-union names base-fails)))
                                     (cond ((equal? now-outcome 'failed)
                                            (set! last-fails names)
-                                           (set! failing-call (and (not validating) (test-call? c) c))
-                                           ;; The baseline run is the unchanged code's own: it
-                                           ;; is not told that it failed there before.
-                                           (when (and (not lean-quiet) (not baseline) (failures-known? names base-fails request written))
-                                             (let ((known (car (failure-split names base-fails request written))))
-                                               (unless (equal? known hinted)
-                                                 (set! hinted known)
-                                                 (fold-result (assoc-ref c0 'id)
-                                                              (string-append (format "~a" (assoc-ref r0 'value ""))
-                                                                             (failure-known-hint known)))))))
+                                           (set! failing-call (and (not validating) (test-call? c) c)))
                                           ((equal? now-outcome 'passed) (set! last-fails '()) (set! failing-call #f))))))))
                        (let ((entry (shown-entry c0 c r0 r)))
                          (set! shown (shown-add shown entry))
@@ -1710,26 +1566,24 @@
                               (let ((name (scratch-name c)))
                                 (cond (name
                                        (walk (cdr cs) (cdr rs) edited tested failed
-                                             (if (member name scripts) scripts (cons name scripts)) written outcome told))
+                                             (if (member name scripts) scripts (cons name scripts)) written outcome))
                                       ;; A document's edit is a change, and no test
                                       ;; or check reads it: the runs before it stand
                                       ;; (commit-bench, 2026-10-13: a turn that edited
                                       ;; its ADR last was told it had not tested).
                                       ((doc-path? (repo-path c))
-                                       (walk (cdr cs) (cdr rs) #t tested failed scripts (cons (repo-path c) written) outcome told))
+                                       (walk (cdr cs) (cdr rs) #t tested failed scripts (cons (repo-path c) written) outcome))
                                       (else
-                                       (when (test-file-path? (repo-path c))
-                                         (set! tests-edited (cons (repo-path c) tests-edited)))
-                                       (walk (cdr cs) (cdr rs) #t #f failed scripts (cons (repo-path c) written) 'none #f)))))
+                                       (walk (cdr cs) (cdr rs) #t #f failed scripts (cons (repo-path c) written) 'none)))))
                              ;; A run on the unchanged copy tests nothing of
                              ;; the change; it can only show a failure was
                              ;; there before it.
                              ((and (base-run? c) (or (test-call? c) (check-run? c scripts)))
-                              (walk (cdr cs) (cdr rs) edited tested failed scripts written (base-outcome r outcome) told))
+                              (walk (cdr cs) (cdr rs) edited tested failed scripts written (base-outcome r outcome)))
                              ;; A check fails until the work is done: only a
                              ;; run that went through says the setup works.
                              ((check-run? c scripts)
-                              (walk (cdr cs) (cdr rs) edited #t (if (ran-ok? r) 0 failed) scripts written (run-outcome c r outcome) told))
+                              (walk (cdr cs) (cdr rs) edited #t (if (ran-ok? r) 0 failed) scripts written (run-outcome c r outcome)))
                              ;; A run that did not pass counts toward the way out
                              ;; (finish-unrunnable-message) only if it shows no
                              ;; sign that tests run here: failing tests ran, and a
@@ -1741,8 +1595,8 @@
                                     (cond ((or (ran-ok? r) (tests-ran? r)) 0)
                                           (shrank failed)
                                           (else (+ failed 1)))
-                                    scripts written (run-outcome c r outcome) told))
-                             (else (walk (cdr cs) (cdr rs) edited tested failed scripts written outcome told)))))
+                                    scripts written (run-outcome c r outcome)))
+                             (else (walk (cdr cs) (cdr rs) edited tested failed scripts written outcome)))))
                     (else
                      ;; What the round's validate runs and tools left untracked
                      ;; is said in the validate result, and kept for
@@ -1761,24 +1615,12 @@
                            (reading (reading-rounds calls reading))
                            (outcome (keep-passed outcome before edited)))
                        (when stuck (add-message (finish-unrunnable-message failed)))
-                       ;; What the reply says to the question asked at the end
-                       ;; of an earlier round is read before a new one is asked.
-                       (set! edit-asked (car (edit-answers request (format "~a" (assoc-ref reply 'content "")) edit-asked #f)))
-                       (let ((asked (test-edit-nudge request tests-edited tests-told)))
-                         (set! tests-told (append (car asked) tests-told))
-                         (set! edit-asked (append edit-asked (map (lambda (l) (cons 'asked l)) (cdr asked)))))
-                       (set! tests-edited '())
                        (loop (ask-model) edited tested failed (or offered stuck) reminders scripts written excused
-                             reading outcome told unchanged-told)))))
-            (let* (;; The answer that ends the turn is read too, for the rows it
-                   ;; supports; the rows it does not are the finish review's.
-                   (read (begin (set! edit-asked (car (edit-answers request (format "~a" (assoc-ref reply 'content "")) edit-asked #t))) #t))
-                   (now (and before (git-state)))
+                             reading outcome unchanged-told)))))
+            (let* ((now (and before (git-state)))
                    (outcome (if (and (equal? outcome 'failed) (failures-known? last-fails base-fails request written))
                                 'compared
                                 outcome))
-                   (failing-msg (and (equal? outcome 'failed) (not offered) (not told)
-                                     (failing-reminder last-fails base-fails request written)))
                    (new-lines (if now (filter (lambda (l) (not (member l before))) now) '()))
                    ;; With git: a tracked file changed, the file tools wrote
                    ;; a file git did not show before, or one it already
@@ -1789,28 +1631,18 @@
                                     (git-shows? written new-lines)
                                     (git-shows? written before))
                                 edited))
-                   (gap (cond ((or turn-stopping review-made) #f)
-                              ;; In sandbox mode (ADR 55) the whole machine is the
-                              ;; workspace: neither git nor the file tools see what a
-                              ;; command changed outside the root (a config in /etc, a
-                              ;; package), so nothing says that no file changed.
-                              ((and (not changed) (not excused) (not (and unchanged-told tested)) (not (sandbox?)))
-                               (cond (lean-quiet finish-no-change-lean-message)
-                                     ((reviewed?) finish-no-change-reviewed-message)
-                                     (else finish-no-change-message)))
-                              ((and changed (not tested) (not offered)) finish-untested-message)
-                              ((and changed failing-msg) failing-msg)
-                              (else #f))))
-              (cond ((and gap (< reminders (if (member gap (list finish-no-change-message finish-no-change-reviewed-message finish-no-change-lean-message))
-                                                 (max finish-reminders lean-empty-reminders)
-                                                 finish-reminders)))
+                   ;; The one reminder left at a turn's end: nothing changed.
+                   ;; In sandbox mode (ADR 55) the whole machine is the
+                   ;; workspace: neither git nor the file tools see what a
+                   ;; command changed outside the root (a config in /etc, a
+                   ;; package), so nothing says that no file changed.
+                   (gap (and (not turn-stopping) (not review-made) (not changed) (not excused)
+                             (not (and unchanged-told tested)) (not (sandbox?))
+                             finish-no-change-lean-message)))
+              (cond ((and gap (< reminders lean-empty-reminders))
                      (add-message gap)
-                     ;; A run the model was told failed is not told again
-                     ;; until an edit: it may answer that the tests fail on the
-                     ;; unchanged code too, and end.
                      (loop (ask-model) edited tested failed-runs offered (+ reminders 1) scripts written
                            (or excused (and (not changed) (reviewed?))) 0 outcome
-                           (or told (and failing-msg (equal? gap failing-msg)))
                            (or unchanged-told (not changed))))
                     ;; The finish review, once a turn: what lacks evidence or
                     ;; may be wrong, said in one message. An answer after it
@@ -1819,7 +1651,7 @@
                     ;; a script that re-armed the next: after the first report,
                     ;; 0.41-0.85M tokens over five tasks, in segments 17 of 21
                     ;; of which edited nothing (ADR 32, amended 2026-10-15).
-                    ((and changed (not turn-stopping) (not review-made) (finish-review-due?))
+                    ((and changed (not turn-stopping) (not review-made) (reviewed?))
                      (set! review-made #t)
                      (let ((points (finish-review-points
                                     request reply
@@ -1833,10 +1665,9 @@
                                     (or (and passing (whole-check? passing)) (whole-check-passed? passed))
                                     passed shown hand-edits validate-made
                                     (append written (map git-state-path new-lines))
-                                    edit-asked passing-all (and (equal? outcome 'failed) failing-call))))
+                                    passing-all (and (equal? outcome 'failed) failing-call))))
                        (and (pair? points)
                             (begin (add-message (finish-review-message points))
-                                   (finish-review-counted!)
                                    (loop (ask-model) edited tested failed-runs offered reminders scripts written excused 0
-                                         outcome told unchanged-told)))))
+                                         outcome unchanged-told)))))
                     (else #f))))))))
