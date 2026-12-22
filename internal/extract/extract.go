@@ -149,6 +149,14 @@ func FileOCR(ctx context.Context, path, name string, ocr OCR) (Result, error) {
 	return Result{Type: "text", Text: string(raw)}, nil
 }
 
+// Bytes is File for a document already read: raw, whose name says its type.
+func Bytes(ctx context.Context, raw []byte, name string) (Result, error) {
+	if Kind(name) == "" {
+		return Result{}, fmt.Errorf("%w: %s", ErrUnsupported, name)
+	}
+	return readDocument(ctx, raw, strings.ToLower(filepath.Ext(name)), nil)
+}
+
 // Read reads the regular file at path whole, at most MaxInput of it.
 func Read(path, name string) ([]byte, error) {
 	f, err := os.Open(path)

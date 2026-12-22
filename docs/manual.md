@@ -1973,6 +1973,11 @@ guesses at print gets a figure wrong now and then. Without tesseract the answer
 says so. Such a page never goes to a model as a picture from the folder: only
 attaching the file does that, and asks ("Images" below).
 
+**Looking at one.** In the console, a task's **Documents** (under Changes)
+opens what it read, wrote or was given: a PDF a page at a time as a picture, a
+spreadsheet as a table, the rest as text, on a phone too
+([the browser view](browser.md)).
+
 The file tools do not write these formats as text: an edit of one is refused
 rather than leaving a file that no longer opens. `index-grep` does not search
 inside them.

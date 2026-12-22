@@ -55,6 +55,68 @@ func xlsx(ctx context.Context, r *zip.Reader, out *writer) (int, error) {
 	return sheets, err
 }
 
+// Sheet is a sheet of a spreadsheet as rows, for showing as a table.
+type Sheet struct {
+	Name string `json:"name"`
+	Rows []Row  `json:"rows"`
+}
+
+// Row is a row that holds anything: its number and its cells from column A.
+type Row struct {
+	Number int      `json:"number"`
+	Cells  []string `json:"cells"`
+}
+
+// What one row and one cell of a table show, and how many rows there are.
+const (
+	maxTableRows    = 1000
+	maxTableColumns = 50
+	maxTableCell    = 300
+)
+
+// Sheets reads the spreadsheet in raw as tables of at most limit bytes and a
+// thousand rows, and reports whether there is more. Each cell is what clean
+// makes of it, before it is cut short: a key cut in two is not known for one.
+func Sheets(ctx context.Context, raw []byte, limit int, clean func(string) string) ([]Sheet, Result, bool, error) {
+	ctx = until{ctx, time.Now().Add(officeTime)}
+	r, err := openZip(raw)
+	if err != nil {
+		return nil, Result{}, false, err
+	}
+	var sheets []Sheet
+	rows, size, cut := 0, 0, false
+	total, err := eachRow(ctx, r, func(name string) error {
+		if size += len(name) + 40; size > limit {
+			return errFull // sheets with nothing in them take room too
+		}
+		sheets = append(sheets, Sheet{Name: name, Rows: []Row{}})
+		return nil
+	}, func(number int, cells []string) error {
+		if len(cells) > maxTableColumns {
+			cells, cut = cells[:maxTableColumns], true
+		}
+		row := Row{Number: number, Cells: make([]string, len(cells))}
+		size += 30
+		for i, c := range cells {
+			if c = clean(c); len(c) > maxTableCell {
+				c = strings.ToValidUTF8(c[:maxTableCell], "") + "…"
+			}
+			row.Cells[i] = c
+			size += len(c) + 8
+		}
+		if rows++; rows > maxTableRows || size > limit {
+			return errFull
+		}
+		last := &sheets[len(sheets)-1]
+		last.Rows = append(last.Rows, row)
+		return nil
+	})
+	if errors.Is(err, errFull) {
+		err, cut = nil, true
+	}
+	return sheets, Result{Type: "xlsx", Pages: total}, cut, err
+}
+
 // eachRow calls sheet with each sheet's name and row with each of its rows
 // that holds anything, and returns how many sheets there are. A cell is what
 // a person sees in it, as far as its value says: a string, a number, a date

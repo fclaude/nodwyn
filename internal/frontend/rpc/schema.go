@@ -115,6 +115,7 @@ func contracts() map[string]methodContract {
 		"workspace.remove":             {workspacePathParams{}, struct{}{}},
 		"versions.list":                {versionsParams{}, []prim.Version{}},
 		"versions.diff":                {versionDiffParams{}, versionDiffResult{}},
+		"document.preview":             {documentPreviewParams{}, documentPreview{}},
 		"session.restore":              {restoreParams{}, inspectionStarted{}},
 		"session.undo_turn":            {undoTurnParams{}, inspectionStarted{}},
 		"session.attach":               {attachParams{}, log.Attach{}},

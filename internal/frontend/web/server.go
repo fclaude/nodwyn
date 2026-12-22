@@ -559,7 +559,7 @@ func readOnly(method string) bool {
 	switch method {
 	case "schedule.read", "schedule.next", "hello", "session.list", "session.watch", "session.info", "session.totals", "spend.read", "session.subscribe", "session.unsubscribe", "log.read", "log.runs", "conversation.search", "log.context",
 		"attention.list", "notes.read", "index.status", "hosts.project.list", "models.status", "models.offered", "models.published", "keychain.status", "settings.read",
-		"workspace.list", "workspace.forgotten", "versions.list", "versions.diff", "worktree.diff", "mcp.list", "mcp.runtime", "credentials.list":
+		"workspace.list", "workspace.forgotten", "versions.list", "versions.diff", "document.preview", "worktree.diff", "mcp.list", "mcp.runtime", "credentials.list":
 		return true
 	}
 	return false

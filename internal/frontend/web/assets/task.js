@@ -20,6 +20,7 @@ import { statsMethods } from "./taskstats.js";
 import { planMethods } from "./taskplan.js";
 import { reviewMethods } from "./taskreview.js";
 import { inspectorMethods } from "./taskinspect.js";
+import { documentMethods } from "./taskdocument.js";
 
 export class TaskView {
   constructor(conn, desk, navigate) {
@@ -65,6 +66,7 @@ export class TaskView {
     this.changeOpen = new Set();
     this.comparisons = new Map();
     this.inspecting = null;
+    this.document = null; // the document open in the centre (taskdocument.js)
     this.operations = new Map(); // guarded operation id -> handler
     this.early = new Map(); // results that arrived before their id
     this.busy = false;
@@ -167,6 +169,7 @@ export class TaskView {
     this.changeOpen.clear();
     this.comparisons.clear();
     this.inspecting = null;
+    this.document = null;
     this.renaming = false;
     this.deleting = false;
     this.changing = false;
@@ -831,5 +834,5 @@ function mix(cls, ...parts) {
       cls.prototype[name] = method;
     }
 }
-mix(TaskView, composerMethods, headMethods, asideMethods, changesMethods, statsMethods, planMethods, reviewMethods, inspectorMethods);
+mix(TaskView, composerMethods, headMethods, asideMethods, changesMethods, statsMethods, planMethods, reviewMethods, inspectorMethods, documentMethods);
 

@@ -207,7 +207,7 @@ function showTask(entry, id, review = false) {
     $("view").replaceChildren(view.root);
     view.show(entry.desk.sessions.get(id));
     if (review) view.openReview();
-    else if (view.inspecting === "review" && view.activePrompt()) view.closeInspector();
+    else if (["review", "document"].includes(view.inspecting) && view.activePrompt()) view.closeInspector();
   } else {
     view ||= new TaskView(entry.conn, entry.desk, navigate);
     views.set(key, view);

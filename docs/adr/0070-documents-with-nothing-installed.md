@@ -167,6 +167,39 @@ file's. Where nothing can read a scan, the refusal says what would.
 A redactor knows a key by its shape or its exact value, so one that OCR misread
 by a letter is not always caught. That is a limit of reading pictures at all.
 
+### 5. The console shows a document as pictures and strings
+
+A task's side panel lists the documents it read, wrote or was given, and opens
+each in the centre, on a phone too: a PDF a page at a time as a picture, a
+spreadsheet as a table, a Word file or a presentation as its text.
+
+`document.preview` is a method of the daemon, reached through the bridge as
+`versions.diff` is, with the same sign-in and for the same callers, a paired
+phone, a read-only console and a linked host included. It is never the file
+that is sent, and there is no address that serves one: the daemon draws the
+page and reads the rest, so a document has no way to be active content in the
+browser. The picture is decoded onto a canvas, so the console's content
+security policy, which loads pictures from the console's own files only, needs
+no exception; every string is a text node.
+
+It shows what a task in that folder may read and no more: a folder nodwyn works
+in or one mounted in its workspace, a path that stays in it with links
+resolved, not on the credential denylist, and a file that is a document by its
+content. The folder is opened as a root, so a link swapped in between the check
+and the read leads nowhere else. The path comes from the client and not from
+the log: the list of what a task touched is what the page offers, not what the
+daemon enforces, since the folder is what the task was given.
+
+Text and cells are redacted as the transcript is, the folder's own `.env`
+values included. A page's picture is not, and goes to a person signed in to
+their own console, never to a model.
+
+An answer fits one frame: a page of at most 640 KB, drawn smaller when it would
+be larger, a thousand rows, 256 KB of text, and ten seconds.
+
+Not built: a Word file drawn as Word lays it out, search in a document, the
+iPhone app.
+
 ## Rejected
 
 - **A PDF parser written in Go.** The ones there are read simple files and
@@ -182,3 +215,5 @@ by a letter is not always caught. That is a limit of reading pictures at all.
 - **A tool that shows the model a page of the folder as a picture.** Pixels
   cannot be redacted, so each would need the confirm; a person who wants it can
   attach the file.
+- **Sending the PDF to the browser's own viewer.** It is active content from a
+  stranger, in the origin that can answer approvals.
