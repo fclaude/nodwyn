@@ -1,6 +1,7 @@
 # ADR 0052: The console installs on a phone as a web app
 
-- Status: accepted; §1–§5 implemented 2026-10-17; Web Push not built (§6);
+- Status: accepted; §1–§5 implemented 2026-10-17; Web Push (§6) built
+  2026-12-21, below;
   several hosts in one app built as ADR 54
 - Date: 2026-10-17
 - Amends: 30 (the phone view becomes an app on the Home Screen)
@@ -65,7 +66,8 @@ latter. So on a phone the console's notices never appeared.
 
 ## 6. Not built
 
-- **Web Push**, so that a notice arrives while the app is closed. The bridge
+- **Web Push** (built since, differently: the amendment of 2026-12-21), so
+  that a notice arrives while the app is closed. The bridge
   would send a fixed, encrypted notice through the push service of the
   phone's browser (Apple's, Google's or Mozilla's), which is an egress
   decision of its own, with its keys in the keychain.
@@ -98,3 +100,86 @@ person who hosts nodwyn without building the app installs. The native app
 signs in with the person's passkey only where the console names it
 (`--apple-app`, ADR 64 §7); elsewhere the web app is the phone's way to
 change setup.
+
+## Amendment 2026-12-21: notices while nodwyn is closed
+
+A notice came only while a page was open, and a phone puts a page to sleep
+moments after it is put away, so in practice a phone was told nothing. A
+paired browser can now be told by Web Push: a question, and if the person
+chooses, a task that finished.
+
+1. **The daemon sends, not the bridge** (as §6 had it). The daemon alone
+   knows every task and every window, whichever bridge a window came through,
+   and it runs when no console does. The bridge keeps the subscription, since
+   the paired devices are its own.
+2. **It is standard Web Push, with Go's standard library:** RFC 8030, the
+   encryption of RFC 8291 (checked against that RFC's example), and VAPID,
+   RFC 8292. There is no relay of nodwyn's and no account to hold.
+3. **The words are fixed and the browser's.** The message says a kind and a
+   task's id, both encrypted for the one browser; the service worker holds
+   the words: "nodwyn needs your answer", "A nodwyn task has finished", and
+   the daemon's own "nodwyn can't run a scheduled task" (ADR 53 §11) when
+   locked keys hold one back. The push service learns that this nodwyn told
+   this browser something, when, and from which network address. It learns
+   no kind: every message has the same length and urgency. It is told the
+   project's public address as the contact VAPID asks for, never the
+   person's or their host's.
+4. **It is asked for in each browser, and belongs to the paired device.**
+   Turning on Settings › This browser › Notifications there subscribes it;
+   finished tasks are a second choice, off at first. A browser that had
+   notices on before this is not subscribed until its person says so, since
+   a push service then learns something. The subscription is part of the
+   device's entry in `devices.toml`, so a revocation, and 90 days without
+   use, end it, and so do turning it off and a push service's 404 or 410.
+   This computer's own console is offered none: it is no paired device, and
+   the daemon's desktop notices are its (ADR 53 §11). Another nodwyn linked
+   to this one is none either (ADR 54), and a read-only console changes
+   nothing, this included.
+5. **Nobody is told of what they are looking at.** A connection and its
+   subscriptions outlive the moment a phone is locked, so neither says that
+   anybody is looking. Each window says what it shows and whether it is in
+   front of the person (`session.showing`), when that changes. A task that
+   any window shows is told to no device, and a device with nodwyn open in
+   front of the person is told nothing, since the page shows what waits. A
+   client that never says (a terminal, the iPhone app) shows the task it is
+   subscribed to. A question is told once. A finished notice is for a turn of
+   the conversation or a schedule that ended by itself: not one a person
+   stopped, and not the turns that read a policy or restore a file.
+6. **A subscription's address is a stranger's word.** The page writes it,
+   from what its browser gave, and any device that only answers may send one;
+   the daemon would then post wherever it says, its own network included. So
+   only the push services of the browsers there are are taken, over https at
+   the usual port: `web.push.apple.com`, `fcm.googleapis.com`, and names
+   under `push.services.mozilla.com` and `notify.windows.com`. It is checked
+   when it is made and again before each message, since a file can be
+   changed. No redirect is followed, a request ends after ten seconds, a few
+   kilobytes of an answer are read and none is shown to anyone, and a failure
+   of the network or the service is tried twice more. What a page can gain is
+   a message, encrypted with keys it chose, at a push service.
+7. **The VAPID key is a file, `push-key.pem`, not in the keychain.** Locked
+   keys are one of the things worth telling, and a daemon started at login has
+   them locked. The file is 0600 beside `devices.toml`, in the directory a
+   task's file tools never reach, and its name is on the credential denylist
+   too. Whoever stole it and `devices.toml` could show the person nodwyn's
+   fixed notices at will, naming any task, which opens nodwyn at a task that
+   may not exist. They could read no notice and no task, sign in as nobody,
+   and show no words of their own; the key alone sends nothing. Deleting it
+   makes another, and each browser subscribes again when nodwyn is next
+   opened in it.
+
+Limits, known: a page that dies without a word (a phone that loses its
+network with the task on the screen) counts as showing the task until the
+bridge's ping finds out, up to 90 seconds. A question answered elsewhere
+leaves its notice on a closed phone until nodwyn is opened there, since a
+push that shows nothing costs a browser its subscription. Tasks of a linked
+host are not told through this computer; the phone pairs with that host for
+them. The native iPhone app (ADR 64) needs Apple's own push service and its
+builder's key, and still has no notices; the web app on the Home Screen has
+these.
+
+Checked: `internal/push` (the RFC's example, the hosts refused, no redirect,
+the retries), `internal/frontend/rpc` (`push_test.go`: once a question, not
+while shown, a turn stopped or watched, locked keys), `internal/frontend/web`
+(`push_test.go`: a real daemon and bridge and a fake push service that
+verifies and decrypts), and the `push` browser check. Not checked: delivery by
+a real push service to a real phone.

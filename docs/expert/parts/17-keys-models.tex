@@ -753,7 +753,11 @@ nodwyn did not write, and never for a go run build; the daemon then clears
 a socket a crash left before listening. With notify.desktop on, a daemon
 given a notifier (WithNotify) shows fixed notices when a session's
 needs\_answer turns on with no local client in session.watch, and once per
-locked period when a locked keychain skips a scheduled run.
+locked period when a locked keychain skips a scheduled run. Given a pusher
+(WithPush), it also tells the paired browsers that subscribed, by Web Push
+(\texttt{internal/push}, \adr{52}): each question once, a turn that ended by
+itself for those that chose it, and the held run, unless a window that says so
+(session.showing) shows the task or is open on that device.
 
 \paragraph{A timetable's program (\adr{53}).}
 A timetable chooses exactly one message or \texttt{program}, at most 1 MiB.

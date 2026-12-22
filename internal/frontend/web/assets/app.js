@@ -4,6 +4,7 @@ import { $, h, icon, toast, toastError } from "./dom.js";
 import { Connection, pair, takeTicket, takeInvite } from "./connection.js";
 import { pairing, passkeysHere, register, assert, confirmTouch } from "./passkey.js";
 import { Desk } from "./desk.js";
+import { keepPush } from "./push.js";
 import { renderSidebar } from "./sidebar.js";
 import { renderHome } from "./home.js";
 import { ConversationSearchView, ConversationContextView } from "./search.js";
@@ -253,6 +254,13 @@ function dropViews(host) {
   }
 }
 
+// showing tells every host's daemon which of its tasks this window shows and
+// whether the person has it in front of them (Desk.show). The search and the
+// history of a task are its pages too, but not where it asks.
+function showing() {
+  for (const entry of hosts.live()) entry.desk.show(route.name === "task" && (route.host || "") === entry.name ? route.id : "");
+}
+
 let lastRoute = "";
 // render draws the shell and the route. what is the desk change that asked
 // for it ("" when something else did). A page that throws while it is drawn
@@ -286,6 +294,7 @@ function fault(error) {
 }
 function draw(routeChanged, what) {
   if (conn.state !== "live") return;
+  showing();
   $("gate").hidden = true;
   $("shell").hidden = false;
   renderSidebar($("sidebar"), { desk, hosts, route, conn, rerender: () => render() });
@@ -447,6 +456,12 @@ function showUpdated() {
   $("updated").hidden = version === firstVersion;
   setText($("updated-text"), `nodwyn was restarted as ${version}, and this page still runs the console it loaded before. Reload to run the new one; a reload loses text you have not sent.`);
 }
+// pushAgain gives the daemon this browser's push subscription, once the
+// worker is ready and at each connection, whichever comes last. Settings,
+// which says whether it holds, may be drawn already.
+async function pushAgain() {
+  if (await keepPush(conn, desk.notifier)) render(false, "setup");
+}
 // The service worker makes the console installable as an app and shows its
 // notices (ADR 52); a click on one asks the page to open its task. It caches
 // nothing, so a browser that refuses it loses only those.
@@ -455,7 +470,11 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
     .register("/sw.js", { scope: "/" })
     .then(() => navigator.serviceWorker.ready)
     .then((registration) => {
-      for (const entry of hosts.all()) entry.desk.notifier.worker = registration;
+      for (const entry of hosts.all()) {
+        entry.desk.notifier.worker = registration;
+        entry.desk.tidy();
+      }
+      pushAgain();
     })
     .catch((error) => console.warn("nodwyn: no service worker:", error.message));
   navigator.serviceWorker.addEventListener("message", (event) => {
@@ -489,6 +508,7 @@ conn.onState(async (state, detail) => {
     } catch (error) {
       toastError(error.message);
     }
+    pushAgain();
     // The hosts this computer is linked to, each read on its own.
     hosts.refresh().catch((error) => toastError(`Could not read the linked hosts: ${error.message}`));
     render(true);
@@ -571,9 +591,13 @@ window.addEventListener("online", () => {
   hosts.wake();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  conn.wake();
-  hosts.wake();
+  if (document.visibilityState === "visible") {
+    conn.wake();
+    hosts.wake();
+    for (const entry of hosts.live()) entry.desk.tidy();
+  }
+  // After wake, which asks nothing of a connection with a request waiting.
+  showing();
 });
 
 // Wails can install the native bridge after the first console render.

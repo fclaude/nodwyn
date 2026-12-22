@@ -25,6 +25,12 @@ func WithNotify(notify func(title, body string) error) ServeOption {
 	return func(s *server) { s.notify = notify }
 }
 
+// WithPush sends the daemon's notices to the browsers paired devices turned
+// them on in, with push, which decides whose they are and may take a while.
+func WithPush(push func(context.Context, PushNotice)) ServeOption {
+	return func(s *server) { s.push = push }
+}
+
 // WithStartup offers a login item at place that runs exe (startup.read,
 // startup.write).
 func WithStartup(place startup.Place, exe string) ServeOption {
@@ -111,11 +117,15 @@ func Serve(ctx context.Context, listener *net.UnixListener, options core.Options
 	go func() { closed <- s.close() }()
 	workers.Wait()
 	<-schedulerDone
+	// The sessions and the scheduler, which send notices, have stopped, and
+	// the notices on their way end with ctx.
+	err := <-closed
+	s.pushes.Wait()
 	if s.schedulerLock != nil {
 		defer s.schedulerLock.Close()
 		defer syscall.Flock(int(s.schedulerLock.Fd()), syscall.LOCK_UN)
 	}
-	return errors.Join(serveErr, <-closed)
+	return errors.Join(serveErr, err)
 }
 func (s *server) connection(ctx context.Context, conn net.Conn) {
 	reader := bufio.NewScanner(conn)

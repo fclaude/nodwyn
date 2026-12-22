@@ -43,4 +43,4 @@ A phone can use the console of a computer that serves other devices, which is wh
 
 ![The console on a phone: Home](shot:phone-home)
 
-Notices arrive while the app is open or in the background. A notice while the app is closed isn't built yet.
+Notices arrive while the app is closed too. They go through your phone's push service (Apple's or Google's), which learns that nodwyn told you something, and when, but nothing about the task: the words are always "nodwyn needs your answer". Under Notifications, **Also when one finishes** adds a notice when a task ends by itself. You aren't told about a task that's already on a screen somewhere. If you had notifications on before this existed, choose **Turn on** beside **While nodwyn is closed** once.

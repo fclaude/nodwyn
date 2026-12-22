@@ -1047,6 +1047,23 @@ a socket whose authority changes with 1012; it reconnects and reads a fresh
 retain the destination's existing passkey checks, and a link never holds a
 touch. `nodwyn devices invite --tasks-only` makes restricted delegation explicit.
 
+## Push notices of a paired browser (ADR 52, amended 2026-12-21)
+
+The bridge answers these itself, for a paired browser and about that browser
+alone. They are not offered to this computer's console, to a link, or by a
+read-only console.
+
+| Method | Named parameters | Result |
+|---|---|---|
+| `push.key` | `{}` | `{key}`: the server's VAPID public key, base64url, to subscribe with (`applicationServerKey`). The first call makes the key |
+| `push.subscribe` | `{endpoint, p256dh, auth, finished}` | `{}`. The subscription the browser made, replacing the device's earlier one, and whether finished tasks are told too. `endpoint` must be https at Apple's, Google's, Mozilla's or Microsoft's push service. The page sends it again at each connection |
+| `push.unsubscribe` | `{}` | `{}`, with a subscription or without |
+
+What the daemon then sends to the push service is a Web Push message
+(`aes128gcm`) whose text is `{"kind", "id"}`: `kind` is `answer`, `finished` or
+`keys` (locked keys hold back a scheduled run, with no `id`), and the client
+has the words. An unknown kind is to be shown as `answer`.
+
 ## Generated contract
 
 [protocol.schema.json](protocol.schema.json) is generated from the actual Go
@@ -1186,6 +1203,14 @@ notifications can precede the snapshot response. Revisions are daemon-local. Dis
 restarted daemon has a new revision sequence. Closed states clear attention and are omitted from later
 snapshots. Delivery uses the existing bounded peer queue; slow clients disconnect
 and obtain a new snapshot rather than receiving an unbounded backlog.
+
+`session.showing {id, visible}` says what the caller's window shows: the task
+`id`, or `""` for another page, and whether the window is in front of the
+person (`false` for a hidden tab or a locked phone). It returns `{}` and holds
+until the next call or the disconnect. The daemon uses it for one thing: a
+notice pushed to a paired device is not sent for a task a window shows, nor to
+a device with a visible window. A client that never calls it counts as showing
+each task it is subscribed to.
 
 ## Supervised and unattended run methods
 

@@ -15,6 +15,7 @@ import { modelsRows, resetModelsUi, stagedDefault, discardDefault } from "./mode
 import { judgeStateWords, judgeKinds, judgeLabel } from "./modelpicker.js";
 import { uploadLabels } from "./transcript.js";
 import { pairing, passkeysHere, assert } from "./passkey.js";
+import { canPush, turnOnPush, turnOffPush, tellFinished, wantsFinished } from "./push.js";
 
 // ---------- theme (a per-browser convenience; dark unless chosen) ----------
 const themes = ["dark", "light", "system"];
@@ -1046,7 +1047,10 @@ function keychainSettings(ctx, redraw) {
 }
 
 function browserSection(ctx) {
-  const { conn, desk, rerender } = ctx;
+  // What this browser is told belongs to this computer's console, whichever
+  // host's settings are open.
+  const { conn, desk } = ctx.hosts.local;
+  const { rerender } = ctx;
   const theme = storedTheme();
   const themeButton = (mode, label) => h("button", { type: "button", class: "chip", "aria-pressed": String(theme === mode), onclick: () => { applyTheme(mode); rerender(); } }, label);
   const shown = storedThinking();
@@ -1061,7 +1065,25 @@ function browserSection(ctx) {
       : "This browser can't show notifications here (they need a secure page)."
     : typeof Notification !== "undefined" && Notification.permission === "denied"
       ? "Notifications are blocked for this page in the browser's settings."
-      : "Only “nodwyn needs your answer”: never the task, the arguments or a diff. Kept in this browser; the app has them on until you turn them off.";
+      : "In fixed words, such as “nodwyn needs your answer”: never the task, the arguments or a diff. Kept in this browser; the app has them on until you turn them off.";
+  // Turning notices on turns on the ones that come while nodwyn is closed
+  // too, where this browser can be sent them. One that cannot be set up now
+  // leaves the page's own.
+  const act = async (work, what) => {
+    try {
+      await work();
+    } catch (error) {
+      toastError(`${what}: ${error.message}`);
+    }
+    rerender();
+  };
+  const closed = "Notices while nodwyn is closed could not be set up";
+  const toggle = () =>
+    act(async () => {
+      if (await notifier.toggle()) {
+        if (canPush(conn, notifier)) await turnOnPush(conn, notifier);
+      } else await turnOffPush(conn, notifier);
+    }, notifier.enabled ? "This browser's notices while nodwyn is closed could not be turned off" : closed);
   return section(
     "browser",
     "This browser",
@@ -1070,9 +1092,28 @@ function browserSection(ctx) {
     ...row("The model's thinking", h("div", { class: "row-actions" }, thinkingButton(false, "Hidden"), thinkingButton(true, "Shown")), h("p", { class: "hint" }, "Hidden unless you choose otherwise: shown, it sits with the calls it led to, under its first line. The log keeps it either way. Kept in this browser only.")),
     ...row(
       "Notifications",
-      h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", disabled: !notifier.available || !conn.live, onclick: async () => { await notifier.toggle(); rerender(); } }, notifier.enabled ? "Turn off" : "Turn on")),
+      h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "notify-toggle", disabled: !notifier.available || !conn.live, onclick: toggle }, notifier.enabled ? "Turn off" : "Turn on")),
       h("p", { class: "hint" }, notifyNote),
     ),
+    ...(notifier.enabled && canPush(conn, notifier) ? closedRow({ conn, notifier, act, closed }) : []),
+  );
+}
+
+// closedRow is the notices that come while nodwyn is closed: whether they
+// do, and whether a finished task is told of too.
+function closedRow({ conn, notifier, act, closed }) {
+  if (!notifier.pushed)
+    return row(
+      "While nodwyn is closed",
+      h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "push-on", onclick: () => act(() => turnOnPush(conn, notifier), closed) }, notifier.pushFailed ? "Try again" : "Turn on")),
+      h("p", { class: "hint" }, notifier.pushFailed ? `They could not be set up: ${notifier.pushFailed}` : "Off: this browser is told only while nodwyn is open in it. Turned on, notices come through the browser's push service (Apple's, Google's, Mozilla's or Microsoft's), which learns that nodwyn told you something, and when, never what."),
+    );
+  const finished = wantsFinished();
+  const button = (value, label) => h("button", { type: "button", class: "chip", id: `push-finished-${value ? "on" : "off"}`, "aria-pressed": String(finished === value), onclick: () => finished !== value && act(() => tellFinished(conn, notifier, value), "The choice could not be saved") }, label);
+  return row(
+    "While nodwyn is closed",
+    h("div", { class: "row-actions" }, button(false, "When a task needs you"), button(true, "Also when one finishes")),
+    h("p", { class: "hint" }, "Not while a window shows the task, nor while nodwyn is open in front of you on this device. They come through the browser's push service (Apple's, Google's, Mozilla's or Microsoft's), which learns that nodwyn told you something, and when, never what. Revoking this device ends them."),
   );
 }
 

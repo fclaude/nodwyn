@@ -507,10 +507,12 @@ func (s *server) executeSchedule(id string, def log.SessionSchedule, sequence ui
 				return errors.New(why)
 			}
 			// Nobody may be at the computer for a scheduled time, so it says
-			// so on the desktop, once until the keychain is unlocked.
+			// so on the desktop and on the devices that asked to be told,
+			// once until the keychain is unlocked.
 			if !s.keysTold {
 				s.keysTold = true
 				s.tell(keysTitle, keysBody)
+				s.sendAway(PushNotice{Kind: PushKeys, Open: s.watch.devices()})
 			}
 			return errHeld
 		}

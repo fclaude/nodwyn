@@ -17,7 +17,10 @@ type peer struct {
 	// device is set once, at hello, by a client that relays a paired device
 	// (via): the web bridge. A process claiming it only limits itself.
 	device bool
-	ready  bool // set by the reader before asynchronous calls; immutable afterwards
+	// via is that screen's name (web:phone), or "" for a client of this
+	// computer's own; set with device, and for the person's device too.
+	via   string
+	ready bool // set by the reader before asynchronous calls; immutable afterwards
 	// relay, once host.connect set it, carries the rest of the connection to
 	// a linked host (ADR 54): the request reader hands its lines over.
 	relay func(context.Context, *bufio.Scanner)

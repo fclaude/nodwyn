@@ -854,8 +854,8 @@ the person still touches the passkey and the console still checks it.
 Screen (Safari's Share › Add to Home Screen, Chrome's Install app) and opens
 it full screen. The worker handles no fetch and keeps no cache: every request
 reaches the bridge and its checks as before, and no task, prompt or diff is
-stored on the phone. It shows the console's notices (see "Cross-session
-attention" below). The page keeps out of the notch and the home indicator by
+stored on the phone. It shows the console's notices, and those the daemon
+sends while nodwyn is closed (see "Cross-session attention" below). The page keeps out of the notch and the home indicator by
 the screen's safe areas, which are zero elsewhere. An iPhone's Home Screen
 app keeps its storage apart from Safari's, so it may ask to pair again. Over
 plain http to another address neither the app nor its notices are offered;
@@ -1271,6 +1271,29 @@ closes the notification where supported; reconnect snapshots do not re-notify ol
 prompts. Blocked or unsupported browser notifications leave sidebar attention
 available. Browser/OS notification delivery still depends on their permission
 and focus settings.
+
+**While nodwyn is closed** (ADR 52, amended 2026-12-21), a paired device over
+https is told by the daemon itself, through the push service of its browser:
+Apple's, Google's, Mozilla's or Microsoft's, and no other address. Turning
+notifications on there subscribes it, for questions and for a scheduled run
+that locked keys hold back; **While nodwyn is closed** › **Also when one
+finishes** adds tasks that finished by themselves. The words are fixed and in
+the service worker; the message, encrypted for that browser, says only which
+kind and which task to open. It works while the keychain is locked. Nobody is
+told of a task that a window shows, on any device, nor on a device that has
+nodwyn open in front of the person: the page says so with `session.showing`
+whenever it is hidden, shown or changes page. A question is told once. A
+notice is taken back when nodwyn is next open and in front there and the task
+no longer waits; one answered elsewhere stays on a closed phone until then.
+A browser that had notices on before is not subscribed until **Turn on** beside
+While nodwyn is closed is chosen. The subscription is kept with the device in
+`devices.toml` and ends when it is turned off, when the device is revoked, or
+when the push service says it is gone. The key that signs the messages is
+`push-key.pem` beside it; deleted, it is made again, and each browser
+subscribes again when nodwyn is next opened in it. A notice that could not be
+sent is said on the daemon's standard error. This computer's own page is
+offered none of this: the daemon's desktop notices (Settings › General ›
+While you're away) are for it.
 
 RPC/WebSocket tests cover content-free snapshots and live transitions. Browser
 acceptance verifies another session's prompt and resolution without disturbing a

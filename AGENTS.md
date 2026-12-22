@@ -119,7 +119,7 @@ A plan's `Docs:` steps name every file this list asks for the change.
 ## Rules of the house
 
 - Tests and checks never use a paid model, a real key or a passphrase: the
-  fakes in `test/fakes` (ollama, jev, mcp, oauth, drive, container) stand in.
+  fakes in `test/fakes` (ollama, jev, mcp, oauth, drive, push, container) stand in.
   A scripted fake model is `ollama.NewT(t, ...)`, which fails the test if the
   loop asks after the script ran out. `make smoke` talks to the real control
   plane, and `make live` runs the live suite (`test/live`, ADR 63) against
