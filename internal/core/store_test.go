@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -104,10 +105,39 @@ func TestSessionTitleIsShort(t *testing.T) {
 			t.Errorf("Title(%q) = %q, want %q", in, got, want)
 		}
 	}
-	// A run is read by its task, not the run prompt around it.
-	run := SessionInfo{FirstMessage: "Run task:\nTidy the receipts. Then sum them.\n\nWork on one unfinished plan step", Run: &log.RunState{Task: "Tidy the receipts. Then sum them."}}
-	if got := run.Title(); got != "Tidy the receipts" {
-		t.Errorf("run title %q", got)
+}
+
+// A run is read by its task, not the harness's prompt around it, and a task
+// that was a chat first, or a run already, keeps the name it had: a second
+// run renamed the task in every list.
+func TestALaterRunDoesNotRenameATask(t *testing.T) {
+	payload := func(v any) json.RawMessage {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	run := func(task string) []log.Event {
+		return []log.Event{
+			{Kind: log.KindRunState, Payload: payload(log.RunState{Task: task, Status: "running"})},
+			{Kind: log.KindUserMsg, Payload: payload(log.UserMsg{Text: "Run task:\n" + task + "\n\nThis is turn 1."})},
+		}
+	}
+	chat := []log.Event{{Kind: log.KindUserMsg, Payload: payload(log.UserMsg{Text: "Sum the receipts."})}}
+	for want, events := range map[string][]log.Event{
+		"Tidy the receipts": append(run("Tidy the receipts. Then sum them."), run("Now file them.")...),
+		"Sum the receipts":  append(chat, run("Now file them.")...),
+	} {
+		f := infoFold{}
+		for _, ev := range events {
+			if err := f.observe("", ev); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := f.Info.Title(); got != want {
+			t.Errorf("title %q, want %q", got, want)
+		}
 	}
 }
 

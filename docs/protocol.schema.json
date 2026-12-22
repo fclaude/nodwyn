@@ -3025,6 +3025,9 @@
         "model": {
           "type": "string"
         },
+        "moved": {
+          "type": "boolean"
+        },
         "provider": {
           "type": "string"
         },
@@ -4144,6 +4147,9 @@
         },
         {
           "$ref": "#/$defs/request.session.resume"
+        },
+        {
+          "$ref": "#/$defs/request.session.run"
         },
         {
           "$ref": "#/$defs/request.session.secret"
@@ -6449,6 +6455,37 @@
       ],
       "type": "object"
     },
+    "request.session.run": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "session.run"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.sessionRunParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
     "request.session.secret": {
       "properties": {
         "id": {
@@ -7747,6 +7784,9 @@
     },
     "result.session.resume": {
       "$ref": "#/$defs/rpc.sessionDetails"
+    },
+    "result.session.run": {
+      "$ref": "#/$defs/rpc.runResult"
     },
     "result.session.secret": {
       "properties": {},
@@ -10376,6 +10416,21 @@
         "started",
         "changes",
         "archived"
+      ],
+      "type": "object"
+    },
+    "rpc.sessionRunParams": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
       ],
       "type": "object"
     },

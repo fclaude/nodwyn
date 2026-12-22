@@ -10,8 +10,9 @@
 
 1. **Every task the console starts is a chat.** There is no mode to pick. A long
    request is a message like any other, and the turn goes on until the model answers
-   or something stops it. `nodwyn run` stays as a tool for scripts and benchmarks: the
-   console shows such a run and can stop it, and starts none.
+   or something stops it. **Run unattended**, a box beside a message, has the task work
+   on that message turn after turn with nobody answering, and it is a chat again
+   afterwards (ADR 18). `nodwyn run` is the same for scripts and benchmarks.
 2. **Writes in the folder go ahead.** `[approval] writes = "allow"` is the default and
    covers the folder, the scratch directory and folders mounted for writing.
    - The diff is logged and shown. The content before is kept: by git when git has the

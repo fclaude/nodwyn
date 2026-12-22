@@ -26,6 +26,10 @@ type SessionStart struct {
 	// Worktree is the git worktree the session works in (ADR 34); Repo is
 	// then its path. nil for a session in the folder itself.
 	Worktree *Worktree `json:"worktree,omitempty"`
+	// Moved says of a session.resume that a run nobody answers began or
+	// ended (ADR 18 §5): the same task went on, answered by someone else,
+	// and nothing had stopped.
+	Moved bool `json:"moved,omitempty"`
 }
 
 // Worktree is a session's own linked git worktree (ADR 34): made for it in

@@ -65,9 +65,16 @@ func (s State) Validate() error {
 // completion is how one turn ended, and the plan steps it marked, done or
 // skipped: the run's prompt tells a turn whose plan no longer fits to mark
 // the steps that do not apply skipped, and that is progress too.
+//
+// said is that a reply of its own ended with CompleteLine, the turn's last or
+// not: a turn that changed no file is asked about that once (strategy.scm), and
+// the model, having said that the work is done, answers without saying so again.
+// aside counts the focused contexts open now, whose replies are a sub-agent's.
 type completion struct {
 	end    log.TurnEnd
 	marked int
+	said   bool
+	aside  int
 }
 
 // Driver runs one run: it sends a planned turn, waits for it to end, stops
@@ -136,6 +143,17 @@ func (d *Driver) Observe(ev event.Event) {
 	switch ev.Kind {
 	case string(log.KindTurnEnd):
 		d.current.end, _ = ev.Payload.(log.TurnEnd)
+	case string(log.KindContextNarrow):
+		// A lasting one is a compaction's: the conversation goes on in it.
+		if p, ok := ev.Payload.(log.ContextNarrow); ok && !p.Lasting {
+			d.current.aside++
+		}
+	case string(log.KindContextFold):
+		d.current.aside = max(0, d.current.aside-1)
+	case string(log.KindLLMResp):
+		if p, ok := ev.Payload.(log.LLMResp); ok && d.current.aside == 0 && len(p.ToolCalls) == 0 && p.DoneReason == "stop" && Complete(p.Content) {
+			d.current.said = true
+		}
 	case string(log.KindPlanStep):
 		if p, ok := ev.Payload.(log.PlanStep); ok && (p.State == "done" || p.State == "skipped") {
 			d.current.marked++
@@ -244,6 +262,10 @@ func (d *Driver) execute(actor string) {
 			goOn, why := files.look(d.ctx, d.session)
 			if result.marked > 0 {
 				goOn, why = true, "marked "+steps(result.marked)
+			}
+			if !goOn && result.said && result.end.Outcome == "completed" {
+				d.finish("completed", "model reported completion")
+				return
 			}
 			why = fmt.Sprintf("turn %d %s", next, why)
 			if _, err := d.session.Record(log.KindRunCheckpoint, log.RunCheckpoint{Number: next, Allowed: goOn, Actor: "unattended", Reason: why}); err != nil {

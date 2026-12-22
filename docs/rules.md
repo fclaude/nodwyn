@@ -113,7 +113,7 @@ No answer of yours changes these from inside a task.
 | Settings | No | After a passkey touch | Most, without a touch, but for a "tasks only" link; never the policy, the judge's tuning, the hosts of the box and browser, or providers |
 | Keys, connected tools, folders, deleting tasks, other devices | No | After a passkey touch | No |
 | Turn "Don't ask" on, once Settings offers it | No | Yes | No |
-| Start a run nobody watches | No | No | No |
+| Start a run nobody watches | No | Yes | No |
 
 - An invitation works once, for ten minutes. A touch lasts 15 minutes from the last
   change it allowed. A device unused for 90 days is forgotten
@@ -128,12 +128,14 @@ No answer of yours changes these from inside a task.
 
 ## Runs and schedules
 
-- **A run nobody watches** (`nodwyn run`) starts only on the computer itself. A
-  question is answered no; with `--yolo`, ordinary ones are answered yes and those
-  about hosts, keys and images still no. It has the shell, the editor and the
-  terminal ([18](adr/0018-turn-budgets-and-long-runs.md),
-  [32](adr/0032-working-habits.md)). It goes on while its turns change files or
-  mark steps, and stops when one does neither.
+- **A run nobody watches** starts from a terminal (`nodwyn run`), or with **Run
+  unattended** on a new task or a reply, on the computer itself or a phone with your
+  passkey. A question is answered no; with `--yolo`, or where you turned the task's
+  "Don't ask" on, ordinary ones are answered yes and those about hosts, keys and
+  images still no. It has the shell, the editor and the terminal
+  ([18](adr/0018-turn-budgets-and-long-runs.md), [32](adr/0032-working-habits.md)). It
+  goes on while its turns change files or mark steps, and stops when one does neither
+  or the model says the work is done. Then the task is a chat again, and asks you.
 - **A scheduled task** is an ordinary chat turn. It asks as usual and waits for you;
   later times are skipped meanwhile. Times missed while the computer slept, or while
   the keychain was locked, run once ([49](adr/0049-scheduled-tasks.md)).

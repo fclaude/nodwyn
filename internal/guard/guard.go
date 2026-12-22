@@ -393,6 +393,9 @@ func (g *Guard) Before(ctx context.Context, p *scheme.Prim, args []scheme.Value)
 		return &scheme.Denied{Prim: p.Name, Reason: "not confirmed: " + strings.Join(result.reasons, "; ") +
 			". This needs a person to approve; unattended runs (--yolo) never approve it"}
 	}
+	if approval.Actor == Unattended {
+		return &scheme.Denied{Prim: p.Name, Reason: "not confirmed: nobody is there to ask, so this is answered no"}
+	}
 	return &scheme.Denied{Prim: p.Name, Reason: "not confirmed by the user"}
 }
 

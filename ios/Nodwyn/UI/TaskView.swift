@@ -140,7 +140,7 @@ struct TaskView: View {
             HStack(spacing: 10) {
                 statusPill
                 Spacer()
-                if model.busy && conn.has("session.abort") {
+                if (model.busy || model.session.map { !$0.run.isNull } ?? false) && conn.has("session.abort") {
                     Button { Task { await model.abort() } } label: { Label("Stop", systemImage: "stop") }.buttonStyle(PillButton())
                 } else if !model.open && conn.has("session.resume") && model.session != nil {
                     Button("Resume") { Task { await model.resume() } }.buttonStyle(PillButton())
@@ -231,6 +231,7 @@ struct Composer: View {
     let model: TaskModel
     let live: Bool
     @State private var text = ""
+    @State private var unattended = false // for the message being written, and never kept
     @FocusState private var focused: Bool
     @State private var pickingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
@@ -276,7 +277,7 @@ struct Composer: View {
                     .padding(.vertical, 11)
                     .background(Ink.surface, in: RoundedRectangle(cornerRadius: 20))
                     .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Ink.lineStrong))
-                if model.busy {
+                if model.busy && !running {
                     Button("Queue") { go("queue") }
                         .buttonStyle(PillButton())
                         .disabled(!canSend)
@@ -293,8 +294,15 @@ struct Composer: View {
             }
             if model.uploading {
                 Text("Attaching… an image waits for your answer above.").font(Face.sans(12)).foregroundStyle(Ink.faint).frame(maxWidth: .infinity, alignment: .leading)
+            } else if running {
+                Text("Working by itself. Stop it to say something.").font(Face.sans(12)).foregroundStyle(Ink.faint).frame(maxWidth: .infinity, alignment: .leading)
             } else if model.busy {
                 Text("Working… send to steer, or queue for after this response.").font(Face.sans(12)).foregroundStyle(Ink.faint).frame(maxWidth: .infinity, alignment: .leading)
+            } else if offersRun {
+                Toggle(isOn: $unattended) {
+                    Text(unattended ? "Run unattended: any question is answered no" : "Run unattended").font(Face.sans(14)).foregroundStyle(unattended ? Ink.warnInk : Ink.muted)
+                }
+                .padding(.horizontal, 4)
             }
         }
         .padding(.horizontal, 12)
@@ -302,6 +310,9 @@ struct Composer: View {
         .padding(.bottom, 8)
         .background(Ink.bg.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
+        // A question that comes as the keyboard is up had its buttons under
+        // it: the keyboard goes, unless something is being typed.
+        .onChange(of: model.activePrompt != nil) { _, asked in if asked && text.isEmpty { focused = false } }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
@@ -334,20 +345,33 @@ struct Composer: View {
     // a console that only reads takes none.
     private var canAttach: Bool { model.open && model.conn.has("session.send") }
 
+    // running is a run at work, between its turns too: it owns the
+    // conversation until it ends or is stopped.
+    private var running: Bool { model.session.map { !$0.run.isNull } ?? false }
+
+    // A message to an open, idle task can start a run, once there is one: the
+    // switch is not a row of every conversation.
+    private var offersRun: Bool { model.open && model.conn.has("session.run") && model.activePrompt == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     private func go(_ mode: String?) {
         let sent = text
+        let alone = unattended && offersRun
         Task {
-            if await model.send(sent, mode: mode), text == sent { text = "" }
+            if await model.send(sent, mode: mode, unattended: alone), text == sent {
+                text = ""
+                unattended = false
+            }
         }
     }
 
     private var placeholder: String {
         if !model.open { return "Reply to resume this task" }
+        if running { return "Working by itself" }
         return model.busy ? "Steer or queue a message" : "Reply"
     }
 
     private var canSend: Bool {
-        live && !model.loading && !model.acting && !model.uploading && model.failed == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (model.open || model.conn.has("session.resume"))
+        live && !running && !model.loading && !model.acting && !model.uploading && model.failed == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (model.open || model.conn.has("session.resume"))
     }
 }
 

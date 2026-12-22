@@ -30,12 +30,12 @@
 | | This computer's console | Invited device | Device with the passkey |
 |---|---|---|---|
 | Read, start and steer tasks, answer, stop, turn "Don't ask" off, add or lower a limit | Yes | Yes | Yes |
-| Choose the model, judge and helpers, raise a limit, set a schedule, give a key the model asks for, unlock the keychain, turn "Don't ask" on where Settings offers it | Yes | No | Yes |
+| Choose the model, judge and helpers, raise a limit, set a schedule, give a key the model asks for, unlock the keychain, turn "Don't ask" on where Settings offers it, start a run nobody watches (ADR 18) | Yes | No | Yes |
 | Setup: settings, providers, credentials, connected tools, folders, policy and bindings, devices, deleting a task | Yes | No | After a touch |
 | Trust a project's startup code (ADR 45), authorise a linked computer | No | No | After a touch |
 | Invite a device that only answers | Yes | Yes | Yes |
 | Invite a device that may make a passkey | No | No | After a touch |
-| Evaluate Scheme, start a run nobody watches | No | No | No |
+| Evaluate Scheme | No | No | No |
 
 7. **The person is a passkey**, over https or at a `localhost` name. The first comes
    from `nodwyn devices invite` at the terminal. A touch lasts 15 minutes after the
@@ -107,3 +107,4 @@
   of the daemon and refuses `--url`, a server nobody had set up.
 - 2026-10-19: this computer's console makes no passkey, and its sign-in stopped being a
   cookie.
+- 2026-12-22: a run nobody watches may be started here, and with the passkey (ADR 18).

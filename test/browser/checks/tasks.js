@@ -418,16 +418,16 @@ check(async () => {
   record("session.title", { title: "History paging" });
   for (let n = 1; n <= 8; n++) {
     boundaries.push(history.length + 1);
-    record("run.state", { task: "History paging", status: "running", turns: 0, max_turns: 1 });
+    record("run.state", { task: `History request ${n}`, status: "running", turns: 0, max_turns: 1 });
     record("run.turn", { number: 1 });
-    record("user.msg", { text: `History request ${n}` });
+    record("user.msg", { text: `Run task:\nHistory request ${n}\n\nThis is turn 1.` });
     if (n >= 7) {
       record("session.model", { model: n === 7 ? "historic-only" : "demo", ...(n === 8 ? { name: "control" } : {}) });
       for (let j = 0; j < 550; j++) record("guard.decision", { prim: "fs-read", origin: "model", decision: "allow" });
     }
     record("llm.resp", { content: `Final reply ${n} <script>not markup</script>`, usage: { prompt_tokens: 100, cached_tokens: 50, cost: 0.01 } });
     record("turn.end", { outcome: "completed" });
-    record("run.state", { task: "History paging", status: "completed", turns: 1, max_turns: 1 });
+    record("run.state", { task: `History request ${n}`, status: "completed", turns: 1, max_turns: 1 });
   }
   fs.writeFileSync(path.join(sessions, `${historyID}.jsonl`), history.map((e) => JSON.stringify(e)).join("\n") + "\n", { mode: 0o600 });
   await page.reload(); await ready(page);

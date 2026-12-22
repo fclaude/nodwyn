@@ -18,6 +18,21 @@ type AttributedConfirmer interface {
 	ConfirmApproval(context.Context, Prompt) (Approval, error)
 }
 
+// Unattended is the actor recorded for an answer nobody gave: the session has
+// nobody to ask, and answered as it was started to.
+const Unattended = "unattended"
+
+// Nobody has c answer for a session with nobody to ask, and says so in the
+// record: without it a refusal there read as the person's.
+func Nobody(c Confirmer) Confirmer { return nobody{c} }
+
+type nobody struct{ Confirmer }
+
+func (n nobody) ConfirmApproval(ctx context.Context, p Prompt) (Approval, error) {
+	allowed, err := n.Confirm(ctx, p)
+	return Approval{Allowed: allowed, Actor: Unattended}, err
+}
+
 // notAsking marks a context whose confirms nobody is asked (WithoutAsking).
 type notAsking struct{}
 

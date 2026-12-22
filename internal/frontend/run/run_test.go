@@ -397,8 +397,8 @@ func driveUnattendedIn(t *testing.T, repo string, cfg config.Config, max int, yo
 	if err := os.MkdirAll(filepath.Dir(init), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(init, []byte("(define lean-empty-reminders 0)\n"), 0o644); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(init); err != nil { // a test may bring its own
+		must.WriteFile(t, init, []byte("(define lean-empty-reminders 0)\n"), 0o644)
 	}
 	srv := fake.New(turns...)
 	defer srv.Close()
@@ -449,6 +449,43 @@ func checkpoints(t *testing.T, history []log.Event) []log.RunCheckpoint {
 		}
 	}
 	return out
+}
+
+// The turn that ends a run often only says that the work is done. The loop
+// asks about a turn that changed no file, once, and the model answers without
+// the line that ends a run, having said it: the run is over all the same, and
+// not one that stopped for a person to look at. One that
+// never said it stops as before.
+func TestAFinishedRunIsFinishedThoughAskedWhyNothingChanged(t *testing.T) {
+	done := "both parts are in\n" + CompleteLine
+	for name, tc := range map[string]struct {
+		last           []fake.Turn
+		status, reason string
+	}{
+		"said":     {[]fake.Turn{{Content: done}, {Content: "the test I ran shows it"}}, "completed", "model reported completion"},
+		"not said": {[]fake.Turn{{Content: "both parts are in"}, {Content: "the test I ran shows it"}}, "stopped", "turn 2 changed nothing"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := t.TempDir()
+			must.MkdirAll(t, filepath.Join(repo, ".nodwyn"), 0o755)
+			must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define lean-empty-reminders 1)\n"), 0o644)
+			must.WriteFile(t, filepath.Join(repo, "a.txt"), []byte("one\n"), 0o644)
+			edit := fake.ToolCall{ID: "e", Name: "fs-edit", Args: map[string]any{"path": "a.txt", "old": "one", "new": "two"}}
+			state, history := driveUnattendedIn(t, repo, config.Default(), 5, false,
+				append([]fake.Turn{{ToolCalls: []fake.ToolCall{edit}}, {Content: "the first part is in"}}, tc.last...)...)
+			if state.Status != tc.status || !strings.Contains(state.Reason, tc.reason) || state.Turns != 2 {
+				t.Fatalf("%+v", state)
+			}
+			asked := false
+			for _, ev := range history {
+				var p log.HarnessMsg
+				asked = asked || ev.Kind == log.KindHarnessMsg && ev.Decode(&p) == nil && strings.Contains(p.Text, "No file has changed")
+			}
+			if !asked {
+				t.Fatal("the turn was not asked why it changed nothing, so this shows nothing")
+			}
+		})
+	}
 }
 
 // An unattended run goes on after a turn that marked a plan step done, and

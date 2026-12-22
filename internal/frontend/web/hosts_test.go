@@ -207,7 +207,7 @@ func TestALinkedHostIsReachedThroughThisComputersDaemon(t *testing.T) {
 	if !strings.HasSuffix(greeting.Peer, " via web:laptop passkey:phone") {
 		t.Fatalf("workshop's daemon sees the link as %q", greeting.Peer)
 	}
-	for method, want := range map[string]bool{"session.open": true, "session.model.set": true, "schedule.set": true, "settings.write": true, "settings.model.write": true, "models.test": true, "settings.provider.write": false, "settings.provider.remove": false, "settings.control.write": true, "devices.revoke": false, "session.delete": false, "startup.write": false, "devices.leave": true} {
+	for method, want := range map[string]bool{"session.open": true, "session.model.set": true, "session.run": false, "schedule.set": true, "settings.write": true, "settings.model.write": true, "models.test": true, "settings.provider.write": false, "settings.provider.remove": false, "settings.control.write": true, "devices.revoke": false, "session.delete": false, "startup.write": false, "devices.leave": true} {
 		if slices.Contains(greeting.Methods, method) != want {
 			t.Errorf("a link the person's passkey vouched for is offered %s: %v, want %v", method, !want, want)
 		}

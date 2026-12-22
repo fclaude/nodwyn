@@ -40,7 +40,8 @@ import (
 
 // 10: the latest session.title is kept for a resume (keptChoices).
 // 11: what the requests cost is kept by the hour too (totalsFold.Hours).
-const indexVersion = 11
+// 12: a task that began as a run is listed by the run's task (FirstMessage).
+const indexVersion = 12
 
 // markEvery is how many events apart the index notes where a line starts: a
 // page is read from the nearest mark before it, at most this many events

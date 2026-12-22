@@ -325,9 +325,10 @@ does.
 \begin{careful}
 A run's \code{-{}-yolo} or \code{-{}-unattended} is a
 property of \emph{that run}. A daemon left running never carries it into a
-session someone opens later from a browser: that session's confirms follow
-\code{[approval]}. A run whose requests nobody answers by hand cannot be
-started or resumed from a paired device.
+session someone opens later from a browser, nor into the run's own task once
+the run has ended: their confirms follow \code{[approval]}. A run whose
+requests nobody answers by hand can be started from a device signed in with
+your passkey, and not from one that only answers.
 \end{careful}
 
 \subsection{Unattended runs}

@@ -159,7 +159,6 @@ const auditLabels = {
   "context.narrow": "Started a focused context",
   "context.widen": "Back to the whole conversation",
   "context.fold": "Folded a focused context away",
-  "run.state": "Run state recorded",
   "run.checkpoint": "Run checkpoint answered",
   note: "Note",
 };
@@ -400,7 +399,13 @@ export class Transcript {
       case "user.msg": {
         this.end();
         this.narrowed = []; // a narrowed context ends with the turn
-        const turn = h("div", { class: "turn user" }, h("div", { class: "who" }, "You"), h("div", { class: "you-text" }, p.text));
+        // A run sends its task again each turn, with what the harness tells
+        // the model about runs. The person wrote it once: later turns are
+        // under their number alone, and Undo is of the run as a whole.
+        const run = this.runTurn;
+        this.runTurn = 0;
+        if (run > 1) break;
+        const turn = h("div", { class: "turn user" }, h("div", { class: "who" }, "You"), h("div", { class: "you-text" }, run ? this.runTask : p.text));
         // Files attached just before belong to this message.
         const last = this.tail();
         if (last?.classList.contains("attached")) {
@@ -489,7 +494,9 @@ export class Transcript {
         // prose, the planner's plan in Scheme forms ran to a screen of one
         // run-on paragraph before the work began.
         const aside = p.content && asideAgent(this.narrowed) ? p.content : "";
-        const said = aside ? "" : p.content;
+        // A run's last line for the harness (run.CompleteLine) is not for the
+        // person, who reads that the run finished.
+        const said = aside ? "" : p.content?.replace(/\n?NODWYN_RUN_COMPLETE\s*$/, "");
         if (said) this.fold = null;
         this.thought = null;
         if (p.thinking) {
@@ -615,6 +622,7 @@ export class Transcript {
       }
       case "run.checkpoint":
         // An unattended run answers its own checkpoints, and says why.
+        this.runStopped = !p.allowed;
         if (p.actor === "unattended") this.audit(`${p.allowed ? "Went on" : "Stopped"} by itself: ${p.reason}`, p, p.allowed ? "" : "bad");
         else this.audit(auditLabels[event.kind], p);
         break;
@@ -641,8 +649,22 @@ export class Transcript {
         }
         break;
       }
+      case "run.state": {
+        // Why a run ended is said once: by its checkpoint, when that ended it.
+        this.end();
+        const said = this.runStopped;
+        this.runStopped = false;
+        const alone = p.unattended ? "Unattended run" : "Run";
+        if (p.status === "running") {
+          this.runTask = p.task || "";
+          this.audit(`${alone} started${p.auto_approve ? ": ordinary questions are answered yes" : p.unattended ? ": questions are answered no" : ""}`, p, "", true);
+        } else if (p.status === "completed") this.audit(`${alone} finished: the model says the work is done`, p, "", true);
+        else if (!said) this.audit(`${alone} stopped: ${p.reason || p.status}`, p, "bad");
+        break;
+      }
       case "run.turn":
         this.end();
+        this.runTurn = this.runTask ? p.number : 0;
         this.el.append(h("div", { class: "audit" }, `Run · turn ${p.number}`));
         break;
       case "eval.req": {
@@ -673,7 +695,9 @@ export class Transcript {
         break;
       case "session.resume":
         this.end();
-        this.el.append(h("div", { class: "audit" }, "Resumed"));
+        // One that a run began or ended with stopped nothing: the run's own
+        // lines say what changed.
+        if (!p.moved) this.el.append(h("div", { class: "audit" }, "Resumed"));
         break;
       case "session.model": {
         // The model and effort the next turns ask (ADR 41); one chosen while a
@@ -966,7 +990,7 @@ export class Transcript {
     if (p.decision === "deny") text = "denied";
     else if (p.checker === "standing") text = (p.reason || "").includes("approval.writes") ? "went ahead: a write in the folder" : "standing approval";
     else if (p.decision === "confirm" && p.actor === "judge") text = p.answer === "yes" ? "the judge allowed" : "the judge refused";
-    else if (p.decision === "confirm" && p.actor === "unattended") text = "declined: nobody to ask";
+    else if (p.decision === "confirm" && p.actor === "unattended") text = p.answer === "yes" ? "went ahead: nobody to ask" : "declined: nobody to ask";
     else if (p.decision === "confirm" && p.scope === "all") text = "allowed: don't ask";
     else if (p.decision === "confirm" && p.actor === "setting") text = "allowed by Settings › General › Approvals";
     else if (p.decision === "confirm") text = p.answer === "yes" ? (p.scope && p.scope !== "once" ? `you allowed · ${p.scope}` : "you allowed once") : p.answer === "turn" ? "allowed for this turn" : "you denied";

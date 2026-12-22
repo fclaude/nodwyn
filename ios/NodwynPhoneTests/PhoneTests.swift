@@ -4,7 +4,7 @@ import XCTest
 // a real console on this Mac with a scripted model (ios/scripts/phone.sh
 // starts them, and says in the environment where they are). It is one test,
 // since each part needs the state the part before it left: a phone that
-// pairs, works, loses the console, and is revoked.
+// pairs, works, runs a task by itself, loses the console, and is revoked.
 //
 // A simulator's programs see the Mac's own files, so the test reads the
 // folder the task works in: that an answer did what the screen says is
@@ -36,6 +36,7 @@ final class PhoneTests: XCTestCase {
         addFolder(folder)
         try editAndReview(makefile, before: before)
         try answerFromHome(folder)
+        try runUnattended(folder)
         try reconnect()
         try revoke()
     }
@@ -137,6 +138,41 @@ final class PhoneTests: XCTestCase {
         app.buttons["Home"].press(wait)
     }
 
+    // runUnattended has a phone whose person signed in with their passkey
+    // start work nobody answers, which one that was only invited is not
+    // offered: from a new task until it is done, and from a reply until a turn
+    // changes nothing. Each time the task is a conversation again afterwards,
+    // whose questions come to the phone.
+    private func runUnattended(_ folder: String) throws {
+        let readme = try read("\(folder)/README.md")
+        XCTAssertFalse(app.switches.saying("Run unattended").exists, "a phone that only answers is offered an unattended run")
+        try mac("vouch")
+        turnOn("Run unattended")
+        shoot("unattended-new")
+        start("Grow the notes by two lines")
+        shows("Unattended run finished: the model says the work is done")
+        shoot("unattended-done")
+        XCTAssertEqual(try read("\(folder)/notes/grown.md"), "Line 1.\nLine 2.\n", "the run's two turns did not both do their work")
+        XCTAssertEqual(try read("\(folder)/README.md"), readme, "a write that asks went ahead with nobody to answer")
+        XCTAssertFalse(app.staticTexts.saying("NODWYN_RUN_COMPLETE").exists, "the page shows the run's own marker")
+
+        app.fields["Reply"].enter("Look for anything else", wait)
+        turnOn("Run unattended")
+        shoot("unattended-reply")
+        app.buttons["Send"].press(wait)
+        shows("Stopped by itself: turn 1 changed nothing")
+
+        app.fields["Reply"].enter("Hold the note again", wait)
+        app.buttons["Send"].press(wait)
+        shows("Needs your answer")
+        eventually("the keyboard stays over the question's buttons") { !self.app.keyboards.firstMatch.exists }
+        shoot("asked-again")
+        app.buttons["Allow once"].press(wait)
+        shows("Held, then released.")
+        app.buttons["Home"].press(wait)
+        XCTAssertEqual(app.switches.saying("Run unattended").value as? String, "0", "the next task is unattended without being asked to be")
+    }
+
     // reconnect puts the app away and brings it back, stops the console
     // under it, and starts the app again: it stays paired through each.
     private func reconnect() throws {
@@ -172,6 +208,14 @@ final class PhoneTests: XCTestCase {
         app.buttons["console"].firstMatch.press(wait)
         app.textViews["Describe the task"].enter(text, wait)
         app.buttons["Start the task"].press(wait)
+    }
+
+    // turnOn taps a switch at its knob: a tap on its words does nothing.
+    private func turnOn(_ label: String) {
+        let row = app.switches.saying(label)
+        XCTAssert(row.comes(wait), "there is no switch “\(label)”")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        eventually("“\(label)” did not turn on") { row.value as? String == "1" }
     }
 
     private func openMenu(_ item: String) {

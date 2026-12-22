@@ -565,6 +565,9 @@ export class TaskView {
     // A model or effort chosen here or on another screen, or applied as a
     // response ended: the picker shows what the conversation has now.
     if ((event.kind === "schedule.run" || event.kind === "session.schedule" || event.kind === "session.model" || event.kind === "session.judge") && !this.loading && this.item?.open) this.loadInfo();
+    // A run started, went on or ended, here or on another screen: the
+    // heading and the reply box follow the list's word on it.
+    if ((event.kind === "run.state" || event.kind === "run.turn") && !this.loading) this.desk.reload();
     // Limits set here or on another screen: the panel and the budget follow.
     if (event.kind === "session.limits" && !this.loading && this.item?.open) this.loadInfo();
     // The repository's index built or refreshed: the Workspace tab says so.
@@ -736,12 +739,20 @@ export class TaskView {
       h("input", { type: "checkbox", onchange: (event) => this.setApproveAll(event.target.checked) }),
       h("span", {}, "Don't ask: approve writes and commands"),
     );
+    // The next message starts a run nobody answers (session.run). It is
+    // chosen for each message, and offered while the task is at rest.
+    const unattended = h(
+      "label",
+      { class: "dont-ask", id: "reply-unattended", title: "nodwyn keeps going turn after turn until the work is done or a turn changes nothing. Any question is answered no, or, with Don't ask on, an ordinary one yes. Afterwards the task is a chat again." },
+      h("input", { type: "checkbox", onchange: () => this.controls() }),
+      h("span", {}, "Run unattended"),
+    );
     // The model and effort the next message is answered with, changeable
     // here at any time: while a response runs the change waits for its end.
     const picker = new ModelPicker("task-model", true);
     // The models this task's model may hand work to, chosen when it opened.
     const helpers = h("span", { class: "task-helpers", id: "task-helpers", hidden: true, title: "Chosen when the task started; labels can be edited in Settings › Models at any time" });
-    const opts = h("div", { class: "reply-opts" }, picker.el, helpers, dontAsk);
+    const opts = h("div", { class: "reply-opts" }, picker.el, helpers, dontAsk, unattended);
     picker.el.hidden = true;
     const form = h(
       "form",
@@ -759,7 +770,7 @@ export class TaskView {
     const head = h("header", { class: "task-head" });
     this.root.replaceChildren(head, h("div", { class: "task-body" }, main, side));
     this.picker = picker;
-    this.el = { head, transcript, reply, send, queue, later, held, form, side, inspector, main, dontAsk, helpers };
+    this.el = { head, transcript, reply, send, queue, later, held, form, side, inspector, main, dontAsk, unattended, helpers };
     this.transcript = new Transcript(transcript);
     this.transcript.onUndo = (turn, holder, idle) => this.undoTurn(turn, holder, idle);
   }

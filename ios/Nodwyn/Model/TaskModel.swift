@@ -315,6 +315,11 @@ final class TaskModel {
             takeQueue(p)
         case "policy.result":
             operations.result(p)
+        case "run.state", "run.turn":
+            // The heading and the reply box follow the list's word on a run,
+            // started or ended here or on another screen.
+            if !loading { Task { await desk.refresh() } }
+            transcript.draw(event)
         case "gate.plan":
             let steps = planSteps(p["plan"].str)
             var marks: [Int: JSON] = [:]
@@ -399,7 +404,9 @@ final class TaskModel {
     // box does. A closed task is resumed first. It returns whether the text
     // went, so the box empties only then. The text is the box's own state,
     // not this model's: a keystroke redraws the box, never the conversation.
-    func send(_ draft: String, mode: String? = nil) async -> Bool {
+    // With unattended, an idle task works on it turn after turn with nobody
+    // answering (session.run).
+    func send(_ draft: String, mode: String? = nil, unattended: Bool = false) async -> Bool {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !acting, !uploading else { return false }
         acting = true
@@ -434,7 +441,10 @@ final class TaskModel {
                 held.append(draft)
                 queuedHere = true
             }
-            _ = try await conn.call("session.send", params)
+            if unattended && !busy {
+                _ = try await conn.call("session.run", params)
+                await desk.refresh()
+            } else { _ = try await conn.call("session.send", params) }
             if !busy { busy = true }
             return true
         } catch {
@@ -552,6 +562,7 @@ final class TaskModel {
     // status is what the header's pill says.
     var status: (text: String, kind: String) {
         if activePrompt != nil || (session?.needsAnswer ?? false) { return ("Waiting for you", "warn") }
+        if let run = session?.run, !run.isNull { return ("\(run["unattended"].bool ? "Unattended run" : "Run") · turn \(run["turns"].int ?? 0)", "busy") }
         if busy { return (statusDetail.isEmpty ? "Working" : "Working · \(statusDetail)", "busy") }
         if !open { return ("Closed", "idle") }
         return ("Idle", "idle")

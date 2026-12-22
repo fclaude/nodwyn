@@ -42,6 +42,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/container"
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
+	frontrun "github.com/fclaude/nodwyn/internal/frontend/run"
 	webui "github.com/fclaude/nodwyn/internal/frontend/web"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
@@ -529,6 +530,9 @@ func planStep(id string, step int, state, note string) fake.ToolCall {
 
 // respond is the scripted model: the reply depends on how many tool rounds
 // this ask has had.
+// runTurn finds which turn of a run its message says it is.
+var runTurn = regexp.MustCompile(`This is turn (\d+)`)
+
 // recalled finds an event a conversation search gave, under its turn.
 var recalled = regexp.MustCompile(`\n\s+seq (\d+), `)
 
@@ -700,6 +704,30 @@ func respond(req fake.Request) fake.Turn {
 			return fake.Turn{ToolCalls: []fake.ToolCall{{ID: "f1", Name: "fs-write", Args: map[string]any{"path": "notes/" + strings.ToLower(strings.Fields(last)[len(strings.Fields(last))-1]) + ".md", "content": last + "\n"}}}}
 		}
 		return fake.Turn{Content: "Written.", Chunk: 12}
+	}
+	if task, isRun := strings.CutPrefix(last, "Run task:\n"); isRun {
+		// A turn of a run nobody answers (ADR 18 §5): "Grow" adds a line in
+		// each of two turns and then says that it is done, and any other task
+		// changes nothing. The line goes in both by an edit and by a command,
+		// one of which is declined: the command where there is no work box, as
+		// here, and the edit where writes ask, as in the iPhone app's test.
+		turn := 0
+		if m := runTurn.FindStringSubmatch(task); m != nil {
+			turn, _ = strconv.Atoi(m[1])
+		}
+		switch {
+		case !strings.HasPrefix(task, "Grow"):
+			return fake.Turn{Content: "I looked, and there is nothing to change.", Chunk: 12}
+		case turn > 2:
+			return fake.Turn{Content: "Both lines are there.\n" + frontrun.CompleteLine, Chunk: 12}
+		case rounds > 0:
+			return fake.Turn{Content: fmt.Sprintf("Added line %d of 2.", turn), Chunk: 12}
+		}
+		line := fmt.Sprintf("Line %d.\n", turn)
+		return fake.Turn{ToolCalls: []fake.ToolCall{
+			{ID: fmt.Sprintf("g%d", turn), Name: "fs-edit", Args: map[string]any{"path": "README.md", "old": "demo.\n", "new": "demo.\n" + line}},
+			{ID: fmt.Sprintf("k%d", turn), Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", "echo " + strings.TrimSpace(line) + " >> notes/grown.md"}}},
+		}}
 	}
 	if last == "continue" {
 		if rounds == 0 {

@@ -38,6 +38,7 @@ func contracts() map[string]methodContract {
 		"host.connect":                 {hostNameParams{}, struct{}{}},
 		"host.attach":                  {hostAttachParams{}, json.RawMessage{}},
 		"run.start":                    {runParams{}, runResult{}},
+		"session.run":                  {sessionRunParams{}, runResult{}},
 		"run.info":                     {idParams{}, run.State{}},
 		"run.stop":                     {idParams{}, struct{}{}},
 		"run.resume":                   {resumeParams{}, runResult{}},

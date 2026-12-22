@@ -2,7 +2,10 @@
 # Drives the iPhone app end to end in the iOS Simulator, as a person does
 # (ios/NodwynPhoneTests): it pairs with an invitation, starts tasks, answers
 # their questions, reviews and undoes a change, loses the console and finds
-# it again, and is revoked.
+# it again, and is revoked. Once its person has signed it in with a passkey it
+# starts work that nobody answers too. The sign-in itself is not driven: a
+# simulator holds no passkey for this console, so the run marks the device as
+# signed in, in its own devices.toml.
 #
 #   ios/scripts/phone.sh
 #
@@ -92,6 +95,7 @@ folder="$work/console"
 mkdir -p "$work/home" "$work/config/nodwyn" "$work/data" "$work/requests" "$folder/notes"
 mkdir -m 700 "$work/run"
 # The scripted model's "Quiet" edits these two lines of a Makefile.
+printf 'A scratch folder for the demo.\n' >"$folder/README.md"
 printf 'build:\n\tgo build ./...\n\ntest:\n\tgo test ./...\n' >"$folder/Makefile"
 "$out/demo" -model-only -pace=0 </dev/null >"$out/model.log" 2>&1 &
 model=$!
@@ -115,12 +119,32 @@ invite=$("${own[@]}" "$out/nodwyn" devices invite | sed -n 's/^Invitation: //p')
 
 # What the test asks this Mac to do meanwhile (PhoneTests, mac): it names one
 # of these by a file, and nothing else is taken from it.
+# vouch has the phone signed in with a passkey, as the console records it
+# (Device.Passkey, internal/frontend/web/devices.go), while no console holds
+# the file.
+vouch() {
+  kill "$(cat "$work/console.pid")"
+  while kill -0 "$(cat "$work/console.pid")" 2>/dev/null; do sleep 0.05; done
+  python3 -I - "$work/config/nodwyn/devices.toml" <<'PY'
+import re, sys
+path = sys.argv[1]
+text = open(path).read()
+marked, n = re.subn(r'^(\s*)name = ["\']phone["\']$', r'\g<0>\n\1passkey = "key"', text, flags=re.M)
+if n != 1:
+    sys.exit(f"{path} names {n} devices phone:\n{text}")
+now = "2026-01-01T00:00:00Z"
+marked += f'\n[[passkey]]\nname = "key"\nid = "a2V5"\npublic_key = "a2V5"\nadded = {now}\nby = "phone"\nlast_used = {now}\n'
+open(path, "w").write(marked)
+PY
+  start_console
+}
 serve_requests() {
   local dir="$work/requests" what
   while sleep 0.2; do
-    for what in stop-console start-console revoke; do
+    for what in vouch stop-console start-console revoke; do
       [[ -f "$dir/$what" && ! -f "$dir/$what.done" ]] || continue
       case $what in
+        vouch) vouch ;;
         stop-console) kill "$(cat "$work/console.pid")" ;;
         start-console) start_console ;;
         revoke) "${own[@]}" "$out/nodwyn" devices revoke phone ;;
@@ -155,4 +179,4 @@ grep -rhq 'via web:phone' "$work/data" --include='*.jsonl' || {
   echo "phone.sh: no session's log records an answer as via web:phone" >&2
   exit 1
 }
-echo "phone.sh: the phone paired, worked, reconnected and was revoked; screens are in $out/shots"
+echo "phone.sh: the phone paired, worked, ran a task unattended, reconnected and was revoked; screens are in $out/shots"

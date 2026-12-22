@@ -24,6 +24,9 @@ let draft = "";
 // tick was gone. Starting a task closes them for the next.
 let optionsOpen = false;
 let helpersOpen = false;
+// unattended is whether the task being written runs with nobody answering it.
+// It is chosen for each task, and never kept for the next.
+let unattended = false;
 let current = null;
 let drawnShape = ""; // what the composer on the page was built from (renderHome)
 let files = null; // the files chosen for the next task, kept across redraws
@@ -644,9 +647,19 @@ export function renderHome(root, ctx, openTimetable = false) {
         newSchedule(conn, task.value, (definition, close) => startTask(null, { definition, attempt, close }));
       } }, "Schedule…")
     : null;
+  // A run nobody answers (ADR 18 §5) is offered to whoever may start one: this
+  // computer, or a device signed in with the person's passkey.
+  const unattendedBox = conn.has("session.run")
+    ? h(
+        "label",
+        { class: "worktree-toggle" },
+        h("input", { type: "checkbox", id: "new-task-unattended", checked: unattended, onchange: (event) => { unattended = event.target.checked; count(); } }),
+        h("span", {}, "Run unattended"),
+      )
+    : null;
   const optionsCount = h("span", { class: "count", hidden: true });
   const count = () => {
-    const changed = (worktreeBox && !notGit && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && !labels().length && helpersOf(desk, selection()?.name).length ? 1 : 0);
+    const changed = (unattendedBox && unattended ? 1 : 0) + (worktreeBox && !notGit && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && !labels().length && helpersOf(desk, selection()?.name).length ? 1 : 0);
     optionsCount.textContent = String(changed);
     optionsCount.hidden = !changed;
   };
@@ -683,16 +696,17 @@ export function renderHome(root, ctx, openTimetable = false) {
   const options = h(
     "details",
     { class: "options", id: "new-task-options", open: optionsOpen, ontoggle: () => (optionsOpen = options.open), onkeydown: (event) => { if (event.key === "Escape") options.open = false; } },
-    h("summary", { class: "btn", title: "Worktree, helpers and scheduling" }, "Options", optionsCount),
+    h("summary", { class: "btn", title: "Worktree, unattended, helpers and scheduling" }, "Options", optionsCount),
     h(
       "div",
       { class: "options-pop stack-md" },
       option(worktreeBox, notGit ? "Only a git repository can have worktrees, and this folder is not one." : "Work on a branch of its own, so nothing you or other tasks are editing is touched."),
+      option(unattendedBox, "It keeps going until the work is done or a turn changes nothing. Any question is answered no."),
       helpersSlot,
       option(scheduleButton, "Run this task later, or on a repeat, instead of now."),
     ),
   );
-  options.hidden = !worktreeBox && !scheduleButton && !canDelegate;
+  options.hidden = !worktreeBox && !unattendedBox && !scheduleButton && !canDelegate;
   count();
   // Runs on chooses the host the task starts on (ADR 54): the folders, the
   // models and the choices above follow it. A host that cannot be read now
@@ -779,9 +793,9 @@ export function renderHome(root, ctx, openTimetable = false) {
           if (files.files.length) await files.upload(opened, target.name);
           attaching = false;
           if (scheduling) await conn.call("schedule.set", { id: opened, ...scheduling.definition });
-          else await conn.call("session.send", { id: opened, text });
+          else await conn.call(unattendedBox && unattended ? "session.run" : "session.send", { id: opened, text });
           draft = "";
-          optionsOpen = helpersOpen = false;
+          optionsOpen = helpersOpen = unattended = false;
           // What was chosen stays for the next task (ADR 41, amended
           // 2026-10-27).
           if (scheduling) await desk.reload();
@@ -1036,8 +1050,7 @@ export function renderHome(root, ctx, openTimetable = false) {
         "div",
         { class: "stack-sm" },
         h("div", { style: "display:flex;align-items:center;gap:10px" }, h("span", { class: "run-dot" }), h("a", { href: desk.href(item.id), style: "font-size:15px;font-weight:600;text-decoration:none" }, item.title || "Untitled task"), hostChip(desk)),
-        // A run comes from nodwyn run, a batch tool for scripts (ADR 35).
-        h("div", { class: "card-sub", style: "padding-left:18px" }, run ? `${run.unattended ? "Unattended run" : "Run"} from nodwyn run · ${desk.folderName(desk.project(item))}` : `Working · ${desk.folderName(desk.project(item))}`),
+        h("div", { class: "card-sub", style: "padding-left:18px" }, run ? `${run.unattended ? "Unattended run" : "Run"} · ${desk.folderName(desk.project(item))}` : `Working · ${desk.folderName(desk.project(item))}`),
       ),
     );
     if (run) {

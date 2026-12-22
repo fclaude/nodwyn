@@ -71,13 +71,16 @@ The whole path is tested end to end by
 ios/scripts/phone.sh
 ```
 
-which needs Go besides, and takes about two minutes, one of them the test.
+which needs Go besides, and takes about three minutes, most of them the test.
 It starts a daemon with its work box on, a console that pairs devices and the
 demo's scripted model, all on this Mac with a home of their own, makes a new
 simulator, and drives the app in it: it pairs with an invitation, gives a
 folder by its path, starts tasks, allows and denies what they ask, comments on
-a change and undoes it, loses the console and finds it again, starts again
-still paired, and is revoked. It checks the files the answers were about, not
+a change and undoes it, starts work nobody answers from a new task and from a
+reply, loses the console and finds it again, starts again
+still paired, and is revoked. A simulator holds no passkey, so before the
+unattended part the script marks the phone as signed in with one, in its own
+`devices.toml`: that a passkey signs the app in is not covered. It checks the files the answers were about, not
 only the screens, and that the log records them as `via web:phone`. Pictures
 of each screen land in `build/phone/shots`. It deletes the simulator and stops
 what it started, and touches none of yours. CI does not run it: run it after a

@@ -24,6 +24,9 @@ struct Session: Identifiable, Hashable {
     // a worktree of its own (ADR 34), else its folder.
     var project: String { worktree["repository"].string ?? repo }
     var branch: String { worktree["branch"].str }
+    // run is the run that works on the task now, turn after turn
+    // (ADR 18), or null.
+    var run: JSON { raw["run"]["status"].str == "running" ? raw["run"] : .null }
 }
 
 // Desk is what every screen reads, as desk.js is the page's: the task list,

@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -255,6 +256,110 @@ func TestUnattendedRunOverRPC(t *testing.T) {
 	}
 	if !resumed.State.Unattended {
 		t.Fatalf("resume asked for unattended: %+v", resumed.State)
+	}
+}
+
+// session.run has a task that is open work with nobody answering, for the
+// person's own device and not for one that only answers. The client that shows
+// the task keeps its subscription as the task is opened again, twice: as the
+// run, and as the chat it is once the run ends, whose questions are asked.
+func TestATaskRunsUnattendedAndIsAChatAgain(t *testing.T) {
+	for _, dontAsk := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dont_ask=%v", dontAsk), func(t *testing.T) {
+			write := fake.ToolCall{ID: "w", Name: "fs-edit", Args: map[string]any{"path": "a.txt", "old": "one", "new": "two"}}
+			srv := fake.New(fake.Turn{ToolCalls: []fake.ToolCall{write}}, fake.Turn{Content: "done\n" + run.CompleteLine})
+			defer srv.Close()
+			o := options(t)
+			o.Config.Approval.DontAsk = true
+			o.Provider = llm.NewOllama(srv.URL)
+			path, _ := start(t, o)
+			phone := connect(t, path)
+			phone.ok("hello", map[string]any{"protocol": 1, "via": "web:phone", "passkey": "phone"})
+			repo := t.TempDir()
+			must.MkdirAll(t, filepath.Join(repo, ".nodwyn"), 0o755)
+			must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define lean-empty-reminders 0)\n"), 0o644)
+			must.WriteFile(t, filepath.Join(repo, "a.txt"), []byte("one\n"), 0o644)
+			trustRunFixture(t, o.Paths, repo)
+			id := opened(t, phone, repo)
+			subscribed(t, phone, id, 0, 100)
+			if dontAsk {
+				phone.ok("session.approve_all", map[string]any{"id": id, "on": true})
+			}
+
+			guest := connect(t, path)
+			guest.ok("hello", map[string]any{"protocol": 1, "via": "web:guest"})
+			if r := guest.call("session.run", map[string]any{"id": id, "text": "t"}); r.Error == nil || !strings.Contains(r.Error.Message, "only answers") {
+				t.Fatalf("a device that only answers started a run: %+v", r.Error)
+			}
+			if r := phone.call("session.run", map[string]any{"id": id, "text": " "}); r.Error == nil {
+				t.Fatal("an empty message started a run")
+			}
+
+			var started runResult
+			into(t, phone.ok("session.run", map[string]any{"id": id, "text": "change a.txt"}), &started)
+			if started.ID != id || !started.State.Unattended || started.State.AutoApprove != dontAsk {
+				t.Fatalf("started %+v", started)
+			}
+			waitRun(t, phone, id, "completed")
+			want := map[bool]string{false: "one\n", true: "two\n"}[dontAsk]
+			if got := read(t, filepath.Join(repo, "a.txt")); got != want {
+				t.Fatalf("after the run a.txt is %q, want %q", got, want)
+			}
+
+			// The same subscription shows the chat's question: a session.closed
+			// on the way here would fail until.
+			eval(phone, id, `(fs-write "b.txt" "b")`)
+			phone.until("prompt.confirm")
+			if _, err := os.Stat(filepath.Join(repo, "b.txt")); err == nil {
+				t.Fatal("a task whose run had ended wrote without asking")
+			}
+			if r := phone.call("session.run", map[string]any{"id": id, "text": "t"}); r.Error == nil || !strings.Contains(r.Error.Message, "Wait for the task") {
+				t.Fatalf("a run started over a question: %+v", r.Error)
+			}
+			var info sessionDetails
+			into(t, phone.ok("session.info", idParams{id}), &info)
+			if info.ApproveAll {
+				t.Fatal("the chat after the run still answers itself")
+			}
+		})
+	}
+}
+
+// A task nodwyn run started is a chat once its run ends too: with --yolo it
+// went on answering its own questions yes, for whoever wrote to it next.
+func TestATaskIsAskedAboutOnceItsRunEnds(t *testing.T) {
+	for _, yolo := range []bool{false, true} {
+		t.Run(fmt.Sprintf("yolo=%v", yolo), func(t *testing.T) {
+			srv := fake.New(fake.Turn{Content: "done\n" + run.CompleteLine})
+			defer srv.Close()
+			o := options(t)
+			o.Provider = llm.NewOllama(srv.URL)
+			path, _ := start(t, o)
+			c := connect(t, path)
+			c.hello()
+			repo := t.TempDir()
+			must.MkdirAll(t, filepath.Join(repo, ".nodwyn"), 0o755)
+			must.WriteFile(t, filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define lean-empty-reminders 0)\n"), 0o644)
+			trustRunFixture(t, o.Paths, repo)
+			var started runResult
+			into(t, c.ok("run.start", runParams{Repo: repo, Task: "t", Unattended: true, AutoApprove: yolo}), &started)
+			if done := waitRun(t, c, started.ID, "completed"); !done.Unattended || done.AutoApprove != yolo {
+				t.Fatalf("its record lost how it ran: %+v", done)
+			}
+			subscribed(t, c, started.ID, 0, 100)
+			eval(c, started.ID, `(fs-write "b.txt" "b")`)
+			// Answered by nobody, the write ends with its result.
+			for {
+				var ev sessionEvent
+				into(t, c.notice().Params, &ev)
+				if ev.Kind == "prompt.confirm" {
+					return
+				}
+				if ev.Kind == "eval.result" {
+					t.Fatal("nobody was asked about a write after the run")
+				}
+			}
+		})
 	}
 }
 

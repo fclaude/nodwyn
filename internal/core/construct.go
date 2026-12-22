@@ -45,6 +45,9 @@ type Options struct {
 	// a soft budget checkpoint continues up to the hard limit, and both are
 	// recorded as answered by "unattended".
 	Unattended bool
+	// Moved says that a resumed session was open until now, and is only
+	// answered by someone else (log.SessionStart.Moved).
+	Moved bool
 	// Titles offers the model the name-task tool, to name the task from its
 	// first request for the list it is shown in (ADR 39, amended
 	// 2026-10-23). The daemon sets it for the tasks it lists; off, the
@@ -613,9 +616,9 @@ func (s *Session) initialize() (err error) {
 	case o.NoConfirm:
 		confirmer = guard.DenyAll
 	case o.AutoApprove:
-		confirmer = guard.AutoAllow
+		confirmer = guard.Nobody(guard.AutoAllow)
 	case o.Unattended:
-		confirmer = guard.DenyAll
+		confirmer = guard.Nobody(guard.DenyAll)
 	}
 	g.SetConfirmer(confirmer)
 	return nil

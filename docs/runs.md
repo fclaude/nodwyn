@@ -1,9 +1,9 @@
 # Bounded supervised runs
 
 `nodwyn run` is a batch tool for scripts and benchmarks: it carries a task to
-its end with no conversation. It is not a way of working in the console,
-where every task is a chat and a long request is a message like any other
-(ADR 35). It submits the task to a running daemon. The driver is frontend
+its end with no conversation. In the console and the iPhone app every task is
+a chat (ADR 35), and **Run unattended** beside a message has the task work on it the
+same way ([below](#from-the-console-or-a-phone)). It submits the task to a running daemon. The driver is frontend
 policy above the existing core session, plan gate and turn loop. It adds no
 tool permissions, bypasses no checker, and does not change the loop's host
 interface.
@@ -16,11 +16,11 @@ nodwyn run --task task.txt --repo . --budget-wall 2h --max-turns 20
 nodwyn ui
 ```
 
-The console does not start or resume runs. It shows a run started here,
-and its Stop ends it; a message afterwards goes on with the task as a chat.
+The console shows a run started here, and its Stop ends it; a message
+afterwards goes on with the task as a chat, whose questions come to you.
 `run.start` and `run.resume` with `auto_approve` or `unattended`
-are refused to an actor relayed from a paired device, and no browser's
-bridge relays a run method ([browser view](browser.md)).
+are refused to an actor relayed from a paired device that only answers, and no
+browser's bridge relays a `run.` method ([browser view](browser.md)).
 
 A run's writes in its folder go ahead without asking, as every session's
 do (`[approval] writes`, ADR 35). A supervised run's other confirms are
@@ -91,6 +91,9 @@ A successful plain model response whose exact final line is
 `NODWYN_RUN_COMPLETE` ends the run as **model-reported completion**. This is not
 proof that the task is correct or complete. Tool results, responses containing
 tool calls, truncated responses, and marker substrings do not signal completion.
+A turn that changed no file is asked about that once, after which the model may
+answer without the line it has already said: in an unattended run the turn
+completes the run all the same.
 The final reply is the last one the conversation still shows: a reply inside a
 folded context, such as a reviewer sub-agent's verdict, is not the model's
 answer, so it neither completes a run nor hides the model's completion line.
@@ -168,8 +171,28 @@ A resume never brings either back from the log: `nodwyn run resume SESSION`
 resumes a supervised run, and `--unattended` (with `--yolo` if
 wanted) must be said again, as the person resuming decides how it goes on. The console shows
 an unattended run as such ("Unattended run"), and its
-**Stop** ends it. The console does not start or resume runs: `nodwyn run`
-(or `run.start` and `run.resume` over the [protocol](protocol.md)) does.
+**Stop** ends it.
+
+When an unattended or `--yolo` run ends, however it ends, the daemon opens its
+task again as a chat, so that a message sent to it later asks you and is not
+answered as the run was. (Until 2026-12-22 it was.) A sandbox run's
+session stays as it is, for what its commands left running.
+
+### From the console or a phone
+
+**Run unattended**, in New task's **Options** or in a task's reply box, sends the
+message as `session.run`: the task works on it turn after turn by the rules above.
+It is there on the computer nodwyn runs on and on a device signed in with your
+passkey, the iPhone app included, and not on a device that only answers or over a link
+from another nodwyn.
+
+- The task is the one you opened: its model, limits, label, attachments and worktree
+  stay. It has no deadline or turn count of its own, so for a bound set the task's
+  **Limits**; **Stop** ends it.
+- Questions are answered no. If the task's **Don't ask** is on, ordinary ones are
+  answered yes, as `--yolo` does.
+- The box is for that message alone: the next task and the next message start with it
+  off. When the run ends the task is a chat again, with **Don't ask** off.
 
 Repository startup code and approval files require the external trust review in
 [ADR 45](adr/0045-project-trust-and-security-boundaries.md), including for unattended

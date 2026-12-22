@@ -240,7 +240,8 @@ limits, models and default model, with no touch (its approvals, loosening ones a
 
 | | Console | Line mode | CLI |
 |---|---|---|---|
-| Start, stop, resume a run | shows a run and **Stop** aborts it; starts none (ADR 35) | — | `nodwyn run` |
+| Have a message worked on unattended (`session.run`, ADR 18) | **Run unattended** in New task's Options and in the reply box, on this computer or a device signed in with a passkey; not for a task on a linked host | not built | `nodwyn run --unattended`, a task of its own |
+| Start, stop, resume a run with a deadline and a turn count | shows a run and **Stop** aborts it; starts none | — | `nodwyn run` |
 | A run in sandbox mode, on a disposable machine whose every path but nodwyn's own and credential files is its tools' (`sandbox`, ADR 55) | shows it as the unattended run it is; starts none | — | `nodwyn run --sandbox container`, and again at `resume` |
 
 ## The iPhone app (ADR 64)
@@ -259,6 +260,7 @@ the bridge grants the device it paired as; it offers a control only when
 | A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes; it opens on the latest 30 entries, and **Show earlier messages** gives the ones before; the work box's connections (`box.egress`) as the console says them |
 | Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
 | Send, steer, queue, stop, resume a closed task | yes; every queued message is listed, whichever client queued it |
+| Have a message worked on unattended (`session.run`, ADR 18) | yes, on a phone signed in with the passkey: a switch in New task, and one under the reply box while a message to an idle task is being written |
 | Attach a file (ADR 22): photos from the library, files from Files | yes, the reply box's paperclip, to an open idle task (`POST /attach`, as the console stages it); a photo goes as PNG or JPEG drawn again without its location and other metadata, a GIF as it is; an image's confirm is answered on the page while its upload waits |
 | Open a document of the task (`document.preview`, ADR 70) | not built |
 | Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message a `turn.snapshot` names, after a confirm, when the task is idle; putting the changes back is the console's |

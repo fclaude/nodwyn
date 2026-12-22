@@ -855,8 +855,8 @@ http, where browsers allow no passkeys) can read tasks, start and steer them,
 and answer approvals once, as the core offers; it can also restore a kept file version, save project notes,
 read the policy files, see the credentials, stop a run and invite another
 device that only answers. Its tasks ask what Settings › General › Approvals
-says they ask. It cannot start or resume a run that answers its own requests
-(unattended, judged, or saying yes), turn on "don't ask", turn a task's
+says they ask. It cannot start a run that nobody answers (it is shown no **Run
+unattended**), turn on "don't ask", turn a task's
 limits off or on (its tasks start with them on), save a credential binding,
 write a policy file, unlock or create the keychain or change its passphrase,
 add, replace, allow, authorize or remove a credential (a key the model asks
@@ -1335,6 +1335,15 @@ exercised by those mocks.
 Every task Home starts is a chat (ADR 35). A request that takes long is a
 message like any other: the turn goes on until the model answers or a hard
 limit stops it, and asks you only what Settings › General › Approvals leaves to you.
+
+**Run unattended**, in New task's **Options** and in the reply box of an open, idle
+task, has the task go on by itself: turn after turn until the model says the work is
+done or a turn changes nothing, with every question answered no (or ordinary ones yes,
+while the task's Don't ask is on). It is one box for one message, never kept. Your message
+is shown once, however many turns work on it, and the conversation says that the run
+started, why each turn was followed by another, and how it ended. Then the task is a chat
+again, and asks you. A device that only answers is not shown it, and neither is a task
+on a linked host ([runs](runs.md)).
 
 `nodwyn run` carries a task to its end with no conversation, for scripts
 and benchmarks ([runs](runs.md)). The console shows such a run like any

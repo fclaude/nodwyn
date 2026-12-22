@@ -39,6 +39,48 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(t.nodes.filter { $0.turn > 0 }.count, 0)
     }
 
+    // A run works by itself for turns on end: the person reads what they
+    // asked once, how it went on, who answered its questions and how it
+    // ended, and none of what the harness tells the model about runs.
+    func testAnUnattendedRunReadsAsOneRequest() {
+        let t = drawn([
+            event("session.resume", ["moved": true]),
+            event("run.state", ["status": "running", "task": "Grow it", "unattended": true]),
+            event("run.turn", ["number": 1]),
+            event("user.msg", ["text": "Run task:\nGrow it\n\nThis is turn 1."]),
+            event("tool.call", ["id": "a", "name": "shell-exec", "origin": "model", "args": ["cmd": "make"]]),
+            event("guard.decision", ["prim": "shell-exec", "origin": "model", "decision": "confirm", "answer": "no", "actor": "unattended"]),
+            event("tool.result", ["id": "a", "name": "shell-exec", "ok": false, "error": "denied", "ms": 1]),
+            event("llm.resp", ["content": "Half of it."]),
+            event("run.checkpoint", ["number": 1, "allowed": true, "actor": "unattended", "reason": "turn 1 changed the files"]),
+            event("run.turn", ["number": 2]),
+            event("user.msg", ["text": "Run task:\nGrow it\n\nThis is turn 2."]),
+            event("llm.resp", ["content": "All of it.\nNODWYN_RUN_COMPLETE"]),
+            event("run.state", ["status": "completed", "task": "Grow it", "unattended": true]),
+            event("session.resume", ["moved": true]),
+            event("user.msg", ["text": "Thanks"]),
+        ])
+        XCTAssertEqual(t.nodes.filter { $0.kind == .user }.map(\.text), ["Grow it", "Thanks"])
+        let lines = outline(t.nodes).joined(separator: "\n")
+        for words in ["Unattended run started: questions are answered no", "Went on by itself: turn 1 changed the files", "All of it.", "Unattended run finished: the model says the work is done"] {
+            XCTAssertTrue(lines.contains(words), "“\(words)” is not in:\n\(lines)")
+        }
+        func results(_ nodes: [TNode]) -> String { nodes.map { $0.result + results($0.children) }.joined(separator: "\n") }
+        XCTAssertTrue(results(t.nodes).contains("declined: nobody to ask"), results(t.nodes))
+        for words in ["NODWYN_RUN_COMPLETE", "Run task:", "Resumed"] {
+            XCTAssertFalse(lines.contains(words), "“\(words)” is in:\n\(lines)")
+        }
+    }
+
+    // One that stopped says why once, whoever said it.
+    func testARunThatStoppedSaysWhyOnce() {
+        let stopped: JSON = ["status": "stopped", "reason": "turn 1 changed nothing", "unattended": true]
+        let judged = drawn([event("run.checkpoint", ["number": 1, "allowed": false, "actor": "unattended", "reason": "turn 1 changed nothing"]), event("run.state", stopped)])
+        XCTAssertEqual(outline(judged.nodes).filter { $0.contains("changed nothing") }.count, 1)
+        let cut = drawn([event("run.state", stopped)])
+        XCTAssertTrue(outline(cut.nodes).joined().contains("Unattended run stopped: turn 1 changed nothing"))
+    }
+
     // The page lays out every entry it shows, so a long conversation opens on
     // its latest ones; what arrives later is added and nothing drops away.
     func testALongConversationOpensOnItsLatestEntries() {

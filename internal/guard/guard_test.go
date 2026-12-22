@@ -251,6 +251,35 @@ func TestAutoAllowAnswersConfirmsButNotDenials(t *testing.T) {
 	}
 }
 
+type decisions struct{ got []log.GuardDecision }
+
+func (d *decisions) Record(_ log.Kind, payload any) (log.Event, error) {
+	d.got = append(d.got, payload.(log.GuardDecision))
+	return log.Event{}, nil
+}
+
+// With nobody to ask, the record says so: "you denied" was shown of a question
+// the person never saw, and the model was told that they had refused.
+func TestAnAnswerNobodyGaveIsRecordedAsNobodys(t *testing.T) {
+	p := &scheme.Prim{Name: "fs-write", Meta: scheme.Meta{Doc: "d", Irreversible: true}}
+	for name, tc := range map[string]struct {
+		confirmer Confirmer
+		answer    string
+	}{"no": {DenyAll, "no"}, "yes": {AutoAllow, "yes"}} {
+		t.Run(name, func(t *testing.T) {
+			var kept decisions
+			err := New(Nobody(tc.confirmer), &kept, MetaPolicy{}).Before(context.Background(), p, nil)
+			if len(kept.got) != 1 || kept.got[0].Actor != Unattended || kept.got[0].Answer != tc.answer {
+				t.Fatalf("recorded %+v", kept.got)
+			}
+			var denied *scheme.Denied
+			if tc.answer == "no" && (!errors.As(err, &denied) || !strings.Contains(denied.Reason, "nobody is there to ask")) {
+				t.Fatalf("the refusal says %v", err)
+			}
+		})
+	}
+}
+
 func TestRepoPinMounts(t *testing.T) {
 	root, ref, shared, outside := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
 	pin := RepoPin{Root: root, Mounts: []Mount{{Path: ref}, {Path: shared, Write: true}}}

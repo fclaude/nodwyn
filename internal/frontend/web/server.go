@@ -935,7 +935,9 @@ func (b *bridge) tierOf(method string) tier {
 	// are secrets the person types, and the passphrase is its own proof.
 	// The folder last picked, and the choices a new task starts with, only
 	// remember.
-	case "session.model.set", "session.judge.set", "schedule.set", "session.secret", "keychain.unlock", "workspace.active", "newtask.last", "startup.read", "trust.read":
+	// Letting a task work with nobody answering it (session.run) is such a
+	// choice too, as a schedule is (ADR 18 §5, ADR 30).
+	case "session.model.set", "session.judge.set", "session.run", "schedule.set", "session.secret", "keychain.unlock", "workspace.active", "newtask.last", "startup.read", "trust.read":
 		return tierPerson
 	// A linked host's link is this computer's authority there (ADR 54): the
 	// person uses it, from this computer or their passkey's device, and a
@@ -1059,8 +1061,10 @@ func linkWidens(method string, params json.RawMessage) string {
 	return ""
 }
 
-// linkRefused are the methods a paired device has that a link does not.
-var linkRefused = map[string]bool{"devices.invite": true}
+// linkRefused are the methods a paired device has that a link does not: an
+// invitation, and a run nobody answers, since a link's token is kept on
+// another computer and turns no task's questions off (linkWidens).
+var linkRefused = map[string]bool{"devices.invite": true, "session.run": true}
 
 // access is what a caller may do with a method.
 type access int

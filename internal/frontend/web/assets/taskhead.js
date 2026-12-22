@@ -42,8 +42,8 @@ export const headMethods = {
       h("button", { type: "button", class: `menu-item${danger ? " danger" : ""}`, disabled: disabled || !this.conn.live || this.acting, title: title || undefined, onclick: (event) => { this.menuOpen = false; event.target.closest("details")?.removeAttribute("open"); handler(); } }, label);
     if (this.conn.has("conversation.search") && this.conn.has("log.context")) menu.push(h("a", { class: "menu-item", href: this.desk.at(`search/${encodeURIComponent(item.id)}`), "aria-label": "Search conversation", onclick: () => (this.menuOpen = false) }, "Search"));
     if (this.conn.has("schedule.read") && (this.conn.has("schedule.set") || item.schedule?.definition)) menu.push(entry("Schedule…", () => manageSchedule(this.conn, item.id, async () => { await this.desk.refresh(); if (this.item?.id === item.id) { this.item = this.desk.sessions.get(item.id) || item; this.header(); if (this.item.open) await this.loadInfo(); } })));
-    // A run comes from nodwyn run (ADR 35): Stop ends it, and a message
-    // afterwards goes on with the task as a chat. A request waiting outside
+    // Stop ends a run too, and a message afterwards goes on with the task as
+    // a chat. A request waiting outside
     // a turn, an image's confirm, is stopped too: it is declined. It is shown
     // only while there is something to stop.
     if (this.canStop()) {

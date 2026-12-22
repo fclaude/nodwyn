@@ -18,6 +18,14 @@ While a turn runs, you can write a message and choose **Queue** to send it after
 
 The heading shows the action that fits the state: **Stop** while the model works, **Resume** once the task is saved. The **⋯** menu holds the rarer ones: **Search** within the task, **Schedule…**, **Close**, **Archive** and **Delete**.
 
+## Leaving it to work by itself
+
+A chat stops at the end of each turn and waits for you. For work that needs no answers, tick **Run unattended** before you send: it's in New task's **Options**, and in the reply box of an idle task. The task then goes on turn after turn until the model says the work is done, or until a turn changes nothing. Nobody is asked anything. A question, such as a command reaching a new host, is answered no, and the conversation says so.
+
+It works from your phone too, once that is signed in with [your passkey](server.html). A phone you only invited doesn't have it.
+
+The task has no time limit of its own, so give it **Limits** first if you want one, and **Stop** ends it whenever you like. When it ends, the task is an ordinary conversation again, and your next message to it asks you as usual.
+
 ## The panel on the right
 
 At the top, three numbers stay put across every tab: what the task has spent so far (it says *unpriced* when the provider gives no prices), how long the current turn has run, and how full the context window is. A warning line appears when any of them reaches 90% of its limit.

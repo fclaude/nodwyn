@@ -49,17 +49,13 @@ type SessionInfo struct {
 // Title is what a person reads a session by: its name, the one a person
 // gave it or the one the model gave it from its first message (ADR 39,
 // amended 2026-10-23), else the first sentence of the first message when it
-// is short, else its first words. A run's first message is the run's prompt
-// around its task, so a run is read by the task.
+// is short, else its first words. A task that began as a run is read by what
+// the run was given (FirstMessage); a later run does not rename it.
 func (i SessionInfo) Title() string {
 	if i.Name != "" {
 		return i.Name
 	}
-	text := i.FirstMessage
-	if i.Run != nil && strings.TrimSpace(i.Run.Task) != "" {
-		text = i.Run.Task
-	}
-	title, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	title, _, _ := strings.Cut(strings.TrimSpace(i.FirstMessage), "\n")
 	title = strings.TrimSpace(title)
 	if end := strings.IndexAny(title, ".?!"); end > 0 && end < 90 && (end+1 == len(title) || title[end+1] == ' ') {
 		title = title[:end+1]
@@ -170,6 +166,11 @@ func (f *infoFold) observe(id string, ev log.Event) error {
 		if ev.Decode(&r) == nil {
 			r.Task = redact.Redact(r.Task, nil).Text
 			info.Run = &r
+			// The first message of a run is the harness's prompt around its
+			// task: the task is what the person wrote.
+			if !f.First && strings.TrimSpace(r.Task) != "" {
+				info.FirstMessage, f.First = r.Task, true
+			}
 		}
 	case log.KindSessionTitle:
 		var t log.SessionTitle

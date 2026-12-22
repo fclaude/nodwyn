@@ -115,7 +115,6 @@ private let auditLabels: [String: String] = [
     "context.narrow": "Started a focused context",
     "context.widen": "Back to the whole conversation",
     "context.fold": "Folded a focused context away",
-    "run.state": "Run state recorded",
     "run.checkpoint": "Run checkpoint answered",
     "note": "Note",
 ]
@@ -164,6 +163,11 @@ final class Transcript {
     @ObservationIgnored private var thought: TNode?
     @ObservationIgnored private var usage: TNode?
     @ObservationIgnored private var tokens = Tokens()
+    // The run being drawn: its task in the person's words, the turn whose
+    // message comes next, and whether its checkpoint said why it stopped.
+    @ObservationIgnored private var runTask = ""
+    @ObservationIgnored private var runTurn = 0
+    @ObservationIgnored private var runStopped = false
 
     final class CommandGroup {
         var el: TNode
@@ -200,6 +204,9 @@ final class Transcript {
     func reset() {
         from = 0
         root.children = []
+        runTask = ""
+        runTurn = 0
+        runStopped = false
         endTurn()
         narrowed = []
         publish()
@@ -332,7 +339,12 @@ final class Transcript {
         case "user.msg":
             endTurn()
             narrowed = []
-            let t = TNode(.user, label: "You", text: p["text"].str)
+            // A run sends its task again each turn, with what the harness
+            // tells the model about runs: the person wrote it once.
+            let run = runTurn
+            runTurn = 0
+            if run > 1 { break }
+            let t = TNode(.user, label: "You", text: run > 0 ? runTask : p["text"].str)
             if let last = root.children.last, last.kind == .attached {
                 t.children = last.children
                 last.remove()
@@ -399,7 +411,19 @@ final class Transcript {
             }
             let detail = p["plan"].str.isEmpty ? p["reason"] : p["plan"]
             audit(label, detail.str.isEmpty ? nil : detail)
+        case "run.state":
+            // Why a run ended is said once: by its checkpoint, when that
+            // ended it.
+            endTurn()
+            let said = runStopped
+            runStopped = false
+            let alone = p["unattended"].bool ? "Unattended run" : "Run"
+            if p["status"].str == "running" {
+                runTask = p["task"].str
+                audit("\(alone) started\(p["auto_approve"].bool ? ": ordinary questions are answered yes" : p["unattended"].bool ? ": questions are answered no" : "")", p, outside: true)
+            } else if p["status"].str == "completed" { audit("\(alone) finished: the model says the work is done", p, outside: true) } else if !said { audit("\(alone) stopped: \(p["reason"].str.isEmpty ? p["status"].str : p["reason"].str)", p, cls: "bad") }
         case "run.checkpoint":
+            runStopped = !p["allowed"].bool
             if p["actor"].str == "unattended" { audit("\(p["allowed"].bool ? "Went on" : "Stopped") by itself: \(p["reason"].str)", p, cls: p["allowed"].bool ? "" : "bad") } else { audit(auditLabels[kind]!, p) }
         case "plan.step":
             if marks == nil {
@@ -416,6 +440,7 @@ final class Transcript {
             marks!.el.detail = notes
         case "run.turn":
             endTurn()
+            runTurn = runTask.isEmpty ? 0 : p["number"].int ?? 0
             root.append(TNode(.marker, label: "Run · turn \(p["number"].str)"))
         case "eval.req":
             let actor = p["actor"].str
@@ -438,7 +463,9 @@ final class Transcript {
             endTurn()
         case "session.resume":
             endTurn()
-            root.append(TNode(.marker, label: "Resumed"))
+            // One that a run began or ended with stopped nothing: the run's
+            // own lines say what changed.
+            if !p["moved"].bool { root.append(TNode(.marker, label: "Resumed")) }
         case "session.model":
             let what = "\(p["model"].str)\(p["effort"].str.isEmpty ? "" : " · \(p["effort"].str) effort")"
             audit(p["queued"].bool ? "Next message: \(what)" : "Model: \(what)")
@@ -542,7 +569,9 @@ final class Transcript {
         let previousFold = fold
         let content = p["content"].str
         let aside = !content.isEmpty && asideAgent() != nil ? content : ""
-        let said = aside.isEmpty ? content : ""
+        // A run's last line for the harness is not for the person, who reads
+        // that the run finished.
+        let said = aside.isEmpty ? content.replacingOccurrences(of: #"\n?NODWYN_RUN_COMPLETE\s*$"#, with: "", options: .regularExpression) : ""
         if !said.isEmpty { fold = nil }
         thought = nil
         let thinkingText = p["thinking"].str
@@ -765,7 +794,7 @@ final class Transcript {
         let c = batch ?? call
         var text = ""
         let d = p["decision"].str, actor = p["actor"].str, answer = p["answer"].str, scope = p["scope"].str
-        if d == "deny" { text = "denied" } else if p["checker"].str == "standing" { text = p["reason"].str.contains("approval.writes") ? "went ahead: a write in the folder" : "standing approval" } else if d == "confirm" && actor == "judge" { text = answer == "yes" ? "the judge allowed" : "the judge refused" } else if d == "confirm" && actor == "unattended" { text = "declined: nobody to ask" } else if d == "confirm" && scope == "all" { text = "allowed: don't ask" } else if d == "confirm" && actor == "setting" { text = "allowed by Settings › General › Approvals" } else if d == "confirm" { text = answer == "yes" ? (!scope.isEmpty && scope != "once" ? "you allowed · \(scope)" : "you allowed once") : answer == "turn" ? "allowed for this turn" : "you denied" }
+        if d == "deny" { text = "denied" } else if p["checker"].str == "standing" { text = p["reason"].str.contains("approval.writes") ? "went ahead: a write in the folder" : "standing approval" } else if d == "confirm" && actor == "judge" { text = answer == "yes" ? "the judge allowed" : "the judge refused" } else if d == "confirm" && actor == "unattended" { text = answer == "yes" ? "went ahead: nobody to ask" : "declined: nobody to ask" } else if d == "confirm" && scope == "all" { text = "allowed: don't ask" } else if d == "confirm" && actor == "setting" { text = "allowed by Settings › General › Approvals" } else if d == "confirm" { text = answer == "yes" ? (!scope.isEmpty && scope != "once" ? "you allowed · \(scope)" : "you allowed once") : answer == "turn" ? "allowed for this turn" : "you denied" }
         if let c, p["origin"].str == "model", indexing.contains(c.name), p["prim"].str != c.name, !(d == "confirm" && actor != "not asked") { return }
         guard let c, p["origin"].str == "model" else {
             if d != "allow" || p["checker"].bool { audit("Guard: \(p["prim"].str) \(d)\(p["reason"].str.isEmpty ? "" : " · \(p["reason"].str)")", p, cls: d == "deny" ? "bad" : "") }

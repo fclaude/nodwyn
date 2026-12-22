@@ -40,7 +40,7 @@ func TestTerminalInvitationsAuthoriseComputerLinks(t *testing.T) {
 			if got := b.allowed("settings.write", c); got != owner {
 				t.Fatalf("settings access = %v, want %v", got, owner)
 			}
-			for _, method := range []string{"settings.provider.write", "credentials.add", "trust.set", "devices.authorise"} {
+			for _, method := range []string{"settings.provider.write", "credentials.add", "trust.set", "devices.authorise", "session.run"} {
 				if b.access(method, c) != refused {
 					t.Errorf("a computer link acquired sensitive method %s", method)
 				}

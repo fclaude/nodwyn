@@ -88,7 +88,11 @@ export const composerMethods = {
     // so it shows the box only while it is on.
     const onComputer = this.conn.has("session.model.set");
     const offered = onComputer ? !!(this.info?.approve_all_offered || this.info?.approve_all) : !!this.info?.approve_all;
-    box.hidden = !this.conn.has("session.approve_all") || !open || !offered || !!(run && (run.auto_approve || run.unattended || run.judge));
+    box.hidden = !this.conn.has("session.approve_all") || !open || !offered || !!(running && (run.auto_approve || run.unattended || run.judge));
+    const alone = this.el.unattended;
+    alone.hidden = !this.conn.has("session.run") || !open || this.busy || running || prompt;
+    if (alone.hidden && !this.acting) alone.querySelector("input").checked = false;
+    alone.classList.toggle("on", alone.querySelector("input").checked);
     const check = box.querySelector("input");
     const approveAll = this.switching ? this.approveAllPending : !!this.info?.approve_all;
     check.checked = !!approveAll;
@@ -312,7 +316,10 @@ export const composerMethods = {
           this.acting = true;
         }
       }
-      await this.conn.call("session.send", { id: item.id, text });
+      if (this.el.unattended.querySelector("input").checked) {
+        await this.conn.call("session.run", { id: item.id, text });
+        await this.desk.refresh();
+      } else await this.conn.call("session.send", { id: item.id, text });
       if (drafts.get(item.id) === text) drafts.delete(item.id);
       if (version === this.version && this.el.reply.value === text) {
         this.el.reply.value = "";

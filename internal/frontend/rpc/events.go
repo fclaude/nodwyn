@@ -14,6 +14,9 @@ type eventStream struct {
 	mu          sync.Mutex
 	session     *core.Session
 	subscribers map[*peer]uint64 // ignore queued durable events through this seq
+	// moving says the task is being opened again another way (reopen): the
+	// clients stay subscribed, and are not told that it closed.
+	moving bool
 }
 type notification struct {
 	JSONRPC string `json:"jsonrpc"`
@@ -39,15 +42,42 @@ func (stream *eventStream) publish(ev event.Event) {
 		}
 	}
 }
-func (stream *eventStream) closed() {
+
+// move keeps the subscribers while the task is opened again, and settle ends
+// that: with the session that was opened, whose events they get from then on,
+// or with nil when it could not be, and they are told that the task closed.
+func (stream *eventStream) move() {
 	stream.mu.Lock()
 	defer stream.mu.Unlock()
+	stream.moving = true
+}
+func (stream *eventStream) settle(session *core.Session) {
+	stream.mu.Lock()
+	stream.moving = false
+	if session != nil {
+		stream.session = session
+	}
+	stream.mu.Unlock()
+	if session == nil {
+		stream.closed()
+	}
+}
+
+// closed tells the subscribers that the task closed, and says whether it
+// did: not while it is being opened again.
+func (stream *eventStream) closed() bool {
+	stream.mu.Lock()
+	defer stream.mu.Unlock()
+	if stream.moving {
+		return false
+	}
 	for client := range stream.subscribers {
 		client.enqueue(notification{"2.0", "session.closed", struct {
 			ID string `json:"id"`
 		}{stream.session.ID()}})
 	}
 	clear(stream.subscribers)
+	return true
 }
 
 type subscription struct {

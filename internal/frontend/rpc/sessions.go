@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/user"
@@ -45,6 +46,9 @@ type server struct {
 	// resuming holds, for each task being resumed without the lock, a
 	// channel closed when that resume is done.
 	resuming map[string]chan struct{}
+	// reopening are those of them that a client sees open all the while
+	// (reopen).
+	reopening map[string]bool
 	// notify shows a notice on this computer's desktop (WithNotify): nil
 	// in tests and in the browser demo, so neither ever shows one.
 	// notifyOn is notify.desktop, read by the sessions' drain goroutines,
@@ -59,6 +63,8 @@ type server struct {
 	// notices being sent.
 	push   func(context.Context, PushNotice)
 	pushes sync.WaitGroup
+	// runs are the goroutines waiting for a run to end (startRun).
+	runs sync.WaitGroup
 	// login is where this computer's login item goes and the nodwyn it
 	// runs (WithStartup); a daemon without it offers none.
 	login *loginItem
@@ -109,6 +115,21 @@ func (s *server) slow(id string, work func()) {
 		}
 	}()
 	work()
+}
+
+// settled waits, without the lifecycle lock, while a task is being closed or
+// opened (slow), and says whether it waited: what it read before may have
+// changed.
+func (s *server) settled(id string) bool {
+	waited := false
+	for s.resuming[id] != nil {
+		done := s.resuming[id]
+		s.mu.Unlock()
+		<-done
+		s.mu.Lock()
+		waited = true
+	}
+	return waited
 }
 
 type sessionInfo struct {
@@ -327,6 +348,7 @@ var methodTable = map[string]handler{
 	"session.unsubscribe":          (*server).unsubscribeSession,
 	"session.eval":                 (*server).eval,
 	"session.send":                 (*server).send,
+	"session.run":                  (*server).runSession,
 	"session.subscribe":            (*server).subscribe,
 	"log.read":                     (*server).readLog,
 	"conversation.search":          (*server).searchConversation,
@@ -393,7 +415,26 @@ func (s *server) dispatch(req request, client *peer) (any, *rpcError) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if id := taskOf(req.Params); id != "" && !strings.HasPrefix(req.Method, "run.") {
+		// What is asked of a task whose run just ended is asked of the chat
+		// it becomes, not of the unattended session about to be closed.
+		if s.reopening[id] {
+			s.settled(id)
+		}
+		s.attend(id)
+	}
 	return call(s, req, client)
+}
+
+// taskOf is the task a request names, "" for none.
+func taskOf(raw json.RawMessage) string {
+	var p struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(raw, &p) != nil {
+		return ""
+	}
+	return p.ID
 }
 
 // viaName is what a relaying client may claim: a short lower-case label.
@@ -443,7 +484,8 @@ func (s *server) list(req request, _ *peer) (any, *rpcError) {
 	for _, i := range infos {
 		owned, open := s.sessions[i.ID]
 		busy := open && (owned.session.Busy() || owned.driver.Active())
-		entry := sessionInfo{ID: i.ID, Repo: i.Repo, Open: open, Busy: busy, FirstMessage: i.FirstMessage, LastEvent: i.LastEvent, InFlight: i.InFlight, Truncated: i.Truncated,
+		// A task on its way from a run to a chat, or back, is open to a client.
+		entry := sessionInfo{ID: i.ID, Repo: i.Repo, Open: open || s.reopening[i.ID], Busy: busy, FirstMessage: i.FirstMessage, LastEvent: i.LastEvent, InFlight: i.InFlight, Truncated: i.Truncated,
 			Title: i.Title(), Started: i.Started, Changes: i.Changes, Archived: i.Archived, Worktree: i.Worktree}
 		if entry.Changes == nil {
 			entry.Changes = []string{}
@@ -529,11 +571,7 @@ func (s *server) resume(req request, _ *peer) (any, *rpcError) {
 	owned, id, err := s.session(req)
 	// Another client is resuming it: wait for that, then describe what it
 	// opened, as for a task already open.
-	for err != nil && s.resuming[id] != nil {
-		done := s.resuming[id]
-		s.mu.Unlock()
-		<-done
-		s.mu.Lock()
+	if err != nil && s.settled(id) {
 		owned, id, err = s.session(req)
 	}
 	if err == nil {
@@ -960,6 +998,16 @@ func (s *server) readRuns(req request, _ *peer) (any, *rpcError) {
 }
 
 func (s *server) own(session *core.Session, drivers ...*run.Driver) {
+	var driver *run.Driver
+	if len(drivers) > 0 {
+		driver = drivers[0]
+	}
+	s.adopt(session, driver, &eventStream{session: session, subscribers: make(map[*peer]uint64)})
+}
+
+// adopt is own with the stream of clients the session's events go to, which
+// a task opened again keeps.
+func (s *server) adopt(session *core.Session, driver *run.Driver, stream *eventStream) {
 	if s.closing {
 		// Made while the daemon was shutting down: nothing will close it
 		// later.
@@ -970,12 +1018,7 @@ func (s *server) own(session *core.Session, drivers ...*run.Driver) {
 		_ = session.Close()
 		return
 	}
-	var driver *run.Driver
-	if len(drivers) > 0 {
-		driver = drivers[0]
-	}
 	drained := make(chan struct{})
-	stream := &eventStream{session: session, subscribers: make(map[*peer]uint64)}
 	s.sessions[session.ID()] = ownedSession{session: session, driver: driver, drained: drained, stream: stream}
 	s.watch.update(session, true, driver.Active())
 	go func() {
@@ -996,9 +1039,62 @@ func (s *server) own(session *core.Session, drivers ...*run.Driver) {
 			away.tell()
 		}
 		away.tell()
-		stream.closed()
-		s.watch.update(session, false)
+		if stream.closed() {
+			s.watch.update(session, false)
+		}
 	}()
+}
+
+// reopen closes an open task at rest and opens it again from its log with
+// options, which say who answers it: that is settled when a session is made,
+// since its prompts and tools follow from it. The clients that show the task
+// stay subscribed; the caller hands the session to adopt with owned's stream.
+// When it cannot be opened again it stays closed, and they are told so.
+func (s *server) reopen(owned ownedSession, options core.Options) (*core.Session, *rpcError) {
+	id := owned.session.ID()
+	delete(s.sessions, id)
+	if s.reopening == nil {
+		s.reopening = make(map[string]bool)
+	}
+	s.reopening[id] = true
+	defer delete(s.reopening, id)
+	owned.stream.move()
+	options.Repo = ""
+	options.NoConfirm = false
+	options.Moved = true
+	var session *core.Session
+	var err error
+	s.slow(id, func() {
+		if err = s.wind(owned); err == nil {
+			session, err = core.Resume(options, id)
+		}
+	})
+	owned.stream.settle(session)
+	if err != nil {
+		s.watch.publish(sessionState{ID: id}, false)
+		return nil, failure(-32000, err.Error())
+	}
+	return session, nil
+}
+
+// attend makes a task whose run ended an ordinary chat again. Until
+// 2026-12-22 it stayed the unattended session it was, so that a message sent
+// to it later, from a phone too, had its questions answered as the run's were:
+// no, or yes with --yolo. A sandbox's session stays as it is, for what its
+// commands left running (ADR 55), on a machine that is thrown away.
+func (s *server) attend(id string) {
+	owned := s.sessions[id]
+	if owned.driver == nil || owned.driver.Active() || s.closing {
+		return
+	}
+	if state := owned.driver.Info(); state.Sandbox || !(state.Unattended || state.AutoApprove) {
+		return
+	}
+	options := s.options
+	options.AutoApprove, options.Unattended = false, false
+	if session, err := s.reopen(owned, options); err == nil {
+		s.adopt(session, nil, owned.stream)
+	}
 }
 
 // wind stops a session's run, closes it and waits for its events to drain.

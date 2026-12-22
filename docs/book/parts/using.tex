@@ -244,8 +244,8 @@ provider that cannot read one refuses that request, and the turn says so
   folders, Settings for what a task does without asking (Approvals), how
   long a call may hang, the models and their settings, the judge and the keychain. Every task
   it starts is a chat, and a long request is a message like any other
-  (\adr{35}); it starts no runs, but shows one that \code{nodwyn run}
-  started. Its sidebar lists tasks under their folders, the latest active
+  (\adr{35}); \textbf{Run unattended} beside a message has the task work on
+  it by itself, turn after turn. Its sidebar lists tasks under their folders, the latest active
   first; a task can be named, and a closed one archived or deleted
   (\adr{39}). For a git workspace, the checked-by-default
   \textbf{In a worktree} choice starts a task in a git worktree of its own,
@@ -1048,9 +1048,12 @@ write in the folder is one), or answered yes with
 only after a turn that changed the files. A resume restores
 none of these flags: give them to \code{nodwyn run resume} again.
 
-The console does not start or resume runs. It shows a run started
-elsewhere, and its Stop ends it; a message sent afterwards goes on with the
-task as a chat.
+The console shows such a run, and its Stop ends it. It starts one too:
+\textbf{Run unattended}, in New task's Options and in the reply box, has a
+task work on that message as \code{-{}-unattended} does. It is offered on this
+computer and on a device signed in with your passkey, never on one that only
+answers. When a run nobody answered ends, its task is a chat again: what
+you send it afterwards asks you.
 
 \chapter{Building \nodwyn{} with \nodwyn}
 

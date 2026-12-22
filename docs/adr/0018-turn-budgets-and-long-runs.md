@@ -53,7 +53,8 @@ whether to go on, and that yes approves no tool.
 - **The plan is the run's**, not the turn's. Each turn records one before anything
   irreversible; later turns carry it with the steps already marked.
 - The run ends when a reply's last line is exactly `NODWYN_RUN_COMPLETE`, which is the
-  model's word and no proof, at its own deadline or turn count, both optional, or at the
+  model's word and no proof. It counts when that reply is not the turn's last, since a
+  turn that changed no file is asked about it once. A run also ends at its own deadline or turn count, both optional, or at the
   spend limit. A turn stopped by another limit may be followed by the next; one ended by
   the progress guard or an error may not.
 - A run resumes from its log, with its deadline and turn count. A turn with no recorded
@@ -62,8 +63,18 @@ whether to go on, and that yes approves no tool.
 ### 5. An unattended run has more guards, not fewer
 
 - **No question waits.** Each is answered no; with `--yolo`, ordinary ones are answered
-  yes and security ones still no. It can be started only on the computer itself, and a
-  resume must say `--unattended` and `--yolo` again.
+  yes and security ones still no. The record says that nobody answered. A resume must
+  say `--unattended` and `--yolo` again.
+- **It starts where a person has proved to be**: at a terminal, at this computer's
+  console, or on a device signed in with their passkey (ADR 30). A device that only
+  answers, and a linked nodwyn, start none.
+- **A console starts one in a task** (`session.run`): on New task's first message, or on
+  a reply. The task keeps its model, limits, label and worktree. Its ordinary questions
+  are answered yes only if its "Don't ask" is on.
+- **The task is a chat again when the run ends.** The daemon closes the unattended
+  session and opens the task again as a chat, so later messages and scheduled turns ask
+  the person. Clients stay subscribed, and "Don't ask" is off, as after any resume. A
+  sandbox's session stays as it was (ADR 55).
 - **It goes on by progress.** A turn that changed the files is followed by another: those
   of the folder and of folders mounted for writing, compared by content, a commit
   included. So is one that marked a plan step. The run stops at a turn that changed
@@ -85,6 +96,12 @@ whether to go on, and that yes approves no tool.
   in about twenty requests, nine tenths of it read from the cache.
 - **Files are the measure of progress** because the lean tools have no `plan-step`: no
   unattended turn could mark one, so every run stopped after its first unfinished turn.
+- **A run ends as a chat** because who answers is settled when a session is made. A
+  message sent after a run, from a phone too, had its questions answered as the run's
+  were: no, or yes with `--yolo`.
+- **A phone may start one** because the person who proved to be there can already turn
+  "Don't ask" on, which allows more. The rule kept only the away person from the work
+  that needs them least.
 - **Kept files are written back as bytes, not by `git checkout`**, whose hooks a
   stranger's clone could make run. The restore refuses if HEAD moved, and never touches a
   protected path, a credential file or a link.
@@ -95,7 +112,10 @@ whether to go on, and that yes approves no tool.
 
 - Default limits in `config.toml` (`[budget]`), and soft limits that asked: they
   interrupted ordinary long work (ADR 35, ADR 49).
-- Starting runs from the console: a task there is a chat (ADR 35).
+- A mode to pick before a task (ADR 35). A run is one box beside the message, off for
+  the next one.
+- Runs that start only at the terminal: someone away from it could not hand over a long
+  task without staying to press "continue".
 - **Judged approval**, the judge answering a run's questions (ADR 46).
 - A new plan in every turn: each explored the repository again.
 - A separate planner for a run (ADR 32): the plan recorded is one fixed line.
@@ -119,3 +139,5 @@ whether to go on, and that yes approves no tool.
 - 2026-11-21: each turn starts with nothing kept, since a later turn's stop had undone an
   earlier turn's finished edits.
 - 2026-12-21: a turn that changes the files counts as progress.
+- 2026-12-22: the console and a device with the passkey start runs, and a task whose run
+  ended asks the person again.

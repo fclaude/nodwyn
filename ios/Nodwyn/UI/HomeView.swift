@@ -42,6 +42,7 @@ struct HomeView: View {
     @State private var effort: String?
     @State private var judge: String? // nil for the default, "" for none
     @State private var worktree: Bool?
+    @State private var unattended = false // for the task being written, and never kept
     @State private var starting = false
     @State private var failure: String?
     @State private var addingFolder = false
@@ -153,9 +154,6 @@ struct HomeView: View {
                 }
                 .background(Ink.bg, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Ink.line))
-                if canJudge, judges.isEmpty {
-                    Text("No judge is set up, so you answer every command. Settings › Judge").font(Face.sans(13)).foregroundStyle(Ink.warnInk)
-                }
             }
             if conn.has("worktree.open") && !folder.isEmpty {
                 Toggle(isOn: Binding(get: { inWorktree }, set: { worktree = $0 })) {
@@ -165,6 +163,14 @@ struct HomeView: View {
                     }
                 }
                 .disabled(notGit)
+            }
+            if conn.has("session.run") {
+                Toggle(isOn: $unattended) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Run unattended").font(Face.sans(15, .medium)).foregroundStyle(Ink.ink2)
+                        Text("It keeps going until the work is done or a turn changes nothing. Any question is answered no.").font(Face.sans(13)).foregroundStyle(Ink.faint)
+                    }
+                }
             }
             HStack {
                 if let why = unready {
@@ -258,8 +264,9 @@ struct HomeView: View {
         do {
             let info = try await conn.call(inWorktree ? "worktree.open" : "session.open", .object(params))
             opened = info["id"].str
-            _ = try await conn.call("session.send", ["id": .string(opened), "text": .string(text)])
+            _ = try await conn.call(unattended && conn.has("session.run") ? "session.run" : "session.send", ["id": .string(opened), "text": .string(text)])
             draft.text = ""
+            unattended = false
             focused = false
             await desk.refresh()
             app.open(.task(opened))

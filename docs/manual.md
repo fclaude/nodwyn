@@ -1197,6 +1197,17 @@ as `--yolo` answers them, if given too), and the run goes on after a turn only i
 changed the files, stopping otherwise for you to review and
 `nodwyn run resume --unattended SESSION`. See [runs](runs.md).
 
+**From the console or a phone.** **Run unattended**, in New task's **Options** and in an
+open, idle task's reply box, has the task work on that one message in this way: turn
+after turn, every question answered no, until the model says the work is done or a turn
+changes nothing. It is offered on the computer nodwyn runs on and on a device signed in
+with your passkey, the iPhone app included. The task keeps its model, worktree and
+limits, and has no deadline: set its **Limits** if you want one, or press **Stop**. When
+the task's **Don't ask** is on, ordinary questions are answered yes instead.
+
+However it was started, a task whose unattended or `--yolo` run has ended is a chat
+again: your next message to it, and its scheduled turns, ask you.
+
 **With credentials.** `--yolo` on its own cannot unlock the keychain: a
 passphrase needs a terminal (it is never read from the environment or an
 argument, ADR 5), so an unattended process with a

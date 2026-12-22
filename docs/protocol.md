@@ -960,12 +960,13 @@ keeps its approved manifest; any other change needs approval again.
 the web console (browser.md); `mcp.runtime` and `credentials.list` only read. A paired
 device's `session.limits.set` reaches the daemon, which holds it to adding
 or lowering a task's limits. The console never
-offers `session.eval`, and its bridge relays no run method (ADR 35). The
-daemon also refuses `run.start` and `run.resume` with `auto_approve`,
-`judge` or `unattended` to an actor that carries `via` without `passkey` or `owner: true`, as
-the bridge's actor for a paired device does. A device signed in with a
+offers `session.eval`, and its bridge relays no `run.` method (ADR 35). The
+daemon also refuses `session.run`, and `run.start` and `run.resume` with `auto_approve`
+or `unattended`, to an actor that carries `via` without `passkey` or `owner: true`, as
+the bridge's actor for a paired device does; the bridge refuses `session.run` to every
+linked nodwyn besides. A device signed in with a
 passkey may call all of them, the setup methods after a touch of its passkey;
-`session.eval` and the run methods stay out of every browser's reach.
+`session.eval` and the `run.` methods stay out of every browser's reach.
 
 The methods that decide what runs with nobody watching are this computer's
 too, and the bridge and the daemon refuse them to a paired remote device:
@@ -1264,13 +1265,28 @@ each task it is subscribed to.
   and the flags are never read back from the log: omitted, the run resumes
   supervised, and outside sandbox mode.
 
-Run methods are for `nodwyn run`, a batch tool for scripts and benchmarks
-(ADR 35), over local RPC. The browser starts every task as a chat
-(`session.open`, `session.send`); it shows a run started elsewhere, answers
+- `session.run {id, text}` has an open task at rest work on a message turn after
+  turn with nobody answering it (ADR 18 §5), and returns `{id, state}` as `run.start`
+  does. The task keeps its model, judge, limits, label, attachments and worktree, and
+  is given no deadline or turn count. Its requests are declined, or, while its Don't
+  ask is on, the ordinary ones answered yes. It is refused while the task is busy or
+  has a request waiting.
+
+The `run.` methods are for `nodwyn run`, a batch tool for scripts and benchmarks
+(ADR 35), over local RPC. A console opens every task as a chat
+(`session.open`), and sends its messages with `session.send` or, to have one
+worked on unattended, `session.run`; it shows a run started elsewhere, answers
 its prompts and stops it (`session.abort`). A run whose requests nobody
-answers by hand
-(`auto_approve` or `unattended`) cannot be started or resumed by an
-actor relayed `via` a paired device. While a
+answers by hand (`session.run`, `auto_approve` or `unattended`) cannot be
+started or resumed by an actor relayed `via` a paired device that only answers.
+
+When such a run ends, the daemon closes its session and opens the task again as an
+ordinary one, so what is sent to it afterwards asks the person. Clients stay
+subscribed and receive no `session.closed`; the log's `session.resume` has
+`moved: true` both there and where `session.run` began, and requests for the
+task wait meanwhile. A sandbox run's session stays as it was.
+
+While a
 run is active, session `busy` includes the between-turn wait. `session.send`
 (with any `mode`),
 `session.eval`, `session.policy.read`/`write`,

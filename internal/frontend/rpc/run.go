@@ -44,6 +44,13 @@ type resumeParams struct {
 	Unattended  bool   `json:"unattended,omitempty"`
 	Sandbox     string `json:"sandbox,omitempty"`
 }
+
+// sessionRunParams send an open task a message it works on by itself
+// (session.run).
+type sessionRunParams struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
 type runResult struct {
 	ID    string    `json:"id"`
 	State run.State `json:"state"`
@@ -107,7 +114,7 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 		if err != nil {
 			return nil, failure(-32000, err.Error())
 		}
-		return s.startRun(session, state, client.actor)
+		return s.startRun(session, state, client.actor, &eventStream{session: session, subscribers: make(map[*peer]uint64)})
 	}
 	var p resumeParams
 	allowed := []string{"id"}
@@ -127,6 +134,8 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 	if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended); err != nil {
 		return nil, err
 	}
+	// A run that just ended may be on its way to being a chat again.
+	s.settled(p.ID)
 	owned, open := s.sessions[p.ID]
 	if req.Method == "run.stop" {
 		if !open || owned.driver == nil {
@@ -159,6 +168,16 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 		if state.Status == "running" {
 			state.Status = "paused"
 		}
+		// How it ran is the record's to say; only a resume must not read it.
+		for i := len(history) - 1; i >= 0; i-- {
+			if history[i].Kind == log.KindRunState {
+				var last log.RunState
+				if history[i].Decode(&last) == nil {
+					state.Unattended, state.AutoApprove, state.Sandbox = last.Unattended, last.AutoApprove, last.Sandbox
+				}
+				break
+			}
+		}
 		return state, nil
 	}
 	if state.Status == "completed" {
@@ -168,31 +187,66 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 		return nil, failure(-32000, err.Error())
 	}
 	state.Unattended, state.AutoApprove, state.Sandbox = p.Unattended, p.AutoApprove, sandbox
-	if open {
-		delete(s.sessions, p.ID)
-	}
 	// The task's limits are its log's, as for any task resumed.
 	options := s.options
+	options.AutoApprove, options.Unattended, options.Sandbox = p.AutoApprove, p.Unattended, sandbox
+	if open {
+		session, rerr := s.reopen(owned, options)
+		if rerr != nil {
+			return nil, rerr
+		}
+		return s.startRun(session, state, client.actor, owned.stream)
+	}
 	options.Repo = ""
 	options.NoConfirm = false
-	options.AutoApprove, options.Unattended, options.Sandbox = p.AutoApprove, p.Unattended, sandbox
 	var session *core.Session
-	var closeErr error
-	s.slow(p.ID, func() {
-		if open {
-			closeErr = s.wind(owned)
-		}
-		if closeErr == nil {
-			session, err = core.Resume(options, p.ID)
-		}
-	})
-	if closeErr != nil {
-		return nil, failure(-32000, closeErr.Error())
-	}
+	s.slow(p.ID, func() { session, err = core.Resume(options, p.ID) })
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}
-	return s.startRun(session, state, client.actor)
+	return s.startRun(session, state, client.actor, &eventStream{session: session, subscribers: make(map[*peer]uint64)})
+}
+
+// runSession is session.run: an open task at rest works on a message turn
+// after turn, with nobody answering it (ADR 18 §5), and is a chat again when
+// it stops. The task was opened as any other, so its model, its limits, its
+// label and its worktree are its own. Its questions are answered no, or, where
+// a person turned the task's Don't ask on, the ordinary ones yes, which that
+// already does; so this asks for neither, and offers no sandbox.
+func (s *server) runSession(req request, client *peer) (any, *rpcError) {
+	var p sessionRunParams
+	if err := params(req.Params, &p, "id", "text"); err != nil {
+		return nil, err
+	}
+	if err := unwatchedRefusal(client, false, true); err != nil {
+		return nil, err
+	}
+	owned, rerr := s.idle(p.ID, "starting another")
+	if rerr != nil {
+		return nil, rerr
+	}
+	pending, err := owned.session.PendingPrompts()
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if owned.session.Busy() || len(pending) > 0 {
+		return nil, failure(-32000, "Wait for the task to finish what it is doing, or stop it, before it runs unattended")
+	}
+	if why := s.lockedKeyRefusal(core.ModelChoice{}); why != "" {
+		return nil, failure(-32000, why)
+	}
+	dontAsk, _ := owned.session.ApproveAll()
+	state := run.State{Task: p.Text, Unattended: true, AutoApprove: dontAsk}
+	if err := state.Validate(); err != nil {
+		return nil, failure(-32602, err.Error())
+	}
+	options := s.options
+	options.AutoApprove, options.Unattended = dontAsk, true
+	session, rerr := s.reopen(owned, options)
+	if rerr != nil {
+		return nil, rerr
+	}
+	return s.startRun(session, state, client.actor, owned.stream)
 }
 
 // sandboxMode reads a run's sandbox parameter: "container" is sandbox mode
@@ -208,18 +262,19 @@ func sandboxMode(value string) (bool, *rpcError) {
 }
 
 // unwatchedRefusal says why a paired device may not start or resume a run
-// whose requests a person does not answer (auto_approve or unattended). Like "Always allow" for uploads, that is chosen on the
-// computer nodwyn runs on (ADR 30): a device answers requests, it does not
-// hand them to no one. The bridge relays a paired device's name as via, so
-// its peer is a device; a process claiming it only limits itself.
+// whose requests a person does not answer (auto_approve or unattended). That
+// is the person's choice, made on the computer nodwyn runs on or a device
+// signed in with their passkey (ADR 30): a device that only answers does not
+// hand its questions to no one. The bridge relays a paired device's name as
+// via, so its peer is a device; a process claiming it only limits itself.
 func unwatchedRefusal(client *peer, autoApprove, unattended bool) *rpcError {
 	if !(autoApprove || unattended) {
 		return nil
 	}
-	return client.refuseDevice("A run whose requests nobody answers by hand starts only on the computer nodwyn runs on, not from a paired device")
+	return client.refuseDevice("A run whose requests nobody answers by hand starts on the computer nodwyn runs on, or from a device signed in with your passkey, not from a paired device that only answers")
 }
 
-func (s *server) startRun(session *core.Session, state run.State, actor string) (any, *rpcError) {
+func (s *server) startRun(session *core.Session, state run.State, actor string, stream *eventStream) (any, *rpcError) {
 	driver, err := run.New(session, state)
 	if err != nil { // Drain before closing even if the deadline expired during setup.
 		go func() {
@@ -227,14 +282,24 @@ func (s *server) startRun(session *core.Session, state run.State, actor string) 
 			}
 		}()
 		_ = session.Close()
+		stream.closed()
+		s.watch.publish(sessionState{ID: session.ID()}, false)
 		return nil, failure(-32000, err.Error())
 	}
-	s.own(session, driver)
+	s.adopt(session, driver, stream)
 	// The reply is the run as started, not whatever execute has already done
 	// by the time this goroutine is scheduled: it may already have begun the
 	// next turn, and progress is watched with run.info and subscriptions.
 	started := driver.Info()
 	driver.Start(actor)
+	s.runs.Go(func() {
+		driver.Wait()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.sessions[session.ID()].driver == driver {
+			s.attend(session.ID())
+		}
+	})
 	return runResult{session.ID(), started}, nil
 }
 func readRunHistory(dir, id string) ([]log.Event, error) {

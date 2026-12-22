@@ -138,6 +138,7 @@ func Serve(ctx context.Context, listener *net.UnixListener, options core.Options
 	// The sessions and the scheduler, which send notices, have stopped, and
 	// the notices on their way end with ctx.
 	err := <-closed
+	s.runs.Wait()
 	s.pushes.Wait()
 	if s.schedulerLock != nil {
 		defer s.schedulerLock.Close()
