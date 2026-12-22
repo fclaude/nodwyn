@@ -30,12 +30,9 @@ func TestModelMarksPlanSteps(t *testing.T) {
 	if e := r.planned("change it"); e != "" {
 		t.Fatal(e)
 	}
-	// The main request shows the plan under a header that says the harness
-	// marks a step when it sees its evidence, so the model marks one only
-	// to skip it (ADR 32, amended 2026-10-16); a model's own mark still
-	// records.
-	if main := string(r.srv.Requests[1].Raw); !strings.Contains(main, "the harness marks a step done when it sees its evidence") ||
-		!strings.Contains(main, "mark one with plan-step only to skip it") {
+	// The main request shows the plan under a header that says the model
+	// marks its steps: nothing else does (ADR 32, amended 2026-12-21).
+	if main := string(r.srv.Requests[1].Raw); !strings.Contains(main, "mark each step with plan-step when it is done") {
 		t.Fatalf("plan header:\n%s", main)
 	}
 	evs, err := log.Read(bytes.NewReader(r.logb.Bytes()))
@@ -140,7 +137,7 @@ func TestModelWritesItsOwnPlan(t *testing.T) {
 	if len(plans) != 2 || plans[0].Noul != "model" || plans[1].Plan != revised {
 		t.Fatalf("plans %+v", plans)
 	}
-	if answers["w"] != "Plan recorded: 4 steps. It stays in front of you; the harness marks a step done when it sees its evidence (its file changed, its test passed after your last edit, its check passed): mark one with plan-step only to skip it, saying why, or when its evidence is something the harness cannot see." ||
+	if answers["w"] != "Plan recorded: 4 steps. It stays in front of you: mark a step with plan-step when it is done, in the same reply as your next call." ||
 		answers["a"] != "Step 1 is done. Next unmarked: 2. Test: main_test.go TestGreeting — main prints it; fails today: main prints nothing." {
 		t.Fatalf("answers %q", answers)
 	}

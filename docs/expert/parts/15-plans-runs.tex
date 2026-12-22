@@ -29,57 +29,27 @@ against 18 for the default, with 70\% more output, and they were removed
 
 \subsection{The shape of a plan}
 
-A plan the model writes with \code{plan-write} has one shape:
-numbered steps, each starting with its kind and a short name for what it
-does, then a dash (—) and the detail after it; a step that says all it
-should in its name needs no dash. A \code{Change:} step names a
-file (or function) and what changes in it; a \code{Test:} step the test
-file and name, the behaviour it checks, and why it fails on the unchanged
-code (``fails today: \ldots''), or ``passes today: guards \ldots'' for a
-test of behaviour that already works; a \code{Docs:} step each file a
-person or a later session reads that the change makes wrong or incomplete;
-and the last step, \code{Check:}, the command that shows the whole change
-works. A plan with no test or no doc to change says so in a step, and why.
-A step carries only what the request states: behaviour the request does not
-state goes on an unnumbered line after the steps, ``Assumptions: \ldots'',
-and is checked against the existing tests before a step relies on it, and
-one a test contradicts is dropped. For each rule the request states, the
-plan lists the cases by clause and, for a range, an overlap or an edge, by
-position: inside, crossing the start, crossing the end, equal, empty. (A
-plan written as forms puts such a line in an \code{assumes} form; the unnumbered line is no step, so marks and the
-console are unchanged.) On one benchmark task a plan copied ``count 0
-stays and means default'', which the request never stated, and the run
-rewrote an existing test to match; on another a plan said only ``drop an
-overlapping token'', and the tests never reached a token crossing the end.
+A plan the model writes with \code{plan-write} is numbered steps in its own
+words, in the order it will do them: a short name for each, then a dash (—)
+and the detail. A step carries only what the request states; what the model
+assumes goes on an unnumbered line after the steps, ``Assumptions: \ldots''.
 
 \begin{txt}
-1. Change: internal/prim/fs.go fsEdit — take an optional edits list.
-2. Test: internal/prim/fs_test.go TestEditsApplyInOrder — the second edit
-   matches text the first inserted; fails today: fs-edit has no edits
-   parameter.
-3. Docs: docs/scheme.md fs-edit row; docs/book/parts/scheme.tex.
-4. Check: make validate
+1. List the invoices — by supplier, from invoices/2026.
+2. Add up each supplier's total — with a script, not by eye.
+3. Compare the totals with the bank statement — say which do not match.
+Assumptions: amounts are in euros.
 \end{txt}
 
 The name is what the console's plan panel shows of a step: it folds each
 step to the clause before its first dash and hides the rest behind that
 fold, so a step whose name runs on shows the work itself as its title.
 
-Plans written in stage labels (``2. WT0: repository lookup \ldots, with
-tests'') said which tests and which docs nowhere, and what followed showed
-it: a test that passed on the code it was written to catch, a browser check
-that only found a checkbox, a primitive missing from the reference tables.
-\code{plan-write}'s description carries the shape, and \code{plan-write}
-checks it (next section). The kinds, the
-wording a \code{Test:} step may use, the name's cap and its boundaries,
-and the messages are definitions too:
-
-\begin{scm}
-;; This repository's changes carry no docs of their own.
-(define plan-required-kinds '("Change" "Test"))
-;; No checks at all: every plan is recorded as written.
-(define (plan-problems steps) '())
-\end{scm}
+Until 2026-12-21 every step had to begin with \code{Change:}, \code{Test:},
+\code{Docs:} or \code{Check:}, a plan without a test and a document was turned
+down, and the harness marked a step when it saw its evidence. A plan to sort
+invoices has neither test nor document, and nothing measured said the shape
+helped (\adr{32}, amended 2026-12-21).
 
 \subsection{The one invariant}
 
@@ -125,8 +95,8 @@ replaces, as the habits do. (The name is specific to \nodwyn{} so that a project
 \subsection{The model's own plan}
 
 Without a plan from the gate (an interactive turn with no judge), the model
-writes its own with the \code{plan-write} tool: numbered steps in the shape
-above, recorded as \code{gate.plan} with decision \code{model} and shown
+writes its own with the \code{plan-write} tool: numbered steps,
+recorded as \code{gate.plan} with decision \code{model} and shown
 under \code{plan-header}, once the call is answered, like any other plan. It matters more than it
 looks: a model's thinking comes back to it only as the server reported it,
 often a summary or nothing, and a reply that only calls tools says nothing,
@@ -135,19 +105,8 @@ until it is written down. Writing the plan again revises it: a step it
 keeps word for word keeps its mark and note, at its new number, and a new
 or reworded step starts unmarked.
 
-\code{plan-write} reads the steps as \code{(plan-steps plan)} does and
-checks them with \code{(plan-problems steps)}. A step of no known kind, no
-\code{Change:}, \code{Test:} or \code{Docs:} step, a last step that is
-not a \code{Check:}, a \code{Test:} step that says neither how it fails
-today nor that it guards what already works, or a step of a known kind
-whose name before its first boundary --- the clause the console folds on
---- runs past 80 characters, the console's cap: the plan is turned down,
-unrecorded, and the answer names each problem by step number and what to
-add. After \code{plan-write-refusals} (2) refusals in a turn, the next plan
-is recorded as written, answered ``Plan recorded: '' and what it still
-lacks, so a model that cannot get the shape right is not kept from the
-work. \code{record-plan} checks nothing: a plan recorded by project code,
-like the house plan above, is trusted as written.
+\code{plan-write} records any plan that has a step, and the project's own
+code may record one too, like the house plan above.
 
 \subsection{Progress through the plan}
 
@@ -158,19 +117,16 @@ call (it is an agent tool) with \code{record-step}, which records
 \code{plan.step} and returns how many steps are marked and which is next;
 the model reads that answer, and the plan pinned under the console's conversation ticks the step. A step the plan
 does not have, or a mark in a turn with no plan, is said in the answer and
-recorded nowhere. A \code{Test:} step is done once its test has failed
-without the change and passes with it, and \code{plan-step}'s description
-asks for a note that names both runs. A mark is the model's word, like its
+recorded nowhere. A mark is the model's word, like its
 report: the transcript is the evidence. A step's number indexes the plan's numbered or
 bulleted lines, which is why a plan is written as numbered steps.
 
 \section{The evidence loop}
 
 The default \code{agent-turn} ends a turn on the model's word, with one
-reminder and, where a person reads the answer, one review (ADR 32, amended
-2026-12-20: the reminders that a turn was untested or its last run failed,
-and a review in a run nobody reads, tied with none on a benchmark, so they
-went):
+reminder (ADR 32, amended 2026-12-20 and 2026-12-21: the reminders that a turn
+was untested or its last run failed, and the review of its change, tied with
+none on a benchmark, so they went):
 
 \begin{itemize}
   \item A reply that stops before anything changed gets
@@ -180,53 +136,10 @@ went):
     a person reads (\code{(reviewed?)}: a chat, or a run's turn that a
     checkpoint follows) may end unchanged after it whatever it ran, since
     the request may ask for a proposal first.
-  \item The loop reads the tests a run reports failing
-    (\code{failure-names}) and remembers those of the runs on the unchanged
-    code, the copy's and the turn's first full run before any edit: a run
-    that fails only those, none named by the request, the plan or a file
-    the turn wrote, counts as compared, not failed. An exit that says no
-    test ran (126, 127, and pytest's 4 and 5) is no failure, and a run on
+  \item An exit that says no test
+    ran (126, 127, and pytest's 4 and 5) is no failure, and a run on
     the copy of the last commit (\code{\$TMPDIR/base}) tests nothing of the
     change.
-  \item When a supervised run's turn that a checkpoint follows first ends
-    with a change and the reminder is not due (a chat's turn runs the plain
-    loop, without this review), the \textbf{finish review} says what the change lacks, in one
-    message, once a turn: new files git does not track, the plan's steps
-    without their evidence, the parts of the change the passing check does
-    not test (it runs again with each part taken out in turn,
-    \code{check-without}; the check is the passing run since the last edit
-    that runs the most of what changed, not the last one; a deleted file or a
-    hunk that only deletes lines is no part), and a command the report cites
-    that has not run since the last edit. When that check passed, it also names what the change removed
-    (\code{change-removals}): a definition gone from its package that the
-    request does not name, and the cases and assertions of existing tests
-    it removed or rewrote (a case, an assertion, a \code{want} value, a phrase
-    a \code{strings.Contains} looks for); the existing tests the turn
-    edited that fail when their files are as the last commit had them
-    (\code{original-tests}, \code{finish-original-tests-message}: change the
-    code, appending to what a test pins; or, when the request names the new
-    result, change the assertion; or, when it contradicts the test's setup,
-    change the setup, and say which sentence of the request requires it; in
-    any language, by running again the check the turn passed), and the
-    tests a failed run shows that the last commit passes
-    (\code{finish-regressed-tests-message});
-    and the parts of a condition a rewritten Go
-    function no longer checks (\code{change-dropped-conditions}). And it names the lines the change adds to
-    documents and comments that nothing in the turn showed
-    (\code{change-claims}): a run's result or figures no passing run
-    printed, an amendment date no command printed, a paragraph pasted twice,
-    entries added by hand to a generated file. The tests it asks for are
-    bounded: at most \code{finish-ask-limit} (3) of the untested parts, the
-    plan's missing tests and the dropped conditions are named, the largest
-    first, with a count of the rest, and an item named in one review of a
-    run is not named in a later one (\code{finish-ask}); it asked for the
-    changed lines no test executed until 2026-10-16, and that point took
-    62 of a benchmark run's 167 calls. A test step
-    may name a scenario file, a path through a \code{scenarios},
-    \code{testdata} or \code{fixtures} folder, which a file the turn wrote
-    or the repository has meets, with a \code{go test} run of the folder
-    above it. After the review the turn is accepted: the model's next
-    answer ends it. A turn nobody reads ends on its report.
   \item After \code{unrunnable-after} (6) test commands in a row fail to run
     at all, the model gets \code{(finish-unrunnable-message n)} once: finish
     and report the change as unverified, rather than spend the budget on a
@@ -244,19 +157,14 @@ of its own) ends the count, and a failing run after an edit that took part of
 the model's own change out, a revert experiment, leaves it where it was. A tool your repository registers to run a command
 counts as that command when \code{tool-commands} names it: nodwyn's
 \code{validate} is \code{make validate}, \code{go-test} is \code{go test}
-on its package, \code{run-make} is \code{make} on its target. A run whose
-exit status may be another command's (piped into \code{tail}, ending in
-\code{|| true} or \code{; echo \$?}) shows a plan's test passing only
-when its output does.
+on its package, \code{run-make} is \code{make} on its target.
 
 The scratch directory is not the repository. A file the model writes there,
 such as its check script \code{\$TMPDIR/check.sh}, is not a change, and a
 command that runs it is a test run; a check fails until the work is done, so
 its failing runs never count against \code{unrunnable-after}. In a git work
 tree git decides what changed, so an edit made through the shell counts and
-a write that changes nothing does not. Files new since the turn began that
-git does not track are named in the finish review, with
-\code{(finish-new-files-message files)}. A \code{make validate} or
+a write that changes nothing does not. A \code{make validate} or
 \code{go run ./scripts/validate} run in the shell counts as your
 \code{init.scm}'s validate tool's run when it keeps
 \code{validated-state} as nodwyn's does. The untracked files such a run
@@ -276,13 +184,7 @@ If your project runs its tests some other way, teach the loop:
 Otherwise the evidence loop will keep telling the model it has not tested,
 however many times it runs your test script. A tool of your own that runs
 one is a row of \code{tool-commands}: its name, the program, the words
-before its argument, and the argument's name. A file a command of yours
-generates, whose head does not say so, is a row of \code{generated-files}:
-\begin{scm}
-(define generated-files '(("data/prices.csv" "make prices")))
-\end{scm}
-and the finish review names entries the model adds to it by hand that no
-later \code{make prices} made.
+before its argument, and the argument's name.
 \end{tip}
 
 \section{Rounds that only read}
@@ -319,8 +221,9 @@ Tools of your own that only look belong in the list:
 
 \section{The unattended system prompt}
 
-\code{(system-prompt repo)} returns \code{(unattended-system-prompt repo)}
-when nobody is there to answer what asks (\code{(unattended?)}), and
+\code{(system-prompt repo)} returns \code{(lean-system-prompt repo)}
+when nobody is there to answer what asks (\code{lean-prompt},
+\code{(unattended?)} by default), and
 \code{(interactive-system-prompt repo)} otherwise. The interactive one
 tells the model that the user follows its work and may be asked to approve
 a command, so it should say in one short line what it is about to do before
@@ -329,17 +232,16 @@ not, and when the user goes ahead without answering a question it asked, it
 chooses and says what it chose. A question gets an answer, and a request
 that expects something never built is told so (what exists, what is
 missing, what it would build) before anything is built, as soon as what the
-model has read settles it. The unattended one is about how to work instead (understand
-the request, set up a check that runs, make the whole change, validate by
-running it, report honestly). Both include \code{working-rules}
-(Chapter~\ref{ch:habits}).
+model has read settles it. It
+includes \code{working-rules} (Chapter~\ref{ch:habits}).
 
 In a session nobody approves (\code{lean-prompt}, \code{(unattended?)} by
 default) the system prompt is \code{(lean-system-prompt repo)}, about 250 tokens, which says
 the session is unattended and names only the tools in \code{lean-tools}
 (\code{shell-exec} and \code{fs-edit}): \code{ask-model} offers the control
-model those and no others. It ends with the repository's \file{AGENTS.md},
-by \code{(project-instructions-section)}, as the full prompts do, but carries
+model those and no others. It names the folders
+mounted beside this one and ends with the repository's \file{AGENTS.md},
+by \code{(project-instructions-section)}, as the interactive one does, but carries
 no project notes (ADR 32, amended 2026-10-18). Every session runs the same
 loop otherwise (ADR 32, amended 2026-12-19): a run's plan is one line, and the
 model hears nothing while it works.

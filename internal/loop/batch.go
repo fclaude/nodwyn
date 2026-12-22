@@ -13,8 +13,7 @@ import (
 
 // readOnlyTools are the model's tools that change nothing, on the machine or
 // in the session, and are safe to run beside one another: reading files,
-// listing and searching them, the outline of a file, and what git says of
-// the work tree. A batch made only of these runs concurrently (ADR 57).
+// listing and searching them, and what git says of the work tree. A batch made only of these runs concurrently (ADR 57).
 //
 // The set is by name, since the primitive's declaration (scheme.Meta) has no
 // such flag, and short on purpose. Left out, each for a reason:
@@ -26,7 +25,7 @@ import (
 //     project defines in Scheme, which may do anything;
 //   - scheme, which runs calls of its own.
 var readOnlyTools = map[string]bool{
-	"fs-read": true, "fs-list": true, "fs-find": true, "index-grep": true, "outline": true,
+	"fs-read": true, "fs-list": true, "fs-find": true, "index-grep": true,
 	"git-status": true, "git-diff": true, "git-head": true,
 }
 

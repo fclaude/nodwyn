@@ -57,9 +57,6 @@ var commands = map[string]func(*cli) error{
 	"workflows":  (*cli).workflows,
 	"repl":       (*cli).repl,
 	"eval":       (*cli).eval,
-	"outline":    (*cli).outline,
-	"symbol":     (*cli).symbol,
-	"tests-for":  (*cli).testsFor,
 }
 
 func newCLI(args []string) *cli {

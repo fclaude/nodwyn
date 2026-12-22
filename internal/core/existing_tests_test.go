@@ -42,23 +42,3 @@ func TestThePromptsDecideWhichSideOfAFailingTestIsWrong(t *testing.T) {
 		}
 	}
 }
-
-// A test file is told by its name or its folder, and a source file, whose
-// directory the finish review reads as one the change touches, is one with a
-// source extension that is no test.
-func TestTestFilesAndSourceFilesAreToldApart(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, true)
-	for src, want := range map[string]string{
-		`(map test-file-path? '("calc/calc_test.go" "tests/helpers.py" "pkg/test_x.py" "pkg/x_test.py" "web/a.test.js" "web/a.spec.ts" "src/calc.go" "src/inspect.go" "docs/testing.md" "main.go"))`: "(#t #t #t #t #t #t #f #f #f #f)",
-		`(map source-path? '("src/calc.go" "calc/calc_test.go" "web/a.js" "web/a.test.js" "README.md" "Makefile" "pkg/test_x.py"))`:                                                                  "(#t #f #t #f #f #f #f)",
-	} {
-		v, err := r.s.Eval(t.Context(), src)
-		if err != nil {
-			t.Fatal(src, err)
-		}
-		if got := v.String(); got != want {
-			t.Errorf("%s = %s, want %s", src, got, want)
-		}
-	}
-}

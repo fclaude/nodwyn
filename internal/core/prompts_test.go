@@ -101,29 +101,27 @@ func TestSystemPromptIsTheSameAcrossSessions(t *testing.T) {
 	}
 }
 
-// A repository's AGENTS.md joins both system prompts, interactive and
-// unattended, after the working rules (ADR 36).
+// A repository's AGENTS.md joins the interactive system prompt after the
+// working rules (ADR 36); TestTheLeanPromptCarriesTheRepositorysAgentsFile
+// is the same of the lean one.
 func TestAgentsFileJoinsTheSystemPrompt(t *testing.T) {
 	t.Parallel()
 	repo := t.TempDir()
 	os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("# Working here\n\n- Validate with make accept.\n"), 0o644)
 	srv := fake.NewT(t)
 	defer srv.Close()
-	for _, unattended := range []bool{false, true} {
-		cfg := config.Default()
-		cfg.Control.URL = srv.URL
-		s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, AutoApprove: unattended, LogWriter: &bytes.Buffer{}, InitFile: fullLoopInit(t)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		system := s.loop.WindowContext().System
-		s.Close()
-		rules := strings.Index(system, "find regressions by applying changes one file at a time")
-		section := strings.Index(system, "\n\nInstructions from the repository's AGENTS.md")
-		if rules < 0 || section < rules || !strings.HasSuffix(system, "\n# Working here\n\n- Validate with make accept.") ||
-			strings.Contains(system, "You work unattended") != unattended {
-			t.Fatalf("unattended=%v: system prompt:\n%s", unattended, system)
-		}
+	cfg := config.Default()
+	cfg.Control.URL = srv.URL
+	s, err := New(Options{Config: cfg, Repo: repo, Version: "test", Provider: llm.NewOllama(srv.URL), NoConfirm: true, LogWriter: &bytes.Buffer{}, InitFile: fullLoopInit(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	system := s.loop.WindowContext().System
+	s.Close()
+	rules := strings.Index(system, "find regressions by applying changes one file at a time")
+	section := strings.Index(system, "\n\nInstructions from the repository's AGENTS.md")
+	if rules < 0 || section < rules || !strings.HasSuffix(system, "\n# Working here\n\n- Validate with make accept.") {
+		t.Fatalf("system prompt:\n%s", system)
 	}
 }
 

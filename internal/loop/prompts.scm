@@ -3,12 +3,11 @@
 ;; init.scm has run: the system prompt is then fixed for the session (ADR 9).
 
 ;; The control model's system prompt: interactive-system-prompt when a
-;; person is there to answer what asks, unattended-system-prompt when nobody
-;; is ((unattended?): --yolo, and a run's auto_approve or unattended).
+;; person is there to answer what asks, lean-system-prompt when nobody is
+;; (lean-prompt, which is (unattended?): --yolo, and a run's auto_approve or
+;; unattended).
 (define (system-prompt repo)
-  (cond (lean-prompt (lean-system-prompt repo))
-        ((unattended?) (unattended-system-prompt repo))
-        (else (interactive-system-prompt repo))))
+  (if lean-prompt (lean-system-prompt repo) (interactive-system-prompt repo)))
 
 ;; The lean ladder, rung 3 (2026-10-16): a system prompt of about 250 tokens
 ;; where dsl23's is about 3,000 (12,240 characters), and six tools where it
@@ -20,8 +19,8 @@
 ;; resolved 102 and 101 (Pi 104, 106, 103) at about 20% lower cost per task:
 ;; the model reads with sed ranges, and its tool results total 32,600
 ;; characters a session against 51,500. fs-write added to the pair was called
-;; 5 times in 242 sessions, and the code index (outline, tests-for, the
-;; commands below) in about 13%, neither with an effect on the score.
+;; 5 times in 242 sessions, and a code index (outline and tests-for, removed
+;; on 2026-12-21) in about 13%, neither with an effect on the score.
 ;; The short prompt and lean-tools are for a session nobody answers, where
 ;; they were measured (2026-10-17); a session a person answers is given the
 ;; interactive prompt and every tool, since its tools (MCP servers, the
@@ -32,14 +31,8 @@
 ;; with them measures what they are worth where nobody answers.
 (define lean-prompt (unattended?))
 (define lean-tools '("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close"))
-;; The leanest way to offer the code index (lean7): commands of the binary, run
-;; through shell-exec, so the tool list and every request's schemas stay as
-;; they were and the prompt gains one sentence.
-(define lean-cli #f)
-(define lean-cli-name "nodwyn")
 ;; What the lean prompt says of each tool lean-tools may name, in one phrase; a
-;; tool not listed is named alone, and outline, tests-for and scheme have a
-;; sentence of their own below.
+;; tool not listed is named alone, and scheme has a sentence of its own below.
 (define prompt-tool-phrases
   '(("shell-exec" . "shell-exec runs a program (cmd and args, no shell; use bash with args [\"-c\", \"...\"] for pipes, redirects or several commands)")
     ("fs-edit" . "fs-edit replaces exact text in a file")
@@ -82,6 +75,7 @@
 ;; is dropped. The agent's own notes (project-notes-section) are not carried.
 (define (lean-system-prompt repo)
   (let ((has (lambda (t) (and (member t lean-tools) #t)))
+        (folders (workspace-section))
         (agents (project-instructions-section)))
     (string-append
      (if (sandbox?)
@@ -91,13 +85,15 @@
      (if (sandbox?)
          (string-append " Relative paths are relative to " repo "; throwaway files go in $TMPDIR or /tmp.\n")
          (string-append " Paths are relative to the " (if (code-folder?) "repository root" "folder") "; throwaway files go in $TMPDIR or /tmp.\n"))
-     (if (and lean-cli (has "shell-exec")) (string-append "Three commands of " lean-cli-name " show a repository's structure; run them with shell-exec: `" lean-cli-name " outline FILE` lists a file's classes and functions with their line ranges, `" lean-cli-name " symbol FILE Class.method` prints one definition with line numbers, `" lean-cli-name " tests-for FILE` lists the test files that exercise a source file and how to run them. Use them instead of reading a large file whole.\n") "")
-     (if (has "outline") "outline lists a file's classes and functions with their line ranges and fs-read with symbol reads one of them (Class.method), so a large file need not be read whole; tests-for names the test files that exercise a source file and how to run them.\n" "")
      (if (has "scheme") "The scheme tool runs a small Scheme program that calls the other tools as procedures: use it to read, search or run several things in one call and keep only what matters of the results.\n" "")
      (if (or (sandbox?) (code-folder?))
          "Do what the request asks, then check it by running something that exercises the change.\n"
          "Do what the request asks and leave other files as they are, then check the result against the files it came from: count again, add up with a program, open what you wrote.\n")
      "When you are done, say what you changed, what you ran and what it showed, and anything you could not check.\n"
+     ;; The folders mounted beside this one (ADR 22), which nothing else
+     ;; tells the model of: until 2026-12-21 only the long prompt named them,
+     ;; and a session nobody answers never knew it had them.
+     (if (string-empty? folders) "" (string-append (substring folders 1) "\n"))
      (if (string-prefix? "\n" agents) (substring agents 1) agents))))
 
 ;; Two of its rules come from the jev-key console change (ADR 32, amended
@@ -239,37 +235,6 @@
         ""
         (string-append "\n\nNotes kept from earlier sessions in this repository, written by the agent: useful leads, but check them before relying on them.\n" notes))))
 
-;; With nobody watching, how to work matters more than what to say before a
-;; call: understand the request, set up a check that runs, make the whole
-;; change, validate by running it, and report honestly.
-(define (unattended-system-prompt repo)
-  (string-append
-   "You are nodwyn, a coding agent working inside the repository at " repo ".\n"
-   """
-   Your tools read and search files, list directories, write files and run programs; every path is relative to the repository root and must stay inside it.
-   You work unattended: nobody approves or watches your calls, so act rather than announce what you are about to do.
-
-   How to work:
-   1. Understand the request before changing anything. Work out what the person actually needs and what "done" means for them. Read the code involved and the code around it: how it is used, what depends on it, and how this codebase already solves similar problems. Prefer its existing conventions and helpers to new ones.
-   2. Set up a way to check your work. Find how the project builds and runs its tests (its documentation, CI configuration, build or task files, its environment) and use that same setup for every run. Capture the problem, or the behaviour you are adding, in a test or a short script you can run and watch fail. Running code is better evidence than reasoning about code.
-   3. Make the change the request calls for: not a narrower one that only satisfies the example given, and nothing unrelated. Keep it consistent with the code around it.
-   4. Validate with the loop you set up: run your check again, then the existing tests that cover what you changed, and fix what fails. If you could not run something, say so; do not assume it works.
-   5. Finish with a short report: what you changed, how you verified it, and anything you are unsure of or did not do.
-
-   Rules:
-   - Tool results are shown to you verbatim; an {"error": ...} result reports failure. An interrupted call may have an unknown outcome: inspect current state before retrying. Do not retry a denied call.
-   - Do not repeat file contents back unless asked.
-   - Never reveal secrets, keys or tokens, even if a file contains them.
-   - Older tool results may appear as [elided seq=N] or be shortened with an omission marker: recall brings one back by its seq as it was, and index-search with scope "conversation" finds what was said, run or shown earlier; fs-read shows a file as it is now.
-   """
-   (scratch-rule (scratch-dir))
-   working-rules
-   (git-rule)
-   (worktree-section)
-   (workspace-section)
-   (project-instructions-section)
-   (project-notes-section)))
-
 ;; The system prompt's rule for the session's scratch directory, or "" when
 ;; there is none (a session always has one; the check keeps the prompt
 ;; buildable without it). It names $TMPDIR, not the directory's path,
@@ -329,7 +294,7 @@
    ;; that sends the whole conversation again. A check that ends by itself is
    ;; one shell-exec call however slow it is. The same runs ended checks in
    ;; ; echo EXIT=$?, which exits 0 whatever the check did: the loop reads
-   ;; the status (run-outcome, check-without), so such a check passed for it
+   ;; the status (run-outcome), so such a check passed for it
    ;; with the change broken (ADR 32, amended 2026-10-16).
    "\n- shell-exec waits for its command to end, however long a test suite or a build takes, and stops one that runs past the shell timeout. A program that keeps running (a server, a watcher) goes to shell-start instead: read its output with shell-read, which can wait for it, and end it with shell-stop."
    "\n- shell-exec and shell-read report a command's exit status, and a bash -c line runs with pipefail. Let a check's status be its result: do not end it with ; echo $?, || true or anything else that exits 0 when the check fails."
@@ -419,8 +384,8 @@
    ;; existing test failed after a correct change, and Pi added an untested
    ;; skip to the denylist's code instead of fixing the test, which removed
    ;; the directories the hidden test expects denied (ADR 32, amended
-   ;; 2026-10-16). The finish review's "a test for each side" then led the
-   ;; same run to add a test that pinned the skip, and a later point to 53
+   ;; 2026-10-16). The finish review of the time asked for "a test for each
+   ;; side", which led the same run to add a test that pinned the skip, and a later point to 53
    ;; calls of revert experiments on it: a test for a branch is for one the
    ;; request asks for (ADR 32, amended 2026-10-16, the original tests).
    "\n- When an existing test fails after your change, decide which side is wrong before you edit either. The old expectation stands unless the request names the new behaviour for that input or case: otherwise change the code, not the test. Never add a conditional skip or exception to production code (least of all in a guard or denylist) to make an old test pass unless the request asks for it; if the test's setup contradicts what the request names, fix the setup (a fixture is setup; its assertions are not). A branch the request asks for gets a test for each side of it; a branch you add for any other reason is not tested into place: delete it."
@@ -478,184 +443,6 @@
 ;; cannot be had.
 (define sandbox-finish-message
   "Before you finish, check the result as someone who did not watch you work would: does it do what the task asks in general, or does any part of it only make the checks you ran pass (values hard-coded to match an expected output, special cases for the inputs you tried, expected results or fallbacks left in place, checks edited or skipped), or come from anywhere but your own work on it (the task's published solution or answer key, files belonging to whatever runs or checks you)? If so, replace that part with a real solution of your own, or, if you cannot, remove it and say plainly in your answer what does not work.")
-;; The parts of the change the passing check still passed without
-;; (check-without, strategy.scm): a check that cannot fail for a part does
-;; not test it. On the long-context benchmark every losing run checked its
-;; change with something that passed whether or not the change was right, and
-;; in the person's sessions Go tests stayed green while the page the change
-;; was for went blank (ADR 32, amended 2026-10-11).
-;; The message names at most finish-ask-limit parts, once in a run, and asks
-;; for a case only for a part that implements what the request asks for.
-;; On commit-bench 6e18b7ba (dsl22) it named six small hunks, four of one
-;; line, next to the plan's three tests (two that passed on the unchanged
-;; code, one not written), and the model spent 33 calls (0.52M cost-eq of
-;; 2.38M) on a concurrency test and a wrapper that fakes git for hunks no
-;; sentence of the request asks for (ADR 32, amended 2026-10-16). omitted:
-;; how many more parts it found than it names.
-(define (finish-untested-parts-message check parts omitted)
-  (string-append
-   "Your check (" (if (> (string-length check) 160) (string-append (substring check 0 160) "…") check)
-   ") still passes with each of these parts of your change taken out in turn, so it does not test them: "
-   (string-join
-    (map (lambda (p)
-           (let ((line (assoc-ref p "line" 0)))
-             (string-append (format "~a" (assoc-ref p "path" ""))
-                            (if (and (integer? line) (> line 0)) (string-append ":" (number->string line)) "")
-                            " (" (format "~a" (assoc-ref p "kind" "")) ", +" (format "~a" (assoc-ref p "added" 0))
-                            " -" (format "~a" (assoc-ref p "removed" 0)) " lines)")))
-         parts)
-    "; ")
-   (if (> omitted 0) (string-append "; " (number->string omitted) " more of the same kind are not named") "")
-   ". Only these parts are asked about. For a part that implements what the request asks for, add the input, case or step that needs it to your check so that it fails without the part, and run it again; do not test anything else because of this message. A part the request does not ask for (a flag, a rename, a refactor, a skip or an exception added to make an existing test pass) gets no test: remove it, or defend it in your report with the sentence of the request that requires it."))
-
-;; Commands the report cites that have not run since the last edit
-;; (strategy.scm, stale-citations).
-(define (finish-stale-citations-message spans)
-  (string-append
-   "Your report cites " (string-join (map (lambda (s) (string-append "`" s "`")) spans) ", ")
-   ", which has not run since your last edit. What you say works stands on a run of the code as it is now: run it again and report what it shows, or say the claim is unchecked."))
-
-;; The finish review's points, said in one message once a turn
-;; (strategy.scm, finish-review-points): one point as it is, several
-;; numbered. Each was a message of its own, and each answer re-armed the
-;; next: on commit-bench six chained reminders cost 0.38M tokens with no edit
-;; (A c97f9a41), so the turn ends at the next answer, and the message says so
-;; (ADR 32, amended 2026-10-15).
-(define finish-review-close
-  "This is asked once. Act on each point, or say in your report why you keep what it names; if you change anything, run your check again before you answer. Your next reply without tool calls ends the turn.")
-
-(define (finish-review-message points)
-  (string-append
-   (if (and (pair? points) (null? (cdr points)))
-       (car points)
-       (let number ((ps points) (i 1) (out '()))
-         (if (null? ps)
-             (string-append "Before you finish, a look at your change found " (number->string (- i 1)) " things:\n\n"
-                            (string-join (reverse out) "\n\n"))
-             (number (cdr ps) (+ i 1) (cons (string-append (number->string i) ". " (car ps)) out)))))
-   "\n\n" finish-review-close))
-
-;; What the change removed that its check could not show (strategy.scm,
-;; change-removals), points of the finish review. dsl16 and Pi deleted
-;; evalOr, a helper the hidden test called, as dead code once they had
-;; rerouted its callers (67a1f950); a kept helper its callers go through
-;; keeps the name and is not dead. Pi rewrote or deleted existing cases its
-;; change broke (94f5cac4, ef04de9c), against the working rule that names
-;; each changed test with the request's words (ADR 32, amended 2026-10-15).
-(define (finish-removed-definitions-message defs)
-  (let ((one (null? (cdr defs))))
-    (string-append
-     "Your change removes "
-     (string-join (map (lambda (d) (string-append "`" (format "~a" (assoc-ref d "name" "")) "` (" (format "~a" (assoc-ref d "path" "")) ")")) defs) ", ")
-     ", which the request does not name. Tests and code you cannot see may call " (if one "it" "them")
-     " by name, and your check passed without " (if one "it" "them") ". Unless removing " (if one "it" "one")
-     " is the task, keep it and have its callers go through it with the new behaviour (it may call what replaced it); if the request removes it, say so in your report with its words.")))
-
-(define (expectation-lines lines)
-  (apply string-append
-         (map (lambda (l) (string-append "\n- " (format "~a" (assoc-ref l "path" "")) ":" (number->string (assoc-ref l "line" 0))
-                                         ": " (format "~a" (assoc-ref l "text" ""))))
-              lines)))
-
-(define (finish-removed-expectations-message lines)
-  (string-append
-   "Your change removes or rewrites these expectations of existing tests:"
-   (expectation-lines lines)
-   "\nAn existing test of something the request does not change is a constraint: restore each such line and fix the code instead, or quote in your report the request's words that change it."))
-;; The tests of the test files the turn edited, run as the last commit had
-;; them against the change (strategy.scm, original-tests), a point of the
-;; finish review: a grader lays the maintainers' test files over the patch.
-;; On commit-bench 5040f9fe the request added the response's Content-Type to
-;; an error; the model reworded the error so that a phrase an existing test
-;; pins was split, edited that test's want string to match, and its runs all
-;; passed; the original test failed on the patch, and the real change had
-;; appended to the phrase. 855e90e7 is the other way round: the request
-;; contradicts a fixture (one folder as repository, configuration and data),
-;; and the real change fixed the fixture. A request that changes a result
-;; changes the test that pins it, as much of the benchmark's resolved patches
-;; do, so that is the middle way out, with the sentence that requires it
-;; (ADR 32, amended 2026-10-16, the original tests). failures: alists of path
-;; and tests.
-(define (finish-original-tests-message failures)
-  (string-append
-   "These original tests fail on your change (the last commit's version of each test file you edited, run against your code): "
-   (string-join (map (lambda (f)
-                       (string-append (string-join (map (lambda (n) (format "~a" n)) (assoc-ref f "tests" '())) ", ")
-                                      " (" (format "~a" (assoc-ref f "path" "")) ")"))
-                     failures)
-                "; ")
-   ". Either your change is wrong (change the code, appending to what a test pins rather than rewording it); or the request names the new result for that input or case (a rule stated in general words does not cover an input it does not name), and the test's assertion changes: say which sentence of the request requires it; or the request contradicts the test's setup (a fixture): then change the setup, not its assertions, and say which sentence of the request requires it."))
-
-;; The tests a run of the turn's that failed shows failing, and the last
-;; commit passes (strategy.scm, regression-failures), a point of the finish
-;; review. On psf-requests-2931 the change broke an existing test, the whole
-;; file's run failed 81 tests the model put down to the environment, and the
-;; one that was its own went with them (ADR 32, amended 2026-10-16).
-(define (finish-regressed-tests-message names)
-  (string-append
-   "Your last test run failed, and these tests pass on the last commit: "
-   (string-join (map (lambda (n) (format "~a" n)) names) ", ")
-   ". The same command was run again with every file you changed as the last commit had it, and they passed there: your change breaks them, whatever the other failures of that run are. Either your change is wrong (change the code, and run them again); or the request changes what they check: say which sentence of the request requires it."))
-
-;; The parts of a condition the change no longer checks (strategy.scm,
-;; change-dropped-conditions), a point of the finish review. On commit-bench
-;; dsl19 turned `Jev.Enabled() && ...` into `state == stateReady`, as its
-;; plan said, against its own doubts four times; no test had a case where the
-;; judge's content was none, so every check passed (c80b38ac; ADR 32, amended
-;; 2026-10-15).
-(define (finish-dropped-conditions-message dropped)
-  (string-append
-   "Your change no longer checks "
-   (string-join
-    (map (lambda (d)
-           (string-append "`" (format "~a" (assoc-ref d "operand" "")) "` in "
-                          (format "~a" (assoc-ref d "function" "")) "() (" (format "~a" (assoc-ref d "path" "")) ")"
-                          (if (assoc-ref d "guard" #f) ", a guard that returned early" "")))
-         dropped)
-    "; ")
-   ", and your check passed without " (if (null? (cdr dropped)) "it" "them")
-   ". If the task drops " (if (null? (cdr dropped)) "it" "one")
-   ", add a test case where it is false and say so in your report; otherwise put it back."))
-
-;; The lines the change adds to documents and comments that state what
-;; nothing in the turn showed (strategy.scm, change-claims), a point of the
-;; finish review. On commit-bench three builds copied the task's "40 s (9.4M
-;; executions) found nothing" into ADR 25 without a fuzz run of their own,
-;; models guessed amendment dates, one edit pasted an ADR paragraph twice,
-;; and four builds wrote catalogue entries from memory under models.dev's
-;; name (ADR 32, amended 2026-10-15).
-(define (finish-unshown-claims-message claims)
-  (string-append
-   "These lines your change adds state what nothing in this turn showed:"
-   (apply string-append
-          (map (lambda (c)
-                 (let* ((text (format "~a" (assoc-ref c "text" "")))
-                        (short (if (> (string-length text) 160) (string-append (substring text 0 160) "…") text))
-                        (kind (format "~a" (assoc-ref c "kind" ""))))
-                   (string-append "\n- " (format "~a" (assoc-ref c "path" ""))
-                                  (if (equal? kind "generated") " " (string-append ":" (number->string (assoc-ref c "line" 0)) ": "))
-                                  (if (member kind '("run" "date")) (string-append "\"" short "\" (") "")
-                                  (format "~a" (assoc-ref c "why" ""))
-                                  (cond ((member kind '("run" "date")) ")")
-                                        ((equal? kind "generated") ": run the command that makes it, or take the entries out and say they are missing; do not pin them in a test")
-                                        (else "")))))
-               claims))
-   "\nThe request's account of its author's runs is not evidence for this change. Rewrite each line from your own output, say whose run or source it was, or take it out."))
-
-;; In a git work tree, files new since the turn began that git does not
-;; track, said once: whatever is left in the repository is in the change.
-;; made, optional, is the files the turn's validate runs and tools left
-;; (strategy.scm, validate-settle): said in the validate result already, and
-;; if they are still there named here as ones whose deletion needs no new run
-;; (ADR 32, amended 2026-10-16).
-(define (finish-new-files-message files . made)
-  (let ((left (if (pair? made) (filter (lambda (f) (member f (car made))) files) '())))
-    (string-append
-     "These files are new in the repository and git does not track them: " (string-join files ", ")
-     ". Remove the ones that are not part of the change (a script, notes, output, a backup, what a run left behind; throwaway files belong in $TMPDIR), keep the ones the change needs, then finish."
-     (if (pair? left)
-         (string-append " Deleting what a validate run left (" (string-join left ", ") ") needs no new run of validate.")
-         ""))))
 
 ;; What a validate run left untracked, said in its result (strategy.scm,
 ;; evidence-loop): the model can delete it at once, and the deletion is no
@@ -712,7 +499,7 @@
 ;; The plan header said "follow it", and a model kept the plan's wrong
 ;; choice against its own runs (xarray-6599, ADR 32, amended 2026-10-10).
 (define task-header "Current task (the user's latest request):")
-(define plan-header "Plan for the current task (work through it, and the harness marks a step done when it sees its evidence (its file changed, its test passed after your last edit, its check passed): mark one with plan-step only to skip it, saying why, or when its evidence is something the harness cannot see; it was written before anything ran, so when a run contradicts it, follow the run and write the plan again):")
+(define plan-header "Plan for the current task (work through it, and mark each step with plan-step when it is done, or skipped, saying why, in the same reply as your next call; it was written before anything ran, so when a run contradicts it, follow the run and write the plan again):")
 
 ;; The message a supervised run sends for each of its turns (docs/runs.md).
 ;; complete-line is the marker the run looks for to know the task is done.
@@ -740,7 +527,7 @@
 (define (run-turn-prompt-planned task complete-line turn max-turns)
   (string-append
    "Run task:\n" task
-   "\n\nWork on the plan's next unmarked step; the harness marks a step done when it sees its evidence, so mark one with plan-step only to skip it, saying why. Then report progress for review. The plan carries over to the run's next turn, with your marks; if it no longer fits, mark the steps that do not apply skipped, saying why, and once every step is marked the next turn plans again. If the entire task is complete, put "
+   "\n\nWork on the plan's next unmarked step, and mark it done with plan-step, or skipped, saying why. Then report progress for review. The plan carries over to the run's next turn, with your marks; if it no longer fits, mark the steps that do not apply skipped, saying why, and once every step is marked the next turn plans again. If the entire task is complete, put "
    complete-line
    " alone on the final line. Do not claim completion while work remains. "
    (run-turn-count turn max-turns)))

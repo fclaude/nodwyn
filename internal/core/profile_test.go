@@ -108,7 +108,7 @@ func TestAnUnattendedSessionHasTheLeanPromptAndTools(t *testing.T) {
 	}
 	// The catalogue is the session's, and the lean tools are registered in it
 	// for a project that names them in lean-tools.
-	for _, name := range []string{"scheme", "outline", "tests-for", "fs-read"} {
+	for _, name := range []string{"scheme", "fs-read"} {
 		if !slices.Contains(toolCatalogue(r), name) {
 			t.Errorf("the lean session's catalogue lacks %s: %v", name, toolCatalogue(r))
 		}

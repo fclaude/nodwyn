@@ -6,19 +6,18 @@
 ;; session it does not reproduce.
 
 ;; Off, the tools are not lean-tools and a command's note is not added to its
-;; text, as in a session a person answers. system-prompt would then take the
-;; long prompt for nobody watching, since nobody is, so it is named here.
+;; text, and the system prompt is the long one, as in a session a person
+;; answers.
 (define lean-prompt #f)
-(define (system-prompt repo) (interactive-system-prompt repo))
 
 ;; A session a person answers is given no reading reminder.
 (define lean-no-read-reminder #t)
 
-;; The tools the host registers only where nobody answers; such a session's
-;; own list has none of them.
-(define attended-has-not '("scheme" "outline" "tests-for"))
+;; The tool the host registers only where nobody answers; such a session's
+;; own list does not have it.
+(define attended-has-not '("scheme"))
 
-;; offered-args as it is without lean-prompt, those three left out: every
+;; offered-args as it is without lean-prompt, that one left out: every
 ;; tool but the ones such a session holds back.
 (define (offered-args args)
   (if (pair? args)

@@ -143,16 +143,12 @@ func TestHygieneFoldsWhenItPays(t *testing.T) {
 }
 
 // windowHygieneRun reads each round's paths in one reply, then answers, in a
-// session where a read two rounds old is due to fold and hold, unless "", is
-// the path hygiene-keep? holds. The window's high water is set so that the
+// session where a read two rounds old is due to fold. The window's high water is set so that the
 // context, once the reads are in, is share of it, as measured by a first run
 // with hygiene off.
-func windowHygieneRun(t *testing.T, share float64, hold string, rounds ...[]string) *rig {
+func windowHygieneRun(t *testing.T, share float64, rounds ...[]string) *rig {
 	t.Helper()
 	init := "(define hygiene-age 2) (define hygiene-min-bytes 1)"
-	if hold != "" {
-		init += fmt.Sprintf(" (define (hygiene-keep? r) (equal? (list-ref r 1) %q))", hold)
-	}
 	run := func(high int, init string) *rig {
 		var mu sync.Mutex
 		n := 0
@@ -185,35 +181,32 @@ func windowHygieneRun(t *testing.T, share float64, hold string, rounds ...[]stri
 }
 
 // Reads fold whatever the cache past hygiene-pressure, three quarters of the
-// high water, which is hygiene-keep-pressure's value: below it a read
-// hygiene-keep? holds stays, and the others fold only when the fold pays;
-// past it every due read folds, held ones too, in one sweep. At half the
+// high water: below it they fold only when the fold pays. At half the
 // high water, 63 to 79 of the 94 folds made "whatever the cache" in
 // commit-bench's trusted runs came before three quarters (ADR 32, amended
 // 2026-10-15).
 func TestHygieneWaitsForThreeQuartersOfTheHighWater(t *testing.T) {
 	t.Parallel()
-	if got := strategyRig(t, "", 10).eval("(list hygiene-pressure hygiene-keep-pressure)"); got != "(0.75 0.75)" {
-		t.Fatalf("hygiene-pressure and hygiene-keep-pressure are %s, want 0.75 both: a held read keeps its hold until the others fold whatever the cache", got)
+	if got := strategyRig(t, "", 10).eval("hygiene-pressure"); got != "0.75" {
+		t.Fatalf("hygiene-pressure is %s, want 0.75", got)
 	}
 	both, small := []string{"big.py", "bigger.py"}, []string{"small.py"}
 	for _, tc := range []struct {
 		name   string
 		share  float64
-		hold   string
 		rounds [][]string
 		fold   string // the start of the fold's log note, "" when nothing folds
 	}{
-		{"under three quarters a fold that does not pay waits", 0.62, "",
+		{"under three quarters a fold that does not pay waits", 0.62,
 			[][]string{{"big.py"}, {"bigger.py"}, small}, ""},
-		{"under three quarters the held read stays and the other folds when it pays", 0.62, "big.py",
-			[][]string{both, small, small}, "hygiene: folded 1 reads, 10200 bytes: they are "},
-		{"past three quarters the held read folds with the other in one sweep", 0.9, "big.py",
+		{"under three quarters a fold that pays is made", 0.62,
+			[][]string{both, small, small}, "hygiene: folded 2 reads, 17000 bytes: they are "},
+		{"past three quarters every due read folds in one sweep", 0.9,
 			[][]string{both, small, small}, "hygiene: folded 2 reads, 17000 bytes: the context is filling the window"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			r := windowHygieneRun(t, tc.share, tc.hold, tc.rounds...)
+			r := windowHygieneRun(t, tc.share, tc.rounds...)
 			var folds []string
 			for _, n := range r.notes() {
 				if strings.HasPrefix(n, "hygiene: folded") {

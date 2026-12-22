@@ -296,8 +296,8 @@ func (s *Session) primitiveOptions() prim.Options {
 	o := s.opts
 	_, shellTimeout := o.Config.Loop.Durations()
 	po := prim.DefaultOptions(o.Repo)
-	// The lean primitives (scheme, outline and tests-for registered, fs-read's
-	// symbol, the shorter answers of fs-edit and shell-exec) were measured
+	// The lean primitives (scheme registered, the shorter answers of fs-edit
+	// and shell-exec) were measured
 	// where nobody approves the calls, and follow who is there as the prompt
 	// and the tools do (ADR 32, amended 2026-12-19).
 	po.Lean = o.unattended()

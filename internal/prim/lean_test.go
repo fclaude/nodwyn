@@ -34,32 +34,16 @@ func toolNames(in *scheme.Interp) string {
 	return strings.Join(names, " ")
 }
 
-// The lean profile adds the outline, tests-for and scheme tools to the
-// catalogue; without it the catalogue is the one TestToolsExposedToModel
+// The lean profile adds the scheme tool to the catalogue; without it the catalogue is the one TestToolsExposedToModel
 // lists, since a full session's request carries every tool's schema.
-func TestOnlyALeanSessionHasTheOutlineTestsForAndSchemeTools(t *testing.T) {
+func TestOnlyALeanSessionHasTheSchemeTool(t *testing.T) {
 	in, _ := registered(t, true)
-	if got, want := toolNames(in), "doc-export fs-edit fs-find fs-list fs-read fs-write index-grep outline project-notes-save scheme shell-exec tests-for"; got != want {
+	if got, want := toolNames(in), "doc-export fs-edit fs-find fs-list fs-read fs-write index-grep project-notes-save scheme shell-exec"; got != want {
 		t.Fatalf("lean tools: %s, want %s", got, want)
 	}
 	in, _ = registered(t, false)
-	if got := toolNames(in); strings.Contains(got, "outline") || strings.Contains(got, "scheme") || strings.Contains(got, "tests-for") {
-		t.Fatalf("a full session has the lean tools: %s", got)
-	}
-}
-
-// fs-read takes a symbol only in a lean session: otherwise it would be one
-// more parameter and a sentence of description in every request.
-func TestFsReadTakesASymbolOnlyInALeanSession(t *testing.T) {
-	for lean, params := range map[bool]int{false: 3, true: 4} {
-		in, _ := registered(t, lean)
-		p, ok := in.Lookup("fs-read")
-		if !ok {
-			t.Fatal("no fs-read")
-		}
-		if len(p.Meta.Params) != params || strings.Contains(p.Meta.Doc, "symbol") != lean {
-			t.Errorf("lean %v: fs-read has %d parameters and doc %q, want %d parameters", lean, len(p.Meta.Params), p.Meta.Doc, params)
-		}
+	if got := toolNames(in); strings.Contains(got, "scheme") {
+		t.Fatalf("a full session has the scheme tool: %s", got)
 	}
 }
 

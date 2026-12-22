@@ -23,12 +23,15 @@ func searchFiles(ctx context.Context, root, path, glob string, limit int) ([]str
 	return searchFilesWith(ctx, root, path, glob, limit, nil)
 }
 
+// sourceLanguages are the extensions of the programming languages' files.
+var sourceLanguages = []string{".go", ".py", ".js", ".jsx", ".mjs", ".ts", ".tsx", ".rb", ".rs", ".java", ".kt", ".scala", ".cs", ".php", ".swift", ".ex", ".exs", ".c", ".cc", ".cpp", ".h"}
+
 // isSourceFile is whether a file's extension is one of a programming
-// language's (expectationLanguages) or a build or configuration file a code
+// language's (sourceLanguages) or a build or configuration file a code
 // search is most often after.
 func isSourceFile(name string) bool {
 	ext := strings.ToLower(filepath.Ext(name))
-	return slices.Contains(expectationLanguages, ext) || slices.Contains([]string{".cfg", ".toml", ".ini", ".yml", ".yaml", ".mod", ".gradle", ".pyi", ".pyx"}, ext)
+	return slices.Contains(sourceLanguages, ext) || slices.Contains([]string{".cfg", ".toml", ".ini", ".yml", ".yaml", ".mod", ".gradle", ".pyi", ".pyx"}, ext)
 }
 
 // searchFilesWith is searchFiles with a further test every candidate must

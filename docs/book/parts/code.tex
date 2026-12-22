@@ -483,7 +483,7 @@ if args, ok := lookup(item, "args"); ok && (args.Kind != scheme.KString || args.
 Back in \file{prims.go}, \code{runTools} charges each call to the budget
 before running it. A batch of two or more different read-only calls
 (\file{batch.go}: \code{fs-read}, \code{fs-list}, \code{fs-find},
-\code{index-grep}, \code{outline}, the git tools) is the exception: it
+\code{index-grep}, the git tools) is the exception: it
 charges every call in order first, runs them together, up to eight at once,
 and then settles them in order, so the answers keep the order of the calls
 (\adr{57}). Scheme policy predicates still run one at a time: their shared

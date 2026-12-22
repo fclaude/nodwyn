@@ -107,25 +107,6 @@ func TestAnEditAfterValidateIsStillAChange(t *testing.T) {
 	}
 }
 
-// The files a validate run left are named in the finish review when they
-// are still there, and deleting them needs no new run.
-func TestWhatValidateLeftIsNamedInTheReview(t *testing.T) {
-	t.Parallel()
-	r := trustedRigIn(t, validateLeavingAPdf(t), validationTools,
-		write("w", "tracked.txt", "two\n"),
-		shellArgs("v", "bash", "-c", "make validate 2>&1 | tail -n 5"),
-		fake.Turn{Content: "done: validate: PASS (0 warnings)"}, // reviewed: expert.pdf is new
-		fake.Turn{Content: "expert.pdf stays out of the change; I deleted it."},
-	)
-	if e := r.turn("change tracked.txt"); e != "" {
-		t.Fatal(e)
-	}
-	msg := lastMessage(r, len(r.srv.Requests)-1)
-	if !strings.Contains(msg, "git does not track them: expert.pdf") || !strings.Contains(msg, "needs no new run of validate") {
-		t.Fatalf("the review does not say validate left expert.pdf: %q", msg)
-	}
-}
-
 // The validate tool of nodwyn's init.scm sets validated-state itself, after
 // the files it left exist; deleting them afterwards is no change either.
 func TestDeletingWhatTheValidateToolLeftIsNoChange(t *testing.T) {
@@ -178,53 +159,6 @@ func TestAShellGoRunValidateCountsAsValidated(t *testing.T) {
 	}
 }
 
-// A plan's check step that ends in validate is met by a validate run through
-// the shell, and is not asked for again while nothing has changed since.
-func TestAShellValidateMeetsThePlansCheckStep(t *testing.T) {
-	t.Parallel()
-	plan := `(change "tracked.txt" "" "say two")
-(none test "a one-line change")
-(none docs "no document describes tracked.txt")
-(check "go vet ./... && go run ./scripts/validate")`
-	r := trustedRigIn(t, gitWorkTree(t), validationTools,
-		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
-		write("w", "tracked.txt", "two\n"),
-		shellArgs("v", "bash", "-c", goRunValidate),
-		fake.Turn{Content: "done: validate: PASS (0 warnings)"},
-	)
-	if e := r.planned("change tracked.txt"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 4 {
-		t.Fatalf("%d requests, want 4; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-	if n := requestsMention(r, "evidence is missing"); n != 0 {
-		t.Fatalf("the plan's check step was asked for after a passing validate run")
-	}
-}
-
-// A validate run through the shell is not a check to take apart, as the
-// validate tool's is not: it runs for minutes, and check-without has five
-// reruns for all its runs (a shell make validate took all five on commit-bench's
-// 3422faf1). Here the change's part is one the target cannot tell, which
-// check-without would name.
-func TestAValidateRunInTheShellIsNotTakenApart(t *testing.T) {
-	t.Parallel()
-	repo := codeRepo(t)
-	commitFiles(t, repo, map[string]string{"Makefile": "validate:\n\t@echo 'validate: PASS (0 warnings)'\n"})
-	r := reviewedRigIn(t, repo,
-		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
-		shellArgs("v", "bash", "-c", "make validate 2>&1 | tail -n 5"),
-		fake.Turn{Content: "done: validate: PASS (0 warnings)"},
-	)
-	if e := r.turn("make one return 10"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 3 {
-		t.Fatalf("%d requests, want 3; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-}
-
 // A validate run in the background that exits after the files it made are
 // there says so in the result that shows its exit, and deleting them is no
 // change.
@@ -261,66 +195,5 @@ func TestFailureNamesReadWhatTheOutputSays(t *testing.T) {
 	const want = `("TestA" "TestA/sub_case" "package github.com/x/y" "package github.com/x/z" "tests/test_a.py::test_b" "test_c (mod.Class)" "test_d (mod.Class)")`
 	if got != want {
 		t.Fatalf("failure-names:\n got %s\nwant %s", got, want)
-	}
-}
-
-// A plan's test step may name a scenario file: a file the run added, or one
-// the repository has, that an existing test runs. The step is met by that
-// file and by the run of the tests that cover it, and the file is no stray.
-// On commit-bench (dsl20r, 3422faf1) the plan named TestExfilScenario019 for
-// a scenario file; the gate wanted that test in the file, and the run
-// refactored a test file, regenerated the catalogue and ran validate again:
-// 21 calls, 22% of the run (ADR 32, amended 2026-10-16).
-func TestAScenarioFileMeetsItsTestStep(t *testing.T) {
-	t.Parallel()
-	repo := codeRepo(t)
-	commitFiles(t, repo, map[string]string{"test/exfil/scenarios/007-old.scm": "(scenario)\n"})
-	plan := `(change "calc.py" "one" "return 10")
-(test "test/exfil/scenarios/019" "TestExfilScenario019" "a payload with a key before a private key does not crash" (fails-today "it panics") (run "go test ./test/exfil/"))
-(test "test/exfil/scenarios/007-old.scm" "TestExfilScenario007" "the existing scenario still holds" (passes-today "it guards the old case") (run "go test ./test/exfil/"))
-(none docs "no document describes calc")
-(check "go test ./test/exfil/")`
-	r := reviewedRigIn(t, repo,
-		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
-		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
-		write("s", "test/exfil/scenarios/019-key-before-private-key.scm", "(scenario 19)\n"),
-		// The check reads both files, so taking either out of the change fails it.
-		shellArgs("t", "bash", "-c", "grep -q 'return 10' calc.py && test -f test/exfil/scenarios/019-key-before-private-key.scm && echo 'ok  \texample.com/x/test/exfil\t0.1s' # go test ./test/exfil/"),
-		fake.Turn{Content: "done"},
-	)
-	if e := r.planned("make one() return 10"); e != "" {
-		t.Fatal(e)
-	}
-	if len(r.srv.Requests) != 5 {
-		t.Fatalf("%d requests, want 5; last message %q", len(r.srv.Requests), lastMessage(r, len(r.srv.Requests)-1))
-	}
-	for i := range r.srv.Requests {
-		if msg := lastMessage(r, i); strings.Contains(msg, "the test is not in that file") || strings.Contains(msg, "git does not track them") {
-			t.Fatalf("request %d: %q", i, msg)
-		}
-	}
-}
-
-// Only a scenario step's path starts a file's name: the backup of a file the
-// plan changes is not the plan's, and is still named.
-func TestABackupOfAPlannedFileIsStillNamed(t *testing.T) {
-	t.Parallel()
-	plan := `(change "calc.py" "one" "return 10")
-(none test "a one-line change")
-(none docs "no document describes calc")
-(check "grep -q 'return 10' calc.py")`
-	r := reviewedRigIn(t, codeRepo(t),
-		fake.Turn{ToolCalls: []fake.ToolCall{planWriteCall("pw", plan)}}, // the model writes the plan
-		write("w", "calc.py", "def one():\n    return 10\n\n\ndef two():\n    return 2\n"),
-		write("b", "calc.py.orig", "def one():\n    return 1\n"),
-		shellArgs("c", "bash", "-c", "grep -q 'return 10' calc.py && test -f calc.py.orig # pytest"),
-		fake.Turn{Content: "done"},
-		fake.Turn{Content: "calc.py.orig is a backup; deleted."},
-	)
-	if e := r.planned("make one() return 10"); e != "" {
-		t.Fatal(e)
-	}
-	if msg := lastMessage(r, len(r.srv.Requests)-1); !strings.Contains(msg, "git does not track them: calc.py.orig") {
-		t.Fatalf("the backup was not named: %q", msg)
 	}
 }

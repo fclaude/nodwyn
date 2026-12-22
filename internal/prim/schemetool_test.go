@@ -84,9 +84,8 @@ func TestSchemeToolOnlyNamesWhatTheModelHas(t *testing.T) {
 	for _, code := range []string{
 		`(register-tool "x" "doc" '() (lambda (c a) 1))`,
 		`(scheme "1")`,
-		`(check-without "true" '())`,
 		`(list (keep-passing))`,
-		`(define (f) (original-tests "true" '() '())) 1`,
+		`(define (f) (keep-passing)) 1`,
 		`(let ((g primitives)) (quote (keep-passing)))`,
 	} {
 		_, err := evalScheme(t, in, code)

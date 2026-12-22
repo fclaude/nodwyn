@@ -3391,3 +3391,40 @@ an original stays unless asked, and a result is checked against the files it
 came from (rows counted again, figures added by a program). The lean prompt
 says the same in its two sentences. These lines come from no benchmark yet;
 `everyday` tasks (ADR 69, amended the same day) are how to measure them.
+
+## Amendment 2026-12-21: the finish review, plans in a set form and the code index are removed
+
+Three parts of the harness that the owner decided to drop, each with what is
+lost and what shows it was not missed.
+
+- **The finish review.** A turn of a supervised run that a checkpoint follows
+  had its change taken apart as it ended: its check run again without each
+  part, the original tests put back, removed definitions and conditions,
+  claims no run showed. No chat had it, and no run nobody watches. On
+  commit-bench-10 it tied with none (18 of 20 each, 15% dearer; amended
+  2026-12-20). What goes with it: a person who supervises a run is no longer
+  told of an untested part or a stray file, and reads the diff for them.
+- **Plans in a set form.** A step had to begin with `Change:`, `Test:`, `Docs:`
+  or `Check:`, `plan-write` turned down a plan without a test and a document,
+  and the harness marked a step when it saw its evidence. The planner that
+  wrote the form was removed on 2026-12-19, and a plan of work that is not
+  code has neither test nor document. A plan is now numbered steps in plain
+  words, recorded at once. **Steps are no longer marked by the harness**: a
+  mark is the model's `plan-step`, and a model that forgets one leaves the
+  plan's progress behind the work.
+- **The code index**: `outline`, `tests-for`, `fs-read`'s `symbol` and the
+  commands `nodwyn outline`, `symbol` and `tests-for`. They were offered only
+  to a session nobody answers, and to none by default; when they were offered
+  about 13% of sessions called them, with no effect on the score (amended
+  2026-10-17). `read-definition` and `index-grep` stay.
+
+The prompt `unattended-system-prompt` goes too: only a project that turned
+`lean-prompt` off reached it, and it is given the interactive one now. Two
+tests of what an unattended session is told ran against it, not against the
+prompt such a session has, and one hid a fault: **the lean prompt never named
+the folders mounted beside the session's**, so a session nobody answers did
+not know it had them. It names them now.
+
+`scheme`, the tool that runs a small program over the other tools, stays, to be
+worked on and measured; so does the judge, as a tool to call and never a step
+of the loop.

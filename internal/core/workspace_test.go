@@ -118,7 +118,7 @@ func TestUnattendedPromptNamesMounts(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "test-model"
-	s, err := New(Options{Config: cfg, Repo: repo, Paths: paths, Version: "test", Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: &bytes.Buffer{}, InitFile: fullLoopInit(t)})
+	s, err := New(Options{Config: cfg, Repo: repo, Paths: paths, Version: "test", Provider: llm.NewOllama(srv.URL), AutoApprove: true, LogWriter: &bytes.Buffer{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestUnattendedPromptNamesMounts(t *testing.T) {
 		t.Fatal(e)
 	}
 	raw := string(srv.Requests[0].Raw)
-	if !strings.Contains(raw, "You work unattended") || !strings.Contains(raw, ref) {
+	if !strings.Contains(raw, "unattended: nobody approves") || !strings.Contains(raw, ref) {
 		t.Fatal("the unattended prompt does not name the mounted folder")
 	}
 }

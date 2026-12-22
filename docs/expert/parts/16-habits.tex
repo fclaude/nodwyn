@@ -99,10 +99,6 @@ high water, where room matters more than the cache. Otherwise the reads
 wait. Each fold's log note says which reason applied. At half the high
 water, as it was, most of these folds came long before the context was
 short of room, and each sent the server back over the rest of the prompt.
-A read of a file the plan will change and the turn has not edited
-(\code{hygiene-keep?}) waits until \code{hygiene-keep-pressure}, three
-quarters too: until then it stays, and past it every due read folds in one
-sweep.
 
 \subsection{\file{readdef.scm}: \texttt{read-definition}}
 
@@ -151,10 +147,9 @@ when it is called.
 
 \begin{careful}
 You can also restore what a habit wrapped, but only for the \emph{last}
-layer: \code{(define run-calls plan-language-base-run-calls)} removes
-the wrapper of \file{planspec.scm}, which loads after the habits and is the
-outermost one. Restoring an inner
-layer's base (say \code{readdef-base-run-calls}) would drop every layer
+layer: \code{(define run-calls readdef-base-run-calls)} removes
+the wrapper of \file{readdef.scm}, the outermost one. Restoring an inner
+layer's base (say \code{hygiene-base-run-calls}) would drop every layer
 loaded after it as well. Prefer the redefinition above.
 \end{careful}
 

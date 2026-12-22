@@ -24,9 +24,7 @@ var hostPrograms = map[string]struct {
 }{
 	"internal/prim/shell.go":    {2, "command itself, which runs a program as nodwyn's child only when the box is off"},
 	"internal/prim/git.go":      {1, "git, the host's own, on the repository (diff, status, land)"},
-	"internal/prim/planspec.go": {2, "git archive and tar, making test-before's copy of HEAD"},
 	"internal/prim/docs.go":     {1, "pandoc, converting a document doc-export was given"},
-	"internal/prim/outline.go":  {2, "python3 -I and ctags, reading a file for its outline with nodwyn's own script"},
 	"internal/prim/term.go":     {1, "tmux kill-server on the box's own socket, when the session closes"},
 	"internal/core/worktree.go": {1, "git, making and removing the session's worktree"},
 }

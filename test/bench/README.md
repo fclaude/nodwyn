@@ -245,8 +245,7 @@ the prompt and the list, not such a session. What it does not reproduce:
   turn goes on without an answer; what a person would be asked to approve is
   answered yes, or declined where only a person may say yes.
 - The loop is a run's: `evidence-loop`, with its one reminder to a turn that
-  changed nothing, not the plain loop of a chat, and no finish review, which is
-  made where a person reads the answer.
+  changed nothing, not the plain loop of a chat.
 - The request comes as a run's does, with the line that ends it, and the run's
   one-line plan is recorded and not shown. A chat has neither.
 - The tools' own texts and answers stay the lean ones (`shell-exec`,

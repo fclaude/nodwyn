@@ -864,7 +864,7 @@ in `.nodwyn/init.scm` (ADR 36, amended 2026-12-19).
 
 Every program the model's work starts runs in the task's **work box**, an
 operating-system sandbox (ADR 65): `shell-exec`, `shell-start`, a terminal and
-what is typed into it, `check-without` and `test-before`. On macOS the box is
+what is typed into it. On macOS the box is
 a Seatbelt profile; on Linux namespaces nodwyn makes itself, which needs
 unprivileged user namespaces, or a bubblewrap box where those are refused
 to other programs (Ubuntu 24.04 allows them to bubblewrap: install the
@@ -1133,8 +1133,7 @@ There is one default loop since 2026-12-19 (ADR 32, amended): the one measured
 on the 121 clean SWE-bench Verified tasks. A run's plan is one line, and
 nothing is said to the model while it works or as it
 ends: no reminders to test, no hints, a turn that changed
-nothing told so once, and the finish review only in a supervised run's turn
-that a checkpoint follows (not a chat's). A
+nothing told so once. A
 session nobody answers is also told to start the change after twelve rounds in
 a row that only read (since 2026-12-21; `(define lean-no-read-reminder #t)` in
 `init.scm` turns it off). What differs is who is there. A
@@ -1428,42 +1427,22 @@ locked, not allowed, or a plan's) does not stop a task: the Scheme that asks
 it is told so, and the picker says why. Only this computer chooses a task's judge, as it
 chooses its model.
 A `config.toml` that still has the `[jev]` table of earlier versions does
-not load, and says what replaces it. The plan gate's thresholds in Scheme
-were set against Jev's probabilities; another judge may answer the same
-question higher or lower.
+not load, and says what replaces it.
 
-The default strategy's plan gate (`internal/loop/plan.scm`,
-[docs/scheme.md](scheme.md) §9.5) asks the judge nothing unless a project
-defines `plan-judge?` to answer true in its `init.scm`; a run's turn still
-drafts a plan first, unjudged. A judged gate asks the judge before each
-message whether it needs a plan: a change in several steps or files does;
-a question, a review, an explanation or a proposal is answered, not
-planned, however much reading it takes. A later message in a chat is read
-after your two before it, so a reply to the model's question or a
-correction is not judged alone; the model that explores and drafts the plan
-also reads the agent's last answer (up to 16,000 characters) and the names
-of the files you attached, which the judge is not sent. If it needs a plan, the model drafts one,
-the judge scores it against the ask (up to three revisions), and the plan goes
-into the task block the model sees. Its thresholds and prompts are Scheme definitions a
-project may redefine. As the model works it marks the plan's steps done or
+The default loop asks the judge nothing: it is there for the Scheme that calls
+it (`judge-yes-no`, `judge-score`, `judge-choice`), and for the model as tools
+of its own where `[judge]` has `content = "full"` and its key is stored.
+
+**Plans.** The model writes a plan when it wants one, and a run's turn records
+one line as its plan before anything irreversible. As the model works it marks the plan's steps done or
 skipped with the `plan-step` tool, and the plan pinned under the console's conversation shows its progress; a mark is the model's word, and the transcript
 is the evidence. A plan the model writes again keeps the marks of the steps
-it keeps word for word. Without a plan from the gate, the model writes its own with
-`plan-write`, which pins it the same way: its thinking comes back to it
+it keeps word for word. It writes a plan with
+`plan-write`, since its thinking comes back to it
 only as the server reported it, often a summary or nothing, and a written
-plan stays. Every plan has one shape: numbered steps that each start with
-their kind and a short name for what it does, then — and the detail after
-it (a step that says all it should in its name needs no dash), `Change:`
-(a file and what changes in it), `Test:` (the test,
-what it checks and why it fails on today's code, "fails today: …"),
-`Docs:` (each document the change makes wrong or incomplete) and, last,
-`Check:` (the command that shows the whole change works); a plan with no
-test or no doc to change says why in a step (`Test: none — only docs
-change`); behaviour your request does not state goes on an `Assumptions:` line
-after the steps, checked against the existing tests, not in a step. The judge
-scores the gate's plans against it, and `plan-write`
-turns down a plan without it, saying what is missing, at most twice in a
-turn: the third is recorded as written, with what it still lacks. The plan
+plan stays. A plan is numbered steps in plain words: a
+short name for each, then — and the detail, and what your request does not
+state on an `Assumptions:` line after them. The plan
 panel shows each step folded to its title, the clause up to its first dash
 (or the whole of a step that has none, while it fits), with the mark's note
 behind the fold; clicking a step shows the whole of it and the note. When a
@@ -1674,7 +1653,7 @@ error instead of running calls that assumed success:
 
 `run-tools` runs a batch in order, except one of two or more different calls
 that are all read-only tools (`fs-read`, `fs-list`, `fs-find`, `index-grep`,
-`outline`, `git-status`, `git-diff`, `git-head`): those run together, up to eight
+`git-status`, `git-diff`, `git-head`): those run together, up to eight
 at once, and the answers come back in the order of the calls. A command, a
 write, an MCP tool or a tool the project defines in the batch makes the whole
 batch run in order, and so does a strategy like the one above that hands

@@ -314,9 +314,7 @@
 ;; The scratch directory is not the repository: writing the check script
 ;; there is not a change, and running it is a test run, as the check loop
 ;; asks (prompts.scm). In a git work tree git says what changed, edits made
-;; through the shell included; the finish review names files new since the
-;; turn began that git does not track (finish-new-files-message): a stray
-;; script or backup would end up in the change.
+;; through the shell included.
 ;; The lean ladder, rung 2 (2026-10-16), dropped what the harness says to the
 ;; model while it works and as it ends: the finish review where nobody reads
 ;; the answer, the reminders that a turn is untested or its last run failed,
@@ -326,18 +324,12 @@
 ;; came after the finish review began, and 17% of its cost. Its switches,
 ;; lean-quiet, finish-reminders and finish-review-limit, were removed on
 ;; 2026-12-20, when turning each back on tied with the default on
-;; commit-bench-10 (18 of 20 each, the review 15% dearer; ADR 32, amended).
+;; commit-bench-10 (18 of 20 each, the review 15% dearer), and the review
+;; itself on 2026-12-21 (ADR 32, amended).
 ;; A turn that changed nothing is still told so once: shell2 on
 ;; matplotlib-25960 ended its turn with no edit and no patch.
 (define lean-empty-reminders 1)
 (define unrunnable-after 6) ; failed test commands in a row before the way out is offered
-
-;; The finish review (finish-review-points) is made once a turn, and only
-;; where a person reads the answer before anything else happens
-;; ((reviewed?)): the passing check run again with each part of the change
-;; taken out, and what it asks for. A run nobody reads ends on its report
-;; (ADR 32, amended 2026-10-16: commit-bench spent 9-38% of its runs' tokens
-;; in the closing rounds; amended 2026-12-20: two reviews a run tied).
 
 ;; Words that mark a command as running tests, across ecosystems; a project
 ;; may redefine the list.
@@ -353,7 +345,7 @@
 ;; argument, and that argument's name (#f for none). A trusted repository's
 ;; .nodwyn/init.scm runs its whole check, its Go tests and its make targets
 ;; through such tools, and the harness counted shell-exec runs only, so the
-;; plan's evidence, check-without and the plan's marks never saw them: on
+;; harness never saw them: on
 ;; commit-bench (dsl18m, 1e595e5, 2026-10-14) the end-of-turn evidence
 ;; message fired in every trusted attempt, mostly after a validate or go-test
 ;; run that had passed since the last edit (3422faf1: steps 3, 4, 6 and 8 said
@@ -481,16 +473,9 @@
 ;; The lines of state for files git tracks.
 (define (git-tracked state) (filter (lambda (l) (not (string-prefix? "?? " l))) state))
 
-;; Files git does not track in state that it did not show in before, and
-;; files only intended for the next commit (" A", git add -N): planspec.scm
-;; marks the model's new files so, and they are as new as untracked ones.
-(define (git-new-files before state)
-  (map git-state-path
-       (filter (lambda (l) (and (or (string-prefix? "?? " l) (string-prefix? " A " l)) (not (member l before)))) state)))
-
 ;; A call's path argument as git-status names it: relative to the root.
 ;; Whether a repository path is a document: what a test or a check does not
-;; run (planspec.scm keeps the commands that passed across its edits).
+;; run, so the runs before its edit stand.
 (define (doc-path? path)
   (let any ((exts '(".md" ".tex" ".rst" ".adoc")))
     (and (pair? exts) (or (string-suffix? (car exts) path) (any (cdr exts))))))
@@ -539,9 +524,8 @@
 
 ;; What the latest test or check run since the last edit came to, given what
 ;; it was before: 'none (no run yet, or it did not run to an exit and leaves
-;; the answer as it was), 'failed (a non-zero exit), 'passed (exit 0),
-;; 'kept (passed, and the state it passed on is kept, keep-passed), or
-;; 'compared (failed, and the same run on the unchanged code failed too).
+;; the answer as it was), 'failed (a non-zero exit), 'passed (exit 0) or
+;; 'kept (passed, and the state it passed on is kept, keep-passed).
 ;;
 ;; An exit that says the tests never ran is no outcome either: a shell's 126
 ;; and 127 (a program not found or not executable) and pytest's 4 and 5 (a
@@ -563,39 +547,13 @@
           (else 'failed))))
 
 ;; A run on the copy of the last commit the working rules compare with
-;; ($TMPDIR/base): it says how the unchanged code fares, not the change. A
-;; failure there after the change's run failed is the comparison the
-;; failing-run reminder asks for, done: the reminder fired again after a
-;; model had shown the failures were there on the unchanged code too
-;; (django-13158, about 12 calls).
+;; ($TMPDIR/base): it says how the unchanged code fares, not the change.
 (define (base-run? call)
   (let ((line (command-line call))
         (dir (guard (e (else #f)) (scratch-dir))))
     (or (string-contains? line "$TMPDIR/base")
         (string-contains? line "${TMPDIR}/base")
         (and dir (string-contains? line (string-append dir "/base"))))))
-
-;; Whether a command line's exit status may be another command's than its
-;; tests': a pipe into another program (tail, grep) without pipefail, an ||
-;; (|| true), or a $? the line itself reports (; echo exit=$?). Such a line
-;; exits 0 whether its tests passed or not: on commit-bench (dsl18m,
-;; 2026-10-14) plan steps 3-6 of 3422faf1 were marked passed from a run whose
-;; tests had failed but which ended each in `| tail -n 8 || true`, and on
-;; c80b38ac a step from `| tail; echo exit=$?` (ADR 32, amended 2026-10-14).
-;; Quoted text is no operator: go test's -run 'TestA|TestB' pipes nothing.
-(define (masked-run? call)
-  (let ((line (command-line call)))
-    (or (string-contains? line "$?")
-        (let scan ((i 0) (quote-char #f))
-          (and (< i (string-length line))
-               (let ((ch (substring line i (+ i 1))))
-                 (cond (quote-char (scan (+ i 1) (if (equal? ch quote-char) #f quote-char)))
-                       ((member ch '("'" "\"")) (scan (+ i 1) ch))
-                       ((equal? ch "|")
-                        (or (and (< (+ i 1) (string-length line)) (equal? (substring line (+ i 1) (+ i 2)) "|"))
-                            (not (string-contains? line "pipefail"))
-                            (scan (+ i 1) #f)))
-                       (else (scan (+ i 1) #f)))))))))
 
 ;; What a shell-exec result printed, its output and its errors.
 (define (run-output result)
@@ -635,48 +593,12 @@
                   (and (string-contains? t " 0 failures") (or (string-contains? t " examples,") (string-contains? t " example,"))))))
           (string-split output "\n")))
 
-;; Whether a run's output shows a failure, whatever the language: go test's
-;; "--- FAIL" and "FAIL" lines, a package that did not build or start, a
-;; panic, validate's FAIL; pytest's and jest's "1 failed" or "1 error",
-;; unittest's "FAILED (failures=1)", "FAIL:" and "ERROR:" lines, cargo's
-;; "test result: FAILED", rspec's "2 failures".
-(define (failing-output? output)
-  (let any ((ls (string-split output "\n")))
-    (and (pair? ls)
-         (let ((l (string-trim (car ls))))
-           (or (string-prefix? "--- FAIL" l) (string-prefix? "FAIL" l) (string-prefix? "panic: " l)
-               (string-prefix? "validate: FAIL" l) (string-contains? l "[build failed]") (string-contains? l "[setup failed]")
-               (string-prefix? "ERROR: " l) (string-prefix? "test result: FAILED" l)
-               (summary-counts? l '("failed" "failures" "error" "errors"))
-               (any (cdr ls)))))))
-
-;; A run that passed, as the plan's evidence keeps it: (line . shown), its
-;; command line and the lines of its output that show tests passing; or #f.
-;; It passed when it exited 0, on the change and not on the copy of the last
-;; commit (base-run?), and, when its status may be another command's
-;; (masked-run?), when its output shows tests passing and none failing.
-(define (run-entry call result)
-  (and (equal? (assoc-ref call 'name) "shell-exec")
-       (equal? (run-status result) 0)
-       (not (base-run? call))
-       (let ((shown (passing-lines (run-output result))))
-         (and (or (not (masked-run? call))
-                  (and (pair? shown) (not (failing-output? (run-output result)))))
-              (cons (command-line call) (string-join shown "\n"))))))
-
-(define (base-outcome result last)
-  (let ((status (run-status result)))
-    (if (and (equal? last 'failed) status (not (= status 0)))
-        'compared
-        last)))
-
 ;; The failures a test run's output reports: Go's "--- FAIL: TestX (0.00s)"
 ;; (a sub-test as TestX/case) and "FAIL<tab>package<tab>0.3s" (a package, as
 ;; "package <path>"), pytest's "FAILED path::test - why", unittest's
 ;; "FAIL: test (module.Class)" and "ERROR: ...", cargo's, jest's and rspec's,
-;; each once, in the order the output gives them. They are what the loop compares across runs: the tests
-;; the unchanged code fails are not the change's (failures-known?). Other
-;; output gives none, and the comparison is not made.
+;; each once, in the order the output gives them. A run that names one is a run
+;; that got to its tests (tests-ran?).
 (define (failure-line-name l)
   (let ((first-word (lambda (text)
                       (let ((words (string-split text " ")))
@@ -713,58 +635,6 @@
 (define (names-union more names)
   (append (filter (lambda (n) (not (member n names))) more) names))
 
-;; Whether a run is narrowed to some tests (go test -run, pytest -k or a
-;; node id): its failures are the ones asked for, not the suite's.
-(define (narrowed-run? call)
-  (let ((line (command-line call)))
-    (or (string-contains? line " -run") (string-contains? line " -k ") (string-contains? line "::")
-        (string-contains? line " -m "))))
-
-;; The words a failing test goes by in a text: its name, the test in a
-;; pytest node id, the test a Go sub-test belongs to, the first word of a
-;; unittest line. Short ones are no mark of a test.
-(define (test-name-words name)
-  (filter (lambda (w) (>= (string-length w) 4))
-          (list name
-                (car (reverse (string-split name "::")))
-                (car (string-split name "/"))
-                (car (string-split name " ")))))
-
-;; The failing tests of names (failure-names of a run), split into the ones
-;; also failing on the unchanged code (base: those of the runs there and
-;; before any edit) and the others: (known . fresh), packages left out. A
-;; test is the unchanged code's to answer for only if nothing makes it the
-;; turn's: the request names it, the plan does, or a file the turn wrote
-;; (written) mentions it. A test that failed on the copy of the last commit
-;; with the model's own test laid over it, or that the task asks to fix,
-;; failing again says the change is not done.
-(define (failure-split names base request written)
-  (let* ((texts (cons request
-                      (cons (guard (e (else "")) (string-join (plan-steps) "\n"))
-                            (map (lambda (p) (guard (e (else "")) (format "~a" (fs-read p)))) written))))
-         (own? (lambda (name)
-                 (let any ((ws (test-name-words name)))
-                   (and (pair? ws)
-                        (or (let in ((ts texts)) (and (pair? ts) (or (string-contains? (car ts) (car ws)) (in (cdr ts)))))
-                            (any (cdr ws)))))))
-         (tests (filter (lambda (n) (not (package-name? n))) names)))
-    (let split ((ts tests) (known '()) (fresh '()))
-      (cond ((null? ts) (cons (reverse known) (reverse fresh)))
-            ((and (member (car ts) base) (not (own? (car ts)))) (split (cdr ts) (cons (car ts) known) fresh))
-            (else (split (cdr ts) known (cons (car ts) fresh)))))))
-
-;; Whether every failure of a run is the unchanged code's: it failed at least
-;; one test, each is known (failure-split), and each package it failed
-;; failed there too (a package that fails to build, or panics, names no test).
-(define (failures-known? names base request written)
-  (and (pair? names) (pair? base)
-       (let ((split (failure-split names base request written)))
-         (and (pair? (car split)) (null? (cdr split))
-              (let all ((ns names))
-                (or (null? ns)
-                    (and (or (not (package-name? (car ns))) (member (car ns) base))
-                         (all (cdr ns)))))))))
-
 ;; Whether the turn has changed the repository: the file tools wrote to it,
 ;; or git sees a tracked file differ from how the turn found it.
 (define (turn-changed? before edited)
@@ -787,32 +657,6 @@
              'kept)
       outcome))
 
-;; Whether the host offers check-without (a git work tree with a scratch
-;; directory): it is hidden from the model, so primitive-info says.
-(define (check-without?)
-  (guard (e (else #f)) (primitive-info "check-without") #t))
-
-;; The parts of the change the passing call's check does not test: the ones
-;; check-without ran it without and it still exited 0. A check-without that
-;; fails says nothing, and is noted in the log.
-(define (untested-parts call)
-  (let* ((a (guard (e (else '())) (json-parse (format "~a" (assoc-ref call 'args "{}")))))
-         (cmd (if (pair? a) (format "~a" (assoc-ref a "cmd" "")) ""))
-         (args (if (pair? a)
-                   (let ((l (assoc-ref a "args" '()))) (if (list? l) (map (lambda (x) (format "~a" x)) l) '()))
-                   '()))
-         (parts (guard (e (else (log-note (string-append "check-without failed: " (format "~a" (assoc-ref e 'message ""))))
-                                '()))
-                  (check-without cmd args)))
-         (passed (filter (lambda (p) (equal? (assoc-ref p "status" #f) 0)) parts))
-         ;; A check that passes without a part but prints something else
-         ;; told it apart: the status may be one it cannot fail (; echo $?).
-         (untested (filter (lambda (p) (assoc-ref p "same" #t)) passed)))
-    (log-note (string-append "check-without: " (number->string (length parts)) " parts taken out, "
-                             (number->string (length passed)) " the check still passed without, "
-                             (number->string (length untested)) " of them printing the same"))
-    untested))
-
 ;; The simple commands a shell-exec or shell-start call runs: a -c line
 ;; read as the shell reads it (shell-commands), so a here-document's body, a
 ;; quoted pattern and a redirection's target are no command.
@@ -823,81 +667,6 @@
                    (let ((l (assoc-ref a "args" '()))) (if (list? l) (map (lambda (x) (format "~a" x)) l) '()))
                    '())))
     (if (string-empty? cmd) '() (guard (e (else '())) (shell-commands cmd args)))))
-
-;; Whether two commands are the same run as a report cites it: the one, or
-;; the one with more arguments after it (`go test ./...` and `go test ./...
-;; -count=1`). A program's name alone is none.
-(define (same-command? a b)
-  (let* ((a-shorter (< (string-length a) (string-length b)))
-         (shorter (if a-shorter a b))
-         (longer (if a-shorter b a)))
-    (and (string-contains? shorter " ")
-         (or (equal? a b) (string-prefix? (string-append shorter " ") longer)))))
-
-(define (any-command? cmd cmds)
-  (let any ((cs cmds))
-    (and (pair? cs) (or (same-command? cmd (car cs)) (any (cdr cs))))))
-
-;; The repository's whole check, by the names a Makefile gives it by
-;; convention, and the commands that check the code, whole or in part: once
-;; the whole check has passed since the last edit (a passing call, or one of
-;; the runs that passed, run-entry's), a report that cites one of them stands
-;; on that run.
-(define whole-check-words '("make validate" "go run ./scripts/validate" "make check" "make test" "make ci" "make verify"))
-
-(define (whole-check? call)
-  (let ((line (command-line call)))
-    (let any ((ws whole-check-words))
-      (and (pair? ws) (or (string-contains? line (car ws)) (any (cdr ws)))))))
-
-(define (whole-check-passed? passed)
-  (let any ((ps passed))
-    (and (pair? ps)
-         (or (let w ((ws whole-check-words)) (and (pair? ws) (or (string-contains? (car (car ps)) (car ws)) (w (cdr ws)))))
-             (any (cdr ps))))))
-
-(define check-command-words
-  (append test-command-words
-          '("make " "go build" "go vet" "gofmt" "staticcheck" "golangci-lint" "cargo build" "cargo check"
-            "cargo clippy" "ruff" "flake8" "mypy" "pylint" "eslint" "tsc" "npm run" "yarn " "pnpm ")))
-
-(define (check-command? cmd)
-  (let any ((ws check-command-words))
-    (and (pair? ws) (or (string-contains? cmd (car ws)) (any (cdr ws))))))
-
-;; The text between backquotes in a reply.
-(define (code-spans text)
-  (let walk ((parts (string-split text "`")) (i 0) (out '()))
-    (cond ((null? parts) (reverse out))
-          ((odd? i) (walk (cdr parts) (+ i 1) (cons (string-trim (car parts)) out)))
-          (else (walk (cdr parts) (+ i 1) out)))))
-
-;; The commands a report cites that have not run since the last edit: spans
-;; in backquotes whose first command the turn ran (same-command?), matched by
-;; no command run since. In the person's sessions, "done" was claimed on the
-;; strength of a run that predated the last edit (ADR 32, amended
-;; 2026-10-11). A command that checks the code (check-command?) is not stale
-;; once the repository's whole check has passed since the last edit
-;; (checked): that run is what the report stands on. Matched by program names read off every line, the
-;; reminder fired in 12 of 18 commit-bench attempts: for output the report
-;; quoted (`--- PASS: TestX`, `ok in 0.4s`), whose first word a heredoc line
-;; or a grep pattern had made a program, for commands never run, and for
-;; make accept and go test -race ./... after a later make validate that runs
-;; both (ADR 32, amended 2026-10-16).
-(define (stale-citations text ran ran-all checked)
-  (let walk ((spans (code-spans text)) (out '()))
-    (if (null? spans)
-        (reverse out)
-        (let* ((span (car spans))
-               (cmds (guard (e (else '())) (shell-commands "bash" (list "-c" span))))
-               (cmd (and (pair? cmds) (car cmds))))
-          (walk (cdr spans)
-                (if (and cmd (not (member span out))
-                         (any-command? cmd ran-all)
-                         (not (any-command? cmd ran))
-                         (not (and checked (check-command? cmd))))
-                    (cons span out)
-                    out))))))
 
 ;; A background run's exit status, from the first line shell-start,
 ;; shell-read and shell-stop give ("p1: exited 0 (the command line)"), or #f
@@ -928,8 +697,7 @@
 ;; step: the ids their results named (ids) and the shell-start calls (calls).
 ;; A value made from a tainted one is tainted, so a call looked up through a
 ;; pair holding a tool-output id would carry the taint of the shell's output,
-;; and check-without, which the guard judges, would be refused as a command
-;; built from tool output: on commit-bench (nodwyn c768750, 556d6d12) that
+;; and a command the harness built from it would be refused: on commit-bench (nodwyn c768750, 556d6d12) that
 ;; ended a finished turn in an error. The ids are only compared, and a call
 ;; comes from the calls list alone.
 (define (started-call id ids calls)
@@ -958,308 +726,6 @@
 ;; Its result: the status it exited with, as shell-exec reports one.
 (define (background-result status)
   (list (cons 'ok #t) (cons 'value (string-append "{\"status\": " (number->string status) "}"))))
-
-;; Files new in the repository that the turn's plan names: the test file a
-;; Test: step adds, the release note a Docs: step writes. The untracked-files
-;; reminder is for what a run left behind, and on the long-context benchmark
-;; it fired on the files the plan had asked for in 13 of 107 attempts, each
-;; answered by keeping them, after a call or four (ADR 32, amended
-;; 2026-10-10). A file is named when the plan gives its path or its name.
-(define (plan-names? path)
-  (let* ((text (guard (e (else "")) (string-join (plan-steps) "\n")))
-         (p (if (string-suffix? "/" path) (substring path 0 (- (string-length path) 1)) path))
-         (name (car (reverse (string-split p "/")))))
-    (and (not (string-empty? name))
-         (or (string-contains? text p) (string-contains? text name) (plan-path-starts? path)))))
-
-;; Whether a plan step's file starts path: a test step for a scenario names
-;; the front of its file (test/exfil/scenarios/019), the rest being the
-;; words the file is called by (ADR 32, amended 2026-10-16). Only a path
-;; through a scenario folder (planspec.scm): the front of any file's name
-;; would make its backup (calc.py.orig) the plan's.
-(define (plan-path-starts? path)
-  (let any ((ss (if (list? plan-spec) plan-spec '())))
-    (and (pair? ss)
-         (let ((front (assoc-ref (car ss) 'path "")))
-           (or (and (string? front) (plan-language-scenario-dir front) (string-prefix? front path))
-               (any (cdr ss)))))))
-
-;; Whether a repository path is a test file by its name or its folder:
-;; x_test.go, test_x.py, x.test.js, x.spec.ts, or a file under a test, tests
-;; or __tests__ folder.
-(define (test-file-path? path)
-  (let* ((parts (string-split path "/"))
-         (base (if (null? parts) "" (car (reverse parts)))))
-    (or (string-contains? base "_test.") (string-contains? base ".test.") (string-contains? base ".spec.")
-        (string-prefix? "test_" base)
-        (let any ((dirs (if (null? parts) '() (cdr (reverse parts)))))
-          (and (pair? dirs) (or (pair? (member (car dirs) '("test" "tests" "__tests__"))) (any (cdr dirs))))))))
-
-;; Source files, by extension, as the finish review reads which directories a
-;; change touches (changed-dirs); a project may redefine the list.
-(define source-extensions
-  '(".go" ".py" ".js" ".jsx" ".ts" ".tsx" ".rs" ".java" ".kt" ".rb" ".php" ".c" ".cc" ".cpp" ".h" ".cs"))
-
-(define (source-path? path)
-  (and (not (test-file-path? path))
-       (let any ((exts source-extensions))
-         (and (pair? exts) (or (string-suffix? (car exts) path) (any (cdr exts)))))))
-
-;; The directory of a repository path: "" for a file at the root.
-(define (path-dir path)
-  (let ((parts (string-split path "/")))
-    (if (or (null? parts) (null? (cdr parts)))
-        ""
-        (string-join (reverse (cdr (reverse parts))) "/"))))
-
-;; The directories of the source files the turn changed (touched).
-(define (changed-dirs touched)
-  (let walk ((ps touched) (out '()))
-    (cond ((null? ps) (reverse out))
-          ((and (source-path? (car ps)) (not (member (path-dir (car ps)) out)))
-           (walk (cdr ps) (cons (path-dir (car ps)) out)))
-          (else (walk (cdr ps) out)))))
-
-;; How much of the changed directories a passing command runs: all of them
-;; for go test ./... and the repository's whole-check words, else the ones
-;; its line names ("go test ./internal/prim/"), and one more if it is not
-;; narrowed to some tests (-run, -k).
-(define (command-reach call dirs)
-  (let* ((line (command-line call))
-         (wide (or (string-contains? line "./...")
-                   (let any ((ws whole-check-words)) (and (pair? ws) (or (string-contains? line (car ws)) (any (cdr ws))))))))
-    (+ (* 2 (if wide
-                (+ (length dirs) 1)
-                (length (filter (lambda (d) (and (not (string-empty? d)) (string-contains? line d))) dirs))))
-       (if (narrowed-run? call) 0 1))))
-
-;; The passing call that runs the most of what the turn changed, the newest
-;; of those that tie: the check check-without takes apart. The last passing
-;; call was the exfiltration suite alone on
-;; commit-bench 855e90e7, which ran none of the changed packages' tests, so
-;; check-without named four hunks no test covered and the run spent 53 calls
-;; on revert experiments (ADR 32, amended 2026-10-16, the original tests).
-;; calls: the passing calls since the last edit, newest first.
-(define (broadest-passing calls touched)
-  (and (pair? calls)
-       (let ((dirs (changed-dirs touched)))
-         (let best ((cs (cdr calls)) (top (car calls)) (score (command-reach (car calls) dirs)))
-           (if (null? cs)
-               top
-               (let ((s (command-reach (car cs) dirs)))
-                 (if (> s score) (best (cdr cs) (car cs) s) (best (cdr cs) top score))))))))
-
-;; The program and arguments a shell-exec call ran, as the primitives that run
-;; a check again take them: (cmd . args), or #f.
-(define (call-argv call)
-  (let* ((a (guard (e (else '())) (json-parse (format "~a" (assoc-ref call 'args "{}")))))
-         (cmd (if (pair? a) (format "~a" (assoc-ref a "cmd" "")) "")))
-    (and (not (string-empty? cmd))
-         (cons cmd (let ((l (assoc-ref a "args" '()))) (if (list? l) (map (lambda (x) (format "~a" x)) l) '()))))))
-
-;; The words of a test file's path that a command naming the file would
-;; contain: the path, its name without the extension, and the folders above
-;; it that say little ("tests", "src") left out. Short ones are no mark.
-(define generic-test-folders '("test" "tests" "testing" "__tests__" "spec" "src" "lib" "internal" "pkg" "cmd"))
-
-(define (test-path-words path)
-  (let* ((parts (string-split path "/"))
-         (base (if (null? parts) path (car (reverse parts))))
-         (stem (car (string-split base ".")))
-         (folders (if (or (null? parts) (null? (cdr parts))) '() (reverse (cdr (reverse parts))))))
-    (filter (lambda (w) (and (>= (string-length w) 4) (not (member w generic-test-folders))))
-            (cons path (cons stem folders)))))
-
-;; Whether a passing run runs the test files in paths: it is a test run, and it
-;; either names one of them (its path, its name, a folder it is in) or is not
-;; narrowed to anything (`pytest`, `go test ./...`, `make test`).
-(define (run-covers-tests? call paths)
-  (and (test-call? call)
-       (let ((line (command-line call)))
-         (or (string-contains? line "./...")
-             (whole-check? call)
-             (let any ((ps paths))
-               (and (pair? ps)
-                    (or (let word ((ws (test-path-words (car ps))))
-                          (and (pair? ws) (or (string-contains? line (car ws)) (word (cdr ws)))))
-                        (any (cdr ps)))))))))
-
-;; The passing call to run again with the edited test files as the last
-;; commit had them: one that runs them, the newest, a run not narrowed to
-;; some tests before one that is. calls: the passing calls since the last
-;; edit, newest first.
-(define (original-check calls paths)
-  (let ((covering (filter (lambda (c) (run-covers-tests? c paths)) calls)))
-    (cond ((null? covering) #f)
-          (else (let ((wide (filter (lambda (c) (not (narrowed-run? c))) covering)))
-                  (car (if (pair? wide) wide covering)))))))
-
-;; The existing tests of the test files the turn edited that fail when those
-;; files are as the last commit had them, with the check the turn passed
-;; (original-tests), as a list of alists of path and tests. The turn's own
-;; tests are not among them (its new test files are taken away, and the edited
-;; files are the last commit's). It runs the check the turn itself passed, so
-;; it works for any language whose runs print their failures (ADR 32,
-;; amended 2026-10-16: until then it ran Go's tests alone, and the Python
-;; tasks that rewrote an existing test were asked nothing). passing-all: the
-;; calls that passed since the last edit, newest first. Without a passing run
-;; that covers the edited test files, the log says so and the earlier lines
-;; of the finish review stay.
-(define (original-test-failures touched passing-all)
-  (let ((paths (let keep ((ps touched) (out '()))
-                 (cond ((null? ps) (reverse out))
-                       ((and (test-file-path? (car ps)) (not (member (car ps) out))) (keep (cdr ps) (cons (car ps) out)))
-                       (else (keep (cdr ps) out))))))
-    (cond ((null? paths) '())
-          ((not (host-primitive? "original-tests")) '())
-          (else
-           (let* ((call (original-check passing-all paths))
-                  (argv (and call (call-argv call))))
-             (cond ((not argv)
-                    (log-note "original-tests: not run, no run that passed since the last edit runs the test files you edited")
-                    '())
-                   (else
-                    (let ((result (guard (e (else (log-note (string-append "original-tests failed: " (format "~a" (assoc-ref e 'message ""))))
-                                                    '()))
-                                    (original-tests (car argv) (cdr argv) paths))))
-                      (for-each (lambda (why) (log-note (string-append "original-tests: " (format "~a" why))))
-                                (assoc-ref result "unrun" '()))
-                      (assoc-ref result "failures" '())))))))))
-
-;; The tests a test run that failed shows failing that the last commit does
-;; not fail (original-tests with no edited file: the same command, with every
-;; changed file as the last commit had it), as a list of names. On SWE-bench's
-;; psf-requests-2931 the change broke an existing test, the model ran the
-;; whole file, saw 81 failures it put down to the environment (an HTTP test
-;; server), and one of them was its own (ADR 32, amended 2026-10-16).
-(define (regression-failures call)
-  (let ((argv (call-argv call)))
-    (if (not argv)
-        '()
-        (let ((result (guard (e (else (log-note (string-append "original-tests failed: " (format "~a" (assoc-ref e 'message ""))))
-                                        '()))
-                        (original-tests (car argv) (cdr argv) '()))))
-          (for-each (lambda (why) (log-note (string-append "original-tests: " (format "~a" why))))
-                    (assoc-ref result "unrun" '()))
-          (let walk ((fs (assoc-ref result "failures" '())) (out '()))
-            (if (null? fs) (reverse out) (walk (cdr fs) (append (reverse (assoc-ref (car fs) "tests" '())) out))))))))
-
-;; The finish review asks for a test only a few times: at most
-;; finish-ask-limit items of a kind are named, and an item named in one
-;; review of a run is not named in a later one (finish-asked: their keys,
-;; the run's, like finish-reviews). The items past the limit are not named
-;; and not asked later either: the model answered the review once.
-(define finish-ask-limit 3)
-(define finish-asked '())
-
-;; (finish-ask key-of items): the items not asked about yet, as (shown .
-;; omitted): the first finish-ask-limit of them, in order, and how many more
-;; there were. All of them count as asked from now on.
-(define (finish-ask key-of items)
-  (let* ((fresh (filter (lambda (i) (not (member (key-of i) finish-asked))) items))
-         (shown (let take ((is fresh) (n finish-ask-limit) (out '()))
-                  (if (or (null? is) (<= n 0)) (reverse out) (take (cdr is) (- n 1) (cons (car is) out))))))
-    (set! finish-asked (append (map key-of fresh) finish-asked))
-    (cons shown (- (length fresh) (length shown)))))
-
-;; A part of the change check-without found, by where it is and how big,
-;; and its size.
-(define (part-key p)
-  (format "part ~a ~a +~a -~a" (assoc-ref p "path" "") (assoc-ref p "kind" "") (assoc-ref p "added" 0) (assoc-ref p "removed" 0)))
-
-(define (part-size p)
-  (+ (assoc-ref p "added" 0) (assoc-ref p "removed" 0)))
-
-;; A dropped condition, by the function and the operand.
-(define (dropped-key d)
-  (format "dropped ~a ~a ~a" (assoc-ref d "path" "") (assoc-ref d "function" "") (assoc-ref d "operand" "")))
-
-;; The finish review: what an unattended turn's change lacks, gathered when
-;; the turn first ends with a change and no reminder of its evidence is due,
-;; and said in one message (finish-review-message), once a turn: the new
-;; files git does not track (new, which check-without's parts leave out
-;; rather than name them twice), the plan's steps without their evidence
-;; (planspec.scm), the parts of the change the passing check does not test
-;; (check-without, run when passing is the check that passed since the last
-;; edit), and the commands the report cites that have not run since the last
-;; edit. They were four messages, each once a turn, and each answer, an edit
-;; or a script, re-armed the reminders before them (ADR 32, amended
-;; 2026-10-15).
-;; When the latest run since the last edit passed (quiet: the model's own
-;; check did not notice), it also names what the change removed
-;; (change-removals): definitions HEAD had that are gone from their package,
-;; and expectations of existing tests removed or rewritten. On commit-bench
-;; a deleted helper the hidden test called failed dsl16's and Pi's builds
-;; (67a1f950), and Pi's rewritten and deleted cases failed three tasks
-;; (94f5cac4, ef04de9c, 5040f9fe), each after its own tests had passed.
-;; With it come the parts of a condition a rewritten Go function no longer
-;; checks (change-dropped-conditions): dsl19 dropped the judge's Enabled()
-;; on c80b38ac, and no test had a case where it was false.
-;; And it names what the lines the change adds to documents and comments
-;; state that nothing in the turn showed (change-claims, given the turn's
-;; runs as shown keeps them and the files it edited by hand): a run's result
-;; or figures, an amendment date, a paragraph pasted twice, entries added by
-;; hand to a generated file.
-;; And it names the existing tests the turn edited that fail when their files
-;; are as the last commit had them (original-test-failures): what a
-;; grader runs, and what a rewritten want string hides (5040f9fe).
-;; The tests it asks for are bounded: the parts the check passed without, the
-;; plan's test steps and the dropped conditions are each named at most
-;; finish-ask-limit at a time, and an item asked about once in a run is not
-;; asked about again (finish-ask). It asked, until 2026-10-16, for the lines
-;; of the change no test executed too; on commit-bench 6e18b7ba (dsl22) that
-;; point, with a coverage run its message asked for, took 62 of the run's 167
-;; calls and 1.12M of its 2.38M cost-eq, in tests for branches of the change
-;; and the model's own defensive code (ADR 32, amended 2026-10-16).
-(define (finish-review-points request reply new passing quiet ran ran-all checked passed shown hand-edits made touched passing-all failing-call)
-  (let* ((plan (if (and plan-language (pair? plan-spec))
-                   (let ((check (plan-language-check passed)))
-                     (plan-language-mark (cadr check))
-                     (car check))
-                   '()))
-         (found (if (and passing (check-without?))
-                    (filter (lambda (p) (not (member (assoc-ref p "path" "") new))) (untested-parts passing))
-                    '()))
-         (asked (finish-ask part-key (sort found (lambda (a b) (> (part-size a) (part-size b))))))
-         (parts (car asked))
-         (stale (stale-citations (format "~a" (assoc-ref reply 'content "")) ran ran-all checked))
-         (removed (if (and quiet (host-primitive? "change-removals"))
-                      (guard (e (else (log-note (string-append "change-removals failed: " (format "~a" (assoc-ref e 'message ""))))
-                                      '()))
-                        (change-removals request))
-                      '()))
-         (defs (if quiet (assoc-ref removed "definitions" '()) '()))
-         ;; Expectations of existing tests the change rewrote, named when the
-         ;; latest run passed.
-         (lines (if quiet (assoc-ref removed "expectations" '()) '()))
-         (original (if quiet (original-test-failures touched passing-all) '()))
-         (regressed (if (and (not quiet) failing-call) (regression-failures failing-call) '()))
-         (dropped (car (finish-ask dropped-key
-                                   (if (and quiet (host-primitive? "change-dropped-conditions"))
-                                       (guard (e (else (log-note (string-append "change-dropped-conditions failed: " (format "~a" (assoc-ref e 'message ""))))
-                                                       '()))
-                                         (change-dropped-conditions request))
-                                       '()))))
-         (claims (if (host-primitive? "change-claims")
-                     (guard (e (else (log-note (string-append "change-claims failed: " (format "~a" (assoc-ref e 'message ""))))
-                                     '()))
-                       (change-claims request shown hand-edits generated-files))
-                     '())))
-    (append (if (pair? new) (list (finish-new-files-message new made)) '())
-            (if (pair? plan) (list (plan-language-unmet-message plan)) '())
-            (if (pair? parts) (list (finish-untested-parts-message (command-line passing) parts (cdr asked))) '())
-            (if (pair? stale) (list (finish-stale-citations-message stale)) '())
-            (if (pair? defs) (list (finish-removed-definitions-message defs)) '())
-            (if (pair? lines) (list (finish-removed-expectations-message lines)) '())
-            (if (pair? original) (list (finish-original-tests-message original)) '())
-            (if (pair? regressed) (list (finish-regressed-tests-message regressed)) '())
-            (if (pair? dropped) (list (finish-dropped-conditions-message dropped)) '())
-            (if (pair? claims) (list (finish-unshown-claims-message claims)) '()))))
-
-;; Whether the host offers a primitive hidden from the model, as the analyses
-;; of a git work tree are.
-(define (host-primitive? name)
-  (guard (e (else #f)) (primitive-info name) #t))
 
 ;; A repository's whole check run through the shell counts as its validate
 ;; tool's run. nodwyn's .nodwyn/init.scm reminds a turn that changed files
@@ -1365,55 +831,6 @@
                         (list now diff))
                  #f))))))
 
-;; The generated files a repository declares, as rows (path command): a
-;; trusted .nodwyn/init.scm may list those whose head does not say so (Code
-;; generated, Generated by, a "source" address), with the command that makes
-;; each. change-claims names entries added to one by hand that no later
-;; command made or fetched.
-(define generated-files '())
-
-;; The turn's commands as change-claims reads them, newest first: each
-;; (line status output), its command line ("" for a tool that runs none),
-;; its exit status (#f when it did not run to an exit, or ran on the copy of
-;; the last commit), and the start and end of what it printed. The file
-;; tools and those that only look are left out: their answers show the
-;; model's own text, a date it wrote among it.
-(define shown-max 200)
-(define shown-head 2000)
-(define shown-tail 8000)
-
-(define (shown-entry c0 c r0 r)
-  (and (not (edit-call? c0))
-       (not (look-call? c0))
-       (not (member (assoc-ref c0 'name "") '("plan-write" "plan-step")))
-       (let* ((text (if (equal? (assoc-ref c0 'name "") "shell-exec")
-                        (run-output r0)
-                        (format "~a" (assoc-ref r0 'value ""))))
-              (n (string-length text))
-              (sample (if (> n (+ shown-head shown-tail))
-                          (string-append (substring text 0 shown-head) "\n…\n" (substring text (- n shown-tail) n))
-                          text)))
-         (list (command-line c) (and (not (base-run? c)) (run-status r)) sample))))
-
-(define (shown-add shown entry)
-  (if (not entry)
-      shown
-      (let ((all (cons entry shown)))
-        (if (> (length all) shown-max) (reverse (cdr (reverse all))) all))))
-
-;; The files the turn edited by hand, each with the command lines run after
-;; its last edit: (path . lines).
-(define (hand-edits-add edits call result)
-  (cond ((and (edit-call? call) (assoc-ref result 'ok #f) (not (scratch-name call)))
-         (let ((path (repo-path call)))
-           (cons (list path) (filter (lambda (e) (not (equal? (car e) path))) edits))))
-        (else edits)))
-
-(define (hand-edits-ran edits line)
-  (if (string-empty? line)
-      edits
-      (map (lambda (e) (cons (car e) (append (cdr e) (list line)))) edits)))
-
 ;; Whether a failed test run shows that tests ran: a test it names failed,
 ;; a test or package passed, or a package says FAIL with a time of its own
 ;; (not [build failed]). Such a run is not one that "did not run": its
@@ -1453,43 +870,33 @@
   (let ((before (assoc (repo-path call) sizes)))
     (and before (< (diff-size (repo-path call)) (cdr before)))))
 
+;; A turn where nobody answers, or one of a run: the turn ends on the model's
+;; word, after at most one reminder that nothing changed, and test commands
+;; that cannot run at all offer a way out. Until 2026-12-21 a supervised run's
+;; turn also had a finish review here, which took its change apart to say
+;; what the tests did not cover; it was the last use of most of what this
+;; loop kept (ADR 32, amended).
 (define (evidence-loop request)
-  ;; passing: the latest check or test call that exited 0 since the last
-  ;; edit, for check-without. ran: the command lines run since the last edit,
-  ;; and every program the turn ran, for the report's citations.
-  ;; ran-all: the commands run in the turn; base-ran: those run on the copy
-  ;; of the last commit, which no edit makes stale; started-ids and
-  ;; started-calls: the background runs started since the last edit
-  ;; (started-call).
-  ;; passed: the runs that passed since the last edit (run-entry);
-  ;; review-made: whether the finish review (finish-review-points) was made,
-  ;; once a turn, after which an answer ends the turn. shown: the turn's
-  ;; commands and what they printed (shown-entry); hand-edits: the files the
-  ;; turn edited by hand and the commands run since (hand-edits-add).
+  ;; ran-any: whether the turn ran a command, from which on edits are
+  ;; measured. started-ids and started-calls: the background runs started
+  ;; since the last edit (started-call).
   ;; validate-made: the untracked files the turn's validate runs and tools
   ;; left (validate-settle), validate-print the repository as the latest
   ;; validate run left it, tool-before the status before the latest round
   ;; that started such a run, and exited the validate run a round saw exit.
-  ;; base-fails: the failing tests of the unchanged code the turn has seen
-  ;; (failure-names of its runs before any edit and on the copy of the last
-  ;; commit), last-fails the failing tests of the latest run since the last
-  ;; edit.
-  ;; passing-all: the calls that passed since the last edit (passing is the
-  ;; latest of them), newest first, for the broadest of them
-  ;; (broadest-passing). sizes: the size of the changes to the files a round's
-  ;; edits write, before the round; shrank: whether the latest edit took part
-  ;; of the change out (shrinking-edit?), which makes the next failing run a
-  ;; revert experiment, no sign that tests do not run.
-  (let ((before (git-state)) (passing #f) (passing-all '()) (ran '()) (ran-all '()) (base-ran '()) (started-ids '()) (started-calls '())
-        (passed '()) (review-made #f) (shown '()) (hand-edits '())
+  ;; sizes: the size of the changes to the files a round's edits write, before
+  ;; the round; shrank: whether the latest edit took part of the change out
+  ;; (shrinking-edit?), which makes the next failing run a revert experiment,
+  ;; no sign that tests do not run.
+  (let ((before (git-state)) (ran-any #f) (started-ids '()) (started-calls '())
         (validate-made '()) (validate-print #f) (tool-before #f) (exited #f)
-        (base-fails '()) (last-fails '()) (sizes '()) (shrank #f) (failing-call #f))
+        (sizes '()) (shrank #f))
     ;; written: the repository paths the file tools changed, for git to
     ;; place.
     ;; excused: a reviewed turn was told it may end unchanged.
     ;; reading: the rounds in a row that only looked (reading-rounds).
     ;; outcome: what the latest test or check run since the last edit came to
-    ;; (run-outcome).
+    ;; (run-outcome), for keep-passed.
     ;; unchanged-told: the no-change reminder was said; a turn that has run a
     ;; check since may then end unchanged, the way out the reminder offers.
     (let loop ((reply (ask-model)) (edited #f) (tested #f) (failed-runs 0) (offered #f) (reminders 0)
@@ -1499,7 +906,7 @@
         (if (pair? calls)
             (let walk ((cs calls)
                        (rs (begin (when (tool-round? calls) (set! tool-before (git-state)))
-                                  (set! sizes (if (pair? ran-all) (edit-sizes calls) '()))
+                                  (set! sizes (if ran-any (edit-sizes calls) '()))
                                   (run-calls calls)))
                        (edited edited) (tested tested) (failed failed-runs)
                        (scripts scripts) (written written) (outcome outcome))
@@ -1514,11 +921,7 @@
                             (c (if start (background-call c0 start) (tool-call c0)))
                             (r (if start (background-result status) (tool-result c0 r0))))
                        (when (or (member name0 '("shell-exec" "shell-start")) (assoc name0 tool-commands))
-                         (let ((cmds (call-commands (tool-call c0))))
-                           (set! ran (append cmds ran))
-                           (set! ran-all (append cmds ran-all))
-                           (when (base-run? c0)
-                             (set! base-ran (append cmds base-ran)))))
+                         (set! ran-any #t))
                        ;; A run is counted once, when it is seen to exit.
                        (cond ((and (equal? name0 "shell-start") (not status) (proc-id r0))
                               (set! started-ids (cons (proc-id r0) started-ids))
@@ -1527,61 +930,9 @@
                               (let ((id (proc-call-id c0)))
                                 (set! started-calls (started-calls-without id started-ids started-calls))
                                 (set! started-ids (started-ids-without id started-ids)))))
-                       ;; A repository tool's whole check (validate) is no
-                       ;; check to take apart: it runs for minutes, and
-                       ;; check-without has five for all its runs (a shell
-                       ;; make validate took all five on commit-bench's
-                       ;; 3422faf1, dsl18m, and named nothing). The check
-                       ;; before it stays, and its pass counts as the whole
-                       ;; check's (whole-check-passed?).
-                       (when (and (not (base-run? c)) (or (check-run? c scripts) (test-call? c))
-                                  (equal? (run-status r) 0)
-                                  (not (and (assoc name0 tool-commands) (whole-check? c)))
-                                  (not (validate-call? c)))
-                         (set! passing c)
-                         (set! passing-all (cons c passing-all)))
-                       (let ((entry (run-entry c r)))
-                         (when entry (set! passed (cons entry passed))))
                        (validated-run c r)
                        (when (validate-exit? c r) (set! exited (cons c0 r0)))
-                       ;; The failures a test or check run reports. On the copy
-                       ;; of the last commit, or in a full test run before any
-                       ;; edit in a turn that began on the last commit, they
-                       ;; are the unchanged code's, and stay known through the
-                       ;; edits that follow; any other run's are the latest
-                       ;; run's, for the failing-run reminder (failures-known?).
-                       ;; A validate run is the latest run too, but its
-                       ;; summary names no test: it clears last-fails, and
-                       ;; teaches the loop nothing about the unchanged code.
-                       (when (and (not (edit-call? c)) (or (test-call? c) (check-run? c scripts)))
-                         (let* ((validating (validate-call? c))
-                                (names (if validating '() (failure-names (run-output r)))))
-                           (cond ((base-run? c)
-                                  (set! base-fails (names-union names base-fails)))
-                                 (else
-                                  (let ((baseline (and (pair? names) (test-call? c) (not (check-run? c scripts)) (not (narrowed-run? c))
-                                                       (not edited) (or (not before) (null? (git-tracked before)))
-                                                       (not (turn-changed? before edited))))
-                                        (now-outcome (run-outcome c r 'none)))
-                                    (when baseline
-                                      (set! base-fails (names-union names base-fails)))
-                                    (cond ((equal? now-outcome 'failed)
-                                           (set! last-fails names)
-                                           (set! failing-call (and (not validating) (test-call? c) c)))
-                                          ((equal? now-outcome 'passed) (set! last-fails '()) (set! failing-call #f))))))))
-                       (let ((entry (shown-entry c0 c r0 r)))
-                         (set! shown (shown-add shown entry))
-                         (when entry (set! hand-edits (hand-edits-ran hand-edits (car entry)))))
-                       (set! hand-edits (hand-edits-add hand-edits c r))
-                       ;; A document's edit leaves the plan's evidence standing
-                       ;; (passed): no test or check reads a .md or a .tex.
                        (when (and (edit-call? c) (assoc-ref r 'ok #f) (not (scratch-name c)) (not (doc-path? (repo-path c))))
-                         (set! passed '()))
-                       (when (and (edit-call? c) (assoc-ref r 'ok #f) (not (scratch-name c)) (not (doc-path? (repo-path c))))
-                         (set! passing #f)
-                         (set! passing-all '())
-                         (set! failing-call #f)
-                         (set! ran '())
                          (set! started-ids '())
                          (set! started-calls '())
                          (set! shrank (and (shrinking-edit? c sizes) #t)))
@@ -1599,10 +950,9 @@
                                       (else
                                        (walk (cdr cs) (cdr rs) #t #f failed scripts (cons (repo-path c) written) 'none)))))
                              ;; A run on the unchanged copy tests nothing of
-                             ;; the change; it can only show a failure was
-                             ;; there before it.
+                             ;; the change.
                              ((and (base-run? c) (or (test-call? c) (check-run? c scripts)))
-                              (walk (cdr cs) (cdr rs) edited tested failed scripts written (base-outcome r outcome)))
+                              (walk (cdr cs) (cdr rs) edited tested failed scripts written outcome))
                              ;; A check fails until the work is done: only a
                              ;; run that went through says the setup works.
                              ((check-run? c scripts)
@@ -1641,10 +991,6 @@
                        (loop (ask-model) edited tested failed (or offered stuck) reminders scripts written excused
                              reading outcome unchanged-told)))))
             (let* ((now (and before (git-state)))
-                   (outcome (if (and (equal? outcome 'failed) (failures-known? last-fails base-fails request written))
-                                'compared
-                                outcome))
-                   (new-lines (if now (filter (lambda (l) (not (member l before))) now) '()))
                    ;; With git: a tracked file changed, the file tools wrote
                    ;; a file git did not show before, or one it already
                    ;; showed, whose further edits the status cannot show.
@@ -1654,46 +1000,17 @@
                    ;; or moved no change, on every everyday task (ADR 69).
                    (changed (if now
                                 (or (not (equal? (git-tracked now) (git-tracked before)))
-                                    (git-shows? written new-lines)
+                                    (git-shows? written (filter (lambda (l) (not (member l before))) now))
                                     (git-shows? written before))
-                                (or edited (and (not before) (folder-changed?)))))
-                   ;; The one reminder left at a turn's end: nothing changed.
-                   ;; In sandbox mode (ADR 55) the whole machine is the
-                   ;; workspace: neither git nor the file tools see what a
-                   ;; command changed outside the root (a config in /etc, a
-                   ;; package), so nothing says that no file changed.
-                   (gap (and (not turn-stopping) (not review-made) (not changed) (not excused)
-                             (not (and unchanged-told tested)) (not (sandbox?))
-                             finish-no-change-lean-message)))
-              (cond ((and gap (< reminders lean-empty-reminders))
-                     (add-message gap)
-                     (loop (ask-model) edited tested failed-runs offered (+ reminders 1) scripts written
-                           (or excused (and (not changed) (reviewed?))) 0 outcome
-                           (or unchanged-told (not changed))))
-                    ;; The finish review, once a turn: what lacks evidence or
-                    ;; may be wrong, said in one message. An answer after it
-                    ;; ends the turn (the gap above is not asked again): on
-                    ;; commit-bench the checks chained, each answer an edit or
-                    ;; a script that re-armed the next: after the first report,
-                    ;; 0.41-0.85M tokens over five tasks, in segments 17 of 21
-                    ;; of which edited nothing (ADR 32, amended 2026-10-15).
-                    ((and changed (not turn-stopping) (not review-made) (reviewed?))
-                     (set! review-made #t)
-                     (let ((points (finish-review-points
-                                    request reply
-                                    (if now
-                                        (filter (lambda (f) (not (plan-names? f))) (git-new-files before now))
-                                        '())
-                                    (and (memq outcome '(passed kept))
-                                         (broadest-passing passing-all (append written (map git-state-path new-lines))))
-                                    (memq outcome '(passed kept))
-                                    (append ran base-ran) ran-all
-                                    (or (and passing (whole-check? passing)) (whole-check-passed? passed))
-                                    passed shown hand-edits validate-made
-                                    (append written (map git-state-path new-lines))
-                                    passing-all (and (equal? outcome 'failed) failing-call))))
-                       (and (pair? points)
-                            (begin (add-message (finish-review-message points))
-                                   (loop (ask-model) edited tested failed-runs offered reminders scripts written excused 0
-                                         outcome unchanged-told)))))
-                    (else #f))))))))
+                                (or edited (and (not before) (folder-changed?))))))
+              ;; The one reminder left at a turn's end: nothing changed. In
+              ;; sandbox mode (ADR 55) the whole machine is the workspace:
+              ;; neither git nor the file tools see what a command changed
+              ;; outside the root (a config in /etc, a package), so nothing
+              ;; says that no file changed.
+              (when (and (not turn-stopping) (not changed) (not excused)
+                         (not (and unchanged-told tested)) (not (sandbox?))
+                         (< reminders lean-empty-reminders))
+                (add-message finish-no-change-lean-message)
+                (loop (ask-model) edited tested failed-runs offered (+ reminders 1) scripts written
+                      (or excused (reviewed?)) 0 outcome #t))))))))

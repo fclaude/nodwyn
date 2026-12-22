@@ -56,9 +56,7 @@ with no known cost are not counted (the manual, "Choosing models").
 A run's turn ends on the model's word (docs/scheme.md §9): the default loop
 reminds a model that stops before changing anything, once, and offers an
 honest way out when the tests cannot run at all. In a git work tree git
-decides what changed. A turn a run checkpoint follows, whose answer a person
-reads, also gets the finish review, which names, among other things, files
-left in the repository that git does not track.
+decides what changed.
 
 A turn is one message to the model and the work it does until it replies
 without a tool call, or a budget stops it. It is the unit of the per-turn

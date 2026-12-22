@@ -440,9 +440,7 @@ truncated, Totals says ``from the log that remains'', and the rate covers
 only that retained history (\adr{9}).
 
 The full-screen client takes the same commands and adds inspectors:
-\code{:plan} shows the turn's plan gate, its plan, and each step (each
-starts with its kind: \code{Change:}, \code{Test:}, \code{Docs:} or
-\code{Check:}) as the model marked it, done (\code{[x]}), skipped (\code{[-]}) or not yet
+\code{:plan} shows the turn's plan gate, its plan, and each step as the model marked it, done (\code{[x]}), skipped (\code{[-]}) or not yet
 (\code{[ ]}), with its note; \code{:budget} shows the task's limits,
 what the latest turn's model requests cost as far as known, and its
 checkpoints; \code{:replay} and \code{:bindings} show
@@ -460,7 +458,7 @@ unknown'' so the next turn can look before it retries.
 
 Every program the model's work starts runs in the task's \emph{work box}
 (\adr{65}): \code{shell-exec}, \code{shell-start}, a terminal and what is
-typed into it, \code{check-without} and \code{test-before}. On macOS it is a
+typed into it. On macOS it is a
 Seatbelt profile, on Linux namespaces \nodwyn{} makes itself, or a
 bubblewrap box where those are refused (the \code{bubblewrap} package). It reads the system, the folder, its scratch directory and the
 toolchains under your home directory; it does not read the rest of your

@@ -78,8 +78,7 @@ type Options struct {
 	Conversation func(ctx context.Context, scope, query string, limit int) (string, error)
 
 	// Lean is the lean profile's tool surface (ADR 32, amended 2026-10-17):
-	// the outline, tests-for and scheme tools, fs-read's symbol, index-grep's
-	// search of source files alone in a tree too large to search whole, and
+	// the scheme tool, index-grep's search of source files alone in a tree too large to search whole, and
 	// the count of lines an edit added and removed. The full profile's tools
 	// are the ones they were before.
 	Lean bool
@@ -170,12 +169,11 @@ func Register(in *scheme.Interp, o Options) error {
 		// The lean profile's additions to the tools (ADR 32, amended
 		// 2026-10-17), offered to a control model only when lean-tools names
 		// them: a full session's catalogue is the one it always had.
-		prims = append(prims, outlinePrim(o, pin), testsForPrim(o, pin), schemeTool())
+		prims = append(prims, schemeTool())
 	}
 	prims = append(prims, indexPrims(o, pin)...)
 	if isGitWorkTree(o.Root) {
 		prims = append(prims, gitPrims(o, pin)...)
-		prims = append(prims, checkWithout(o), planEvidence(o), testBefore(o), headHasNamePrim(o), docsMentioningPrim(o), gitIntend(o), changeRemovalsPrim(o), changeClaimsPrim(o), droppedOperandsPrim(o), originalTestsPrim(o))
 		if o.Worktree != nil {
 			prims = append(prims, gitLand(o))
 		}
@@ -199,7 +197,7 @@ func Register(in *scheme.Interp, o Options) error {
 			return err
 		}
 	}
-	for _, p := range []*scheme.Prim{policyRead(o), policyWrite(o), credential(o.Credentials), scratchDir(o), shellCommandsPrim(), readData(), requestNamesPrim(), repository(o), workspace(o), worktree(o), projectNotes(o), projectNotesSave(o), projectInstructions(o), userInstructions(o), keepPassing(o)} {
+	for _, p := range []*scheme.Prim{policyRead(o), policyWrite(o), credential(o.Credentials), scratchDir(o), shellCommandsPrim(), repository(o), workspace(o), worktree(o), projectNotes(o), projectNotesSave(o), projectInstructions(o), userInstructions(o), keepPassing(o)} {
 		if err := in.Register(p); err != nil {
 			return err
 		}
