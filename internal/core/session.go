@@ -16,6 +16,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/event"
+	"github.com/fclaude/nodwyn/internal/extract"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
@@ -150,10 +151,11 @@ type Session struct {
 	// P3 egress.
 	keychain *keychain.Store
 	bindings *binding.Live
-	scratch  string       // the session's scratch directory (scratch.go)
-	keeper   *prim.Keeper // the state a passing test run kept, for a hard stop (keep.go)
-	procs    *prim.Procs  // background processes; stopped when the session closes
-	terms    *prim.Terms  // the model's terminals (ADR 48)
+	scratch  string             // the session's scratch directory (scratch.go)
+	ocr      func() extract.OCR // what reads a scan's pages here, nil without a program that does (ADR 70)
+	keeper   *prim.Keeper       // the state a passing test run kept, for a hard stop (keep.go)
+	procs    *prim.Procs        // background processes; stopped when the session closes
+	terms    *prim.Terms        // the model's terminals (ADR 48)
 	// browser is the task's web browser (ADR 62, browser.go); nil unless
 	// config.toml's [browser] lists sites.
 	browser *taskBrowser

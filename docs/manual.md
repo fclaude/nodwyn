@@ -1961,8 +1961,17 @@ answers are read with it. What is read passes every check a file read passes:
 the credential files, the folder and its mounts, redaction. A document is at
 most 20 MB; of a PDF, 2,000 pages and half a minute are read, and of any
 document 8 MB of text, and one that goes past a bound says what is not shown.
-A document that asks for a password is refused, and so is a scan, a PDF whose
-pages are pictures.
+A document that asks for a password is refused.
+
+**Scans.** A PDF whose pages are pictures has no text to give. In the folder it
+is read by `tesseract` when that is installed (`brew install tesseract`, `apt
+install tesseract-ocr`; its other languages come in packages of their own):
+nodwyn draws each page, up to 50, and hands the picture to the program in the
+work box, with at most three minutes for the document. English and the language
+of your locale are read. The text says it was read by OCR, since a program that
+guesses at print gets a figure wrong now and then. Without tesseract the answer
+says so. Such a page never goes to a model as a picture from the folder: only
+attaching the file does that, and asks ("Images" below).
 
 The file tools do not write these formats as text: an edit of one is refused
 rather than leaving a file that no longer opens. `index-grep` does not search
@@ -3738,6 +3747,11 @@ duplicate registered aliases require manual reconciliation; nodwyn does not merg
 permissions or discard one copy. See [ADR 45](adr/0045-project-trust-and-security-boundaries.md).
 
 ## Desktop shortcut icon
+
+A scan is attached as the images of its first ten pages, about 1,100 tokens
+each, through one confirm of the same kind, which names the pages and the host.
+For a model that takes no images it is read by `tesseract` on this computer,
+where that is installed, and attached as text.
 
 The native app's icon is a dark **n** and blue dot on a cream rounded tile, on
 macOS and on Linux. On

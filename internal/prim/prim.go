@@ -134,10 +134,12 @@ type Options struct {
 	Held bool
 
 	// Documents (W5). Pandoc is the program doc-export runs for
-	// what it does not write itself; "" finds
-	// pandoc on PATH. Docs is optional: nil offers no google-doc-upload,
+	// what it does not write itself; "" finds pandoc on PATH. Docs is optional: nil offers no google-doc-upload,
 	// which also needs DocsConfig.GoogleClass. The core is the DocsClient.
-	Pandoc     string
+	Pandoc string
+	// Tesseract is the program that reads a scan's pages (ADR 70); "" finds
+	// tesseract on PATH.
+	Tesseract  string
 	Docs       DocsClient
 	DocsConfig DocsOptions
 }

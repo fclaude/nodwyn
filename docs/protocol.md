@@ -994,6 +994,14 @@ estimate), `destination` (the only host its requests go to) and
 `approved_by`; never the pixels. A request that did not carry an image
 records why in `llm.req` `withheld_images`.
 
+A scan, a PDF with text on no page, is attached through the same confirm (ADR
+70), asked once for all its pages: `Args` is the file name and which pages
+(`scan.pdf, pages 1 to 10 of 12`; at most ten go). Its receipt is of `type`
+`pdf`, and it leaves an `attach` record for the document and one of `type`
+`image` for each page, named `scan.pdf, page 1` and so on. A control model that
+takes no images is given the text `tesseract` reads of it on the daemon's
+computer, where that is installed, with nothing asked.
+
 ## Linked hosts (ADR 54)
 
 A host is another nodwyn this computer is linked to: this daemon paired with

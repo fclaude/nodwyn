@@ -139,6 +139,34 @@ Checked by reading it back with `internal/extract`, by a test of the package
 bookmark defined), and by macOS's own reader and pandoc's where they are
 installed. It has not been opened in Word or LibreOffice.
 
+### 4. A scan is shown to the model that was agreed to, or read here
+
+A PDF with text on no page is a scan. It is one of two things to a person, and
+what happens follows from who chose it:
+
+- **Attached, it goes to the control model as images** of its first ten pages,
+  1,600 pixels high (some 1,100 tokens each), if that model takes images. It is
+  asked about once, by the confirm an image has: a security confirm that says
+  the pixels cannot be redacted, how many pages there are, and the host they go
+  to, on this machine or another. `--yolo` never answers it. Each page is then
+  an attached image like any other: kept in the attachment store, bound to that
+  host, never given to the judge or a sub-agent.
+- **In the folder, it is read by `tesseract`**, if the person installed it, and
+  never sent as a picture: `fs-read` returns text or an error, and no page
+  leaves by it. A picture nodwyn drew goes in on standard input and text comes
+  out, with fixed arguments, a minute a page, 50 pages and three minutes in
+  all, in the work box (or with the scrubbed environment where the box is off).
+  The program sees no file of the document's, and the pages are redacted as
+  text (scenario 035). The answer says it was read by OCR and may be wrong.
+  Pages without text in a document that has some are read the same way.
+
+An attached scan for a model that takes no images is read by tesseract too,
+where it is installed, with nothing asked: its text stays as local as any
+file's. Where nothing can read a scan, the refusal says what would.
+
+A redactor knows a key by its shape or its exact value, so one that OCR misread
+by a letter is not always caught. That is a limit of reading pictures at all.
+
 ## Rejected
 
 - **A PDF parser written in Go.** The ones there are read simple files and
@@ -148,3 +176,9 @@ installed. It has not been opened in Word or LibreOffice.
   in the process that holds the keychain.
 - **Carrying `pdftotext`.** poppler is GPL, and would be a program per
   platform to build and sign.
+- **Carrying tesseract as WebAssembly.** Not tried. It would read a scan with
+  nothing installed, at the price of the program and 4 MB of data for English
+  alone, with every other language to choose or fetch.
+- **A tool that shows the model a page of the folder as a picture.** Pixels
+  cannot be redacted, so each would need the confirm; a person who wants it can
+  attach the file.

@@ -63,7 +63,7 @@ var start = sync.OnceValues(func() (pdfium.Pool, error) {
 	ctx := experimental.WithCompilationWorkers(context.Background(), min(4, runtime.GOMAXPROCS(0)))
 	return webassembly.Init(webassembly.Config{
 		Context:  ctx,
-		MaxTotal: maxOpen,
+		MaxTotal: -1, // slots bounds it
 		// No file: go-pdfium would otherwise mount the whole disk.
 		FSConfig: wazero.NewFSConfig(),
 		Stdout:   io.Discard,
@@ -77,6 +77,11 @@ var start = sync.OnceValues(func() (pdfium.Pool, error) {
 	})
 })
 
+// slots bounds the documents open at once. go-pdfium's own pool would, but a
+// caller that finds it full just as another lets go is not woken there, and
+// waits until its time is up.
+var slots = make(chan struct{}, maxOpen)
+
 // Doc is an open document. It is used by one goroutine, and closed.
 type Doc struct {
 	ctx   context.Context
@@ -85,39 +90,61 @@ type Doc struct {
 	pages int
 	form  bool
 	stop  func() bool
+	free  func()
+}
+
+// Ready waits until the reader is compiled, which the first call does. On a
+// busy computer that takes seconds, which a document's own time should not
+// pay for: call it before the context that bounds the document is made.
+func Ready(ctx context.Context) error {
+	_, err := ready(ctx)
+	return err
+}
+
+func ready(ctx context.Context) (pdfium.Pool, error) {
+	type started struct {
+		pool pdfium.Pool
+		err  error
+	}
+	done := make(chan started, 1)
+	go func() {
+		pool, err := start()
+		done <- started{pool, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case s := <-done:
+		if s.err != nil {
+			return nil, fmt.Errorf("pdf: the PDF reader did not start: %w", s.err)
+		}
+		return s.pool, nil
+	}
 }
 
 // Open reads the document in data. ctx bounds everything done with it: when
 // it ends, whatever the document is in the middle of stops, and every later
 // call returns ctx's error.
 func Open(ctx context.Context, data []byte) (*Doc, error) {
-	type started struct {
-		pool pdfium.Pool
-		err  error
+	pool, err := ready(ctx)
+	if err != nil {
+		return nil, err
 	}
-	ready := make(chan started, 1)
-	go func() {
-		pool, err := start()
-		ready <- started{pool, err}
-	}()
-	var pool pdfium.Pool
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
-	case s := <-ready:
-		if s.err != nil {
-			return nil, fmt.Errorf("pdf: the PDF reader did not start: %w", s.err)
-		}
-		pool = s.pool
+	case slots <- struct{}{}:
 	}
+	free := sync.OnceFunc(func() { <-slots })
 	in, err := pool.GetInstanceWithContext(ctx)
 	if err != nil {
+		free()
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		return nil, fmt.Errorf("pdf: the PDF reader did not start: %w", err)
 	}
-	d := &Doc{ctx: ctx, in: in}
+	d := &Doc{ctx: ctx, in: in, free: free}
 	d.stop = context.AfterFunc(ctx, func() { _ = in.Kill() })
 	opened, err := in.OpenDocument(&requests.OpenDocument{File: &data})
 	if err != nil {
@@ -162,6 +189,7 @@ func (d *Doc) Close() {
 	// that says so.
 	d.stop()
 	_ = d.in.Close()
+	d.free()
 }
 
 // Pages is how many pages the document says it has. It is the document's

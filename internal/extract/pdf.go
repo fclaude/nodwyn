@@ -19,12 +19,21 @@ const (
 	// maxText is the most text one document gives. Compressed XML and a
 	// string many cells name both unpack to far more than the file.
 	maxText = 8 << 20
+
+	// Reading a scan takes a second or two a page, by a program.
+	ocrTime     = 3 * time.Minute
+	maxOCRPages = 50
+	ocrSide     = 2339
 )
 
 // ScanError is a PDF with no text on any page: pictures of pages. It is
 // ErrUnsupported to a caller that asks no further; one that does can have
 // the pages drawn.
-type ScanError struct{ Pages int }
+type ScanError struct {
+	Pages int
+	// OCR is why reading them as pictures failed, when it was tried and did.
+	OCR error
+}
 
 func (e *ScanError) Error() string {
 	hold := "hold pictures and no text"
@@ -43,50 +52,81 @@ type unreadable struct{ error }
 func (u unreadable) Is(target error) bool { return target == ErrUnsupported }
 func (u unreadable) Unwrap() error        { return u.error }
 
-// Count is n of what is named: "1 page", "3 pages".
-func Count(n int, what string) string {
-	if n == 1 {
+// Count is n of what is named: "1 page", "3 pages", or the plural given.
+func Count(n int, what string, plural ...string) string {
+	switch {
+	case n == 1:
 		return "1 " + what
+	case len(plural) > 0:
+		return fmt.Sprintf("%d %s", n, plural[0])
 	}
 	return fmt.Sprintf("%d %ss", n, what)
 }
 
 // readPDF reads each page's text under a heading with its number, as slides
 // have, so that an answer can say which page it is from. A page without text
-// says so: in a document that has some elsewhere, it is a picture or a scan
-// of one.
-func readPDF(ctx context.Context, data []byte) (Result, error) {
-	bounded, cancel := context.WithTimeout(ctx, pdfTime)
+// is a picture, or a scan of one: ocr reads it when there is one, and it says
+// so when there is not.
+func readPDF(ctx context.Context, data []byte, ocr OCR) (Result, error) {
+	if err := pdf.Ready(ctx); err != nil {
+		return Result{}, err
+	}
+	limit := pdfTime
+	if ocr != nil {
+		limit = ocrTime
+	}
+	bounded, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	doc, err := pdf.Open(bounded, data)
 	if err != nil {
-		return Result{}, pdfError(ctx, err)
+		return Result{}, pdfError(ctx, err, limit)
 	}
 	defer doc.Close()
 	var b strings.Builder
-	pages, read, texts, faults, why := doc.Pages(), 0, 0, 0, ""
+	pages, read, texts, faults, scans, pictures, why := doc.Pages(), 0, 0, 0, 0, 0, ""
+	var ocrFault error
 	for ; read < pages; read++ {
 		if read == maxPDFPages {
 			why = fmt.Sprintf("at most %d are read", maxPDFPages)
 			break
 		}
 		text, err := doc.Text(read)
+		if err == nil && strings.TrimSpace(text) == "" {
+			pictures++
+			switch {
+			case ocr == nil:
+				text = "[no text on this page: a picture, or a scan]\n"
+			case pictures > maxOCRPages:
+				text = fmt.Sprintf("[no text on this page: a scan, not read, since at most %d are]\n", maxOCRPages)
+			default:
+				var said string
+				if said, err = readScan(bounded, doc, read, ocr); err == nil && strings.TrimSpace(said) != "" {
+					// A person asked what a scan says is told that a program
+					// guessed at it.
+					text = "[a scan, read by OCR: words and figures may be wrong]\n" + said
+					texts, scans = texts+1, scans+1
+				} else {
+					if err != nil {
+						ocrFault = err
+					}
+					text = "[no text on this page, and none found in its picture]\n"
+				}
+			}
+		} else if err == nil {
+			texts++
+		}
 		switch {
 		case err != nil && ctx.Err() != nil:
 			return Result{}, ctx.Err()
-		case errors.Is(err, context.DeadlineExceeded):
+		case err != nil && bounded.Err() != nil:
 			if texts == 0 {
-				return Result{}, pdfError(ctx, err)
+				return Result{}, pdfError(ctx, bounded.Err(), limit)
 			}
-			why = fmt.Sprintf("reading them took more than %d seconds", int(pdfTime.Seconds()))
+			why = fmt.Sprintf("reading them took more than %d seconds", int(limit.Seconds()))
 		case err != nil:
 			// One page that does not read leaves the others.
 			faults++
 			text = "[this page could not be read: " + err.Error() + "]\n"
-		case strings.TrimSpace(text) == "":
-			text = "[no text on this page: a picture, or a scan]\n"
-		default:
-			texts++
 		}
 		if why == "" && b.Len()+len(text) > maxText {
 			why = fmt.Sprintf("the text before them is %d MB", b.Len()>>20)
@@ -102,24 +142,68 @@ func readPDF(ctx context.Context, data []byte) (Result, error) {
 	}
 	switch {
 	case texts > 0:
-	case pages == 0 || faults > 0:
-		return Result{}, pdfError(ctx, pdf.ErrDamaged)
+	case pages == 0 || faults > 0 && pictures == 0:
+		return Result{}, pdfError(ctx, pdf.ErrDamaged, limit)
 	default:
-		return Result{}, &ScanError{Pages: pages}
+		return Result{}, &ScanError{Pages: pages, OCR: ocrFault}
 	}
 	if why != "" {
 		fmt.Fprintf(&b, "[pages %d to %d are not shown: %s]\n", read+1, pages, why)
 	}
-	return Result{Type: "pdf", Text: strings.ToValidUTF8(b.String(), "\ufffd"), Pages: pages}, nil
+	return Result{Type: "pdf", Text: strings.ToValidUTF8(b.String(), "\ufffd"), Pages: pages, Scans: scans}, nil
+}
+
+// readScan has ocr read a drawing of page i, as sharp as a program that
+// reads print wants it: 200 dots to the inch of an A4 page.
+func readScan(ctx context.Context, doc *pdf.Doc, i int, ocr OCR) (string, error) {
+	page, err := doc.Render(i, ocrSide)
+	if err != nil {
+		return "", err
+	}
+	text, err := ocr(ctx, page.JPEG)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimRight(strings.ReplaceAll(text, "\f", "\n"), "\n ") + "\n", nil
+}
+
+// Page is a page of a PDF as a picture.
+type Page struct {
+	JPEG          []byte
+	Width, Height int
+}
+
+// Pages draws a PDF's pages from the first (0), at most count of them and
+// side pixels high or wide, and says how many it has.
+func Pages(ctx context.Context, data []byte, first, count, side int) ([]Page, int, error) {
+	if err := pdf.Ready(ctx); err != nil {
+		return nil, 0, err
+	}
+	bounded, cancel := context.WithTimeout(ctx, pdfTime)
+	defer cancel()
+	doc, err := pdf.Open(bounded, data)
+	if err != nil {
+		return nil, 0, pdfError(ctx, err, pdfTime)
+	}
+	defer doc.Close()
+	var out []Page
+	for i := first; i < min(first+count, doc.Pages()); i++ {
+		img, err := doc.Render(i, side)
+		if err != nil {
+			return nil, doc.Pages(), pdfError(ctx, err, pdfTime)
+		}
+		out = append(out, Page(img))
+	}
+	return out, doc.Pages(), nil
 }
 
 // pdfError says what a person can do about a PDF that did not open.
-func pdfError(ctx context.Context, err error) error {
+func pdfError(ctx context.Context, err error, limit time.Duration) error {
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, context.DeadlineExceeded):
-		return fmt.Errorf("extract: this PDF took more than %d seconds to read, so it was stopped", int(pdfTime.Seconds()))
+		return fmt.Errorf("extract: this PDF took more than %d seconds to read, so it was stopped", int(limit.Seconds()))
 	case errors.Is(err, pdf.ErrPassword):
 		return unreadable{fmt.Errorf("%w: save a copy without one", err)}
 	case errors.Is(err, pdf.ErrDamaged):

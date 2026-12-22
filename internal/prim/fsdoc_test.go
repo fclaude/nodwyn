@@ -39,7 +39,7 @@ func TestReadDocuments(t *testing.T) {
 			t.Errorf("%s: the text is not tainted as a file's: %v", src, v.Taint)
 		}
 	}
-	must.WriteFile(t, filepath.Join(h.root, "scan.pdf"), document.PDF(nil), 0o644)
+	must.WriteFile(t, filepath.Join(h.root, "scan.pdf"), document.PDF(nil), 0o644) // and no tesseract, by the empty PATH
 	must.WriteFile(t, filepath.Join(h.root, "locked.pdf"), document.Locked(), 0o644)
 	for name, want := range map[string]string{"scan.pdf": "scan.pdf: this PDF is a scan", "locked.pdf": "locked.pdf: this PDF asks for a password"} {
 		if _, err := h.eval(t, `(fs-read "`+name+`")`); err == nil || !strings.Contains(err.Error(), want) {

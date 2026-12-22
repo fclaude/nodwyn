@@ -195,6 +195,12 @@ allowed, never the pixels. A request to any other host gets a line saying
 the image is not for it, and sub-agents, which start in a
 context of their own, never see it.
 
+A scan, a PDF whose pages are pictures, is attached as the images of its first
+ten pages, after one confirm of the same kind for all of them. If the model
+takes no images, it is read on your computer by \code{tesseract}, when that is
+installed, and attached as text; \code{fs-read} reads a scan in the folder that
+way too.
+
 \begin{tip}
 To take an image back out of a conversation, delete its copy under
 \file{.nodwyn/attachments/}. Later requests then say it is missing; they

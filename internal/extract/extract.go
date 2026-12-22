@@ -29,7 +29,12 @@ type Result struct {
 	Type  string // "text", "pdf", "docx", "xlsx", "pptx"
 	Text  string
 	Pages int // pages, slides or sheets; 0 when the notion does not apply
+	Scans int // of a PDF's pages, those that are pictures and were read as such
 }
+
+// OCR reads the text in a picture of a page, a JPEG. The program that does is
+// the caller's: extract starts none.
+type OCR func(ctx context.Context, page []byte) (string, error)
 
 // ErrUnsupported is returned for a type extract cannot read.
 var ErrUnsupported = errors.New("extract: unsupported file type")
@@ -101,12 +106,25 @@ func (r Result) About() string {
 	case r.Type == "pptx":
 		return kind + ", " + Count(r.Pages, "slide")
 	}
-	return kind + ", " + Count(r.Pages, "page")
+	about := kind + ", " + Count(r.Pages, "page")
+	switch {
+	case r.Scans == 0:
+		return about
+	case r.Scans == r.Pages:
+		return about + ", a scan read by OCR"
+	}
+	return about + ", " + Count(r.Scans, "of them a scan", "of them scans") + " read by OCR"
 }
 
 // File extracts the text of the file at path; name (the file's original
 // name) decides its type.
 func File(ctx context.Context, path, name string) (Result, error) {
+	return FileOCR(ctx, path, name, nil)
+}
+
+// FileOCR is File, with the pages of a PDF that are pictures read by ocr when
+// it is not nil.
+func FileOCR(ctx context.Context, path, name string, ocr OCR) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
@@ -122,7 +140,7 @@ func File(ctx context.Context, path, name string) (Result, error) {
 		return Result{}, err
 	}
 	if Kind(name) != "" {
-		return readDocument(ctx, raw, ext)
+		return readDocument(ctx, raw, ext, ocr)
 	}
 	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	if !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
@@ -171,9 +189,9 @@ type keptText struct {
 
 const recentTexts = 3
 
-func readDocument(ctx context.Context, raw []byte, ext string) (Result, error) {
+func readDocument(ctx context.Context, raw []byte, ext string, ocr OCR) (Result, error) {
 	h := sha256.New()
-	h.Write([]byte(ext + "\n"))
+	fmt.Fprintf(h, "%s %v\n", ext, ocr != nil)
 	h.Write(raw)
 	sum := [sha256.Size]byte(h.Sum(nil))
 	recent.Lock()
@@ -187,7 +205,7 @@ func readDocument(ctx context.Context, raw []byte, ext string) (Result, error) {
 	var r Result
 	var err error
 	if ext == ".pdf" {
-		r, err = readPDF(ctx, raw)
+		r, err = readPDF(ctx, raw, ocr)
 	} else {
 		r, err = readOffice(ctx, raw, ext)
 	}

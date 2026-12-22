@@ -33,9 +33,10 @@ func readDocumentText(c *scheme.Call, o Options, abs string) (string, error) {
 		return "", err
 	}
 	file := behind(abs)
-	r, err := extract.File(c.Ctx, file, filepath.Base(file))
+	ocr := OCR(o)
+	r, err := extract.FileOCR(c.Ctx, file, filepath.Base(file), ocr)
 	if err != nil {
-		return "", documentError(c.Args[0].S, err)
+		return "", documentError(c.Args[0].S, err, ocr != nil)
 	}
 	head := fmt.Sprintf("[%s, as %s of text]\n", r.About(), extract.Count(lineCount(r.Text), "line"))
 	if !ranged {
@@ -63,11 +64,16 @@ func lineCount(s string) int {
 	return n
 }
 
-// documentError names the file and, for a scan, says what is true of it.
-func documentError(name string, err error) error {
+// documentError names the file and, for a scan, says what would read it.
+func documentError(name string, err error, ocr bool) error {
 	var scan *extract.ScanError
-	if errors.As(err, &scan) {
-		return fmt.Errorf("%s: %w, so there is nothing here to read as text", name, err)
+	switch {
+	case errors.As(err, &scan) && scan.OCR != nil:
+		return fmt.Errorf("%s: %w, and reading them failed: %w", name, err, scan.OCR)
+	case errors.As(err, &scan) && ocr:
+		return fmt.Errorf("%s: %w, and tesseract found none in them", name, err)
+	case errors.As(err, &scan):
+		return fmt.Errorf("%s: %w. tesseract would read it, and is not installed here (brew install tesseract, apt install tesseract-ocr); or the person can attach the file, and its pages go to a model that takes images once they say yes", name, err)
 	}
 	return fmt.Errorf("%s: %s", name, strings.TrimPrefix(err.Error(), "extract: "))
 }

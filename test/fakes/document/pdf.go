@@ -54,6 +54,19 @@ func PDF(pages ...[]Text) []byte {
 	return b.bytes(catalog, "")
 }
 
+// Picture is a document of one page, a JPEG of the given size over all of it:
+// what a scanner makes.
+func Picture(jpeg []byte, width, height int) []byte {
+	var b builder
+	catalog, tree := b.reserve(), b.reserve()
+	picture := b.add(stream(fmt.Sprintf("/Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode", width, height), jpeg))
+	content := b.add(stream("", []byte("q 612 0 0 792 0 0 cm /Im1 Do Q")))
+	page := b.add(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 612 792] /Contents %d 0 R /Resources << /XObject << /Im1 %d 0 R >> >> >>", tree, content, picture))
+	b.set(tree, fmt.Sprintf("<< /Type /Pages /Kids [%d 0 R] /Count 1 >>", page))
+	b.set(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R >>", tree))
+	return b.bytes(catalog, "")
+}
+
 // Form is a one-page form whose Name field was filled in with answer: the
 // answer is in the field, not on the page.
 func Form(answer string) []byte {

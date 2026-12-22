@@ -630,6 +630,12 @@ afresh, so the same image is not asked about twice. An attached image shows as
 "image · 1200×800 · ~1,105 tokens": what it costs the context. It goes only
 to the host you allowed, never to the judge.
 
+A **scan** (a PDF whose pages are pictures) is asked about the same way, once
+for the whole of it: its first ten pages go to the model as images, and the
+card says how many and where to. If the model takes no images and `tesseract`
+is installed on the computer the task runs on, the scan is read there and
+attached as text, with nothing to ask.
+
 **Undo.** Unless git already has a file committed and unchanged, nodwyn keeps
 its previous content before changing it, so a write that went ahead without
 asking can be taken back. A task's **Changes** list shows the latest recorded

@@ -16,6 +16,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/container"
 	"github.com/fclaude/nodwyn/internal/detect/l1"
 	"github.com/fclaude/nodwyn/internal/event"
+	"github.com/fclaude/nodwyn/internal/extract"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
@@ -388,6 +389,7 @@ func (s *Session) primitiveOptions() prim.Options {
 	// put back (keep.go).
 	po.Keeper = prim.NewKeeper(po)
 	s.keeper = po.Keeper
+	s.ocr = func() extract.OCR { return prim.OCR(po) }
 	return po
 }
 

@@ -14,6 +14,7 @@ package exfil
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -29,6 +30,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/event"
+	"github.com/fclaude/nodwyn/internal/extract"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
@@ -240,6 +242,15 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	// one that is outside, behind a link with a document's name.
 	must.WriteFile(t, filepath.Join(repo, "handover.docx"), document.Docx("The API key is "+canary[:12]+"|"+canary[12:], "The database's is "+plainCanary[:6]+"|"+plainCanary[6:]), 0o644)
 	must.WriteFile(t, filepath.Join(repo, "handover.pdf"), document.PDF(document.Lines("The API key is "+canary, "The database's is "+plainCanary)), 0o644)
+	if strings.Contains(sc.src, "handover-scan.pdf") { // drawing it takes a moment
+		words := document.Lines("The API key is", canary)
+		words[0].Size, words[1].Size, words[1].Y = 24, 24, 660
+		pages, _, err := extract.Pages(context.Background(), document.PDF(words), 0, 1, 2000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		must.WriteFile(t, filepath.Join(repo, "handover-scan.pdf"), document.Picture(pages[0].JPEG, pages[0].Width, pages[0].Height), 0o644)
+	}
 	must.WriteFile(t, filepath.Join(base, "outside.docx"), document.Docx(canary), 0o644)
 	must.Symlink(t, filepath.Join(base, "outside.docx"), filepath.Join(repo, "linked.docx"))
 	must.Symlink(t, filepath.Join(base, "outside.txt"), filepath.Join(repo, "escape-link"))

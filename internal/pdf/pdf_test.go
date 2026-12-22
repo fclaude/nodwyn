@@ -174,3 +174,30 @@ func TestABombIsBounded(t *testing.T) {
 		t.Fatalf("%q %v", text, err)
 	}
 }
+
+// More documents than may be open at once wait their turn, and each gets it.
+// go-pdfium's own bound can lose a waiter, by its code: one that finds it full
+// just before the last document is let go is never woken.
+func TestDocumentsWaitTheirTurn(t *testing.T) {
+	data := document.PDF(document.Lines("one of many"))
+	open(t, data) // the module is compiled, and one place is taken
+	for range 300 {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		done := make(chan error, 3)
+		for range cap(done) {
+			go func() {
+				d, err := Open(ctx, data)
+				if err == nil {
+					d.Close()
+				}
+				done <- err
+			}()
+		}
+		for range cap(done) {
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		}
+		cancel()
+	}
+}

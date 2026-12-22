@@ -35,7 +35,8 @@ const (
 // is copied into the workspace's .nodwyn/attachments, its text extracted by
 // type, redacted at ingest and capped, and recorded as an attach record the
 // next model request reads as data. An image is attached as an image, after
-// its own confirm (attachImage). The session must be idle, and stays so
+// its own confirm (attachImage), and so are the pages of a scan, a PDF of
+// pictures (attachScan). The session must be idle, and stays so
 // until the attachment is done; the file at path is only read.
 func (s *Session) Attach(path, name, actor string) (log.Attach, error) {
 	ctx, done, err := s.beginAttach()
@@ -47,12 +48,22 @@ func (s *Session) Attach(path, name, actor string) (log.Attach, error) {
 	if extract.IsImage(path, name) {
 		return s.attachImage(ctx, path, name, actor)
 	}
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	result, err := extract.File(ctx, path, name)
+	reading, cancel := context.WithTimeout(ctx, time.Minute)
+	result, err := extract.File(reading, path, name)
+	cancel()
+	var scan *extract.ScanError
+	if errors.As(err, &scan) {
+		return s.attachScan(ctx, path, name, actor, scan)
+	}
 	if err != nil {
 		return log.Attach{}, err
 	}
+	return s.attachText(path, name, actor, result)
+}
+
+// attachText keeps a copy of the file at path and records the text read of
+// it, redacted and capped.
+func (s *Session) attachText(path, name, actor string, result extract.Result) (log.Attach, error) {
 	id, rel, dest, err := s.attachmentPath(name)
 	if err != nil {
 		return log.Attach{}, fmt.Errorf("attach: keeping a copy: %w", err)
@@ -101,28 +112,18 @@ func (s *Session) attachImage(ctx context.Context, path, name, actor string) (lo
 	if err != nil {
 		return log.Attach{}, err
 	}
-	asking, cancel := context.WithTimeout(ctx, 15*time.Second)
-	vision, err := s.loop.TakesImages(asking, loop.ControlModel)
-	cancel()
+	vision, err := s.takesImages(ctx)
 	if err != nil {
-		return log.Attach{}, fmt.Errorf("attach: could not learn whether the control model takes images: %w", err)
+		return log.Attach{}, err
 	}
 	if !vision {
-		return log.Attach{}, s.noVision(name)
+		return log.Attach{}, s.noVision(name, "an image")
 	}
 	digest := sha256.Sum256(data)
 	tokens := window.ImageTokens(img.Width, img.Height)
-	control := s.currentModel()
-	host := modelHost(control.URL)
-	waiting, cancel := context.WithTimeout(ctx, imageConfirmWait)
-	defer cancel()
-	approval, err := s.confirmImage(waiting, imagePrompt(name, img, len(data), tokens, control.Model, host))
-	if err != nil || !approval.Allowed {
-		why := s.declined(err)
-		if _, recErr := s.Record(log.KindNote, log.Note{Text: fmt.Sprintf("image not attached: %s, %s", name, why)}); recErr != nil {
-			return log.Attach{}, recErr
-		}
-		return log.Attach{}, fmt.Errorf("attach: %s is not attached: its confirm was %s", name, why)
+	host, approval, err := s.askToSend(ctx, name, name, fmt.Sprintf("%s is an image (%s, %d×%d, %s, about %s tokens).", name, img.Format, img.Width, img.Height, sizeLabel(len(data)), thousands(tokens)))
+	if err != nil {
+		return log.Attach{}, err
 	}
 	id, rel, dest, err := s.attachmentPath(name)
 	if err != nil {
@@ -139,6 +140,120 @@ func (s *Session) attachImage(ctx context.Context, path, name, actor string) (lo
 		return log.Attach{}, err
 	}
 	return record, nil
+}
+
+// takesImages asks whether the control model does.
+func (s *Session) takesImages(ctx context.Context) (bool, error) {
+	asking, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	vision, err := s.loop.TakesImages(asking, loop.ControlModel)
+	if err != nil {
+		return false, fmt.Errorf("attach: could not learn whether the control model takes images: %w", err)
+	}
+	return vision, nil
+}
+
+// askToSend asks the confirm of pixels about to go to the control model, and
+// returns the host they may go to. An error is a no, already noted in the
+// log. args names what is asked about and what says it in a sentence.
+func (s *Session) askToSend(ctx context.Context, name, args, what string) (string, guard.Approval, error) {
+	control := s.currentModel()
+	host := modelHost(control.URL)
+	waiting, cancel := context.WithTimeout(ctx, imageConfirmWait)
+	defer cancel()
+	approval, err := s.confirmImage(waiting, imagePrompt(args, what, control.Model, host))
+	if err != nil || !approval.Allowed {
+		why := s.declined(err)
+		if _, recErr := s.Record(log.KindNote, log.Note{Text: fmt.Sprintf("image not attached: %s, %s", name, why)}); recErr != nil {
+			return "", approval, recErr
+		}
+		return "", approval, fmt.Errorf("attach: %s is not attached: its confirm was %s", name, why)
+	}
+	return host, approval, nil
+}
+
+// What of a scan is attached: its first pages, each drawn so that a model
+// that takes images can read print on it. Ten cost some 11,000 tokens.
+const (
+	maxScanPages = 10
+	scanPageSide = 1600
+)
+
+// attachScan attaches a PDF whose pages are pictures (ADR 70 §4). Its pages
+// go to the control model as images, after the one confirm an image asks,
+// which names how many there are and where they go: nothing else of nodwyn's
+// can read them, and nobody can redact them. A model that takes no images
+// gets the text tesseract reads of them on this computer, where it is
+// installed, as any file's text, and so with nothing to ask.
+func (s *Session) attachScan(ctx context.Context, path, name, actor string, scan *extract.ScanError) (log.Attach, error) {
+	vision, err := s.takesImages(ctx)
+	if err != nil {
+		return log.Attach{}, err
+	}
+	if !vision {
+		if ocr := s.ocr(); ocr != nil {
+			result, err := extract.FileOCR(ctx, path, name, ocr)
+			if err != nil {
+				return log.Attach{}, fmt.Errorf("attach: %s: %w", name, err)
+			}
+			return s.attachText(path, name, actor, result)
+		}
+		return log.Attach{}, fmt.Errorf("%w; or install tesseract, which reads a scan on this computer", s.noVision(name, "a scan, pictures of pages with no text"))
+	}
+	data, err := extract.Read(path, name)
+	if err != nil {
+		return log.Attach{}, err
+	}
+	pages, total, err := extract.Pages(ctx, data, 0, maxScanPages, scanPageSide)
+	if err != nil {
+		return log.Attach{}, err
+	}
+	size, tokens := 0, 0
+	for _, p := range pages {
+		size, tokens = size+len(p.JPEG), tokens+window.ImageTokens(p.Width, p.Height)
+	}
+	which := extract.Count(len(pages), "page")
+	what := fmt.Sprintf("%s is a scan, with no text to read: its %s would go as images (%s, about %s tokens).", name, which, sizeLabel(size), thousands(tokens))
+	if len(pages) < total {
+		which = fmt.Sprintf("pages 1 to %d of %d", len(pages), total)
+		what = fmt.Sprintf("%s is a scan, with no text to read: its first %d pages of %d would go as images (%s, about %s tokens), and the rest would not.", name, len(pages), total, sizeLabel(size), thousands(tokens))
+	}
+	host, approval, err := s.askToSend(ctx, name, name+", "+which, what)
+	if err != nil {
+		return log.Attach{}, err
+	}
+	id, rel, dest, err := s.attachmentPath(name)
+	if err != nil {
+		return log.Attach{}, fmt.Errorf("attach: keeping a copy: %w", err)
+	}
+	if err := writeNew(dest, data); err != nil {
+		return log.Attach{}, fmt.Errorf("attach: keeping a copy: %w", err)
+	}
+	digest := sha256.Sum256(data)
+	follow := "Its pages follow as images."
+	if len(pages) < total {
+		follow = fmt.Sprintf("Its pages 1 to %d follow as images; the others are not shown.", len(pages))
+	}
+	document := log.Attach{ID: id, Name: name, Type: "pdf", Bytes: int64(len(data)), SHA256: hex.EncodeToString(digest[:]), Stored: rel, Pages: total,
+		Text: "[A scan: no page has text. " + follow + "]", Actor: actor}
+	records := []log.Attach{document}
+	for i, p := range pages {
+		file := fmt.Sprintf("page-%d.jpg", i+1)
+		if err := writeNew(filepath.Join(filepath.Dir(dest), file), p.JPEG); err != nil {
+			return log.Attach{}, fmt.Errorf("attach: keeping a copy: %w", err)
+		}
+		digest := sha256.Sum256(p.JPEG)
+		records = append(records, log.Attach{ID: fmt.Sprintf("%s-%d", id, i+1), Name: fmt.Sprintf("%s, page %d", name, i+1), Type: "image", Bytes: int64(len(p.JPEG)), SHA256: hex.EncodeToString(digest[:]),
+			Stored: filepath.ToSlash(filepath.Join(filepath.Dir(rel), file)), MediaType: "image/jpeg", Width: p.Width, Height: p.Height, Tokens: window.ImageTokens(p.Width, p.Height),
+			Destination: host, ApprovedBy: approval.Actor, PromptID: approval.PromptID, Actor: actor})
+	}
+	for _, r := range records {
+		if _, err := s.Record(log.KindAttach, r); err != nil {
+			return log.Attach{}, err
+		}
+	}
+	document.Text = ""
+	return document, nil
 }
 
 // confirmImage asks an image's confirm the way the session answers any
@@ -175,9 +290,9 @@ func (s *Session) declined(err error) string {
 	return "declined"
 }
 
-// imagePrompt is an image's confirm: the file, that its contents cannot be
-// redacted, and where it goes.
-func imagePrompt(name string, img extract.Image, size, tokens int, model, host string) guard.Prompt {
+// imagePrompt is the confirm of an image or a scan's pages: what it is, that
+// its contents cannot be redacted, and where it goes.
+func imagePrompt(args, what, model, host string) guard.Prompt {
 	where := fmt.Sprintf("It goes to the control model %s at %s, another machine: its pixels leave this computer as they are.", model, host)
 	switch {
 	case host == "":
@@ -188,26 +303,26 @@ func imagePrompt(name string, img extract.Image, size, tokens int, model, host s
 	return guard.Prompt{
 		Security: true,
 		Prim:     "attach image",
-		Args:     name,
+		Args:     args,
 		Reasons: []string{
-			fmt.Sprintf("%s is an image (%s, %d×%d, %s, about %s tokens). Its contents cannot be redacted: whatever it shows, a password or a key included, reaches the model as it is, and nothing in it is read as text.", name, img.Format, img.Width, img.Height, sizeLabel(size), thousands(tokens)),
+			what + " Its contents cannot be redacted: whatever it shows, a password or a key included, reaches the model as it is, and nothing in it is read as text.",
 			where,
 			"It goes with later requests to that host only, while the conversation shows it; the judge never gets it.",
 		},
 	}
 }
 
-// noVision says why an image cannot be attached to this session, and how
-// to change that.
-func (s *Session) noVision(name string) error {
+// noVision says why an image, or a scan, cannot be attached to this session,
+// and how to change that.
+func (s *Session) noVision(name, what string) error {
 	c := s.currentModel()
 	switch {
 	case c.URL == "" || c.Model == "":
-		return fmt.Errorf("attach: %s is an image, and no control model is configured to take it; add [control] to %s with a model that takes images", name, s.opts.Paths.ConfigFile)
+		return fmt.Errorf("attach: %s is %s, and no control model is configured to take it; add [control] to %s with a model that takes images", name, what, s.opts.Paths.ConfigFile)
 	case c.Provider == "openai" || c.Provider == "anthropic":
-		return fmt.Errorf("attach: %s is an image, and the model %s is set as taking no images; if it does, set Takes images to Yes for it in Settings › Models (vision = false in its entry in %s says it does not), or choose a model that does", name, c.Model, s.opts.Paths.ConfigFile)
+		return fmt.Errorf("attach: %s is %s, and the model %s is set as taking no images; if it does, set Takes images to Yes for it in Settings › Models (vision = false in its entry in %s says it does not), or choose a model that does", name, what, c.Model, s.opts.Paths.ConfigFile)
 	}
-	return fmt.Errorf("attach: %s is an image, and the control model %s does not take images: ollama does not list vision among its capabilities (ollama show %s); choose a vision model for [control] in %s", name, c.Model, c.Model, s.opts.Paths.ConfigFile)
+	return fmt.Errorf("attach: %s is %s, and the control model %s does not take images: ollama does not list vision among its capabilities (ollama show %s); choose a vision model for [control] in %s", name, what, c.Model, c.Model, s.opts.Paths.ConfigFile)
 }
 
 func sizeLabel(n int) string {
