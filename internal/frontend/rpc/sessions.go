@@ -54,6 +54,11 @@ type server struct {
 	// keysTold says a locked keychain stopping a scheduled run has been
 	// told on the desktop since the keychain was last unlocked.
 	keysTold bool
+	// push sends a notice to the browsers of paired devices that asked for
+	// it (WithPush): nil in the browser demo and most tests. pushes are the
+	// notices being sent.
+	push   func(context.Context, PushNotice)
+	pushes sync.WaitGroup
 	// login is where this computer's login item goes and the nodwyn it
 	// runs (WithStartup); a daemon without it offers none.
 	login *loginItem
@@ -239,6 +244,7 @@ var methodTable = map[string]handler{
 	"session.binding.create":       (*server).answer,
 	"session.approve_all":          (*server).approveAll,
 	"session.watch":                (*server).subscribeState,
+	"session.showing":              (*server).showing,
 	"session.list":                 (*server).list,
 	"attention.list":               (*server).attentionList,
 	"notes.read":                   (*server).notesRead,
@@ -349,6 +355,7 @@ func (s *server) dispatch(req request, client *peer) (any, *rpcError) {
 				return nil, failure(-32602, "via must be a short name such as web:phone, given once")
 			}
 			client.actor += " via " + p.Via
+			client.via = p.Via
 			// A device whose person proved themself with a passkey makes this
 			// computer's choices (ADR 30, amended 2026-10-17). The claim needs
 			// no proof here: a same-user client that claims nothing at all
@@ -969,7 +976,9 @@ func (s *server) own(session *core.Session, drivers ...*run.Driver) {
 	s.watch.update(session, true, driver.Active())
 	go func() {
 		defer close(drained)
+		away := awayNotices{s: s, session: session, driver: driver, stream: stream}
 		for ev := range session.Events() {
+			away.observe(ev)
 			if driver != nil {
 				driver.Observe(ev)
 			}
@@ -980,7 +989,9 @@ func (s *server) own(session *core.Session, drivers ...*run.Driver) {
 			}
 			stream.publish(ev)
 			s.watch.update(session, true, driver.Active())
+			away.tell()
 		}
+		away.tell()
 		stream.closed()
 		s.watch.update(session, false)
 	}()

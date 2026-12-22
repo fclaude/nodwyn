@@ -139,8 +139,10 @@ Chrome's Install app does. It opens full screen and, once Settings
 \textrightarrow{} This browser \textrightarrow{} Notifications is on, says
 ``nodwyn needs your answer'' when a task waits, and nothing more. Its service
 worker caches nothing, so no task is kept on the phone, and there is nothing
-to update but \nodwyn{} itself. A notice while the app is closed is not
-built.
+to update but \nodwyn{} itself. The notice comes while the app is closed too:
+the daemon sends it, encrypted, through the push service of the phone's
+browser, which learns that something was said and when, and nothing of the
+task. A second choice there tells you of a task that finished by itself.
 
 There is no relay in between: the phone talks straight to your computer, so
 your computer must be on and reachable, and the network path (a tailnet, or

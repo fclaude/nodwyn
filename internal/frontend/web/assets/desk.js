@@ -26,6 +26,7 @@ export class Desk {
     this.latest = null; // the newest refresh, which an older one waits for
     this.notifier = new Notifier(host);
     this.attentionTimer = 0;
+    this.said = { socket: null, what: "" }; // what show last told the daemon, and over which connection
     conn.onEvent((frame) => {
       if (frame.method === "session.event" && frame.params?.kind === "session.state") this.watch(frame.params.payload);
     });
@@ -56,6 +57,7 @@ export class Desk {
     if (this.conn.has("session.watch")) {
       const states = await this.conn.call("session.watch");
       for (const state of states || []) this.watch(state, false);
+      this.tidy();
     }
     // An unreachable model answers slowly, so the first page does not wait
     // for the models; this says when they have answered.
@@ -231,6 +233,24 @@ export class Desk {
     this.notifier.update(state, previous, notify, item);
     this.changed("state");
   }
+  // tidy takes back this host's notices that wait for nothing now.
+  tidy() {
+    if (this.conn.live) this.notifier.tidy(new Set(this.needsYou().map((s) => s.id)));
+  }
+  // show tells the daemon which of its tasks this window shows, "" for none,
+  // and whether the window is in front of the person: a task shown needs no
+  // notice on another device, and a device in use none at all (ADR 52). It
+  // is said again after a reconnect, which the daemon knows nothing of.
+  show(id) {
+    if (!this.conn.live || !this.conn.has("session.showing")) return;
+    const showing = { id, visible: !document.hidden };
+    const said = { socket: this.conn.socket, what: JSON.stringify(showing) };
+    if (said.socket === this.said.socket && said.what === this.said.what) return;
+    this.said = said;
+    this.conn.call("session.showing", showing).catch(() => {
+      if (this.said === said) this.said = { socket: null, what: "" };
+    });
+  }
   // at is the address of a page of this desk's host: this computer's as it
   // always was, a linked host's under #/host/NAME/.
   at(path) {
@@ -320,6 +340,10 @@ class Notifier {
     // shows a notice only through it, since Android's Chrome refuses
     // `new Notification` and an app on an iPhone's Home Screen has none.
     this.worker = null;
+    // pushed says that the daemon tells this browser itself, whether or not
+    // the page is open (push.js): the page then says nothing beside it.
+    this.pushed = false;
+    this.pushFailed = ""; // why it could not be set up again, for Settings
   }
   get native() {
     return typeof window.nodwynNotify === "function";
@@ -359,13 +383,29 @@ class Notifier {
     if (!this.enabled) this.reset();
     return this.enabled;
   }
+  // clear takes back what the worker shows under tag.
+  clear(tag) {
+    this.worker?.getNotifications({ tag }).then((shown) => shown.forEach((n) => n.close()), () => {});
+  }
+  // tidy takes back the notices of what no longer waits, waiting being the
+  // tasks that do: they came while no page was open, or while this one was
+  // hidden, so nothing else takes them back. The person is in nodwyn now,
+  // which shows them the rest.
+  tidy(waiting) {
+    if (document.hidden) return;
+    this.worker?.getNotifications().then((shown) => {
+      for (const n of shown) if ((n.data?.host || "") === this.host && !waiting.has(n.data?.id)) n.close();
+    }, () => {});
+  }
   update(state, previous, notify) {
     if (!state.open || !state.needs_answer) {
       this.open.get(state.id)?.close();
       this.open.delete(state.id);
+      // One the daemon pushed is the worker's, answered now somewhere else.
+      if (this.pushed && previous?.needs_answer) this.clear(`nodwyn-${state.id}`);
       return;
     }
-    if (!notify || previous?.needs_answer || !this.enabled) return;
+    if (!notify || previous?.needs_answer || !this.enabled || this.pushed) return;
     if (this.native) {
       if (document.hasFocus()) return;
       window.nodwynNotify("nodwyn needs your answer", "Open nodwyn to review what it asks.").catch(() => {});
@@ -378,7 +418,7 @@ class Notifier {
       // reaches the worker, which asks this page, or a new one, to open it.
       const worker = this.worker;
       worker.showNotification("nodwyn needs your answer", { body: "Open nodwyn to review what it asks.", tag, data: this.host ? { id: state.id, host: this.host } : { id: state.id } }).catch(() => {});
-      this.open.set(state.id, { close: () => worker.getNotifications({ tag }).then((shown) => shown.forEach((n) => n.close()), () => {}) });
+      this.open.set(state.id, { close: () => this.clear(tag) });
       return;
     }
     try {

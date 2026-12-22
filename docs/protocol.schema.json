@@ -4077,6 +4077,9 @@
           "$ref": "#/$defs/request.session.send"
         },
         {
+          "$ref": "#/$defs/request.session.showing"
+        },
+        {
           "$ref": "#/$defs/request.session.subscribe"
         },
         {
@@ -6402,6 +6405,37 @@
       ],
       "type": "object"
     },
+    "request.session.showing": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "session.showing"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.showingParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
     "request.session.subscribe": {
       "properties": {
         "id": {
@@ -7611,6 +7645,11 @@
       "type": "object"
     },
     "result.session.send": {
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "result.session.showing": {
       "properties": {},
       "required": [],
       "type": "object"
@@ -10301,6 +10340,21 @@
       },
       "required": [
         "set"
+      ],
+      "type": "object"
+    },
+    "rpc.showingParams": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "visible"
       ],
       "type": "object"
     },

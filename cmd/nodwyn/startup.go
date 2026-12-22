@@ -6,7 +6,9 @@ import (
 	"os/exec"
 	"runtime"
 
+	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
+	webui "github.com/fclaude/nodwyn/internal/frontend/web"
 	"github.com/fclaude/nodwyn/internal/startup"
 )
 
@@ -55,9 +57,11 @@ func (c *cli) startup() error {
 }
 
 // daemonOptions are what a daemon on this computer has and a test's does
-// not: the desktop it shows notices on, and its login item.
-func daemonOptions() []rpc.ServeOption {
-	options := []rpc.ServeOption{rpc.WithNotify(desktopNotify)}
+// not: the desktop it shows notices on, the push services it tells the
+// person's other devices through, and its login item.
+func daemonOptions(paths config.Paths) []rpc.ServeOption {
+	pusher := webui.Pusher{Devices: webui.OpenDevices(devicesFile(paths)), Log: os.Stderr}
+	options := []rpc.ServeOption{rpc.WithNotify(desktopNotify), rpc.WithPush(pusher.Tell)}
 	place, err := startup.Here(runtime.GOOS)
 	exe, exeErr := os.Executable()
 	if err == nil && exeErr == nil {

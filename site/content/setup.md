@@ -20,7 +20,7 @@ A provider is an address and, if it needs one, a key. Each model has its own set
 
 ![Settings, Keys & devices](shot:settings-devices)
 
-**This browser** has the choices that belong to the browser: theme, whether the model's thinking is shown, and notifications for tasks that need you.
+**This browser** has the choices that belong to the browser: theme, whether the model's thinking is shown, and notifications for tasks that need you. On a paired phone or computer reached over https, those also come while nodwyn is closed, and you can add a notice for tasks that finish.
 
 ## Connections
 

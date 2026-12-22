@@ -55,6 +55,12 @@ type Device struct {
 	// Owner is a terminal's explicit grant to a linked computer. It does not
 	// expire when a passkey is removed, and never grants a passkey touch.
 	Owner bool `toml:"owner,omitempty" json:"owner,omitempty"`
+	// Push is where its browser is told of a task while its console is
+	// closed, once the person turned that on there (ADR 52, amended
+	// 2026-12-21). It is part of the device, so whatever forgets the device
+	// (a revocation, a new sign-in under its name, 90 days without use)
+	// forgets it.
+	Push *subscription `toml:"push,omitempty" json:"-"`
 }
 
 // person reports authority to manage tasks; only linked computers may hold

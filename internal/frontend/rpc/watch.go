@@ -24,6 +24,8 @@ type stateWatch struct {
 	revision uint64
 	states   map[string]sessionState
 	clients  map[*peer]bool
+	// windows is what each window that says so shows (session.showing).
+	windows map[*peer]showingParams
 	// asked is told of a session that came to need an answer while no
 	// client of this computer watches, so that the daemon can say so on the
 	// desktop (ADR 53 §11). A console watching says so itself (desk.js); a
@@ -100,4 +102,5 @@ func (w *stateWatch) unsubscribe(client *peer) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	delete(w.clients, client)
+	delete(w.windows, client)
 }

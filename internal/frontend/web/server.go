@@ -557,7 +557,7 @@ func (b *bridge) pair(w http.ResponseWriter, r *http.Request) {
 
 func readOnly(method string) bool {
 	switch method {
-	case "schedule.read", "schedule.next", "hello", "session.list", "session.watch", "session.info", "session.totals", "spend.read", "session.subscribe", "session.unsubscribe", "log.read", "log.runs", "conversation.search", "log.context",
+	case "schedule.read", "schedule.next", "hello", "session.list", "session.watch", "session.showing", "session.info", "session.totals", "spend.read", "session.subscribe", "session.unsubscribe", "log.read", "log.runs", "conversation.search", "log.context",
 		"attention.list", "notes.read", "index.status", "hosts.project.list", "models.status", "models.offered", "models.published", "keychain.status", "settings.read",
 		"workspace.list", "workspace.forgotten", "versions.list", "versions.diff", "worktree.diff", "mcp.list", "mcp.runtime", "credentials.list":
 		return true
@@ -711,6 +711,8 @@ func (b *bridge) connect(w http.ResponseWriter, r *http.Request, device Device, 
 			} else if remote {
 				callErr = errors.New("this is not available from this device: sign in with your passkey, or use nodwyn on its own computer")
 			}
+		case strings.HasPrefix(req.Method, "push."):
+			result, callErr = b.pushMethod(req, current)
 		case strings.HasPrefix(req.Method, "devices.") || strings.HasPrefix(req.Method, "passkeys."):
 			result, callErr = b.deviceMethod(req, current, c)
 		case slowCalls[req.Method] > 0:
@@ -894,6 +896,7 @@ const (
 	tierNone    tier = iota // no browser
 	tierRead                // every console, a read-only one too
 	tierAnswer              // every paired device: answers and steers
+	tierDevice              // a paired browser, for itself: not this computer's console, nor a link
 	tierPerson              // the person's device: this computer's choices
 	tierSetup               // the person's device after a touch: setup and secrets
 	tierPasskey             // the same, and no one else: not this computer's console
@@ -970,6 +973,11 @@ func (b *bridge) tierOf(method string) tier {
 	// (ADR 54).
 	case "devices.invite", "devices.leave":
 		return tierAnswer
+	// A browser asks to be told of its tasks itself. This computer's has the
+	// daemon's desktop notices for when no window is open (ADR 53), and a
+	// link is no browser.
+	case "push.key", "push.subscribe", "push.unsubscribe":
+		return tierDevice
 	case "devices.list", "passkeys.list":
 		return tierPerson
 	case "devices.authorise":
@@ -1076,6 +1084,11 @@ func (b *bridge) access(method string, c caller) access {
 	// their access after the link is revoked.
 	case c.link && linkRefused[method]:
 		return refused
+	case t == tierDevice:
+		if c.local || c.link {
+			return refused
+		}
+		return granted
 	case t == tierPasskey:
 		switch {
 		case !c.person:
@@ -1195,7 +1208,7 @@ func (b *bridge) attach(w http.ResponseWriter, r *http.Request, device Device) {
 
 // bridgeMethods are the console's own methods (deviceMethod), which hello
 // offers beside the daemon's.
-var bridgeMethods = []string{"devices.list", "devices.revoke", "devices.invite", "devices.authorise", "devices.leave", "passkeys.list", "passkeys.remove"}
+var bridgeMethods = []string{"devices.list", "devices.revoke", "devices.invite", "devices.authorise", "devices.leave", "passkeys.list", "passkeys.remove", "push.key", "push.subscribe", "push.unsubscribe"}
 
 // deviceMethod answers the console's own methods, which the daemon does
 // not know: the devices paired with this console, invitations, and the

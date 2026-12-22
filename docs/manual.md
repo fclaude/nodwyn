@@ -3420,7 +3420,8 @@ this computer is open (a window shows its own, Settings › This browser), and
 once when a locked keychain stops a scheduled run, until it is unlocked.
 Their words are fixed ("nodwyn needs your answer", "nodwyn can't run a
 scheduled task"), never the task's. It uses `notify-send` on Linux and
-`osascript` on macOS.
+`osascript` on macOS. A paired phone is told of both as well, with nodwyn
+closed, once you turn that on there ([nodwyn on a phone](#nodwyn-on-a-phone)).
 
 ## A server you reach from other devices
 
@@ -3647,8 +3648,17 @@ the app if it asks.
 
 Turn on Settings › This browser › Notifications in the app to be told when a
 task waits for an answer. The notice says only "nodwyn needs your answer",
-and tapping it opens the task. It comes while the app is open or in the
-background; a notice while the app is closed (Web Push) is not built.
+and tapping it opens the task. It comes while the app is closed too: the
+daemon sends it through your phone's push service (Apple's or Google's),
+which learns that nodwyn told you something, and when, but nothing of the
+task. **While nodwyn is closed** › **Also when one finishes**, under it, tells
+you when a task finished by itself as well ("A nodwyn task has finished"). You
+are not told of a task that a window shows, on whichever device, nor while
+nodwyn is open in front of you on the phone. If notifications were already on
+before nodwyn could do this, choose **Turn on** beside While nodwyn is closed
+once. Turning notifications off, or revoking the phone, ends it. A browser on
+another computer that you paired over https can do the same. The computer
+nodwyn runs on must be able to reach the push service.
 Safari shows notifications only to an app on the Home Screen, and Settings
 says so on an iPhone. Over plain http to another address the console works
 in a phone's browser but neither installs as an app nor notifies.

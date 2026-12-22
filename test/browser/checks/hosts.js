@@ -89,6 +89,7 @@ check(async () => {
       }
     });
   });
+  const answers = requests(page);
   const of = (list, method) => list.filter((r) => r.method === method).map((r) => r.params);
   const uploads = [];
   page.on("request", (request) => {
@@ -690,7 +691,9 @@ check(async () => {
   await page.fill("#keychain-new", "laptop passphrase");
   await page.fill("#keychain-new-again", "laptop passphrase");
   await page.click("button:has-text('Set the passphrase')");
-  await until("the laptop's keychain has a passphrase", () => of(sent.local, "keychain.passphrase").length === 1);
+  // Answered, not only sent: a daemon stopped before it read the request keeps
+  // a keychain with no passphrase, which the next one opens by itself.
+  await until("the laptop's keychain has a passphrase", () => of(sent.local, "keychain.passphrase").length === 1 && answers.settled("keychain.passphrase"));
   // Started again, the daemon's keychain is locked, as it is when the app
   // starts, and Runs on is still workshop.
   laptopDaemon.kill("SIGTERM");

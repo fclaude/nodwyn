@@ -42,6 +42,7 @@ func contracts() map[string]methodContract {
 		"run.stop":                     {idParams{}, struct{}{}},
 		"run.resume":                   {resumeParams{}, runResult{}},
 		"session.watch":                {struct{}{}, []sessionState{}},
+		"session.showing":              {showingParams{}, struct{}{}},
 		"hello":                        {helloParams{}, helloResult{}},
 		"session.list":                 {struct{}{}, []sessionInfo{}},
 		"session.open":                 {openParams{}, sessionDetails{}},
