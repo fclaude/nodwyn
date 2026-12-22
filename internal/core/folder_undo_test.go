@@ -60,19 +60,25 @@ func (r *rig) snapshots() (turns []uint64) {
 	return turns
 }
 
+// undo undoes or redoes a turn and waits for idle: the result is told while
+// the session is still busy, when a second undo is refused.
 func (r *rig) undo(turn uint64, redo bool) {
 	r.t.Helper()
 	id, err := r.s.UndoTurn(turn, redo, "test")
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	for ev := range r.s.Events() {
+	told := false
+	for _, ev := range r.drain("n") {
 		if p, ok := ev.Payload.(event.Policy); ok && ev.Kind == event.PolicyResult && p.ID == id {
 			if p.Err != "" {
 				r.t.Fatalf("undo: %s", p.Err)
 			}
-			return
+			told = true
 		}
+	}
+	if !told {
+		r.t.Fatal("the undo ended without a result")
 	}
 }
 
