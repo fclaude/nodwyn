@@ -157,6 +157,42 @@ func TestWhatWasNotKeptIsLeftAlone(t *testing.T) {
 	}
 }
 
+// The copies nodwyn itself keeps in the folder, of a file before each write
+// and of what was attached, are not the turn's work: a look does not name
+// them, and an undo does not take the history of a file with it. What a person
+// keeps beside them is theirs.
+func TestNodwynsOwnCopiesAreNotTheFolders(t *testing.T) {
+	w := newWorld(t)
+	w.write("note.txt", "a", 0o644)
+	w.write(".nodwyn/init.scm", "; mine", 0o644)
+	w.take("1")
+	w.write("note.txt", "b", 0o644)
+	w.write(".nodwyn/init.scm", "; changed", 0o644)
+	w.write(".nodwyn/versions/index.jsonl", "a line", 0o600)
+	w.write(".nodwyn/attachments/x/scan.pdf", "%PDF", 0o600)
+	changes, err := w.store.Changes(w.t.Context(), w.folder, "task", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named []string
+	for _, c := range changes {
+		named = append(named, c.Path)
+	}
+	if !slices.Equal(named, []string{".nodwyn/init.scm", "note.txt"}) {
+		t.Errorf("a look names %q, want the person's two files", named)
+	}
+	changed, left := w.restore("1", "1-undone")
+	if w.text("note.txt") != "a" || w.text(".nodwyn/init.scm") != "; mine" {
+		t.Errorf("not put back: %q %q", w.text("note.txt"), w.text(".nodwyn/init.scm"))
+	}
+	if w.text(".nodwyn/versions/index.jsonl") != "a line" || w.text(".nodwyn/attachments/x/scan.pdf") != "%PDF" {
+		t.Error("the undo took nodwyn's own copies")
+	}
+	if len(changed) != 2 || len(left) != 0 {
+		t.Errorf("changed %q, left %q", changed, left)
+	}
+}
+
 // A file is read again only when it may have changed, and a change that
 // keeps the size and sets the time back is still seen.
 func TestAChangeThatHidesIsSeen(t *testing.T) {

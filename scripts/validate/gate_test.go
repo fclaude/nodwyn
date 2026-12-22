@@ -82,9 +82,9 @@ func TestFinishCheckAsksForValidate(t *testing.T) {
 	}
 }
 
-// In a run, which answers its own confirms, the default loop's finish check
-// asks for a test run after the last change: validate counts as one, so
-// neither check asks again once it has run.
+// In a run, which answers its own confirms, neither the default loop nor this
+// repository's finish check asks for anything once validate has run after the
+// last change.
 func TestValidateCountsAsARunsTestRun(t *testing.T) {
 	repo := fixture(t, map[string]string{
 		"README.md": "fixture\n",
@@ -95,7 +95,6 @@ func TestValidateCountsAsARunsTestRun(t *testing.T) {
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "w", Name: "fs-write", Args: map[string]any{"path": "notes.txt", "content": "a change\n"}}}},
 		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "v", Name: "validate", Args: map[string]any{}}}},
 		fake.Turn{Content: "Done."},
-		fake.Turn{Content: "notes.txt is the change."},
 	)
 	defer srv.Close()
 	cfg := config.Default()
@@ -108,10 +107,9 @@ func TestValidateCountsAsARunsTestRun(t *testing.T) {
 	}
 	defer s.Close()
 	turn(t, s, "Write a note.")
-	// The fourth request is the default loop asking about the new,
-	// untracked notes.txt; nothing asks for tests or validate.
-	if len(srv.Requests) != 4 {
-		t.Fatalf("the run made %d model requests, want 4", len(srv.Requests))
+	// Nothing asks for tests or validate, so the answer ends the turn.
+	if len(srv.Requests) != 3 {
+		t.Fatalf("the run made %d model requests, want 3", len(srv.Requests))
 	}
 	for i, r := range srv.Requests {
 		for _, asked := range []string{"after your last test run", "validate has not run since"} {

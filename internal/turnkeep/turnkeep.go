@@ -93,6 +93,12 @@ type manifest struct {
 // folder: large, or changed by looking.
 var passedOver = []string{"node_modules", ".venv", "__pycache__", ".DS_Store", ".Trash"}
 
+// ownCopies are what nodwyn writes in the folder for itself: a file's contents
+// before each write (ADR 22) and what was attached. They are nobody's change,
+// and an undo that took them would take a file's history with the turn, so a
+// look does not see them at all, where what it passes over is said.
+var ownCopies = []string{".nodwyn/versions", ".nodwyn/attachments"}
+
 func (m *manifest) skipped(rel string) bool {
 	return slices.ContainsFunc(m.Skipped, func(s string) bool {
 		return s == rel || strings.HasSuffix(s, "/") && strings.HasPrefix(rel+"/", s)
@@ -275,6 +281,9 @@ func (s Store) look(ctx context.Context, folder Folder, latest string, keep bool
 		if err != nil {
 			// A folder that cannot be read is there and is not kept.
 			m.Skipped = append(m.Skipped, rel+"/")
+			return fs.SkipDir
+		}
+		if d.IsDir() && slices.Contains(ownCopies, rel) {
 			return fs.SkipDir
 		}
 		if len(m.Entries)+len(m.Skipped) >= maxFiles {
