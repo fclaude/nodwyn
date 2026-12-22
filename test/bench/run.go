@@ -132,9 +132,12 @@ func runBench(o options) error {
 			r := result{Label: o.label, Task: t.String(), Replicate: rep, Nodwyn: version, Scheme: schemeSum}
 			dir := filepath.Join(arm, "attempts", fmt.Sprintf("%s-r%d", t.slug(), rep))
 			fmt.Fprintf(os.Stderr, "bench: %s %s replicate %d\n", o.label, t, rep)
-			if t.kind == "commit" {
+			switch t.kind {
+			case "commit":
 				attemptCommit(ctx, o, bin, cache, t, dir, &r)
-			} else {
+			case "everyday":
+				attemptEveryday(ctx, o, bin, t, dir, &r)
+			default:
 				attemptSWE(ctx, o, linuxBin, instances[t.id], dir, &r)
 			}
 			if ctx.Err() != nil {
@@ -142,8 +145,10 @@ func runBench(o options) error {
 				return
 			}
 			r.Reason, r.Error, r.How = o.endpoint.scrub(r.Reason), o.endpoint.scrub(r.Error), o.endpoint.scrub(r.How)
-			for i := range r.Failed {
-				r.Failed[i] = o.endpoint.scrub(r.Failed[i])
+			for _, texts := range [][]string{r.Failed, r.ChecksFailed} {
+				for i := range texts {
+					texts[i] = o.endpoint.scrub(texts[i])
+				}
 			}
 			// One line at a time: results.jsonl is read back line by line.
 			mu.Lock()
@@ -212,7 +217,7 @@ func attemptCommit(ctx context.Context, o options, bin, cache string, t task, di
 		return
 	}
 	start := time.Now()
-	runErr := runOnHost(ctx, o, bin, repo, dir)
+	runErr := runOnHost(ctx, o, bin, repo, dir, false)
 	r.runInfo = collect(dir)
 	r.Seconds = time.Since(start).Round(time.Second).Seconds()
 	if runErr != nil {

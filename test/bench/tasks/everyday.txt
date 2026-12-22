@@ -1,0 +1,17 @@
+# Everyday work on documents, spreadsheets and folders (test/bench/everyday_tasks.go).
+# Each is staged as a plain folder, not a git repository, and graded by code.
+everyday:unpaid-invoices
+everyday:bank-reconcile
+everyday:chair-quotes
+everyday:march-budget
+everyday:address-book
+everyday:downloads
+everyday:orders-export
+everyday:visits-report
+everyday:meeting-notes
+everyday:renewal-letters
+everyday:leave-policy
+everyday:footbridge-report
+everyday:weekly-pay
+everyday:stock-count
+everyday:client-agreement

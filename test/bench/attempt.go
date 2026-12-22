@@ -88,6 +88,8 @@ type runInfo struct {
 	Unpriced    int `json:"unpriced_requests,omitempty"`
 	Compactions int `json:"compactions,omitempty"`
 	PatchBytes  int `json:"patch_bytes"`
+	// FilesChanged is an everyday task's, which has no patch.
+	FilesChanged int `json:"files_changed,omitempty"`
 }
 
 // homeOf is the attempt's XDG home: nodwyn's configuration, data and state.
@@ -157,10 +159,11 @@ func scriptEnv(o options, mode string) []string {
 	}
 }
 
-// runOnHost runs a commit-bench attempt on this machine, in the staged
-// checkout repo, unattended and with ordinary confirms answered yes: the
-// work box (ADR 65) holds what the model's commands do.
-func runOnHost(ctx context.Context, o options, bin, repo, dir string) error {
+// runOnHost runs a commit-bench or everyday attempt on this machine, in the
+// staged checkout or folder repo, unattended and with ordinary confirms
+// answered yes: the work box (ADR 65) holds what the model's commands do.
+// plain says that repo is no git repository, so there is no patch to keep.
+func runOnHost(ctx context.Context, o options, bin, repo, dir string, plain bool) error {
 	configHome, dataHome, stateHome := homeOf(dir)
 	defer os.RemoveAll(configHome)
 	if err := writeConfig(o.endpoint, o.endpoint.rawURL, configHome, dataHome); err != nil {
@@ -184,6 +187,9 @@ func runOnHost(ctx context.Context, o options, bin, repo, dir string) error {
 		"NB_NODWYN="+bin, "NB_REPO="+repo, "NB_OUT="+dir, "NB_SOCKET="+filepath.Join(sockDir, "d.sock"),
 		"NB_SCHEME="+variantIn(o, dir))
 	cmd.Env = append(cmd.Env, scriptEnv(o, "--unattended --yolo")...)
+	if plain {
+		cmd.Env = append(cmd.Env, "NB_PLAIN=1")
+	}
 	cmd.WaitDelay = 30 * time.Second
 	return logRun(cmd, dir)
 }

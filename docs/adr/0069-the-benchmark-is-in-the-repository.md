@@ -98,3 +98,44 @@ clean SWE-bench tasks as a manifest (the list was not among the earlier
 harness's files that were read; `swebench-21.txt` is the 21 it ran nodwyn on
 last), grading for commits that change no Go test, and starting or stopping
 the model's server, which was the earlier harness's and is the person's here.
+
+## Amendment 2026-12-21: everyday tasks, and the attended session's prompt and tools
+
+The two task kinds measure changes to code, made by sessions nobody answers.
+nodwyn is also handed documents, spreadsheets and folders, in plain folders
+that are no git repository, and the prompt and tools of a session a person
+answers were chosen without a measurement (ADR 32, amended 2026-10-17 and
+2026-12-19). Neither could be measured.
+
+1. **A third task kind, `everyday:ID`.** A plain folder of a few files, a
+   request in a person's words sent as it is written, and a grader. Unlike a
+   commit or an instance, the task is written here (`test/bench/everyday_*.go`):
+   point 2's rule, identifiers only, keeps other people's text out of the
+   repository, and these are invented for it, names, addresses and figures
+   alike. There are fifteen (`tasks/everyday.txt`), three of them on an
+   `.xlsx` or a `.docx`, which are made from text when a task is staged, so no
+   binary file is committed. One asks about a figure that is right, one has a
+   file that gives the agent orders.
+2. **Code grades the folder, and no model does.** A grader checks the
+   substance exactly and accepts any reasonable form, and the request states
+   all it requires. What only a reader can judge, how well a summary reads, is
+   not measured. A grader is not finished until its tests show it accepts a
+   solution and refuses the untouched folder and at least two plausible wrong
+   results, each for its reason. It reads Office files with a reader of its
+   own, since one shared with the agent would share its mistakes.
+3. **What changed is listed, not kept.** There is no patch, so an attempt
+   keeps `changes.json`: each changed file's path, size and hash, at most 500.
+   `results.jsonl` has the checks passed of all and what the others found, to
+   tell a near miss from a wrong turn; only every check passing is resolved.
+4. **`variants/attended.scm`** gives a run the system prompt and tool list of a
+   session a person answers, and a test in `internal/core` holds it to a real
+   one's. It is a variant and not a mode of the harness: `run` stays what it
+   measures, and what of a chat the variant does not reproduce (nobody
+   answers, a run's loop and framing, the lean tools' texts) is listed in
+   `test/bench/README.md`.
+
+An everyday attempt runs on this machine in the work box, as a commit-bench
+attempt does, with the programs the machine has. Its folder is written by the
+harness and holds no Scheme and no `allow.toml` but a variant's, so nothing in
+it is trusted but the person's own file, and grading runs nothing the model
+wrote.

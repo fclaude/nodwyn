@@ -8,8 +8,9 @@
 //	go run ./test/bench compare DIR/baseline/results.jsonl DIR/variant/results.jsonl
 //
 // A task is one of this repository's commits (commit-bench: the commit's
-// message is the task, its tests the grade) or a SWE-bench Verified
-// instance (graded by SWE-bench's own harness). The endpoint comes from the
+// message is the task, its tests the grade), a SWE-bench Verified instance
+// (graded by SWE-bench's own harness) or an everyday task on a plain folder of
+// documents (graded by code that reads the folder). The endpoint comes from the
 // environment (NODWYN_BENCH_*), never from a file in the repository: what the
 // harness keeps in results.jsonl and summary.md names neither its address,
 // its key nor its model, and the key is deleted with each attempt's
