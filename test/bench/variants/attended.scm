@@ -19,13 +19,12 @@
 (define attended-has-not '("scheme" "outline" "tests-for"))
 
 ;; offered-args as it is without lean-prompt, those three left out: every
-;; tool, and the terminal's later ones once a terminal was asked for.
+;; tool but the ones such a session holds back.
 (define (offered-args args)
   (if (pair? args)
       args
       (list "control"
             (list (cons 'tools
                         (filter (lambda (n)
-                                  (not (or (member n attended-has-not)
-                                           (and (not terminal-asked) (member n terminal-later-tools)))))
+                                  (not (or (member n attended-has-not) (member n (tools-held-back)))))
                                 (tool-names)))))))

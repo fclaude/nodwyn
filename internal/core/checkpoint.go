@@ -59,6 +59,7 @@ func PruneTurns(dataDir string, now time.Time) error {
 // user.msg numbered turn, in a session with a work box. A checkpoint that
 // cannot be made is a note: the turn goes on.
 func (s *Session) checkpointTurn(ctx context.Context, turn uint64) {
+	s.turnKept = ""
 	if s.box == nil {
 		return
 	}
@@ -81,6 +82,7 @@ func (s *Session) checkpointTurn(ctx context.Context, turn uint64) {
 		case err != nil:
 			s.note("The folder before this turn could not be kept, so it cannot be undone: " + err.Error())
 		default:
+			s.turnKept = strconv.FormatUint(turn, 10)
 			_, _ = s.Record(log.KindTurnSnapshot, log.TurnSnapshot{Turn: turn, Commit: log.FolderSnapshot})
 		}
 		return
@@ -95,6 +97,17 @@ func (s *Session) checkpointTurn(ctx context.Context, turn uint64) {
 		return
 	}
 	_, _ = s.Record(log.KindTurnSnapshot, log.TurnSnapshot{Turn: turn, Commit: commit})
+}
+
+// folderChanged reports whether a folder without git differs from how the
+// running turn found it; false when that was not kept.
+func (s *Session) folderChanged(ctx context.Context) bool {
+	store, ok := s.turnStore()
+	if !ok || s.turnKept == "" {
+		return false
+	}
+	changes, err := store.Changes(ctx, prim.TurnFolder(s.checkpointOptions()), s.id, s.turnKept)
+	return err == nil && len(changes) > 0
 }
 
 // keptTurns are the names the session's checkpoints have, in either store.

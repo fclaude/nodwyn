@@ -56,10 +56,21 @@ func codeFolder(root string) bool {
 	return false
 }
 
-// registerCodeFolder adds (code-folder?), by which the default prompts leave
+// registerCodeFolder adds (folder-changed?), and (code-folder?), by which the default prompts leave
 // the rules on changing code out of a folder that has none.
 func (s *Session) registerCodeFolder() error {
 	has := codeFolder(s.opts.Repo)
+	if err := s.interp.Register(&scheme.Prim{
+		Name: "folder-changed?",
+		Meta: scheme.Meta{
+			Doc:    "True when the session's folder, one that is no git work tree, differs from how this turn found it, whatever changed it: a file tool, a command or the person. False in a git work tree, where git-status says so, and when the folder was not kept before the turn.",
+			Hidden: true,
+			Origin: "builtin",
+		},
+		Handler: func(c *scheme.Call) (scheme.Value, error) { return scheme.Bool(s.folderChanged(c.Ctx)), nil },
+	}); err != nil {
+		return err
+	}
 	return s.interp.Register(&scheme.Prim{
 		Name: "code-folder?",
 		Meta: scheme.Meta{

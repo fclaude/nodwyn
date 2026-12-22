@@ -68,6 +68,21 @@ func TestOnlyACodeFolderGetsTheRulesOnCode(t *testing.T) {
 	}
 }
 
+// A folder without code is not offered the tools that read definitions.
+func TestAFolderWithoutCodeIsNotOfferedCodeTools(t *testing.T) {
+	for file, want := range map[string]bool{"main.go": true, "report.txt": false} {
+		repo := t.TempDir()
+		must.WriteFile(t, filepath.Join(repo, file), []byte("x\n"), 0o644)
+		r := profileRigIn(t, repo, attendedOptions, "", fake.Turn{Content: "hello"})
+		if e := r.turn("hi"); e != "" {
+			t.Fatal(e)
+		}
+		if got := offeredTools(t, r, 0); slices.Contains(got, "read-definition") != want || slices.Contains(got, "second-look") != want || !slices.Contains(got, "fs-read") {
+			t.Errorf("with %s: offered %v", file, got)
+		}
+	}
+}
+
 // A session a person answers is offered term-open alone, and the terminal's
 // other tools from the request after the model asks to open one (ADR 48,
 // amended 2026-12-21).

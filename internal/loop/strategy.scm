@@ -113,8 +113,16 @@
 (define (offered-args args)
   (cond ((pair? args) args)
         (lean-prompt (list "control" (list (cons 'tools lean-tools))))
-        (terminal-asked args)
-        (else (list "control" (list (cons 'tools (filter (lambda (n) (not (member n terminal-later-tools))) (tool-names))))))))
+        ((null? (tools-held-back)) args)
+        (else (list "control" (list (cons 'tools (filter (lambda (n) (not (member n (tools-held-back)))) (tool-names))))))))
+
+;; Tools that read code by its definitions, or a check script for it: a
+;; folder without code (code-folder?) has nothing for them.
+(define code-tools '("read-definition" "second-look"))
+
+(define (tools-held-back)
+  (append (if terminal-asked '() terminal-later-tools)
+          (if (code-folder?) '() code-tools)))
 
 (define (ask-model-with args)
   (let again ((reply (apply model-turn (offered-args args))) (left output-cut-retries))
@@ -761,8 +769,10 @@
 ;; or git sees a tracked file differ from how the turn found it.
 (define (turn-changed? before edited)
   (or edited
-      (let ((now (and before (git-state))))
-        (and now (not (equal? (git-tracked now) (git-tracked before)))))))
+      (if before
+          (let ((now (git-state)))
+            (and now (not (equal? (git-tracked now) (git-tracked before)))))
+          (folder-changed?))))
 
 ;; In a turn nobody reads, a test run that passed after the turn changed
 ;; something is a state worth going back to: the host keeps it, and puts it
@@ -1638,12 +1648,15 @@
                    ;; With git: a tracked file changed, the file tools wrote
                    ;; a file git did not show before, or one it already
                    ;; showed, whose further edits the status cannot show.
-                   ;; Files a run left behind are no change.
+                   ;; Files a run left behind are no change. Without git the
+                   ;; folder is compared with the copy kept before the turn:
+                   ;; the file tools' word alone called a file a command wrote
+                   ;; or moved no change, on every everyday task (ADR 69).
                    (changed (if now
                                 (or (not (equal? (git-tracked now) (git-tracked before)))
                                     (git-shows? written new-lines)
                                     (git-shows? written before))
-                                edited))
+                                (or edited (and (not before) (folder-changed?)))))
                    ;; The one reminder left at a turn's end: nothing changed.
                    ;; In sandbox mode (ADR 55) the whole machine is the
                    ;; workspace: neither git nor the file tools see what a

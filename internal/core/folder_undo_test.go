@@ -138,6 +138,25 @@ func TestAFolderWithoutGitHasUndoAndReview(t *testing.T) {
 	}
 }
 
+// Where no git says what changed, a file a command wrote or moved is a change
+// like one a file tool made: the turn is not told that nothing changed, and
+// one that only looked is.
+func TestACommandsChangeInAFolderIsAChange(t *testing.T) {
+	const nothing = "No file has changed."
+	for line, told := range map[string]bool{"echo 42 > answer.txt": false, "mv a.txt b.txt": false, "cat a.txt": true} {
+		repo := t.TempDir()
+		must.WriteFile(t, filepath.Join(repo, "a.txt"), []byte("a\n"), 0o644)
+		r := folderRig(t, repo, sh("c", line), fake.Turn{Content: "done"}, fake.Turn{Content: "done"})
+		r.s.opts.Unattended = true
+		if e := r.turn("do it"); e != "" {
+			t.Fatal(e)
+		}
+		if got := requestsMention(r, nothing) > 0; got != told {
+			t.Errorf("%s: told that nothing changed %v, want %v", line, got, told)
+		}
+	}
+}
+
 // A task in the repository itself, not in a worktree, has the same: files git
 // does not track are compared as they were, not called added.
 func TestATaskInARepositoryListsWhatItChanged(t *testing.T) {

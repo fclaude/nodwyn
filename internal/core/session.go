@@ -166,6 +166,9 @@ type Session struct {
 	// pruneOnce removes the repository's old turn checkpoints at the
 	// session's first (checkpoint.go).
 	pruneOnce sync.Once
+	// turnKept is the running turn's name in the folder's store, "" when the
+	// folder was not kept before it. The turn's goroutine alone uses it.
+	turnKept string
 	// tooLargeOnce says once that the folder is too large to keep.
 	tooLargeOnce sync.Once
 	// workspace is the folders outside the root the session may use, as
