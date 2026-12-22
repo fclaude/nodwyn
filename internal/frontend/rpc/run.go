@@ -23,7 +23,7 @@ type runParams struct {
 	// everything would do so for sessions opened later from a browser too.
 	AutoApprove bool `json:"auto_approve"`
 	// Unattended: nobody answers the run's prompts, and it goes on from a
-	// turn only when that turn marked a plan step done (ADR 18 §5).
+	// turn only when that turn made progress (ADR 18 §5).
 	Unattended bool `json:"unattended,omitempty"`
 	// Limits are the run's task's own limits, as session.open takes them:
 	// its spend limit counts the whole run. Left out, none.

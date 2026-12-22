@@ -472,12 +472,9 @@ in Chapter~\ref{ch:contexts}).
 \section{The judge}
 
 The judge is a keyed service like a model, and a provider's like one
-(ADR~46). The plan gate asks it whether a request needs a plan and how
-good a plan is (Chapter~\ref{ch:plans}). A chat asks it first whether to
-allow a command no standing approval covers (\code{[approval] commands =
-"judge"}, the default; Chapter~\ref{ch:primitives}), and you when it does
-not; a run started with \code{-{}-judge} asks it about every ordinary
-confirm. Without a judge, those commands are yours to answer.
+(ADR~46). It is a tool and stands in no loop: a strategy's Scheme asks it,
+or the model does where \code{[judge] content = "full"} offers it the
+judge's tools. It answers no confirm: those are yours.
 
 Its provider is one of two. Jev, TypeSafe's judge, is a provider of its
 own kind, \code{jev}: it answers the judge's questions and has no chat

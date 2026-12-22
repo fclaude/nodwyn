@@ -318,13 +318,12 @@ table is ignored.
 
 A run's writes in its folder go ahead as every session's do
 (\code{[approval] writes}, Chapter~\ref{ch:primitives}). Its other confirms
-follow its flags: the judge answers them with \code{-{}-judge}, yes does
-with \code{-{}-yolo}, and an unattended run declines them. A supervised run
-with none of these flags has you to ask, so it is answered as a chat is:
-\code{[approval] commands} first, then you.
+follow its flags: \code{-{}-yolo} answers them yes, and an unattended run
+declines them. A supervised run with neither flag has you to ask, as a chat
+does.
 
 \begin{careful}
-A run's \code{-{}-yolo}, \code{-{}-judge} or \code{-{}-unattended} is a
+A run's \code{-{}-yolo} or \code{-{}-unattended} is a
 property of \emph{that run}. A daemon left running never carries it into a
 session someone opens later from a browser: that session's confirms follow
 \code{[approval]}. A run whose requests nobody answers by hand cannot be
@@ -345,10 +344,14 @@ confirms are declined either way). A soft budget checkpoint, if you set one
 lower than its hard limit, goes on to the hard limit, the spend limit's
 included: give the run \code{-{}-budget-cost 5} and it ends \code{limited}
 once its known spend reaches \$5, kept on resume.
-The run checkpoint is answered by the plan: after a turn that marked a step
-done with \code{plan-step}, the next turn starts; after a turn that marked
-none, the run stops and says so, for you to read the turn and
-\code{nodwyn run resume -{}-unattended SESSION}. A plain resume is
+The run checkpoint is answered by what the turn did: after a turn that
+changed the files, in the folder or one mounted for writing, the next turn
+starts; after one that changed nothing, or put the files back as an earlier
+turn had them, the run stops and says so, for you to read the turn and
+\code{nodwyn run resume -{}-unattended SESSION}. (Where your Scheme gives
+such a run the plan tools, a step marked with \code{plan-step} counts too.)
+A run whose every turn changes something ends only at its limits, so give it
+some. A plain resume is
 supervised: how a run goes on is said again at every resume.
 
 \subsection{No judged approval}

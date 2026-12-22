@@ -131,7 +131,7 @@ make bench BENCH_FLAGS="--tasks test/bench/tasks/commit-bench-10.txt --out ~/ben
 | `--nodwyn-src DIR` | this checkout | where nodwyn is built from |
 | `--commits-from DIR` | this checkout | where commit-bench's commits are read |
 | `--wall`, `--max-turns` | 40m, 3 | each attempt's `nodwyn run --budget-wall` and `--max-turns` |
-| `--resumes N` | 2 | how often a run that stopped for marking no plan step is resumed |
+| `--resumes N` | 2 | how often a run that stopped because a turn changed nothing is resumed |
 | `--cost-cap USD` | none | each attempt's `nodwyn run --budget-cost` |
 
 A commit-bench or everyday attempt runs on this machine: `nodwyn run

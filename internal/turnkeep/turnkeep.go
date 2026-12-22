@@ -630,6 +630,25 @@ func (s Store) Changes(ctx context.Context, folder Folder, task, name string) ([
 	return out, nil
 }
 
+// State names what the folder holds now: the same for the same files, whatever
+// their times. It keeps nothing, and a store with no Dir may be asked too; what
+// a look passes over is not in it.
+func (s Store) State(ctx context.Context, folder Folder) (string, error) {
+	latest := ""
+	if s.Dir != "" {
+		latest = filepath.Join(s.Dir, "latest.json")
+	}
+	m, err := s.look(ctx, folder, latest, false)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.New()
+	for _, e := range m.Entries {
+		fmt.Fprintf(sum, "%q %s %o %s %q\n", e.Path, e.Kind, e.Mode, e.Hash, e.Link)
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
 // Content is a file as it was at the turn, when it was a file of at most
 // limit bytes; ok is false for anything else.
 func (s Store) Content(task, name, rel string, limit int64) (content []byte, ok bool) {

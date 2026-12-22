@@ -550,14 +550,10 @@ and the plan is a user policy\,---\,\code{judge.content}: \code{none},
 \code{plan} (default), \code{plan+summaries}, or \code{full}\,---\,and every
 call is logged with its level, size, payload hash and the redactions it
 triggered. At \code{none} nothing is sent: there is no judge. At
-\code{plan} the plan gate sends the ask and the draft plan, and a judged
-call\,---\,a command in a session you answer, or any ordinary confirm of a
-\code{-{}-judge} run\,---\,sends the task, the plan and the call's shape:
-the tool, why the guard asks, and the path written or the command line
-run. \code{plan+summaries} is accepted and, for now, sends
-what \code{plan} sends. \code{full} adds what a judged call would write or
-send, and offers the model the \code{judge} tools, with which it chooses
-what is sent.
+\code{plan} a strategy's Scheme may send the ask and the plan.
+\code{plan+summaries} is accepted and, for now, sends
+what \code{plan} sends. \code{full} offers the model the \code{judge}
+tools, with which it chooses what is sent.
 
 Two seams:
 
@@ -617,8 +613,8 @@ into anything. A \emph{security} confirm\,---\,a write to a protected
 path, content that looks like a key, a command line built from tool output,
 an image to attach\,---\,cannot be answered by a standing approval, an
 \code{[approval]} setting or the judge. It goes to the person, and a run
-nobody watches refuses it (\code{-{}-yolo}, a \code{-{}-judge} run and an
-unattended run alike). A project may add
+nobody watches refuses it (\code{-{}-yolo} and an unattended run
+alike). A project may add
 its own checkers in Scheme (\code{register-check}); they can deny or ask,
 never allow. Every decision that reaches the host, and every non-allow, is
 logged with who asked (the user, the model or the harness) and why.

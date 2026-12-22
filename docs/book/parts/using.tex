@@ -572,8 +572,8 @@ would do. A \emph{security} confirm\,---\,a write to \file{.git/} (and,
 with the work box off, to \file{.nodwyn/}, CI configuration,
 \file{scripts/} or the \file{Makefile}),
 content that looks like a key, an image to attach\,---\,offers only \code{y} and \code{N}. No
-\code{[approval]} setting answers it, and \code{-{}-yolo},
-a \code{-{}-judge} run and an unattended run all decline it.
+\code{[approval]} setting answers it, and \code{-{}-yolo}
+and an unattended run both decline it.
 
 \section{No standing approvals}
 
@@ -1054,9 +1054,9 @@ continue the run between turns. Use it on a
 throwaway checkout: the guard makes an unattended run survivable, not safe.
 \code{-{}-unattended} goes further: nobody answers at all. Tool confirms
 are declined unless a standing approval covers them (by default every
-write in the folder is one), answered yes with
-\code{--yolo} or put to the judge with \code{-{}-judge}; and the run goes on to its next turn
-only after a turn that marked a step of its plan done. A resume restores
+write in the folder is one), or answered yes with
+\code{--yolo}; and the run goes on to its next turn
+only after a turn that changed the files. A resume restores
 none of these flags: give them to \code{nodwyn run resume} again.
 
 The console does not start or resume runs. It shows a run started

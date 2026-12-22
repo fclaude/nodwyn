@@ -1,7 +1,8 @@
 // Package run chains existing core turns under a finite lifetime. It owns
 // continuation policy, never tool authority or the turn loop. A supervised
 // run asks a person before each next turn; an unattended one (ADR 18 §5)
-// goes on by itself only after a turn that marked a step of its plan done.
+// goes on by itself only after a turn that made progress: one that changed
+// something, or marked a step of its plan.
 package run
 
 import (
@@ -35,8 +36,8 @@ type State struct {
 	Reason string `json:"reason,omitempty"`
 	// Unattended: nobody answers this run's prompts (its session declines
 	// tool confirms, or answers them as AutoApprove does), and it continues
-	// after a turn only when that turn marked a plan step done. Neither is
-	// restored from the log: a resume says again how the run goes on.
+	// after a turn only when that turn made progress. Neither is restored
+	// from the log: a resume says again how the run goes on.
 	Unattended  bool `json:"unattended,omitempty"`
 	AutoApprove bool `json:"auto_approve,omitempty"`
 	// Sandbox: the run is in sandbox mode (ADR 55), which makes it
@@ -168,6 +169,10 @@ func (d *Driver) execute(actor string) {
 	d.mu.Lock()
 	d.state.Task = saved.Task
 	d.mu.Unlock()
+	var files workspace
+	if state.Unattended {
+		files.look(d.ctx, d.session)
+	}
 	for {
 		state = d.Info()
 		if d.ctx.Err() != nil {
@@ -233,10 +238,14 @@ func (d *Driver) execute(actor string) {
 			return
 		}
 		if state.Unattended {
-			// Nobody is there to ask. A turn that marked a step of its plan
-			// done made progress the log shows; one that marked none may be
+			// Nobody is there to ask. A turn that changed something, or marked
+			// a step of its plan, made progress; one that did neither may be
 			// going in circles, and a person should look before another.
-			goOn, why := unattendedCheckpoint(next, result.marked)
+			goOn, why := files.look(d.ctx, d.session)
+			if result.marked > 0 {
+				goOn, why = true, "marked "+steps(result.marked)
+			}
+			why = fmt.Sprintf("turn %d %s", next, why)
 			if _, err := d.session.Record(log.KindRunCheckpoint, log.RunCheckpoint{Number: next, Allowed: goOn, Actor: "unattended", Reason: why}); err != nil {
 				d.finish("error", err.Error())
 				return
@@ -260,16 +269,45 @@ func (d *Driver) execute(actor string) {
 	}
 }
 
-// unattendedCheckpoint is an unattended run's answer after turn n, which
-// marked that many plan steps done or skipped: go on if it marked any.
-func unattendedCheckpoint(n, marked int) (bool, string) {
-	switch marked {
-	case 0:
-		return false, fmt.Sprintf("turn %d marked no plan step", n)
-	case 1:
-		return true, fmt.Sprintf("turn %d marked 1 plan step", n)
+// workspace remembers how each turn of an unattended run left the files, from
+// how the run found them.
+type workspace struct {
+	last string
+	seen map[string]bool
+	err  error // why the files could not be read when last looked at
+}
+
+// look reads the files and says whether the turn that just ended made progress:
+// it left them as no turn before it had. Files put back as they were earlier in
+// the run are none, or two turns undoing each other's work would never end. A
+// model offered no plan-step can show progress in no other way.
+func (w *workspace) look(ctx context.Context, session *core.Session) (progress bool, did string) {
+	state, err := session.WorkspaceState(ctx)
+	before, failed := w.last, w.err
+	if w.seen == nil {
+		w.seen = map[string]bool{}
 	}
-	return true, fmt.Sprintf("turn %d marked %d plan steps", n, marked)
+	known := w.seen[state]
+	w.last, w.err = state, err
+	if err == nil {
+		w.seen[state] = true
+	}
+	switch {
+	case err != nil || failed != nil:
+		return false, "may have changed nothing: the files could not be compared: " + errors.Join(failed, err).Error()
+	case state == before:
+		return false, "changed nothing"
+	case known:
+		return false, "left the files as an earlier turn had them"
+	}
+	return true, "changed the files"
+}
+
+func steps(n int) string {
+	if n == 1 {
+		return "1 plan step"
+	}
+	return fmt.Sprintf("%d plan steps", n)
 }
 
 // Complete reports whether answer ends with CompleteLine.

@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/fclaude/nodwyn/internal/turnkeep"
 )
 
 // checkpointTimeout bounds making or restoring one checkpoint: git reads
@@ -111,6 +113,29 @@ func TakeCheckpoint(parent context.Context, o Options, ref, message string) (str
 		return "", err
 	}
 	return commit, nil
+}
+
+// WorkspaceState names what the root holds now, the same for the same files: in
+// a git work tree the commit checked out and the files as git sees them, in any
+// other folder what store sees. Two that differ say that something changed.
+func WorkspaceState(parent context.Context, o Options, store turnkeep.Store) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, checkpointTimeout)
+	defer cancel()
+	if !isGitWorkTree(o.Root) {
+		return store.State(ctx, TurnFolder(o))
+	}
+	index, done, err := tempIndex()
+	if err != nil {
+		return "", err
+	}
+	defer done()
+	tree, err := snapshotTree(ctx, o, index)
+	if err != nil {
+		return "", err
+	}
+	// A repository with no commit yet has no HEAD to name.
+	head, _ := checkpointGit(ctx, o, index, nil, "rev-parse", "--verify", "-q", "HEAD")
+	return head + " " + tree, nil
 }
 
 // Checkpoint resolves a checkpoint's ref to its commit.

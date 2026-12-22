@@ -110,6 +110,31 @@ func (s *Session) folderChanged(ctx context.Context) bool {
 	return err == nil && len(changes) > 0
 }
 
+// WorkspaceState names what the session's folder, and each folder mounted
+// beside it that it may write, hold now. A run compares it across a turn to
+// see whether the turn changed anything (ADR 18, amended 2026-12-21); it needs
+// no work box and keeps nothing.
+func (s *Session) WorkspaceState(ctx context.Context) (string, error) {
+	store, _ := s.turnStore()
+	o := s.checkpointOptions()
+	state, err := prim.WorkspaceState(ctx, o, store)
+	if err != nil {
+		return "", err
+	}
+	for _, m := range s.workspace.Mounts {
+		if m.Access != "write" {
+			continue
+		}
+		o.Root = m.Path
+		mounted, err := prim.WorkspaceState(ctx, o, turnkeep.Store{})
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", m.Path, err)
+		}
+		state += " " + mounted
+	}
+	return state, nil
+}
+
 // keptTurns are the names the session's checkpoints have, in either store.
 func (s *Session) keptTurns(ctx context.Context) []string {
 	if store, ok := s.turnStore(); ok {

@@ -53,7 +53,7 @@ func TestSandboxRunOverRPC(t *testing.T) {
 		t.Fatalf("started %+v", s)
 	}
 	stopped := waitRun(t, c, started.ID, "stopped")
-	if !stopped.Sandbox || !strings.Contains(stopped.Reason, "marked no plan step") {
+	if !stopped.Sandbox || !strings.Contains(stopped.Reason, "changed nothing") {
 		t.Fatalf("stopped %+v", stopped)
 	}
 	if r := c.call("run.resume", map[string]any{"id": started.ID, "sandbox": "vm"}); r.Error == nil || r.Error.Code != -32602 {

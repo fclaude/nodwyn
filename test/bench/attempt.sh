@@ -11,7 +11,7 @@
 #   NB_SOCKET      the daemon's socket (its parent private, mode 0700)
 #   NB_WALL        the run's wall limit in minutes
 #   NB_MAX_TURNS   the run's turn limit
-#   NB_RESUMES     how many times a run that marked no plan step is resumed
+#   NB_RESUMES     how many times a run whose turn changed nothing is resumed
 #   NB_MODE        how the run goes: --unattended --yolo, or --sandbox container
 #   NB_LIMITS      flags only a start takes (--budget-cost), or nothing
 #   NB_POLL        seconds between reads of the run's state
@@ -96,7 +96,7 @@ resumes=0
 while :; do
 	"$NB_NODWYN" run status --socket "$NB_SOCKET" "$session" > "$NB_OUT/status.json" 2> /dev/null
 	if grep -qE '"status": ?"(completed|limited|stopped|error)"' "$NB_OUT/status.json"; then
-		if grep -q 'marked no plan step' "$NB_OUT/status.json" && [ "$resumes" -lt "$NB_RESUMES" ]; then
+		if grep -q 'changed nothing' "$NB_OUT/status.json" && [ "$resumes" -lt "$NB_RESUMES" ]; then
 			resumes=$((resumes + 1))
 			# shellcheck disable=SC2086
 			"$NB_NODWYN" run resume --socket "$NB_SOCKET" $NB_MODE "$session" >> "$NB_OUT/run.err" 2>&1 || break

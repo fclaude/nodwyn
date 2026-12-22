@@ -145,15 +145,19 @@ fewer, and nothing in it ever waits for a person:
   confirms are answered yes instead. Security confirms (a credential-shaped
   write, a protected path, a command built from tool output) are declined
   either way.
-- **The run checkpoint is answered by progress.** A turn that marked at least
-  one step of its plan done or skipped (`plan-step`, recorded as
-  `plan.step`; a plan that no longer fits is marked skipped, as the run's
-  prompt says) is followed by the next; a turn that marked none stops the
-  run, with the reason in its status ("turn 3 marked no plan step"), for a person to look before
-  another. Each answer is a `run.checkpoint` with actor `unattended` and its
-  reason. A mark is the model's word: what the run proves is that the model
-  kept claiming progress, step by step, in a log that can be reviewed step by
-  step.
+- **The run checkpoint is answered by progress.** A turn that changed the
+  files is followed by the next: those of the folder and of any folder mounted
+  for writing, by a file tool or a command, a commit included. A turn that
+  changed nothing stops the run, with the reason in its status ("turn 3
+  changed nothing"), for a person to look before another. So does one that put
+  the files back as an earlier turn of the run had them, or two turns undoing
+  each other's work would never end. What git ignores and what lies outside
+  those folders is not looked at. Where your Scheme gives such a run the plan
+  tools, a step marked done or skipped (`plan.step`) counts too. Each answer is
+  a `run.checkpoint` with actor `unattended` and its reason. That the files
+  changed does not say they are right, and a run whose every turn changes
+  something ends only at its limits: give it `--max-turns` or
+  `--budget-wall`.
 - Everything else is as for a supervised run: a recorded plan in every turn,
   the run's, carried until every step is marked,
   the turn and wall limits it was given, the progress guard, completion only by the

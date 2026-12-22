@@ -1234,7 +1234,7 @@ each task it is subscribed to.
   `auto_approve` (required, true or false) answers the run's ordinary tool
   confirms, as `--yolo` does. `unattended` (optional) makes a run nobody
   answers: tool confirms are declined unless `auto_approve`, and the run goes on after a turn only
-  when that turn marked a plan step done ([runs](runs.md)). A `judge`
+  when that turn changed the files or marked a plan step ([runs](runs.md)). A `judge`
   parameter, which had the judge answer ordinary tool confirms, is refused
   as unknown since the judge left the loop (ADR 46, amended 2026-12-19).
   `limits` (optional) are the run's task's own

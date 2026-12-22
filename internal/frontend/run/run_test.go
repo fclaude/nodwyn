@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -384,6 +387,12 @@ func TestRunTurnPromptIsScheme(t *testing.T) {
 func driveUnattended(t *testing.T, cfg config.Config, max int, yolo bool, turns ...fake.Turn) (State, []log.Event, string) {
 	t.Helper()
 	repo := t.TempDir()
+	state, history := driveUnattendedIn(t, repo, cfg, max, yolo, turns...)
+	return state, history, repo
+}
+
+func driveUnattendedIn(t *testing.T, repo string, cfg config.Config, max int, yolo bool, turns ...fake.Turn) (State, []log.Event) {
+	t.Helper()
 	init := filepath.Join(repo, ".nodwyn", "init.scm")
 	if err := os.MkdirAll(filepath.Dir(init), 0o755); err != nil {
 		t.Fatal(err)
@@ -415,14 +424,14 @@ func driveUnattended(t *testing.T, cfg config.Config, max int, yolo bool, turns 
 	d.Start("test-creator")
 	select {
 	case <-d.done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(50 * time.Second): // it only ends a test that hangs
 		d.Stop()
 		t.Error("driver did not finish")
 	}
 	d.Wait()
 	s.Close()
 	<-drained
-	return d.Info(), s.EventsSoFar(), repo
+	return d.Info(), s.EventsSoFar()
 }
 
 func stepDone(id string, n int) fake.ToolCall {
@@ -451,12 +460,12 @@ func TestUnattendedRunContinuesOnProgressAndStopsWithout(t *testing.T) {
 		fake.Turn{ToolCalls: []fake.ToolCall{stepDone("a", 1)}},
 		fake.Turn{Content: "done"},
 		fake.Turn{Content: "nothing to do"})
-	if state.Status != "stopped" || state.Turns != 2 || !strings.Contains(state.Reason, "turn 2 marked no plan step") {
+	if state.Status != "stopped" || state.Turns != 2 || !strings.Contains(state.Reason, "turn 2 changed nothing") {
 		t.Fatalf("%+v", state)
 	}
 	cps := checkpoints(t, history)
 	if len(cps) != 2 || !cps[0].Allowed || cps[0].Actor != "unattended" || cps[0].Reason != "turn 1 marked 1 plan step" ||
-		cps[1].Allowed || cps[1].Reason != "turn 2 marked no plan step" {
+		cps[1].Allowed || cps[1].Reason != "turn 2 changed nothing" {
 		t.Fatalf("checkpoints %+v", cps)
 	}
 	var decisions []string
@@ -552,5 +561,54 @@ func TestUnattendedRunGoesOnAfterATurnThatSkips(t *testing.T) {
 	cps := checkpoints(t, history)
 	if len(cps) == 0 || !cps[0].Allowed || cps[0].Reason != "turn 1 marked 1 plan step" {
 		t.Fatalf("checkpoints %+v", cps)
+	}
+}
+
+// The model of an unattended run is offered no plan-step, so a run that went on
+// by its marks alone stopped after its first unfinished turn, whatever that had
+// done. What a turn changed says it made progress: by a file tool or a command,
+// committed or not, in a git work tree or any other folder.
+func TestUnattendedRunGoesOnWhileItsTurnsChangeSomething(t *testing.T) {
+	write := func(name, text string) fake.Turn {
+		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: "w" + text, Name: "fs-edit", Args: map[string]any{"path": name, "old": "start", "new": text}}}}
+	}
+	sh := func(line string) fake.Turn {
+		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: "c" + line, Name: "shell-exec", Args: map[string]any{"cmd": "sh", "args": []any{"-c", line}}}}}
+	}
+	part := fake.Turn{Content: "That is part of it."}
+	commit := "git -c user.name=t -c user.email=t@localhost -c commit.gpgsign=false commit -qam work"
+	for name, tc := range map[string]struct {
+		git     bool
+		turns   []fake.Turn
+		reasons []string
+	}{
+		"a folder": {false, []fake.Turn{write("a.txt", "one"), part, sh("echo two > b.txt"), part, sh("cat b.txt"), part, part},
+			[]string{"turn 1 changed the files", "turn 2 changed the files", "turn 3 changed nothing"}},
+		"a git work tree": {true, []fake.Turn{sh("echo one > a.txt"), part, sh(commit), part, sh("git status"), part, part},
+			[]string{"turn 1 changed the files", "turn 2 changed the files", "turn 3 changed nothing"}},
+		"back and forth": {false, []fake.Turn{sh("echo one > a.txt"), part, sh("echo two > a.txt"), part, sh("echo one > a.txt"), part, part},
+			[]string{"turn 1 changed the files", "turn 2 changed the files", "turn 3 left the files as an earlier turn had them"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := t.TempDir()
+			must.WriteFile(t, filepath.Join(repo, "a.txt"), []byte("start\n"), 0o644)
+			if tc.git {
+				for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgsign=false", "commit", "-qm", "start"}} {
+					cmd := exec.Command("git", args...)
+					cmd.Dir = repo
+					if out, err := cmd.CombinedOutput(); err != nil {
+						t.Fatalf("git %v: %v: %s", args, err, out)
+					}
+				}
+			}
+			state, history := driveUnattendedIn(t, repo, config.Default(), 6, true, tc.turns...)
+			var reasons []string
+			for _, cp := range checkpoints(t, history) {
+				reasons = append(reasons, cp.Reason)
+			}
+			if !slices.Equal(reasons, tc.reasons) || state.Status != "stopped" || !strings.HasPrefix(state.Reason, tc.reasons[2]) {
+				t.Errorf("checkpoints %q, state %+v", reasons, state)
+			}
+		})
 	}
 }

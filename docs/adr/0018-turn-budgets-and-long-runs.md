@@ -560,3 +560,31 @@ What this record says of the judge answering confirms (approval.commands, a
 judged run, a task's own answer to its commands) no longer holds: the judge
 answers no confirm and stands in no loop of its own, and stays a tool a
 strategy or the model asks (ADR 46, amended 2026-12-19).
+
+## Amendment 2026-12-21: an unattended run goes on while its turns change something
+
+§5 answers an unattended run's checkpoint by progress, and progress was a
+marked plan step. Since the sessions nobody answers were given the lean tools
+(ADR 32), their model has had no `plan-step`, and its plan is not shown to it:
+no turn could mark a step, so a run stopped after its first unfinished turn,
+whatever that turn had done. In the benchmarks of 2026-12 no unattended run
+with the defaults recorded a `plan.step`; one of 30 everyday runs stopped so,
+and finished only because the benchmark resumes such a run.
+
+- **A turn that changed the files made progress.** The driver compares what the
+  folder, and each folder mounted for writing, hold across the turn: in a git
+  work tree the commit checked out and the files git does not ignore, in any
+  other folder what "undo this turn" would keep. It reads contents, not times,
+  needs no work box and keeps nothing.
+- **Files left as an earlier turn of the run had them are no progress**, so two
+  turns that undo each other's work stop at the third.
+- **A marked step still counts**, for Scheme that gives such a run the plan
+  tools.
+- **Files that cannot be compared** (a folder past the limits of ADR 65) stop
+  the run unless a step was marked, and the reason says so.
+
+A run whose every turn changes something ends at its limits, which are none
+unless given (amended 2026-10-27): `--max-turns` and `--budget-wall` bound it.
+Work a run does only outside those folders, as sandbox mode allows (ADR 55), is
+not seen. Giving the lean tools `plan-step` instead was not chosen: a mark is
+the model's word, and the shorter tool list was measured.

@@ -114,7 +114,7 @@ packages by what they do, and follows three paths through them.
 | `docx` | Write a Word document from Markdown, taking only the pictures its caller gives it. |
 | `mcp`, `extract`, `pdf` | Talk to remote MCP servers (pinned manifests, bound keys); turn documents into text, with PDF read in a WebAssembly sandbox, check attached images by their content, and read all a document carries before it is sent. |
 | `frontend/workflows` | Read the daemon's timetables, say them in words and act on them, for the command line. |
-| `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that marked a plan step done or skipped. |
+| `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that changed the files or marked a plan step. |
 | `frontend/plain`, `frontend/web`, `frontend/rpc`, `config`, `cmd/nodwyn` | Render and answer events; own local RPC connections and sessions; load settings; wire the application together. |
 
 **A user message:** the front-end calls `Session.Send`. The session records
@@ -1202,8 +1202,8 @@ Use it on a throwaway checkout. The guard makes yolo survivable, not safe.
 **Between turns.** A supervised run (`nodwyn run`) still asks a person
 before each next turn. `nodwyn run --unattended` does not ask anything: tool
 confirms are declined unless a standing approval covers them (or answered
-as `--yolo` answers them, if given too), and the run goes on after a turn only if that turn marked a
-plan step done, stopping otherwise for you to review and
+as `--yolo` answers them, if given too), and the run goes on after a turn only if that turn
+changed the files, stopping otherwise for you to review and
 `nodwyn run resume --unattended SESSION`. See [runs](runs.md).
 
 **With credentials.** `--yolo` on its own cannot unlock the keychain: a

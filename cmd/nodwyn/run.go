@@ -31,7 +31,7 @@ func runTask(args []string) error {
 	turns := flags.Int("max-turns", 0, "the most turns the run may take (none unless given)")
 	limits := addLimitFlags(flags, "turn-wall")
 	yolo := flags.Bool("yolo", false, "answer this run's ordinary confirms with yes; denials and security confirms are unaffected")
-	unattended := flags.Bool("unattended", false, "nobody answers this run: confirms are declined (or, with --yolo, ordinary ones answered yes), and the run goes on from a turn only when it marked a plan step done or skipped")
+	unattended := flags.Bool("unattended", false, "nobody answers this run: confirms are declined (or, with --yolo, ordinary ones answered yes), and the run goes on from a turn only when it changed the files")
 	sandbox := flags.String("sandbox", "", `"container" declares this machine the run's disposable sandbox (ADR 55): its tools may read and write any path but nodwyn's own directories and credential files, what its commands start in the background keeps running, and it implies --yolo and --unattended. Only for a machine that is thrown away after the run`)
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -95,7 +95,7 @@ func runTask(args []string) error {
 			fmt.Fprintf(os.Stderr, "yolo: this run's ordinary confirms are answered yes in %s; denials and security confirms still stop it\n", root)
 		}
 		if *unattended {
-			fmt.Fprintln(os.Stderr, "unattended: nobody answers this run; it stops after a turn that marks no plan step")
+			fmt.Fprintln(os.Stderr, "unattended: nobody answers this run; it stops after a turn that changes nothing")
 		}
 	} else {
 		// The flag set stops at the ID, so a flag after it is an argument:
