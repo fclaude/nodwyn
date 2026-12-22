@@ -42,3 +42,6 @@ coverage.out
 
 # The website is built by pages.yml; a local build writes here.
 site/_out/
+
+# `go build ./test/bench` leaves its program here.
+/bench
