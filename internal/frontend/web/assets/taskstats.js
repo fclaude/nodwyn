@@ -53,7 +53,9 @@ export const statsMethods = {
       near("Time", elapsed, budgets?.wall_ns?.soft / 1e6);
       near("Tool calls", calls, budgets?.tool_calls?.soft);
     }
-    near("Spend", this.runSpend(totals) ?? totals?.cost ?? 0, budgets?.cost?.soft / 1e6);
+    const runSpend = this.runSpend(totals);
+    near("Spend", runSpend ?? totals?.cost ?? 0, budgets?.cost?.soft / 1e6);
+    if (runSpend !== undefined) near("Task spend", totals?.cost ?? 0, this.info?.limits?.cost);
     near("Context", context.est, context.high);
     for (const [key, value] of Object.entries(values)) panel.querySelector(`[data-monitor="${key}"]`).textContent = value;
     panel.querySelector('[data-monitor="spend"]').title = `${totals?.unpriced ? "Lower bound: some requests are unpriced. " : ""}${this.truncated ? "From the log that remains. " : ""}${budgets?.cost?.soft ? `Spend limit: ${usd(budgets.cost.soft / 1e6, false)}.` : "Task-wide model and judge spend."}`;
@@ -182,6 +184,8 @@ export const statsMethods = {
     if (!t) return null;
     const limit = this.info?.budgets?.cost?.hard ? this.info.budgets.cost.soft / 1e6 : 0;
     const runSpend = this.runSpend(t);
+    // A scheduled run's limit is its own; the task's holds beside it.
+    const taskLimit = runSpend === undefined ? limit : this.info?.limits?.cost || 0;
     const spend = `${t.unpriced ? "at least " : ""}${usd(t.cost, t.estimated)}`;
     const spendHint = "What the task's model and judge requests cost, as far as the log prices them and as a spend limit counts them; a request without a known cost makes this a lower bound";
     // A share the provider reported wins over any estimate; only then does
@@ -197,7 +201,7 @@ export const statsMethods = {
       "section",
       { class: "panel", dataset: { totals: "1" } },
       h("h2", {}, "Totals", h("span", { class: "note" }, this.truncated ? "from the log that remains" : "")),
-      limit && runSpend === undefined ? meterBar("Total spend", `${spend} / ${usd(limit, false)}`, t.cost, limit, spendHint) : statRow("Total spend", spend, {}, spendHint),
+      taskLimit ? meterBar("Total spend", `${spend} / ${usd(taskLimit, false)}`, t.cost, taskLimit, spendHint) : statRow("Total spend", spend, {}, spendHint),
       runSpend !== undefined ? (limit ? meterBar("This run", `${usd(runSpend, false)} / ${usd(limit, false)}`, runSpend, limit, "Resets at each scheduled run; human follow-ups count in this run.") : statRow("This run", usd(runSpend, false))) : null,
       this.totalSnapshot ? statRow("Turns", String(this.totalSnapshot.turns), {}, this.totalSnapshot.last_turn ? `Latest turn: ${clock(this.totalSnapshot.last_turn.ts)}` : "") : null,
       this.totalSnapshot?.runs ? statRow("Runs", String(this.totalSnapshot.runs), {}, `Latest run: ${clock(this.totalSnapshot.last_run.ts)}`) : null,

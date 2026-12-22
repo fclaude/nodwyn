@@ -161,8 +161,8 @@ Home lists each schedule's sentence and next time, or Paused, each card with Pau
 Run now. The daemon coalesces missed times,
 records skips and closes idle scheduled sessions after 15 minutes; see the
 manual and ADR 49 for log-lock deferral and startup requirements.
-Whole-task spend stays in Totals; an open scheduled task also shows This run
-and uses its per-run amount for spend warnings. The `schedule` browser check
+Whole-task spend stays in Totals, against the task's own limit; an open
+scheduled task also shows This run, against the run's, and warns near either. The `schedule` browser check
 performs creation, reload, pause, edit, resume, run now with an actual write
 confirmation, removal and the phone layout.
 

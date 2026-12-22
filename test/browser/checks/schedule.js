@@ -219,6 +219,15 @@ check(async () => {
   const figures = await page.locator('[data-totals]').textContent();
   assert.match(figures, /Total spend.*\$5\.00/);
   assert.match(figures, /This run\$0\.0000/, 'this run inherited the whole-task spend');
+  // The task's own spend limit holds beside the run's: the total is shown
+  // against it, and nears it though this run has spent nothing.
+  await page.click('.limit-add');
+  await page.click('[data-limit-focus="add-cost"]');
+  await page.fill('#limit-edit-input', '5.50');
+  await page.click('.limit-editor button[type=submit]');
+  await until("the total against the task's own limit", async () => /Total spend.*\$5\.00.*\/ \$5\.50/.test(await page.locator('[data-totals]').textContent()), () => page.locator('[data-totals]').textContent());
+  assert.match(await page.locator('[data-totals]').textContent(), /This run\$0\.0000/, "the task's limit was shown as the run's");
+  assert.strictEqual(await page.textContent('.monitor-warning'), 'Task spend near limit');
   // The run is in the schedule's history, newest first, in the daemon's words.
   await manage(); await status("Scheduled"); await page.waitForFunction(() => document.querySelector(".schedule-form [role=status] [title]")?.title.includes("2099"));
   const recent = await page.locator('.schedule-history li').first().textContent();

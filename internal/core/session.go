@@ -217,7 +217,9 @@ func (s *Session) Limits() budget.Limits {
 }
 
 // limits computes a turn's budget from the task's limits; s.mu is held. A
-// scheduled run's spend limit is the run's own (ADR 49 §9).
+// scheduled run's spend limit is the run's own (ADR 49 §9), and is what a
+// client shows beside what the run has spent; the task's own holds too, and
+// costLimit says which of them a turn starts under.
 func (s *Session) limits() budget.Limits {
 	limits := s.taskLimits.Limits()
 	if run := s.scheduledRun.Load(); run != nil {
@@ -412,13 +414,12 @@ func (s *Session) admitLocked() error {
 // still busy to run a queued message without a gap.
 func (s *Session) launchLocked(work func(context.Context) error, run *log.ScheduleRun) {
 	limits := s.limits()
-	if run != nil {
-		limits.Cost = scheduledCost(run.Cost)
-	}
+	var spent float64
+	limits.Cost, spent = s.costLimit(run)
 	s.refreshFileSecrets()
 	ctx, turn, cancel := budget.Start(context.Background(), limits, s.confirmBudget)
-	if limits.Cost.Hard > 0 && run == nil {
-		turn.SetEarlierCost(s.knownSpend())
+	if limits.Cost.Hard > 0 {
+		turn.SetEarlierCost(spent)
 	}
 	s.busy = true
 	s.turnCancel = cancel

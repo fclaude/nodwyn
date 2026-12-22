@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
@@ -30,6 +31,24 @@ func TestADotEnvWrittenMidSessionIsRedactedFromCommands(t *testing.T) {
 		if strings.Contains(string(req.Raw), secret) {
 			t.Fatalf("request %d to the model holds the secret", i)
 		}
+	}
+}
+
+// A question to the judge has the .env's secrets cut from it too, in its text
+// and in its instructions: a Scheme program can send a command's output there
+// before any record of it is made (ADR 19). The setting beside the secret goes.
+func TestTheJudgeIsNotSentADotEnvsSecrets(t *testing.T) {
+	const secret = "plain-db-password-42"
+	judge := newFakeJudge(t, noul(0.5))
+	r := judgedRigWith(t, judge, config.JudgeContentFull, "", func(o *Options) {
+		must.WriteFile(t, filepath.Join(o.Repo, ".env"), []byte("NODE_ENV=development\nDB_PASSWORD="+secret+"\n"), 0o600)
+	})
+	r.eval(`(judge-yes-no "NODE_ENV=development\nDB_PASSWORD=` + secret + `" "is ` + secret + ` a good password?")`)
+	if len(judge.bodies) != 1 {
+		t.Fatalf("%d questions reached the judge", len(judge.bodies))
+	}
+	if sent := judge.bodies[0]; strings.Contains(sent, secret) || strings.Count(sent, "[REDACTED file-secret]") != 2 || !strings.Contains(sent, "NODE_ENV=development") {
+		t.Fatalf("the judge was sent %s", sent)
 	}
 }
 

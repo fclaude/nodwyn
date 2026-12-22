@@ -194,8 +194,21 @@ func (s *Session) Do(req *http.Request) (*http.Response, error) {
 
 var egressClient = &http.Client{Timeout: 2 * time.Minute, CheckRedirect: llm.NoRedirect}
 
-// Redactor returns the L1 scanner used to redact the judge's payloads (ADR 19).
+// Redactor is the scanner the judge's questions are redacted with (ADR 19):
+// the policy's, knowing also the secrets of the workspace's own credential
+// files, as the session's records are (fileSecrets). A Scheme program can put
+// a command's output in a question before any record of it is made.
 func (s *Session) Redactor() *l1.Scanner {
+	sc := s.policyScanner()
+	if files := s.redactor(); files != nil {
+		sc.Known = files.Known
+	}
+	return sc
+}
+
+// policyScanner is the L1 scanner with the classes and values the person's
+// policy lets through.
+func (s *Session) policyScanner() *l1.Scanner {
 	sc := l1.New()
 	for _, cl := range s.opts.Config.Policy.L1.AllowClasses {
 		sc.AllowClass(cl)

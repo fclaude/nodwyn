@@ -1958,8 +1958,8 @@ spreadsheet as a table, the rest as text, on a phone too
 ([the browser view](browser.md)).
 
 The file tools do not write these formats as text: an edit of one is refused
-rather than leaving a file that no longer opens. `index-grep` does not search
-inside them.
+rather than leaving a file that no longer opens. `index-grep` and
+`index-search` do not search inside them; `index-grep` says how many it left out.
 
 ### Documents out
 
@@ -2983,11 +2983,12 @@ before then, that unrecorded interval becomes a late run on restart. A single
 data-directory lock prevents two daemons from dispatching the same timer.
 
 Scheduled messages use normal approvals and discard Don't ask. The task’s
-own limits apply to each run, none unless set on the task; a schedule’s
-spend limit per run replaces the task’s spend limit from the first run on, even when
-the schedule sets none. It counts each run and its human follow-ups, and resets at the
-next scheduled or manual run. Statistics keeps whole-task totals and shows
-**This run** separately for the loaded scheduled run. Unknown prices remain outside the limit.
+own limits apply to each run, none unless set on the task. Its spend limit
+counts the whole task, every run together. A schedule’s spend limit per run
+counts one run and its human follow-ups, and resets at the next scheduled or
+manual run. With both set, a turn stops at whichever it reaches first.
+Statistics keeps whole-task totals, against the task’s limit, and shows
+**This run** separately, against the run’s, for the loaded scheduled run. Unknown prices remain outside the limit.
 A scheduled task closes after 15 idle minutes with no pending answer, freeing
 its interpreter, MCP services and any clean worktree. It resumes when next due.
 A worktree a run left only ignored files in (`__pycache__`, `node_modules`)

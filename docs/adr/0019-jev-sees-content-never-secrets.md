@@ -16,7 +16,8 @@ Which service it is, and how a task chooses one, are ADR 46 and ADR 47.
    The judge's key is bound to its host like any other key, and every string sent is
    redacted first: the text judged, the question, and the levels or options (ADR 20).
 2. **A recognised secret never reaches the judge.** Its place is taken by a marker
-   naming the kind of key.
+   naming the kind of key. The secrets in the folder's `.env` and other credential
+   files count, as they do in what the model reads.
 3. **What the judge may be used for is the person's setting**, `judge.content` in
    their own `config.toml`, for the whole computer:
 
@@ -59,9 +60,8 @@ last thing a clone should carry (ADR 45).
 
 - The level is not a filter. Below `full` the model is not offered the judge, but
   Scheme may send it any text, and the level is only written in the log.
-- Redaction finds keys of known shapes. It does not find an encoded key or one of an
-  unknown shape, and unlike what the model reads (ADR 25), a question to the judge is
-  not searched for the values in the folder's own credential files.
+- Redaction finds keys of known shapes and the secrets in the folder's own credential
+  files (ADR 65). It does not find an encoded key or one of an unknown shape.
 - With `full` set, every project on the computer is included, private code too. A
   setting for one folder, kept in the person's `workspaces.toml`, was considered and
   is not built. A folder with a label has no judge at all (ADR 71).

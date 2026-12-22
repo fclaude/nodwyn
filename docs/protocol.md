@@ -127,7 +127,7 @@ tool schemas) and `budgets`. Budgets contain `tool_calls`, `tokens`, `actions`,
 the task's spend limit in millionths of a US dollar, counted over the whole
 task rather than a turn. These are the limits the task's next turn starts
 from, its own (below), with a scheduled run's spend limit in place of the
-task's; this protocol does not expose live turn counters. A `hard` of 0 is
+task's, which `limits` has and which holds too; this protocol does not expose live turn counters. A `hard` of 0 is
 none, and each `soft` is its `hard`: a turn stops at a limit without asking
 first. Details also include `limits`, the task's own limits as set (below),
 and

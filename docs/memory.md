@@ -80,6 +80,10 @@ Non-hidden ignored files are therefore candidates; select a narrower
 directory, or pass a glob, to leave out build and vendor output. An explicit
 file path may name a hidden file, subject to the same guard.
 
+Documents (PDF, `.docx`, `.xlsx`, `.pptx`) are not searched, though `fs-read`
+reads them (ADR 70): each is counted in `skipped`, and `note` says how many
+there were. A text file that only has such a name is searched.
+
 A glob follows ripgrep's `--glob`: `*`, `?` and `[...]` match within a path
 component, `**` spans directories and `{a,b}` is either alternative; a glob
 without a slash matches any component (`*.py` at any depth, `tests` for every
@@ -194,7 +198,8 @@ notwithstanding, from then on. A repository's `.gitignore` is written by
 whoever commits to it, a stranger's clone included; it can only narrow
 what is indexed, since every file enters through the guard. At most 20,000
 files and 128 MiB of text a tree; a file over 1 MiB, binary or not UTF-8
-is skipped, and past the limits a search says the index holds only part.
+is skipped, as is a document (PDF, `.docx`, `.xlsx`, `.pptx`; ADR 70), and past
+the limits a search says the index holds only part.
 
 How a file enters: through `fs-read`, so the pin, the denylist, a
 project's `register-check` checkers and the turn's limits apply, and each

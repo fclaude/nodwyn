@@ -45,7 +45,8 @@ The numbers are cited from code and other records.
    only if nothing was said after it; otherwise the conversation stays whole.
 9. **The log holds the schedule and every run**: `session.schedule`, `schedule.run`,
    `schedule.skip` and `context.handover`. A spend limit for a run covers the run and
-   the person's replies to it, until the next run.
+   the person's replies to it, until the next run. The task's own spend limit still
+   covers the whole task: a turn stops at whichever it reaches first.
 10. **A derived index, `<id>.idx`, makes a long log cheap to read.** Listing, paging,
     resuming, totals and spend read the index and only the part of the log they need.
     Nothing is recorded only there. A reader checks it against the log and rebuilds it
@@ -92,8 +93,6 @@ The numbers are cited from code and other records.
 ## Known limits
 
 - The daemon must be running. It can start at login (ADR 53).
-- Once a task has had a run, the schedule's spend limit replaces the task's own, even
-  when the schedule sets none.
 - The keychain check looks at the default model's key, not at that of the model the
   task was moved to.
 - A skip that another process's lock prevents from being written is kept in memory. If
@@ -106,4 +105,6 @@ The numbers are cited from code and other records.
 
 - 2026-10-17: rules for the timing, said in words, with recent runs (4); a locked
   keychain holds a time (5); a passkey's device schedules (12).
-- 2026-10-27: a task's limits are its own, none unless set (2, 12). 
+- 2026-10-27: a task's limits are its own, none unless set (2, 12).
+- 2026-12-22: the task's own spend limit holds beside a run's (9). A run's used to
+  replace it from the first run on, so that a schedule without one removed it. 

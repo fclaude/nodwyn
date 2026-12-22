@@ -182,7 +182,7 @@ type sessionDetails struct {
 	Labels []string `json:"labels"`
 	// Limits are the task's own limits (ADR 49, amended 2026-10-27), each
 	// one left out none; Budgets are what its next turn starts from, with a
-	// scheduled run's spend limit in place of the task's.
+	// scheduled run's spend limit in place of the task's, which holds too.
 	Limits   budget.Task `json:"limits"`
 	RunSpend *float64    `json:"run_spend,omitempty"`
 }

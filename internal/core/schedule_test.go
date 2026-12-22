@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
@@ -504,5 +505,48 @@ func TestScheduledFastForwardKeepsIgnoredFile(t *testing.T) {
 	}
 	if string(got) != "only local copy" {
 		t.Fatalf("scheduled run replaced ignored contents with %q", got)
+	}
+}
+
+// A scheduled task's own spend limit holds from its first run on, with the
+// run's limit or without one: the turn stops at whichever it reaches first
+// (ADR 49 §9). Each request costs $0.50, and the task spent $1 before the run.
+func TestAScheduledTaskKeepsItsOwnSpendLimit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		own, runs float64
+		// requests are those the task has made when each turn has ended: the
+		// run's, and a person's message after it.
+		afterRun, afterReply int
+	}{
+		{"the schedule sets none", 2, 0, 4, 4},
+		{"the task's is reached first", 2, 5, 4, 4},
+		{"the run's is reached first", 9, 1, 4, 4},
+		{"neither", 0, 0, 7, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s, _, _ := spendRig(t, 0, true, grep("1", "a"), fake.Turn{Content: "looked"},
+				grep("2", "b"), grep("3", "c"), grep("4", "d"), grep("5", "e"), fake.Turn{Content: "done"}, fake.Turn{Content: "again"})
+			asked := func(p event.Checkpoint) { t.Errorf("asked: %+v", p) }
+			s.Send("look around")
+			followBudget(t, s, asked)
+			if err := s.SetLimits(budget.Task{Cost: tc.own}, "test"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.SendScheduled("check", log.ScheduleRun{Due: time.Now(), Started: time.Now(), Cost: tc.runs}); err != nil {
+				t.Fatal(err)
+			}
+			followBudget(t, s, asked)
+			if requests, _, outcome, _ := spendOf(s); requests != tc.afterRun || (outcome == "spend_limit") != (tc.own+tc.runs > 0) {
+				t.Fatalf("the run: %d requests, outcome %s", requests, outcome)
+			}
+			s.Send("go on")
+			followBudget(t, s, asked)
+			if requests, _, outcome, _ := spendOf(s); requests != tc.afterReply || (outcome == "spend_limit") != (tc.own+tc.runs > 0) {
+				t.Fatalf("the reply: %d requests, outcome %s", requests, outcome)
+			}
+		})
 	}
 }

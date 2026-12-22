@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/fclaude/brote/scheme"
+	"github.com/fclaude/nodwyn/internal/extract"
 	"github.com/fclaude/nodwyn/internal/guard"
 )
 
@@ -43,9 +44,9 @@ type searchResult struct {
 }
 
 func indexGrep(o Options, pin guard.RepoPin) *scheme.Prim {
-	doc := "Search the contents of a repository file or directory with a regular expression (RE2 syntax, as in Go and ripgrep). Returns matches (path, line, text, and with context the lines before and after), files searched, files skipped and a truncated flag. At most 3000 candidate files and 100 matching lines: narrow the path, or pass a glob such as *.py. Hidden files, protected files, symlinks, binary and oversized files are skipped."
+	doc := "Search the contents of a repository file or directory with a regular expression (RE2 syntax, as in Go and ripgrep). Returns matches (path, line, text, and with context the lines before and after), files searched, files skipped and a truncated flag. At most 3000 candidate files and 100 matching lines: narrow the path, or pass a glob such as *.py. Hidden files, protected files, symlinks, binary and oversized files and documents (PDF, .docx, .xlsx, .pptx: read one with fs-read) are skipped."
 	if o.Lean {
-		doc = "Search the contents of a repository file or directory with a regular expression (RE2 syntax, as in Go and ripgrep). Returns matches (path, line, text, and with context the lines before and after), files searched, files skipped and a truncated flag. At most 3000 candidate files and 100 matching lines: in a larger tree only source and configuration files are searched (a note says so); narrow the path or pass a glob such as *.py or docs/**/*.txt to choose. Hidden files, protected files, symlinks, binary and oversized files are skipped."
+		doc = "Search the contents of a repository file or directory with a regular expression (RE2 syntax, as in Go and ripgrep). Returns matches (path, line, text, and with context the lines before and after), files searched, files skipped and a truncated flag. At most 3000 candidate files and 100 matching lines: in a larger tree only source and configuration files are searched (a note says so); narrow the path or pass a glob such as *.py or docs/**/*.txt to choose. Hidden files, protected files, symlinks, binary and oversized files and documents (PDF, .docx, .xlsx, .pptx: read one with fs-read) are skipped."
 	}
 	return &scheme.Prim{
 		Name: "index-grep",
@@ -115,13 +116,17 @@ func indexGrep(o Options, pin guard.RepoPin) *scheme.Prim {
 			}
 			deny := denylist(o)
 			result := searchResult{Matches: []searchMatch{}}
-			outputBytes := 0
+			outputBytes, documents := 0, 0
 			for _, file := range files {
 				if err := ctx.Err(); err != nil {
 					return scheme.Value{}, err
 				}
 				if !searchableFile(ctx, pin, deny, read, file, o.MaxReadBytes) {
 					result.Skipped++
+					// By its name alone: a file refused here is not opened.
+					if extract.Kind(file) != "" {
+						documents++
+					}
 					continue
 				}
 				// Nested reads take the same single guarded application path as direct
@@ -174,6 +179,15 @@ func indexGrep(o Options, pin guard.RepoPin) *scheme.Prim {
 				if result.Truncated {
 					break
 				}
+			}
+			if documents > 0 {
+				// Said, because no match in a folder of contracts would
+				// otherwise read as none of them saying it.
+				said := extract.Count(documents, "document") + " (PDF, Word, Excel or PowerPoint) not searched: fs-find lists them by name and fs-read reads one"
+				if note != "" {
+					said = note + "; " + said
+				}
+				note = said
 			}
 			result.Note = note
 			raw, err := json.Marshal(result)
@@ -258,6 +272,8 @@ func fsFind(o Options, pin guard.RepoPin) *scheme.Prim {
 
 // Apply the built-in exclusions before reading content. The subsequent fs-read
 // still evaluates the complete guard, so this is filtering, not authorization.
+// A document is left out (ADR 70): fs-read would convert each one, a scan by
+// OCR, for every search of the folder, and its text's lines are not the file's.
 func searchableFile(ctx context.Context, pin guard.RepoPin, deny guard.PathDenylist, read *scheme.Prim, path string, maxBytes int64) bool {
 	st, err := os.Lstat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > maxBytes || !utf8.ValidString(path) || pin.Resolve(path) == "" {
@@ -272,5 +288,5 @@ func searchableFile(ctx context.Context, pin guard.RepoPin, deny guard.PathDenyl
 			return false
 		}
 	}
-	return true
+	return !extract.IsDocument(path)
 }

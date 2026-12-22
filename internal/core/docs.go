@@ -20,7 +20,7 @@ func (s *Session) CheckOutgoing(text, host, method string) error {
 	if err := s.bindings.Refresh(); err != nil {
 		return err
 	}
-	d := guard.TextSecret{Table: s.bindings, Scanner: s.Redactor()}.Outgoing(text, host, method)
+	d := guard.TextSecret{Table: s.bindings, Scanner: s.policyScanner()}.Outgoing(text, host, method)
 	if d.Verdict != guard.Allow {
 		return errors.New(d.Reason)
 	}

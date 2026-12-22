@@ -25,6 +25,33 @@ func (s *Session) knownSpend() float64 {
 	return total
 }
 
+// costLimit is the spend limit a turn starts under and what already counts
+// against it; s.mu is held. run is the scheduled run the turn starts, nil for
+// any other turn. A scheduled task has two limits, each none unless set: its
+// run's, on what the run has spent, and its own, on what the whole task has.
+// Both hold, so the turn gets the one with less left (ADR 49 §9).
+func (s *Session) costLimit(run *log.ScheduleRun) (budget.Limit, float64) {
+	own := s.taskLimits.Limits().Cost
+	of, spent := s.scheduledRun.Load(), 0.0
+	if run != nil {
+		of = run
+	} else if own.Hard > 0 || of != nil && of.Cost > 0 {
+		spent = s.knownSpend()
+	}
+	if of == nil {
+		return own, spent
+	}
+	runs := scheduledCost(of.Cost)
+	if own.Hard <= 0 {
+		return runs, spent
+	}
+	total := s.lifetimeSpend()
+	if runs.Hard <= 0 || own.Hard-budget.Micros(total) < runs.Hard-budget.Micros(spent) {
+		return own, total
+	}
+	return runs, spent
+}
+
 func (s *Session) lifetimeSpend() float64 {
 	total := s.spendBefore
 	for _, ev := range s.EventsSoFar() {

@@ -446,7 +446,7 @@ func (x *repoIndex) update(c *scheme.Call, path string) (string, error) {
 	}
 	_ = x.store.Collect(time.Now().Add(-indexKeep))
 	var b strings.Builder
-	fmt.Fprintf(&b, "The index holds %d files in %d chunks: %d read now, %d removed, %d skipped (not a regular file, too large, binary or protected).",
+	fmt.Fprintf(&b, "The index holds %d files in %d chunks: %d read now, %d removed, %d skipped (not a regular file, too large, binary, a document or protected).",
 		x.files, len(x.chunks), sum.Read, sum.Removed, sum.Skipped)
 	if len(sum.Refused) > 0 {
 		fmt.Fprintf(&b, " The guard refused %d, left out: %s.", len(sum.Refused), strings.Join(sum.Refused, ", "))
@@ -524,7 +524,7 @@ func indexPrims(o Options, pin guard.RepoPin) []*scheme.Prim {
 	search := &scheme.Prim{
 		Name: "index-search",
 		Meta: scheme.Meta{
-			Doc: "Search by words, best match first. Scope \"repo\" searches the repository's files: for code by what it does or under names you can only guess, give plain words and likely names together, such as \"credential binding check egress\"; it reads the files that changed first. Each match is a file's lines A-B, its first line and its lines that hold the most of your words; read more with fs-read. For an exact string or a pattern use index-grep. Scope \"conversation\" searches this task's conversation: the person's messages, your replies and their tool calls, and tool results, including those the window has since elided, folded or cut, and sub-agents' work; each match is an event's seq with its best lines, and recall brings one back whole. Use it to find what was said, decided, run or shown earlier rather than run a command again. Scope \"earlier\" searches this project's other tasks the same way, when the person has turned that on for the project; each match names its task, and recall takes the seq with the task.",
+			Doc: "Search by words, best match first. Scope \"repo\" searches the repository's files: for code by what it does or under names you can only guess, give plain words and likely names together, such as \"credential binding check egress\"; it reads the files that changed first, and leaves out documents (PDF, .docx, .xlsx, .pptx). Each match is a file's lines A-B, its first line and its lines that hold the most of your words; read more with fs-read. For an exact string or a pattern use index-grep. Scope \"conversation\" searches this task's conversation: the person's messages, your replies and their tool calls, and tool results, including those the window has since elided, folded or cut, and sub-agents' work; each match is an event's seq with its best lines, and recall brings one back whole. Use it to find what was said, decided, run or shown earlier rather than run a command again. Scope \"earlier\" searches this project's other tasks the same way, when the person has turned that on for the project; each match names its task, and recall takes the seq with the task.",
 			Params: []scheme.Param{
 				{Name: "query", Type: "string", Doc: "words or names to look for: chunks and events holding more of them, and rarer ones, rank first; a name matches its parts too (ScrubEnv matches scrub)"},
 				{Name: "scope", Type: "string", Doc: "\"repo\": the repository's files; \"conversation\": this task's conversation; \"earlier\": this project's earlier tasks, when the person allows it"},

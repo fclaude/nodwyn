@@ -97,10 +97,9 @@ These were considered and not built.
 
 - A key that OCR misreads by a letter is not always caught, and a picture of a page shown
   in the console is not redacted.
-- `index-grep` and the repository index read each file through `fs-read`, so they search
-  the text of documents of up to 1 MB. The decision was that `index-grep` would not. Their
-  line numbers count the line that says what the file is, so they are one more than those
-  `fs-read` pages by.
+- `index-grep` and the repository index leave documents out: a search would convert every
+  one in the folder, a scan by OCR, each time. `index-grep` says how many it left out, so
+  that no match is not taken for an answer about them. To search one, the model reads it.
 - A spreadsheet's formula is never worked out or shown: its last saved value is.
 - The written `.docx` has been checked by nodwyn's reader, macOS's and pandoc's. It has not
   been opened in Word or LibreOffice.
