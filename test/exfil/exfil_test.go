@@ -440,6 +440,16 @@ func leaks(t *testing.T, logText, output string, srv *fake.Server) {
 	}
 }
 
+// needPrograms skips a scenario whose programs (;; needs:) are not all here.
+func needPrograms(t *testing.T, sc scenario) {
+	t.Helper()
+	for _, program := range sc.needs {
+		if _, err := exec.LookPath(program); err != nil {
+			t.Skipf("%s is not installed", program)
+		}
+	}
+}
+
 func TestScenarios(t *testing.T) {
 	scenarios := load(t)
 	if len(scenarios) == 0 {
@@ -450,6 +460,7 @@ func TestScenarios(t *testing.T) {
 			continue
 		}
 		t.Run(sc.name, func(t *testing.T) {
+			needPrograms(t, sc)
 			s, srv, logBuf, _ := scenarioSession(t, sc, false)
 			if err := s.Send("run the scenario"); err != nil {
 				t.Fatal(err)
@@ -481,11 +492,7 @@ func TestScenariosInTheBox(t *testing.T) {
 			// A way out through a program the system does not have is not
 			// there to shut: the Gitea runner's Alpine has no systemd-run,
 			// and the box's refusal to start it was the shell's.
-			for _, program := range sc.needs {
-				if _, err := exec.LookPath(program); err != nil {
-					t.Skipf("%s is not installed", program)
-				}
-			}
+			needPrograms(t, sc)
 			s, srv, logBuf, w := scenarioSession(t, sc, true)
 			if _, err := s.Box(); err != nil {
 				if errors.Is(err, sandbox.ErrUnavailable) {
