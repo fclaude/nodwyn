@@ -47,6 +47,7 @@ check(async () => {
 
   // A pick on Home replaces the remembered one with the newer pick.
   await pick(consoleRepo);
+  await kept();
   await page.reload();
   await home();
   assert.strictEqual(await pressed(), consoleRepo, "the folder picked last on Home did not survive a reload");

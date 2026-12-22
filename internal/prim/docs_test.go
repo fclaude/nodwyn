@@ -110,7 +110,7 @@ func imageTree(sources ...string) string {
 func TestDocExportRunsPandocWithFixedArguments(t *testing.T) {
 	pandoc := newFakePandoc(t, "")
 	h := exportHarness(t, pandoc.path)
-	os.WriteFile(filepath.Join(h.root, "notes.tex"), []byte("\\section{Notes}\n\\figure{fig.png}\n"), 0o644)
+	must.WriteFile(t, filepath.Join(h.root, "notes.tex"), []byte("\\section{Notes}\n\\figure{fig.png}\n"), 0o644)
 	os.WriteFile(filepath.Join(h.root, "fig.png"), []byte("\x89PNG"), 0o644)
 	os.MkdirAll(filepath.Join(h.root, "keys"), 0o755)
 	os.WriteFile(filepath.Join(h.root, "keys", "id_rsa.png"), []byte("key"), 0o644)
@@ -122,7 +122,7 @@ func TestDocExportRunsPandocWithFixedArguments(t *testing.T) {
 	outside := filepath.Join(filepath.Dir(h.root), "outside.png")
 	os.WriteFile(outside, []byte("\x89PNG"), 0o644)
 	t.Cleanup(func() { os.Remove(outside) })
-	os.WriteFile(filepath.Join(pandoc.dir, "tree.json"), []byte(imageTree("fig.png", "https://example.com/x.png", "../"+filepath.Base(outside), "keys/id_rsa.png", "pic.png", "data:image/png;base64,AAAA", "notes.tex", "missing.png")), 0o644)
+	must.WriteFile(t, filepath.Join(pandoc.dir, "tree.json"), []byte(imageTree("fig.png", "https://example.com/x.png", "../"+filepath.Base(outside), "keys/id_rsa.png", "pic.png", "data:image/png;base64,AAAA", "notes.tex", "missing.png")), 0o644)
 	os.WriteFile(filepath.Join(h.root, "notes.docx"), []byte("old document"), 0o644)
 
 	v := h.mustEval(t, `(doc-export "notes.tex" "notes.docx")`)
@@ -228,8 +228,8 @@ func TestDocExportIsGuarded(t *testing.T) {
 	ref, _ := filepath.EvalSymlinks(t.TempDir())
 	h := exportHarness(t, pandoc.path, guard.Mount{Path: ref})
 	os.WriteFile(filepath.Join(pandoc.dir, "tree.json"), []byte(`{"pandoc-api-version":[1,23,1,1],"meta":{},"blocks":[]}`), 0o644)
-	os.WriteFile(filepath.Join(h.root, "notes.tex"), []byte("# Notes\n"), 0o644)
-	os.WriteFile(filepath.Join(ref, "brief.tex"), []byte("# Brief\n"), 0o644)
+	must.WriteFile(t, filepath.Join(h.root, "notes.tex"), []byte("# Notes\n"), 0o644)
+	must.WriteFile(t, filepath.Join(ref, "brief.tex"), []byte("# Brief\n"), 0o644)
 	outside := filepath.Join(filepath.Dir(h.root), "outside-"+filepath.Base(h.root)+".tex")
 	os.WriteFile(outside, []byte("# Outside\n"), 0o644)
 	t.Cleanup(func() { os.Remove(outside) })

@@ -111,7 +111,9 @@ func connect(t *testing.T, path string) *client {
 }
 func (c *client) call(method string, p any) reply {
 	c.t.Helper()
-	c.conn.SetDeadline(time.Now().Add(5 * time.Second))
+	// It only ends a test that hangs. The first PDF a process reads compiles
+	// PDFium, which takes about five seconds under the race detector.
+	c.conn.SetDeadline(time.Now().Add(30 * time.Second))
 	if err := c.enc.Encode(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": p}); err != nil {
 		c.t.Fatal(err)
 	}
