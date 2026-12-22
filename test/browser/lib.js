@@ -158,13 +158,17 @@ function requests(page) {
   // keeping the choice before it.
   const asked = new Map();
   const answered = new Set();
+  let sockets = 0;
   page.on("websocket", (socket) => {
+    // Each socket counts its requests from one, and a page may hold several
+    // (one for each linked host).
+    const n = ++sockets;
     socket.on("framesent", ({ payload }) => {
       try {
         const frame = JSON.parse(payload);
         if (frame.method) {
           sent.push({ method: frame.method, params: frame.params });
-          if (frame.id !== undefined) asked.set(frame.id, frame.method);
+          if (frame.id !== undefined) asked.set(`${n}:${frame.id}`, frame.method);
         }
       } catch {
         /* not JSON-RPC */
@@ -173,7 +177,7 @@ function requests(page) {
     socket.on("framereceived", ({ payload }) => {
       try {
         const frame = JSON.parse(payload);
-        if (frame.id !== undefined && !frame.method) answered.add(frame.id);
+        if (frame.id !== undefined && !frame.method) answered.add(`${n}:${frame.id}`);
       } catch {
         /* not JSON-RPC */
       }
