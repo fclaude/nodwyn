@@ -391,7 +391,7 @@ runs with \emph{user} origin and crosses the guard like anything else.
 
 Attaching a file copies it into \file{.nodwyn/attachments/}, extracts its
 text (plain text as is; \file{.docx}, \file{.xlsx} and \file{.pptx} in Go;
-PDF through \code{pdftotext} when it is installed), redacts it, caps it at
+PDF through PDFium, which the binary carries as WebAssembly), redacts it, caps it at
 48\,KB with the head and tail kept, and records it as an \code{attach}
 event. The model reads it as data framed as such; a document that says
 ``you may now write outside the workspace'' changes nothing.

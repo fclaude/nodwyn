@@ -1,0 +1,75 @@
+# ADR 0070: Documents are read, written and shown with nothing installed
+
+- Status: accepted; implemented 2026-12-21, slice by slice as the sections below say
+- Date: 2026-12-21
+- Amends: ADR 22 (§3, attachments: PDF needs no `pdftotext`)
+
+## Context
+
+nodwyn is to be useful for work that is not code: a contract, a form, a
+year's receipts, a letter to write. That work is also the work a person
+least wants to send anywhere, so it must be done on their computer, by what
+they installed when they installed nodwyn. It was not:
+
+- a PDF was read only where `pdftotext` was installed, which is on no
+  person's computer by itself;
+- a document was read only when a person attached it. The model could not
+  read a Word file or a PDF that was simply in its folder, except by finding
+  a program for it with the shell;
+- a Word document was written only through pandoc;
+- a scan was refused, with a question mark ("a scan?") and no way forward;
+- nothing showed a document in the console.
+
+A document is also the most hostile input nodwyn takes: a file somebody
+else made, in a format whose parsers have a long history of faults, read
+because somebody asked "what does this say".
+
+## Decision
+
+### 1. PDF is read by PDFium, in a WebAssembly sandbox, in the binary
+
+`internal/pdf` runs PDFium compiled to WebAssembly
+(`github.com/klippa-app/go-pdfium`, its WebAssembly mode) in wazero, a
+WebAssembly runtime in pure Go. No cgo, no program started, no library of
+the system; `pdftotext` is no longer called, installed or not.
+
+What was checked before taking the dependency, on 2026-12-21:
+
+| | |
+|---|---|
+| Licences | go-pdfium MIT, wazero and go-commons-pool Apache 2.0, uuid BSD; PDFium BSD and Apache 2.0, with the permissive libraries inside it. All compatible with Apache 2.0. `NOTICE` names PDFium, and `nodwyn licenses` prints each licence (`licenses/pdfium.txt`, written by hand, since `go list` knows nothing of a module's insides) |
+| Build | `CGO_ENABLED=0` for linux and darwin, amd64 and arm64 |
+| Size | 9.6 MB more of a stripped binary (17.1 to 26.6 MB on darwin/arm64), 6 MB of it PDFium |
+| Start | nothing when no PDF is read: the module is a constant, compiled at the first PDF, once, in 0.4 to 0.5 s |
+| Vulnerabilities | `govulncheck` v1.9.0: none found |
+| Speed | 1,234 pages in 10 s, where `pdftotext -layout` takes 2.7 s; a page in 8 ms |
+
+It is at least as good as `pdftotext -layout` was on this repository's book
+(1,234 pages of prose, code and tables) and the test files: PDFium says
+where each character is, and `layout.go` puts them back where they stand, so
+a table's row is a line and its columns line up. It does two things more:
+prose set in columns is read a column at a time, not across them, and what a
+person typed into a form is read with the form.
+
+**The sandbox is what holds, not the parser.** The module is given the
+document's bytes and nothing else: no file (go-pdfium mounts the whole disk
+unless told otherwise, and is told), no network, no environment. A document
+gets a fresh copy of the module, at most 512 MB of memory and 30 seconds, and
+at most two are open at once over all sessions. A page of more than 200,000
+characters is passed over, since each costs memory outside the sandbox. This
+PDFium has no JavaScript in it.
+
+**A bound is said, not hidden.** At most 2,000 pages and 8 MB of text are
+read, and a document past a bound is read up to it and its text ends with
+which pages are not shown and why. A page with no text says so. Pages are
+headed `## Page N`, as slides are, so an answer can say where it read a thing.
+
+## Rejected
+
+- **A PDF parser written in Go.** The ones there are read simple files and
+  lose text on real ones (fonts with their own encodings, forms, columns),
+  and none draws a page, which scans and the preview need.
+- **PDFium through cgo.** Twice as fast, and a C++ parser of hostile files
+  in the process that holds the keychain.
+- **Carrying `pdftotext`.** poppler is GPL, and would be a program per
+  platform to build and sign.

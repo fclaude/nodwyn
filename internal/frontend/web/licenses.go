@@ -21,6 +21,11 @@ var notices = []struct{ name, file string }{
 	// Every Go library linked into the binary, written by scripts/licenses.py
 	// from go list, so a dependency added to go.mod brings its notice.
 	{"Go libraries", "go-modules.txt"},
+	// PDFium is no Go library but a module go-pdfium carries, with a dozen
+	// libraries of its own inside: go list knows none of them. Written by hand
+	// from PDFium's tree at the revision go-pdfium ships; look again when
+	// go-pdfium changes.
+	{"PDF reader: PDFium and the libraries in it", "pdfium.txt"},
 }
 
 // Licenses preserves the console's third-party notices in standalone binaries.

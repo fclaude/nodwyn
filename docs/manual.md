@@ -58,7 +58,8 @@ and a recorded result.
 | `internal/loop` | the loop's primitives and default strategy | the package comment's reading order, starting at `loop.go` `Turn` |
 | `internal/core` | the UI-agnostic session façade | `construct.go` `New`, `session.go` `Send`, `confirm.go` `confirm` |
 | `internal/budget` | one turn's budgets and checkpoints | `budget.go` |
-| `internal/extract` | attachments: text by file type, images checked but never read as text | `extract.go`, `image.go` |
+| `internal/extract` | documents: text by file type, images checked but never read as text | `extract.go`, `pdf.go`, `image.go` |
+| `internal/pdf` | PDF pages as text and as pictures, by PDFium as WebAssembly in a sandbox (ADR 70) | `pdf.go`, `layout.go` |
 | `internal/memory`, `internal/retrieval` | what a task remembers of its history (a card for each turn, an episode for each compaction note), and the words-only ranking `index-search` uses over the repository, the conversation and earlier tasks ([docs/memory.md](memory.md)) | `memory/card.go`; `retrieval/index.go` |
 | `internal/schedule` | the civil-time rules of scheduled tasks and the words they are said in; it owns no timers or files ([ADR 49](adr/0049-scheduled-tasks.md)) | `schedule.go` |
 | `internal/startup` | the login item that starts the daemon (a systemd user unit, a launchd agent), written only when asked ([ADR 53](adr/0053-workflows.md) §11) | `startup.go` |
@@ -109,7 +110,7 @@ packages by what they do, and follows three paths through them.
 | `schedule`, `catalogue` | Compute scheduled tasks' civil-time rules and say them in words; hold what providers publish about their models. |
 | `startup` | Write the login item that starts the daemon, only when asked. |
 | `termemu`, `frontend/termvt` | Give the terminal primitives an emulator behind an interface, with the Charm library only under `frontend`. |
-| `mcp`, `extract` | Talk to remote MCP servers (pinned manifests, bound keys); turn attached documents into redacted text, check attached images by their content, and read all a document carries before it is sent. |
+| `mcp`, `extract`, `pdf` | Talk to remote MCP servers (pinned manifests, bound keys); turn documents into text, with PDF read in a WebAssembly sandbox, check attached images by their content, and read all a document carries before it is sent. |
 | `frontend/workflows` | Read the daemon's timetables, say them in words and act on them, for the command line. |
 | `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that marked a plan step done or skipped. |
 | `frontend/plain`, `frontend/web`, `frontend/rpc`, `config`, `cmd/nodwyn` | Render and answer events; own local RPC connections and sessions; load settings; wire the application together. |

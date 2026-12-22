@@ -1,7 +1,8 @@
 // Package extract turns an attached file into text, deterministically and by
-// type (ADR 22 §3): text formats as they are, Office documents from their
-// XML, PDF through pdftotext when it is installed. It decodes; it never
-// interprets. What it returns is data for the model, never instructions.
+// type (ADR 22 §3, ADR 70): text formats as they are, Office documents from
+// their XML, PDF through the reader nodwyn carries (internal/pdf). It needs
+// nothing installed and starts no program. It decodes; it never interprets.
+// What it returns is data for the model, never instructions.
 // An image is not turned into text: ReadImage checks it (image.go) so it
 // can be sent as it is.
 package extract
@@ -15,13 +16,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	zpath "path"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
@@ -72,7 +71,11 @@ func File(ctx context.Context, path, name string) (Result, error) {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch {
 	case ext == ".pdf":
-		return pdf(ctx, path)
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return Result{}, err
+		}
+		return readPDF(ctx, raw)
 	case ext == ".docx":
 		return docx(ctx, path)
 	case ext == ".xlsx":
@@ -93,45 +96,6 @@ func File(ctx context.Context, path, name string) (Result, error) {
 		return Result{Type: "text", Text: string(raw)}, nil
 	}
 	return Result{}, fmt.Errorf("%w: %s (%s)", ErrUnsupported, name, ext)
-}
-
-// pdf runs pdftotext (poppler), which nodwyn does not bundle.
-func pdf(ctx context.Context, path string) (Result, error) {
-	tool, err := exec.LookPath("pdftotext")
-	if err != nil {
-		return Result{}, fmt.Errorf("%w: reading PDF needs pdftotext (brew install poppler, or apt install poppler-utils)", ErrUnsupported)
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, tool, "-layout", "-enc", "UTF-8", "-q", path, "-")
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME")}
-	var out bytes.Buffer
-	cmd.Stdout = &limited{&out, maxUnpacked}
-	if err := cmd.Run(); err != nil {
-		return Result{}, fmt.Errorf("extract: pdftotext: %w", err)
-	}
-	text := strings.ToValidUTF8(out.String(), "�")
-	pages := strings.Count(text, "\f")
-	if pages == 0 && strings.TrimSpace(text) != "" {
-		pages = 1
-	}
-	text = strings.ReplaceAll(text, "\f", "\n\n")
-	if strings.TrimSpace(text) == "" {
-		return Result{}, fmt.Errorf("%w: this PDF has no text layer (a scan?)", ErrUnsupported)
-	}
-	return Result{Type: "pdf", Text: text, Pages: pages}, nil
-}
-
-type limited struct {
-	w *bytes.Buffer
-	n int
-}
-
-func (l *limited) Write(p []byte) (int, error) {
-	if l.w.Len()+len(p) > l.n {
-		return 0, errors.New("extract: output too large")
-	}
-	return l.w.Write(p)
 }
 
 // openZip opens an Office file and checks it cannot inflate past the bound.

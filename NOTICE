@@ -15,3 +15,12 @@ models.dev (https://models.dev, MIT, Copyright (c) 2025 models.dev).
 The console's monospace typeface, Nodwyn Console Mono, is a subset of IBM Plex
 Mono (SIL Open Font License 1.1, Copyright 2017 IBM Corp.), renamed because the
 licence reserves the name Plex for the unmodified font.
+
+PDF files are read by PDFium (https://pdfium.googlesource.com/pdfium/, BSD
+3-clause and Apache License 2.0, Copyright 2014 The PDFium Authors), compiled
+to WebAssembly and carried by go-pdfium (MIT), and run by wazero (Apache
+License 2.0, Copyright 2020-2023 wazero authors). PDFium holds other libraries:
+internal/frontend/web/licenses/pdfium.txt names each with its licence. This
+software is based in part on the work of the Independent JPEG Group, and
+portions of it are copyright (c) 1996-2026 The FreeType Project
+(https://freetype.org). All rights reserved.

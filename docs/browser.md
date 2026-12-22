@@ -612,10 +612,10 @@ this computer deletes, and so does a device signed in with a passkey,
 after a touch of it.
 
 **Attaching.** The paperclip in either composer attaches files to the next
-message (at most 20 MB each): text formats, `.docx`, `.xlsx`, `.pptx`, PDF
-when `pdftotext` is installed, and images (PNG, JPEG, GIF, WebP; at most
-10 MB) when the control model takes them; line mode attaches
-nothing. Each file is copied into the folder's
+message (at most 20 MB each): text formats, PDF, `.docx`, `.xlsx`, `.pptx`,
+and images (PNG, JPEG, GIF, WebP; at most 10 MB) when the control model
+takes them; line mode attaches nothing. Nothing need be installed for any of
+them. Each file is copied into the folder's
 `.nodwyn/attachments/`, its text redacted and capped, and shown to the
 model as data. The conversation shows a chip per file with how many
 secret-like strings were hidden.
