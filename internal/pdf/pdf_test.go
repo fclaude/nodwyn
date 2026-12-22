@@ -160,14 +160,19 @@ func TestAnEndlessPageIsStopped(t *testing.T) {
 // A page that unpacks to millions of characters is refused by its count, or
 // stopped at the module's memory; either way the next one opens.
 func TestABombIsBounded(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	// The time is only so that the test ends: a slow machine under the race
+	// detector took a minute over a page twice this size.
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	d, err := Open(ctx, document.Bomb(4<<20))
+	d, err := Open(ctx, document.Bomb(2<<20))
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Closed on a failure too: a document left open keeps one of the two
+	// places, and TestDocumentsWaitTheirTurn then waits for it in vain.
+	t.Cleanup(d.Close)
 	if _, err := d.Text(0); !errors.Is(err, ErrDense) {
-		t.Fatalf("600,000 characters: %v", err)
+		t.Fatalf("300,000 characters: %v", err)
 	}
 	d.Close()
 	if text, err := open(t, document.PDF(document.Lines("next"))).Text(0); err != nil || text != "next\n" {
