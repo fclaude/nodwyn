@@ -318,7 +318,9 @@ export const composerMethods = {
       }
       if (this.el.unattended.querySelector("input").checked) {
         await this.conn.call("session.run", { id: item.id, text });
-        await this.desk.refresh();
+        // The message went: the list is read beside it, and failing to read
+        // it is not a failure to send.
+        this.desk.reload();
       } else await this.conn.call("session.send", { id: item.id, text });
       if (drafts.get(item.id) === text) drafts.delete(item.id);
       if (version === this.version && this.el.reply.value === text) {

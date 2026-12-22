@@ -21,6 +21,18 @@ export function h(tag, props = {}, ...children) {
   append(node, children);
   return node;
 }
+
+// folds are the handlers of a details element that is drawn again as it was:
+// keep is told whether it is open. The browser says so with toggle, which it
+// sends after the click is over; drawn again in between, a list closed as the
+// person opened it, so the click on its summary says so first.
+export const folds = (keep) => ({
+  ontoggle: (event) => keep(event.target.open),
+  onclick: (event) => {
+    const details = event.currentTarget;
+    if (event.target.closest("summary")?.parentElement === details) keep(!details.open);
+  },
+});
 function append(node, children) {
   for (const child of children) {
     if (child === undefined || child === null || child === false) continue;

@@ -9,7 +9,7 @@
 // redraw while one is being typed into (the models' readiness arrives
 // minutes after the page, and again on every check) loses nothing, and a
 // key typed is kept out of the page's own state the moment it is sent.
-import { h, icon, toast, removal } from "./dom.js";
+import { h, icon, toast, removal, folds } from "./dom.js";
 import { ModelPicker, choicesOf, effortLabel, statusOf, defaultSelection, stateWords } from "./modelpicker.js";
 import { keychainForm } from "./setup.js";
 
@@ -720,7 +720,7 @@ function settingsFields(f, kind, redraw, desk) {
       : null,
     h(
       "details",
-      { class: "more-settings", id: "model-more-settings", open: f.more, ontoggle: (event) => (f.more = event.target.open) },
+      { class: "more-settings", id: "model-more-settings", open: f.more, ...folds((open) => (f.more = open)) },
       h("summary", {}, "More settings"),
       h(
         "div",

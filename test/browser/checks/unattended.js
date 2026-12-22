@@ -8,10 +8,11 @@
 const assert = require("assert");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
-const { out, desk, requests, until, step, ready, shows, openOptions, start, line, tempDir, runtimeDir, freePort, launch, watch, expectError, check } = require("../lib");
+const { out, desk, requests, until, step, ready, shows, start, line, tempDir, runtimeDir, freePort, launch, watch, expectError, check } = require("../lib");
 
 check(async () => {
-  const { url, repo, page } = await desk({ args: ["-pace=250ms"] });
+  const hold = `${tempDir("nodwyn-hold-")}/seen`;
+  const { url, repo, page } = await desk({ args: ["-pace=0", `-hold=${hold}`] });
   const sent = requests(page);
   const pill = () => page.textContent(".task-head .pill");
   const transcript = () => page.textContent(".transcript");
@@ -24,7 +25,13 @@ check(async () => {
   await page.fill("#add-name", "console");
   await page.click("button:has-text('Add this folder')");
   await page.waitForSelector(`#work-in button.chip[title="${repo}"][aria-pressed=true]`);
-  await openOptions(page);
+  // Home drawn again right after the click, before the browser has said that
+  // Options opened, closed it: on a slow machine a list went as it was opened.
+  await page.evaluate(() => {
+    document.querySelector("#new-task-options > summary").click();
+    dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  assert.ok(await page.$eval("#new-task-options", (el) => el.open), "Options closed as Home was drawn again");
   assert.strictEqual(await page.isChecked("#new-task-unattended"), false, "a task runs unattended without being asked to");
   await page.check("#new-task-unattended");
   await shows(page, ".options-pop", "Any question is answered no.");
@@ -39,6 +46,7 @@ check(async () => {
   assert.ok(await page.isDisabled(".reply button[type=submit]"), "a message can be sent into a run");
   assert.ok(!(await page.isVisible("#reply-unattended")), "a run is offered inside a run");
   await page.screenshot({ path: `${out}/running.png` });
+  fs.writeFileSync(hold, ""); // the last turn answers only now
   await until("the run to finish", async () => (await transcript()).includes("Unattended run finished: the model says the work is done"), transcript);
   await until("the task to be idle", async () => (await pill()) === "Idle", pill);
   const id = await page.evaluate(() => decodeURIComponent(location.hash.split("#/task/")[1]));
@@ -65,7 +73,7 @@ check(async () => {
   await until("the run that changed nothing to stop", async () => (await transcript()).includes("Stopped by itself: turn 1 changed nothing"), transcript);
   await until("the task to be idle again", async () => (await pill()) === "Idle", pill);
   assert.deepStrictEqual(sent.of("session.run").at(-1), { id, text: "Look for anything else." });
-  assert.strictEqual(await page.inputValue("#reply"), "", "the message stayed in the box");
+  await until("the box to be emptied", async () => (await page.inputValue("#reply")) === "");
   await until("the box to be unticked", async () => (await page.isVisible("#reply-unattended")) && !(await page.isChecked("#reply-unattended input")));
   await shows(page, ".task-head", "Grow the README by two lines");
   step("a reply starts one, which stops when a turn changes nothing");

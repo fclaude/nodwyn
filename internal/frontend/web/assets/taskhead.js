@@ -1,7 +1,7 @@
 // The task view's heading: the task's name and where it runs, its state,
 // and its actions (Stop, Resume, the menu of rarer ones, renaming and
 // deleting). Its methods are TaskView's (task.js mixes them in).
-import { h, icon, shortPath, clock, ago, toast, toastError, labelBadge } from "./dom.js";
+import { h, icon, shortPath, clock, ago, toast, toastError, labelBadge, folds } from "./dom.js";
 import { keychainForm } from "./setup.js";
 import { effortLabel } from "./modelpicker.js";
 import { manageSchedule } from "./schedule.js";
@@ -67,7 +67,7 @@ export const headMethods = {
     if (menu.length) {
       const more = h(
         "details",
-        { class: "more", open: this.menuOpen, ontoggle: () => (this.menuOpen = more.open), onkeydown: (event) => { if (event.key === "Escape") { this.menuOpen = false; more.open = false; more.querySelector("summary").focus(); } } },
+        { class: "more", open: this.menuOpen, ...folds((open) => (this.menuOpen = open)), onkeydown: (event) => { if (event.key === "Escape") { this.menuOpen = false; more.open = false; more.querySelector("summary").focus(); } } },
         h("summary", { class: "btn ghost", "aria-label": "More actions", title: "More actions" }, icon("more", 20, 3)),
         h("div", { class: "more-pop", role: "group", "aria-label": "More actions" }, menu),
       );

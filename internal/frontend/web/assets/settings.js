@@ -9,7 +9,7 @@
 // passphrase (a secret is never staged), a provider or a model, each its own
 // form with its own Save, and the choices of This browser, which change
 // nothing on the computer.
-import { h, icon, toast, toastError, ago, tablist, removal, unpressed } from "./dom.js";
+import { h, icon, toast, toastError, ago, tablist, removal, unpressed, folds } from "./dom.js";
 import { keychainForm, passphraseForm, noPassphraseWarning } from "./setup.js";
 import { modelsRows, resetModelsUi, stagedDefault, discardDefault } from "./models.js";
 import { judgeStateWords, judgeKinds, judgeLabel } from "./modelpicker.js";
@@ -632,7 +632,7 @@ function advancedFold(ctx, redraw) {
   const waiting = [...edits.keys()].some((name) => name.startsWith("loop.") || name.startsWith("window.") || name === "mcp.runtime");
   return h(
     "details",
-    { class: "advanced", id: "advanced", open: advancedOpen || waiting, ontoggle: (event) => (advancedOpen = event.target.open) },
+    { class: "advanced", id: "advanced", open: advancedOpen || waiting, ...folds((open) => (advancedOpen = open)) },
     h("summary", {}, "Advanced: waiting, context window, containers"),
     waitingSection(ctx),
     windowSection(ctx),
@@ -1038,7 +1038,7 @@ function keychainSettings(ctx, redraw) {
       ? h(
           "details",
           // The fold stays as the person left it when the page is drawn again.
-          { class: "box", open: !!status.no_passphrase || passphraseOpen, ontoggle: (event) => (passphraseOpen = event.target.open) },
+          { class: "box", open: !!status.no_passphrase || passphraseOpen, ...folds((open) => (passphraseOpen = open)) },
           h("summary", {}, status.no_passphrase ? "Set a passphrase" : "Change or remove the passphrase"),
           passphraseForm(ctx, { onDone: () => { passphraseOpen = false; redraw(); } }),
         )

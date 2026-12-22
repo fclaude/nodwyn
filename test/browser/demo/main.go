@@ -65,6 +65,10 @@ var pace time.Duration
 // opens them (documents.js).
 var documents bool
 
+// hold is a file the last turn of a run waits for, so that a check sees the
+// run at work however slow the machine is (unattended.js).
+var hold string
+
 // chatKey is the key the demo's chat-completions provider wants: made up, and
 // worth nothing anywhere else.
 const chatKey = "sk-demo-key-0123456789"
@@ -85,6 +89,7 @@ func main() {
 	locked := flag.Bool("locked", false, "a keychain with a passphrase (demo-passphrase), left locked, holding the key the model needs, and a task scheduled for 2099")
 	flag.DurationVar(&pace, "pace", 400*time.Millisecond, "how long the scripted model waits before each reply")
 	flag.BoolVar(&documents, "documents", false, "put a PDF and a spreadsheet in each folder, which a task told Report reads")
+	flag.StringVar(&hold, "hold", "", "a file the last turn of a run waits for")
 	flag.Parse()
 	// The demo's seeded tasks wait on a command's confirm, which a command
 	// in the work box (ADR 65) never asks, and the console's checks read
@@ -719,6 +724,11 @@ func respond(req fake.Request) fake.Turn {
 		case !strings.HasPrefix(task, "Grow"):
 			return fake.Turn{Content: "I looked, and there is nothing to change.", Chunk: 12}
 		case turn > 2:
+			for deadline := time.Now().Add(time.Minute); hold != "" && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+				if _, err := os.Stat(hold); err == nil {
+					break
+				}
+			}
 			return fake.Turn{Content: "Both lines are there.\n" + frontrun.CompleteLine, Chunk: 12}
 		case rounds > 0:
 			return fake.Turn{Content: fmt.Sprintf("Added line %d of 2.", turn), Chunk: 12}

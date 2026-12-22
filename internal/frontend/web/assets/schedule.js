@@ -3,7 +3,7 @@
 // only the field that says how often. The daemon says when in words (the
 // rule's sentence, each next time, what came of each recent run), so this
 // page prints what it is sent and works out no times of its own.
-import { h, toastError, removal } from "./dom.js";
+import { h, toastError, removal, folds } from "./dom.js";
 import { usd } from "./transcript.js";
 import { runEditor, schemeCode } from "./runeditor.js";
 
@@ -240,7 +240,7 @@ export async function manageSchedule(conn, id, done) {
         const form = scheduleEditor(conn, d ? state : null, async (value) => {
           state = await conn.call("schedule.set", { id, ...value }); await done(); draw();
         });
-        if (d) body.append(h("details", { class: "schedule-edit", open: editing, ontoggle: (event) => (editing = event.target.open) }, h("summary", {}, "Edit"), form));
+        if (d) body.append(h("details", { class: "schedule-edit", open: editing, ...folds((open) => (editing = open)) }, h("summary", {}, "Edit"), form));
         else body.append(form);
       }
     }

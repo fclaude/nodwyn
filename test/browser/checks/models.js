@@ -45,6 +45,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const { out, start, line, tempDir, runtimeDir, launch, watch, requests, openOptions, taskMenu, until, step, ready, check } = require("../lib");
+const lib = require("../lib");
 
 check(async () => {
   const root = tempDir("nodwyn-models-");
@@ -1423,8 +1424,9 @@ check(async () => {
     if (await fold.getAttribute("open") === null) await fold.locator(":scope > summary").click();
   }
 
-  async function shows(selector, ...texts) {
-    const text = await page.innerText(selector);
-    for (const want of texts) assert.ok(text.includes(want), `${selector} does not show ${JSON.stringify(want)}; it shows:\n${text.slice(0, 1200)}`);
+  // Read again for a while, as every check's is: Home is drawn again when a
+  // task's state arrives, and a slow machine was caught between the two.
+  function shows(selector, ...texts) {
+    return lib.shows(page, selector, ...texts);
   }
 });

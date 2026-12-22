@@ -1,6 +1,6 @@
 // Home: start anything, and see what needs you across every task, on every
 // host the window shows (ADR 54).
-import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename, labelBadge } from "./dom.js";
+import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename, labelBadge, folds } from "./dom.js";
 import { newSchedule, nextLine, scheduleTime, scheduleActions } from "./schedule.js";
 import { takeNewWorkflow } from "./workflows.js";
 import { summary } from "./prompts.js";
@@ -180,7 +180,7 @@ function helpersBox(desk, driving, changed) {
   const chosen = new Set(helpersOf(desk, driving));
   return h(
     "details",
-    { class: "helpers", id: "new-task-helpers", open: helpersOpen, ontoggle: (event) => (helpersOpen = event.target.open) },
+    { class: "helpers", id: "new-task-helpers", open: helpersOpen, ...folds((open) => (helpersOpen = open)) },
     h("summary", { title: "Other models this task's model may hand pieces of work to" }, count),
     h(
       "div",
@@ -695,7 +695,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   };
   const options = h(
     "details",
-    { class: "options", id: "new-task-options", open: optionsOpen, ontoggle: () => (optionsOpen = options.open), onkeydown: (event) => { if (event.key === "Escape") options.open = false; } },
+    { class: "options", id: "new-task-options", open: optionsOpen, ...folds((open) => (optionsOpen = open)), onkeydown: (event) => { if (event.key === "Escape") options.open = false; } },
     h("summary", { class: "btn", title: "Worktree, unattended, helpers and scheduling" }, "Options", optionsCount),
     h(
       "div",
