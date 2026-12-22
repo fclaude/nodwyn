@@ -1,9 +1,10 @@
 // The pages that are not tasks: Connections and Workspaces (Settings is
 // settings.js). They show what the daemon reports; where it reports nothing
 // yet, they say so.
-import { h, icon, repoName, shortPath, ago, toast, sizeOf, tablist, removal } from "./dom.js";
+import { h, icon, repoName, shortPath, ago, toast, sizeOf, tablist, removal, labelBadge } from "./dom.js";
 import { chooseFolder, forgetFolder } from "./home.js";
 import { renderCredentials } from "./credentials.js";
+import { choicesOf, carries } from "./modelpicker.js";
 
 // ---------- workspaces ----------
 let editing = ""; // the folder whose editor is open
@@ -53,7 +54,7 @@ export function renderWorkspaces(root, ctx) {
     const actions = [
       asking ? null : h("button", { type: "button", class: "btn small", onclick: () => { chooseFolder(folder, desk); navigate("#/"); } }, "New task here"),
       asking || !canEdit ? null : h("button", { type: "button", class: "btn small ghost", onclick: () => { editing = editing === folder ? "" : folder; addingWorkspace = false; removing = ""; redraw(); } }, ws ? "Edit" : "Name it"),
-      canRemove ? removal({ label: "Forget", name: `Forget ${desk.folderName(folder)}`, consequence: "Forget this folder? Its files and tasks stay.", asking, ask: () => { removing = folder; redraw(); }, cancel: () => { removing = ""; redraw(); }, run: () => remove(folder) }) : null,
+      canRemove ? removal({ label: "Forget", name: `Forget ${desk.folderName(folder)}`, consequence: `Forget this folder? Its files and tasks stay.${ws?.label ? ` Its label ${ws.label} goes, so new tasks here may ask any model.` : ""}`, asking, ask: () => { removing = folder; redraw(); }, cancel: () => { removing = ""; redraw(); }, run: () => remove(folder) }) : null,
     ];
     const node = h(
       "div",
@@ -66,6 +67,7 @@ export function renderWorkspaces(root, ctx) {
         h("span", { class: "mono", title: folder }, shortPath(folder, desk.home)),
         mounts.length ? h("span", {}, mounts.map((m) => `${shortPath(m.path, desk.home)} (${m.access === "write" ? "read and write" : "read only"})`).join(" · ")) : null,
         ws ? h("span", {}, ws.git ? "A git repository: git is the undo for what it has committed, and nodwyn keeps the rest." : "Not a git repository: nodwyn keeps the previous version of a file before it changes it.") : null,
+        labelBadge(desk.labelsOf(folder)),
         ws?.earlier_tasks ? h("span", { class: "ws-earlier" }, "The model may search the earlier tasks here.") : null,
         indexLine(folder),
         hostsLine(folder),
@@ -226,6 +228,56 @@ export function renderWorkspaces(root, ctx) {
     // Searching earlier tasks is the person's choice for each folder, kept
     // with its name on this computer (ADR 50 §9); off unless ticked here.
     const earlier = h("input", { type: "checkbox", id: "ws-earlier", checked: !!ws?.earlier_tasks });
+    // A label decides which models the folder's tasks may ask (ADR 71). The
+    // hint says what the word typed would do, since a label no model carries
+    // stops every task here.
+    const words = [...new Set(["local", ...choicesOf(desk).flatMap((c) => c.labels || [])])];
+    const label = h("input", { class: "input", id: "ws-label", value: ws?.label || "", list: "ws-labels", placeholder: "none", autocomplete: "off", autocapitalize: "off", spellcheck: false, oninput: () => explain() });
+    const meaning = h("p", { class: "hint", id: "ws-label-means" });
+    // Which models carry the label is ticked here, so a folder is labelled in
+    // one place; Save writes it to the models, as Settings › Models would. A
+    // model's address does not say whose machine it is (a gateway at home may
+    // pass a request on), so none is ticked for the person.
+    const models = h("div", { class: "ws-label-models" });
+    const canLabel = conn.has("settings.model.write");
+    let ticked = new Map();
+    const explain = () => {
+      const word = label.value.trim();
+      meaning.textContent = !word
+        ? "With a label, tasks here ask only the models that carry it. “local” also keeps their commands and tools off the network."
+        : word === "local"
+          ? "Tick the models that run on your own machines: tasks here ask no other. Their commands and tools reach no network, package downloads included, and nobody is asked."
+          : "Tick the models tasks here may ask; they ask no other.";
+      ticked = new Map(choicesOf(desk).map((c) => [c.name, carries(c, [word])]));
+      models.replaceChildren(
+        ...(!word ? [] : choicesOf(desk)).map((c) =>
+          h(
+            "label",
+            { class: "check", dataset: { model: c.name } },
+            h("input", { type: "checkbox", checked: ticked.get(c.name), disabled: !canLabel || !c.server, onchange: (e) => ticked.set(c.name, e.target.checked) }),
+            `${c.model} · ${c.server || c.host}${c.server ? "" : " (labelled in config.toml)"}`,
+          ),
+        ),
+      );
+    };
+    // labelModels writes the ticks that changed, and nothing else of the
+    // models: efforts that are the provider's own stay its own, and the
+    // default's effort is not its entry's, as in Settings › Models.
+    const labelModels = async (word) => {
+      for (const c of word ? choicesOf(desk) : []) {
+        const has = carries(c, [word]);
+        if (!c.server || ticked.get(c.name) === has) continue;
+        const labels = has ? c.labels.filter((l) => l !== word) : [...(c.labels || []), word];
+        desk.settings = await conn.call("settings.model.write", {
+          ...(c.default ? {} : { name: c.name, effort: c.effort || "" }),
+          server: c.server,
+          model: c.model,
+          efforts: String(c.published?.efforts || "") === String(c.efforts || "") ? [] : c.efforts,
+          labels,
+        });
+      }
+    };
+    explain();
     const form = h(
       "form",
       {
@@ -244,7 +296,13 @@ export function renderWorkspaces(root, ctx) {
             return;
           }
           try {
-            await conn.call("workspace.save", { path, name: name.value.trim(), mounts, earlier_tasks: earlier.checked });
+            const word = label.value.trim();
+            if (word && ![...ticked.values()].some(Boolean)) {
+              error.textContent = `Tick a model for the label ${word}, or no task here could start.`;
+              return;
+            }
+            await labelModels(word);
+            await conn.call("workspace.save", { path, name: name.value.trim(), mounts, earlier_tasks: earlier.checked, label: word });
             editing = "";
             addingWorkspace = false;
             await desk.refreshWorkspaces();
@@ -257,6 +315,7 @@ export function renderWorkspaces(root, ctx) {
       },
       folder ? null : h("div", { class: "field" }, h("label", { for: "ws-path" }, "Folder"), h("div", { class: "row-actions" }, pathInput, ctx.pickFolder ? h("button", { type: "button", class: "btn", onclick: async () => { try { const p = await ctx.pickFolder(); if (p) setPath(p); } catch (e) { error.textContent = String(e?.message || e); } } }, "Choose…") : null)),
       h("div", { class: "field" }, h("label", { for: "ws-name" }, "Name"), name),
+      h("div", { class: "field" }, h("label", { for: "ws-label" }, "Label"), label, h("datalist", { id: "ws-labels" }, words.map((w) => h("option", { value: w }))), meaning, models),
       h("div", { class: "field" }, h("label", {}, "Other folders nodwyn may use here"), list, h("div", { class: "row-actions" }, mountPath, ctx.pickFolder ? h("button", { type: "button", class: "btn small", onclick: async () => { const p = await ctx.pickFolder(); if (p) mountPath.value = p; } }, "Choose…") : null, h("button", { type: "button", class: "btn small", onclick: () => { const p = mountPath.value.trim(); if (p) { mounts.push({ path: p, access: "read" }); mountPath.value = ""; drawMounts(); } } }, "Add"))),
       h("div", { class: "field" }, h("label", { class: "check" }, earlier, "Let the model search the earlier tasks here"), h("p", { class: "hint" }, "Off, a task sees only its own conversation. On, the model can search this folder's other tasks and read back what was asked in them, its replies and what its tools returned, from the logs on this computer.")),
       h("p", { class: "hint" }, "Kept on this computer with the workspace's name, not in the folder. A read-only folder can be read but never changed."),

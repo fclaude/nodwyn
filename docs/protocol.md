@@ -204,6 +204,12 @@ list is, and recorded as a `session.delegates` event (`models`, `actor`), which
 resuming restores for the models `config.toml` still has. A paired device may
 not choose them (`-32602`). Session details report them as `delegates`, and
 each model in `settings.read`'s `choices` carries its `labels`.
+In a labelled folder `delegates` need not be sent: they are every other model
+that carries the folder's labels (ADR 71). Session details report `labels`, what
+every model the task asks must carry, recorded as a `session.labels` event
+(`labels`), which a resume restores. `session.open` and `session.model.set`
+with a model that lacks one are refused, and a request to such a model fails
+before it is sent.
 A task's limits are its own (ADR 49, amended 2026-10-27): `limits` is an
 object of `tool_calls`, `tokens`, `actions` and `wall_ns` (nanoseconds),
 each a turn's, and `cost`, US dollars over the whole task; one left out, or
@@ -915,11 +921,11 @@ method, and refuses one before it with code -32030.
 
 | Method | Params | Result |
 |---|---|---|
-| `workspace.list` | `{}` | Named workspaces: `[{name, path, mounts, git, earlier_tasks}]`; `earlier_tasks` is whether the model may search the folder's earlier tasks (ADR 50) |
+| `workspace.list` | `{}` | Named workspaces: `[{name, path, mounts, git, earlier_tasks, label, labels}]`; `label` is the folder's own, `""` for none, and `labels` all that a model asked by a task there must carry, those of the folders it can read included (ADR 71); `earlier_tasks` is whether the model may search the folder's earlier tasks (ADR 50) |
 | `workspace.forgotten` | `{}` | `[absolute paths]`: the folders `workspace.remove` forgot, which the console leaves out of its suggestions, not out of task history. A paired device may read it. An older daemon lacks the method, and the console then hides nothing |
 | `workspace.active` | `{}` reads, `{"path"}` records | `{"path"}`: the folder the console last picked for a new task, which a window or tab that has not picked starts in; kept in `last-workspace.toml` beside `workspaces.toml`, since the app's window has a console on a new port every launch and the browser remembers nothing across a restart |
 | `newtask.last` | `{}` reads, `{"choices"}` replaces | `{runs_on, hosts: [{host, model?, effort?, judge?, helpers?, worktree?: [{folder, on}]}]}`: what the console chose last for a new task, which the next one starts with (ADR 41, amended 2026-10-27): the host it runs on (`""` this computer) and, for each host, the model and effort (absent: Settings' default), the judge (absent: Settings' default; `""`: no judge), the helpers and per folder whether it opens in a worktree. A new task starts without limits. Kept in `new-task.toml` in the config directory, so every console, browser and address starts with it. It only preselects: `session.open` checks each choice again. At most 64 hosts, 64 helpers and 256 worktree choices each; a folder is absolute; an effort needs its model. The daemon refuses a replacement to an actor that carries `via` without `passkey` or `owner: true` |
-| `workspace.save` | `{"path","name","mounts"}` (all required; `mounts` may be `[]`), and optionally `"earlier_tasks"` | The saved workspace. The name, the mounts and whether the model may search the folder's earlier tasks go to `workspaces.toml` in the config directory; nothing is written into the folder. Without `earlier_tasks` the saved choice is kept, so a client that does not send it never turns it off |
+| `workspace.save` | `{"path","name","mounts"}` (all required; `mounts` may be `[]`), and optionally `"earlier_tasks"` and `"label"` | The saved workspace. The name, the mounts, the label and whether the model may search the folder's earlier tasks go to `workspaces.toml` in the config directory; nothing is written into the folder. Without `earlier_tasks` the saved choice is kept, so a client that does not send it never turns it off; `label` likewise, and `""` takes it off (`-32602` for one that is no lower-case word). The open tasks that can read the folder take a new label up before the answer |
 | `workspace.remove` | `{"path"}` | `{}`; forgets a named or unnamed absolute folder, its name and mounts, never its files or tasks; persists a suggestion-exclusion marker and clears a matching last pick. Repeated removal is harmless. `workspace.save`, or a task started or resumed in the folder (by any client, a paired device or a terminal included), clears the marker |
 | `versions.list` | `{"repo","path"}` | A file's kept previous versions (outside git); `repo` must be a named workspace or a folder a task has used |
 | `versions.diff` | `{"repo","path","hash"}` | `{label,diff}`: read-only unified comparison from a kept version to the current file, not a recorded write preview. Requires a recognised workspace/task root, a path inside it and a kept hash belonging to that file. Rejects path/link escapes and denylisted paths. A missing current file is a deletion; identical content has headers only. Inputs above 128 KiB each or the unified-diff line limit return a labelled `(diff too large to show)` summary. May be read by paired devices; does not restore or require an idle task. Worktree versions use the parent repository's store. |

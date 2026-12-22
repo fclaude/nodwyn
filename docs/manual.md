@@ -2350,7 +2350,8 @@ is for*, with a few common words to press), and a change reaches tasks already
 open. Labels are set only by you, and are how strategies pick models
 (`(model-names "fast")`, `labels` in `(model-info name)`). Like efforts, a
 model's labels are said once, in its own entry: the default model goes by
-those of its entry.
+those of its entry. A folder can carry a label too, and then only the models
+with it are asked there: see [Labelling a folder](#labelling-a-folder).
 
 A task works with its own model alone unless you let it do more. In New task,
 **Helpers** lists the other models; tick the ones this task's model may hand
@@ -2365,6 +2366,8 @@ provider. The choice is for that task only, is not kept for the next, is kept
 when the task is resumed, and is made on this computer, not from a paired
 device. New task does not offer the default model as a helper of a task on
 another model, and a task's helpers cannot be changed once it has started.
+In a labelled folder there is nothing to tick: a task's model may hand work to
+every other model with the label, in the app and in `nodwyn run` alike.
 A model may also give those settings itself instead of naming a server,
 as every model did before servers. In the app, Settings saves the server the first time you choose a
 model on it, named after its host (`openrouter` for `openrouter.ai`), with
@@ -3624,6 +3627,62 @@ Git tracks the books' LaTeX sources; the PDFs are release attachments. `make boo
 `make expert` produce ignored local copies. After the PDF history cleanup,
 use a fresh clone for new work; old clones retain the old objects and commit
 identities. See the release guide for the migration details.
+
+## Labelling a folder
+
+A label on a folder says which models may see what is in it. On
+**Workspaces**, **Edit** (or **Name it**) beside the folder, type a word under
+**Label**, tick the models that carry it, and **Save**. From then on:
+
+- A task there asks only models with that label. Every request is checked by
+  the host as it is about to be sent, whoever makes it: the task's own model, a
+  helper, a strategy in Scheme. One to any other model is refused and nothing
+  is sent.
+- If your default model has no such label, the task starts on the first model
+  that has it and can be asked. A model you name yourself that lacks it is
+  refused. When no model has it, no task starts, and the message says so.
+- The task's model may hand work to every other model with the label, with
+  nothing to tick.
+- No judge is asked, since a judge carries no label.
+
+The label follows the files. A task that can read a labelled folder, because
+the folder is mounted, or lies inside the task's folder or around it, is under
+its label too, and a model must carry all the labels that apply. A label given
+while a task is open reaches it at once. A task keeps its labels when you take
+one off the folder or resume the task later, since what it read is in its
+conversation. If a saved task's model lacks a label, the task opens to be read
+and sends nothing until you choose another model.
+
+**The label `local`** does one thing more: nothing of the task leaves your
+machines.
+
+- Commands always run in the work box, even where the box is turned off, and
+  reach no network, package registries included. Install what a project needs
+  before you give its folder the label, or in another folder.
+- The task's browser opens only pages the task itself serves. Requests that
+  use a key, uploads to Google Docs, and MCP servers that are remote or were
+  allowed hosts are refused or not started.
+- `git-land` lands on the local branch and neither fetches nor pushes.
+- `nodwyn run --sandbox` is refused, since there the machine is the box.
+- Nobody is asked to allow any of it: a refusal says why, and the model
+  carries on with what is there.
+
+What a label cannot know:
+
+- It takes your word for a model. A gateway in your own house that passes
+  requests on to a provider is not local, whatever its address: do not label
+  its models `local`.
+- It covers what nodwyn does. A folder that iCloud or Dropbox syncs is still
+  synced.
+- A copy placed in a folder without the label, or in the system's temporary
+  directory, does not carry it. Neither does a git worktree you made yourself
+  outside the folder; one that nodwyn made does.
+- **Forget** on a folder drops its label with its name.
+
+The label is kept in `workspaces.toml` (`label = "local"`) on this computer,
+never in the folder, so nothing in a repository can set it or take it off, and
+nor can a device paired by invitation, which only answers tasks. One you write there by hand counts from a task's
+next turn.
 
 ## Letting the model search a folder's earlier tasks
 

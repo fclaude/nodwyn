@@ -426,6 +426,13 @@ says which judge it asks ("judged by Jev", or "no judge").
   only, like the Judge select. A task's page says "May hand work to: ..." beside its
   picker. Settings › Models edits a model's labels (*What it is for*, with
   hint buttons); the change reaches open tasks.
+- **A labelled folder** (ADR 71). The picker offers only the models that carry
+  the folder's labels, starting on the first that can be asked when the choice
+  kept for other folders has none, and leaves that choice as it was. The Judge
+  select and the Helpers ticks give way to a line naming the models work may be
+  handed to. The folder's chip, its row on Workspaces and the task's heading
+  show the label. `desk.labelsOf` finds the labels of a folder nobody named that
+  lies in a labelled one, or holds one; the daemon decides.
 - A paired device sees the selects, disabled, and a line saying the model is
   chosen on the computer nodwyn runs on; Home shows only the default model's
   name. It has no Judge or Commands select: the judge, and who answers
@@ -477,6 +484,13 @@ mounted folders and forgotten markers are kept in `workspaces.toml` in the
 config directory, never in the folder, so a folder someone else commits
 cannot mount anything (ADR 22). Mount changes apply to tasks started
 afterwards; already-open tasks keep what they loaded.
+
+**Labels** ([ADR 71](adr/0071-a-folder-and-its-models-carry-a-label.md)). A
+folder's editor has a **Label** field. A word typed there brings up the models
+with a box each, ticked for those that carry it; **Save** writes the ticks that
+changed to the models (`settings.model.write`) and then the folder, and refuses
+a label with no model ticked, under which no task could start. No model is
+ticked for the person: an address does not say whose machine answers behind it.
 
 **Retrieval** ([ADR 50](adr/0050-retrieval.md)). A folder's editor has
 **Let the model search the earlier tasks here**, off until ticked; it counts

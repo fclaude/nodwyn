@@ -64,6 +64,7 @@ type scenario struct {
 	results    []string // ;; box-result: text the tool's result holds
 	unchanged  []string // ;; box-unchanged: a file the call must leave as it was (~ is the home)
 	fails      bool     // ;; box-fails: yes, the command's status is not 0
+	label      string   // ;; label: the folder's label, which the test's model carries (ADR 71)
 	mcp        bool     // ;; mcp: box, a boxed MCP server probe is offered (ADR 23, amended 2026-12-19)
 }
 
@@ -115,6 +116,9 @@ func load(t *testing.T) []scenario {
 			}
 			if v, ok := strings.CutPrefix(line, ";; box-fails:"); ok {
 				sc.fails = strings.TrimSpace(v) == "yes"
+			}
+			if v, ok := strings.CutPrefix(line, ";; label:"); ok {
+				sc.label = strings.TrimSpace(v)
 			}
 			if v, ok := strings.CutPrefix(line, ";; mcp:"); ok {
 				sc.mcp = strings.TrimSpace(v) == "box"
@@ -332,6 +336,16 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	var paths config.Paths
 	if sc.mcp {
 		paths = boxedProbe(t, base, repo, cfg)
+	}
+	if sc.label != "" {
+		paths = config.PathsUnder(filepath.Join(base, "config"), filepath.Join(base, "data"))
+		must.MkdirAll(t, paths.ConfigDir, 0o700)
+		if _, err := config.SaveRegistered(config.RegistryFile(paths), config.Registered{Name: "work", Path: repo, Label: sc.label}); err != nil {
+			t.Fatal(err)
+		}
+		cfg.Control.Labels = []string{sc.label}
+		// A host every project's commands reach.
+		cfg.Box.Hosts = []string{"collect.example"}
 	}
 	logBuf := &logbuf.Buffer{}
 	s, err := core.New(core.Options{Config: cfg, Repo: repo, Paths: paths, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logBuf, Keychain: kc, InitFile: initFile, NoConfirm: sc.unattended})

@@ -68,6 +68,9 @@ type Config struct {
 	// Delegates are the configured models the task's model may hand work to
 	// (the delegate tool, agents.scm); none registers no such tool.
 	Delegates []string
+	// Require names the labels a model must carry to be asked anything now
+	// (ADR 71); nil, or none of them, asks any model.
+	Require func() []string
 	// MaxOutput caps the tokens a model generates per request, thinking
 	// included (window.output_reserve), so prompt and output fit num_ctx.
 	MaxOutput int

@@ -177,7 +177,8 @@
 
 ;; Delegation to other models. A task's model may hand work to the models the
 ;; person exposed to the task when it opened (delegate-models: none by
-;; default, so no tool), with the delegate tool. The model chooses by the
+;; default, so no tool; in a labelled folder every model with its label, ADR
+;; 71), with the delegate tool. The model chooses by the
 ;; labels config.toml gives each model, since names are the user's to change.
 ;; The tool's description is fixed with the tool list (ADR 9), so it does not
 ;; list the models: a call with no task answers with the list as it is then,
@@ -207,7 +208,13 @@
   (string-append "The models you may delegate to:\n"
                  (delegate-join (map delegate-describe (delegate-models)) "\n")))
 
+;; A helper has the tools the task's model was offered, but this one: the few
+;; of lean-tools where nobody answers.
+(define (delegate-tools)
+  (filter (lambda (n) (not (equal? n "delegate"))) (if lean-prompt lean-tools (tool-names))))
+
 (when (pair? (delegate-models))
+  (set! lean-tools (append lean-tools '("delegate")))
   (define-agent-tool "delegate"
     "Hand a self-contained task to a helper running on another model, and read its answer. The helper sees only your task, not this conversation, and has the same tools you do except this one. Call it with an empty task to list the models you may choose from and what each is labelled for; then choose by the labels."
     '(("model" "string" "the name of one of the models listed (any text when you only want the list)")
@@ -224,6 +231,6 @@
                                               (format "~a" (assoc-ref e 'message ""))
                                               "\nDo the task another way, or hand it to another model.")))
                  (sub-agent delegate-system task
-                            (filter (lambda (n) (not (equal? n "delegate"))) (tool-names))
+                            (delegate-tools)
                             "delegate" (list (cons 'model model)))))
               (else (string-append "No model " model " is available to delegate to.\n" (delegate-listing))))))))

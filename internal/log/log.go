@@ -44,6 +44,7 @@ const (
 	KindSessionModel     Kind = "session.model"     // the model the conversation talks to changed (ADR 40)
 	KindSessionJudge     Kind = "session.judge"     // the judge the task asks was chosen (ADR 47)
 	KindSessionDelegates Kind = "session.delegates" // the models the task may delegate to were chosen (ADR 27)
+	KindSessionLabels    Kind = "session.labels"    // the labels every model the task asks must carry (ADR 71)
 	KindSessionLimits    Kind = "session.limits"    // the task's turn limits were turned off or on (ADR 49)
 	KindSessionCommands  Kind = "session.commands"  // who answers the task's commands was chosen (ADR 35)
 	KindTurnCheckpoint   Kind = "turn.checkpoint"   // budget state and operator answer
@@ -98,7 +99,7 @@ const (
 
 var kinds = map[Kind]bool{
 	KindSessionSchedule: true, KindScheduleRun: true, KindScheduleSkip: true, KindContextHandover: true, KindRunState: true, KindRunTurn: true, KindRunCheckpoint: true,
-	KindSessionStart: true, KindSessionEnd: true, KindSessionResume: true, KindSessionModel: true, KindSessionJudge: true, KindSessionDelegates: true, KindSessionLimits: true, KindSessionCommands: true, KindTurnEnd: true, KindTurnCheckpoint: true,
+	KindSessionStart: true, KindSessionEnd: true, KindSessionResume: true, KindSessionModel: true, KindSessionJudge: true, KindSessionDelegates: true, KindSessionLabels: true, KindSessionLimits: true, KindSessionCommands: true, KindTurnEnd: true, KindTurnCheckpoint: true,
 	KindUserMsg: true, KindHarnessMsg: true, KindContextNarrow: true, KindContextWiden: true, KindContextFold: true, KindResultFold: true, KindContextCompact: true, KindEvalReq: true, KindEvalResult: true, KindLLMReq: true, KindLLMResp: true,
 	KindToolCall: true, KindToolResult: true,
 	KindGuardDecision: true, KindApprovalChange: true, KindBindingChange: true, KindSettingChange: true, KindSummaryDrop: true, KindEgressCheck: true, KindGatePlan: true, KindPlanStep: true,

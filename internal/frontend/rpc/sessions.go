@@ -177,6 +177,9 @@ type sessionDetails struct {
 	// Delegates are the models the task's model may hand work to (ADR 27,
 	// amended 2026-10-09); none unless the task was opened with some.
 	Delegates []string `json:"delegates"`
+	// Labels are what every model the task asks must be labelled (ADR 71);
+	// none unless a folder it can read has a label.
+	Labels []string `json:"labels"`
 	// Limits are the task's own limits (ADR 49, amended 2026-10-27), each
 	// one left out none; Budgets are what its next turn starts from, with a
 	// scheduled run's spend limit in place of the task's.
@@ -193,7 +196,7 @@ func (s *server) details(session *core.Session) sessionDetails {
 	if cost, ok := session.RunSpend(); ok {
 		runSpend = &cost
 	}
-	return sessionDetails{RunSpend: runSpend, Limits: taskLimits, Bindings: session.Bindings(), ID: session.ID(), Repo: session.Repo(), Busy: session.Busy() || s.sessions[session.ID()].driver.Active(), Tools: session.Tools(), Budgets: budgetInfo{limits.ToolCalls, limits.Tokens, limits.Actions, limits.Wall, limits.Cost}, Model: session.Model(), ApproveAll: all, ApproveActor: allActor, ApproveAllOffered: s.options.Config.Approval.DontAsk, Workspace: session.Workspace(), Git: isGit(session.Repo()), MCP: orEmpty(session.MCP()), Worktree: session.Worktree(), Judge: session.Judge(), Delegates: orEmpty(session.Delegates())}
+	return sessionDetails{RunSpend: runSpend, Limits: taskLimits, Bindings: session.Bindings(), ID: session.ID(), Repo: session.Repo(), Busy: session.Busy() || s.sessions[session.ID()].driver.Active(), Tools: session.Tools(), Budgets: budgetInfo{limits.ToolCalls, limits.Tokens, limits.Actions, limits.Wall, limits.Cost}, Model: session.Model(), ApproveAll: all, ApproveActor: allActor, ApproveAllOffered: s.options.Config.Approval.DontAsk, Workspace: session.Workspace(), Git: isGit(session.Repo()), MCP: orEmpty(session.MCP()), Worktree: session.Worktree(), Judge: session.Judge(), Delegates: orEmpty(session.Delegates()), Labels: orEmpty(session.Labels())}
 }
 
 func orEmpty[T any](list []T) []T {

@@ -270,6 +270,11 @@ func (l lander) commit(message string) (string, error) {
 // base branch.
 func (l lander) base(w *Worktree) (onto, remote, ref string, err error) {
 	root := l.o.Root
+	if l.o.StaysLocal != nil && l.o.StaysLocal() {
+		// The task's work leaves this computer by no road (ADR 71), so it
+		// lands on the local branch and the person pushes it, or not.
+		return "refs/heads/" + w.Base, "", "", nil
+	}
 	remote, _ = l.git(root, "config", "--get", "branch."+w.Base+".remote")
 	merge, _ := l.git(root, "config", "--get", "branch."+w.Base+".merge")
 	if remote == "" || remote == "." || !strings.HasPrefix(merge, "refs/heads/") {

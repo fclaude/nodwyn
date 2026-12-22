@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -559,5 +560,70 @@ func TestProjectHostsListAndRemove(t *testing.T) {
 	}
 	if r := c.call("hosts.project.list", map[string]any{"repo": "relative"}); r.Error == nil {
 		t.Fatal("a relative path was accepted")
+	}
+}
+
+// workspace.save labels a folder, and the label is every task's there from
+// then on: one that is open takes it up at once, a client that does not send
+// one keeps it, and taking it off the folder leaves the open task under it
+// (ADR 71).
+func TestWorkspaceSaveLabelsAFolderAndItsOpenTasks(t *testing.T) {
+	o := options(t)
+	server := refusing(t)
+	o.Config.Control = config.Model{Provider: "openai", URL: server + "/v1", Model: "far"}
+	o.Config.Models = map[string]config.Model{"near": {Provider: "openai", URL: server + "/near/v1", Model: "near", Labels: []string{"private"}}}
+	path, _ := start(t, o)
+	c := connect(t, path)
+	c.hello()
+	code := t.TempDir()
+	save := func(params map[string]any) workspaceInfo {
+		t.Helper()
+		var info workspaceInfo
+		params["path"], params["mounts"], params["name"] = code, []any{}, "code"
+		if err := json.Unmarshal(c.ok("workspace.save", params), &info); err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	open := func() sessionDetails {
+		t.Helper()
+		var d sessionDetails
+		if err := json.Unmarshal(c.ok("session.open", map[string]any{"repo": code}), &d); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	labels := func(id string) []string {
+		t.Helper()
+		var d sessionDetails
+		if err := json.Unmarshal(c.ok("session.info", map[string]any{"id": id}), &d); err != nil {
+			t.Fatal(err)
+		}
+		return d.Labels
+	}
+	before := open()
+	if before.Model.Name != config.ControlModel || len(before.Labels) != 0 {
+		t.Fatalf("an unlabelled folder's task: %+v, labels %v", before.Model, before.Labels)
+	}
+	if info := save(map[string]any{"label": " private "}); info.Label != "private" || !slices.Equal(info.Labels, []string{"private"}) {
+		t.Fatalf("saved %+v", info)
+	}
+	if got := labels(before.ID); !slices.Equal(got, []string{"private"}) {
+		t.Errorf("the open task's labels: %v", got)
+	}
+	if d := open(); d.Model.Name != "near" || !slices.Equal(d.Labels, []string{"private"}) {
+		t.Errorf("a task opened after it: %+v, labels %v", d.Model, d.Labels)
+	}
+	if info := save(map[string]any{}); info.Label != "private" {
+		t.Errorf("a save that names no label took it off: %+v", info)
+	}
+	if info := save(map[string]any{"label": ""}); info.Label != "" || len(info.Labels) != 0 {
+		t.Errorf("the label stayed: %+v", info)
+	}
+	if got := labels(before.ID); !slices.Equal(got, []string{"private"}) {
+		t.Errorf("the open task lost its label with the folder: %v", got)
+	}
+	if r := c.call("workspace.save", map[string]any{"path": code, "name": "code", "mounts": []any{}, "label": "Not A Label"}); r.Error == nil {
+		t.Error("a label that is no word was saved")
 	}
 }

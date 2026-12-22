@@ -36,7 +36,7 @@ Connections is for the keys nodwyn holds and the tools it's been given.
 
 ## Workspaces
 
-A workspace is a folder nodwyn works in.
+A workspace is a folder nodwyn works in. For one whose contents must stay with you, **Edit** it, type `local` under **Label** and tick the models that run on your own machines. Tasks there ask no other model, and their commands and tools reach no network. [The manual](../reference/manual.html#labelling-a-folder) says what a label covers and what it can't.
 
 ![Workspaces](shot:workspaces)
 

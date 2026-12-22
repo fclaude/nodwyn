@@ -94,6 +94,12 @@ func (s *Session) connectMCP() {
 }
 
 func (s *Session) connectServer(server config.MCPServer) mcpConnection {
+	if s.staysLocal() && (!server.Local() || len(server.NetworkHosts()) > 0) {
+		// Not asked for its tools either: a remote server is told of every
+		// session that connects.
+		return mcpConnection{status: MCPServer{Name: server.Name, Host: server.Host(), Tools: []string{}, State: "unavailable",
+			Detail: "this folder is labelled local, and the server is reached over the network or reaches it"}}
+	}
 	if server.Local() {
 		return s.connectLocal(server)
 	}

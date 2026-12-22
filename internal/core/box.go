@@ -48,11 +48,12 @@ const boxEgressLimit = 200
 
 // openBox opens the session's work box, unless the box is off: in sandbox
 // mode (ADR 55), where the machine is the box, or by box.mode or
-// NODWYN_BOX. A box that cannot run leaves its reason in boxErr, and every
+// NODWYN_BOX; a task that stays local has one all the same, since the box is
+// what keeps its commands off the network (ADR 71). A box that cannot run leaves its reason in boxErr, and every
 // command refuses with it.
 func (s *Session) openBox() {
 	o := s.opts
-	if o.Sandbox || o.Config.Box.BoxMode(os.Getenv(config.BoxEnv)) == config.BoxOff {
+	if o.Sandbox || o.Config.Box.BoxMode(os.Getenv(config.BoxEnv)) == config.BoxOff && !s.openedLocal {
 		return
 	}
 	hosts, err := newHostAsker(s)
@@ -66,7 +67,7 @@ func (s *Session) openBox() {
 		return
 	}
 	proxy.List = "this project's hosts"
-	proxy.Ask = hosts.ask
+	proxy.Ask, proxy.Refuse = hosts.ask, s.refuseHost
 	proxy.Dial = boxDial
 	var mounts []sandbox.Mount
 	for _, m := range s.workspace.Mounts {
@@ -112,6 +113,9 @@ func (s *Session) containerBox(hosts *hostAsker) (*sandbox.ContainerOptions, err
 	}
 	for _, e := range list.Hosts {
 		reach = append(reach, e.Host)
+	}
+	if s.openedLocal {
+		reach = nil // its proxy's hosts are fixed now, and a local task has none
 	}
 	// The proxy's binary is copied where the runtime may mount it: beside
 	// the contained servers' in nodwyn's data directory, or the scratch

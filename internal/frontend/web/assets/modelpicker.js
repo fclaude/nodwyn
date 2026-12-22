@@ -16,6 +16,9 @@ const blocking = new Set(["needs_key", "locked", "unbound", "unconfigured", "mis
 export const stateWords = { ready: "ready", missing: "model not installed", unreachable: "not answering", unconfigured: "not set up", needs_key: "needs its key", locked: "keychain locked", unbound: "key not allowed" };
 
 export const choicesOf = (desk) => desk.settings?.choices || [];
+// carries says whether a model may be asked in a folder with these labels: it
+// has them all (ADR 71).
+export const carries = (choice, labels) => (labels || []).every((l) => (choice?.labels || []).includes(l));
 export const choiceNamed = (desk, name) => choicesOf(desk).find((c) => c.name === name) || null;
 export const statusOf = (desk, name) => desk.models?.find((m) => m.name === name) || null;
 
@@ -68,10 +71,12 @@ function choiceOf(desk, selection, extra) {
 // a person needs: what is wrong and where it is put right. It is null for one
 // that can be used, and while the daemon has not yet said (the readiness
 // check is slow when a server does not answer).
-export function problem(desk, selection, extra) {
+export function problem(desk, selection, extra, labels = []) {
+  if (labels.length && !choicesOf(desk).some((c) => carries(c, labels))) return { kind: "error", text: `This folder is labelled ${labels.join(" and ")}, and none of your models is.`, fix: "Settings › Models" };
   if (!selection) return { kind: "error", text: "No model is set up yet.", fix: "Set one up" };
   const { listed, choice } = choiceOf(desk, selection, extra);
   if (selection.name && !listed) return { kind: "error", text: `${selection.name} is no longer in your list of models.`, fix: "Settings › Models" };
+  if (listed && !carries(listed, labels)) return { kind: "error", text: `This folder is labelled ${labels.join(" and ")}, and ${listed.model} is not: choose another model, or label it.`, fix: "Settings › Models" };
   if (choice && selection.effort && !(choice.efforts || []).includes(selection.effort)) return { kind: "error", text: `${choice.model} does not take the effort “${selection.effort}”.` };
   const status = listed ? statusOf(desk, listed.name) : null;
   if (status && status.state !== "ready") {
@@ -82,7 +87,7 @@ export function problem(desk, selection, extra) {
 }
 
 // blocked says a new task cannot start on the selection.
-export const blocked = (desk, selection) => problem(desk, selection)?.kind === "error";
+export const blocked = (desk, selection, labels) => problem(desk, selection, undefined, labels)?.kind === "error";
 
 // The judge (ADR 47): which judge a task asks is chosen beside its model, from
 // the judges settings.read lists. A judge that cannot be asked does not stop a
@@ -133,7 +138,8 @@ export class ModelPicker {
     this.el = h("div", { class: "model-picker", id, role: "group", "aria-label": "Model and effort" }, this.details || controls, this.note);
   }
 
-  // update draws the picker from props: desk; selection ({name, server?, model?,
+  // update draws the picker from props: desk; labels (the folder's: only the
+  // models that carry them all are offered); selection ({name, server?, model?,
   // effort}); extra (what the daemon says of a conversation's own model:
   // {model, efforts, effort}); unavailable (the conversation has no model it
   // can use: none is shown as chosen, and one is asked for); disabled; notes
@@ -147,13 +153,13 @@ export class ModelPicker {
   // desk refreshing under it.
   update(props) {
     this.props = props;
-    const { desk, selection, extra, disabled = false, notes = [], unavailable = false, judge, judgeDisabled = false, judgeHint = "" } = props;
-    const choices = choicesOf(desk);
+    const { desk, selection, extra, disabled = false, notes = [], unavailable = false, judge, judgeDisabled = false, judgeHint = "", labels = [] } = props;
+    const choices = choicesOf(desk).filter((c) => carries(c, labels) || c.name === selection?.name);
     const states = choices.map((c) => statusOf(desk, c.name)?.state || "");
-    const found = unavailable ? null : problem(desk, selection, extra);
+    const found = unavailable ? null : problem(desk, selection, extra, labels);
     const judges = judge === undefined ? null : judgesOf(desk);
     const judgeFound = judge === undefined ? null : judgeProblem(desk, judge);
-    const sig = JSON.stringify([choices, states, selection, extra, disabled, notes, found, unavailable, judges, !!desk.settings, judge, judgeDisabled, judgeHint]);
+    const sig = JSON.stringify([choices, states, selection, extra, disabled, notes, found, unavailable, judges, !!desk.settings, judge, judgeDisabled, judgeHint, labels]);
     if (sig === this.sig) return;
     this.sig = sig;
     const { listed, choice } = choiceOf(desk, selection, extra);

@@ -324,9 +324,9 @@ func (s *Session) keyed() Keyed {
 func (s *Session) models() map[string]loop.Endpoint {
 	out := make(map[string]loop.Endpoint, len(s.opts.Config.Models)+1)
 	for name, m := range s.opts.Config.Models {
-		out[name] = s.endpoint(s.opts.Config.Resolve(m), m.Effort)
+		out[name] = s.endpoint(name, s.opts.Config.Resolve(m), m.Effort)
 	}
-	control := s.endpoint(s.model, s.effort)
+	control := s.endpoint(s.opts.Model.Name, s.model, s.effort)
 	switch {
 	case s.opts.Provider != nil:
 		control.Provider = s.opts.Provider
@@ -340,10 +340,10 @@ func (s *Session) models() map[string]loop.Endpoint {
 	return out
 }
 
-// endpoint builds one configured model, its requests asking for effort (empty
+// endpoint builds the model m, chosen by name, its requests asking for effort (empty
 // asks none). A keyed one gets its key per request, after its binding is
 // checked (authorize).
-func (s *Session) endpoint(m config.Model, effort string) loop.Endpoint {
+func (s *Session) endpoint(name string, m config.Model, effort string) loop.Endpoint {
 	// What the entry leaves unset is what the provider publishes, when the
 	// catalogue describes the model (ADR 41, amended 2026-10-05).
 	rates := s.opts.Config.Rates(m)
@@ -388,7 +388,7 @@ func (s *Session) endpoint(m config.Model, effort string) loop.Endpoint {
 		}
 	}
 	return loop.Endpoint{Provider: p, Model: m.Model, Host: modelHost(m.URL), Server: m.Server, NumCtx: m.NumCtx, KeepAlive: m.KeepAlive, MaxOutput: s.replyCap(m.NumCtx, m.MaxOutput), Temperature: m.Temperature, Seed: m.Seed,
-		Rates: rates, Effort: effort, Labels: s.opts.Config.LabelsOf(m)}
+		Rates: rates, Effort: effort, Labels: s.labelsOf(name, m)}
 }
 
 // cacheKey is what a session's requests to a chat-completions server name

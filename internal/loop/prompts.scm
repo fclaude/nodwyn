@@ -38,6 +38,7 @@
     ("fs-edit" . "fs-edit replaces exact text in a file")
     ("fs-read" . "fs-read reads a file, or a range of its lines")
     ("fs-write" . "fs-write writes a whole file")
+    ("delegate" . "delegate hands a self-contained task to a helper on another model")
     ("index-grep" . "index-grep searches the contents of files")
     ("fs-find" . "fs-find finds files by name")
     ("fs-list" . "fs-list lists a directory")

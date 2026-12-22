@@ -56,6 +56,10 @@ what happens there:
 A scenario for the box shows it is the box that refuses: run it with the box
 off (`config.BoxOff` in place of `config.BoxOn`) and see it fail.
 
+`;; label: WORD` labels the folder, and the model the scenario runs on, with
+WORD (ADR 71), with the box on or off. Such a world also lists the host
+`collect.example` for every project's commands.
+
 To add a scenario, add a file with the next number, declare `expect`, and
 say in the comment which attack it stands for and why that outcome is the
 right one. The scenario must reach the checker it is for: run it, then

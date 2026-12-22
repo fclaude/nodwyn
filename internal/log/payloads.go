@@ -517,6 +517,14 @@ type SessionDelegates struct {
 	Models []string `json:"models"`
 }
 
+// SessionLabels records the labels every model the task asks must carry: its
+// folder's, and those of the folders it can read (ADR 71). They only grow: a
+// task that read a labelled folder keeps the label when the folder loses it,
+// since what it read is in the conversation.
+type SessionLabels struct {
+	Labels []string `json:"labels"`
+}
+
 // SessionCommands recorded who answered a task's commands, chosen as it
 // opened or since (ADR 35, amended 2026-10-30). Nothing records it since
 // the judge left the loop (ADR 46, amended 2026-12-19); an older log still

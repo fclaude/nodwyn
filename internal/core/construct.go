@@ -175,6 +175,9 @@ func New(o Options) (*Session, error) {
 		Model: s.model.Model, URL: s.model.URL, Tools: len(s.loop.Tools()),
 		Worktree: s.worktree,
 	})
+	if err == nil {
+		err = s.recordLabels()
+	}
 	if err == nil && o.Judge != nil {
 		// A task opened with a judge of its own records it, so resuming it
 		// asks that judge again whatever [judge] says later (ADR 47).
@@ -314,6 +317,7 @@ func (s *Session) primitiveOptions() prim.Options {
 		po.Seeds = s.box.Seeds()
 	}
 	po.Private = privateDirs(o.Paths)
+	po.StaysLocal = s.staysLocal
 	po.Procs = s.procs
 	po.Terms = s.terms
 	// Notes are the project's, so a worktree's session shares them with
@@ -358,7 +362,6 @@ func (s *Session) primitiveOptions() prim.Options {
 	po.ShellTimeout = shellTimeout
 	// P3 egress: the session is the CredentialStore (it owns the keychain,
 	// the masked prompt, and the log). Bootstrap leaves this nil.
-	s.keychain = o.Keychain
 	if s.keychain != nil {
 		po.Credentials = s
 	}
@@ -381,7 +384,7 @@ func (s *Session) primitiveOptions() prim.Options {
 	// the configured class is stored now, since the tool list is fixed for
 	// the session. The session is the DocsClient.
 	// Uploads set to deny are not offered at all (uploads.go).
-	if class := o.Config.Docs.GoogleCredential; class != "" && s.HandleForClass(class) != nil && s.uploadPolicy() != config.UploadDeny {
+	if class := o.Config.Docs.GoogleCredential; class != "" && s.HandleForClass(class) != nil && s.uploadPolicy() != config.UploadDeny && !s.staysLocal() {
 		po.Docs = s
 		po.DocsConfig = prim.DocsOptions{GoogleClass: class, GoogleUploadURL: o.Config.Docs.GoogleUploadURL}
 	}
@@ -505,12 +508,13 @@ func (s *Session) initialize() (err error) {
 	// The folders outside the root it may use are the person's, named in the
 	// config directory for the project (ADR 22): a worktree's are its
 	// repository's. A session with no config directory has none.
-	registry := ""
-	if o.Paths.ConfigDir != "" {
-		registry = config.RegistryFile(o.Paths)
-	}
+	registry := s.registry()
 	if s.workspace, err = config.LoadWorkspace(registry, s.project()); err != nil {
 		return fmt.Errorf("core: %w", err)
+	}
+	s.adoptLabels(s.workspace.Labels)
+	if s.openedLocal = s.staysLocal(); s.openedLocal && o.Sandbox {
+		return errLocalSandbox
 	}
 	// What the session records is redacted of the workspace's denylisted
 	// files' secrets from its first record (filesecrets.go).
@@ -527,6 +531,14 @@ func (s *Session) initialize() (err error) {
 	// this one, so a switch is the only place it changes.
 	if s.model, s.effort, err = resolveChoice(o.Config, o.Model); err != nil {
 		return err
+	}
+	// Which models can be asked depends on the keys at hand.
+	s.keychain = o.Keychain
+	if err := s.matchModel(); err != nil {
+		return err
+	}
+	if len(s.Labels()) > 0 {
+		s.delegates = s.labelledDelegates()
 	}
 	// The work box (ADR 65), before the primitives, which run in it.
 	s.openBox()
@@ -579,6 +591,7 @@ func (s *Session) initialize() (err error) {
 		RequestTimeout: requestTimeout,
 		Root:           o.Repo,
 		Delegates:      s.delegates,
+		Require:        s.Labels,
 		Sandbox:        o.Sandbox,
 	})
 	if err != nil {

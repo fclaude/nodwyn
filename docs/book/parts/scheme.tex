@@ -1176,7 +1176,8 @@ The default loop's own procedures (\code{nodwyn-turn}, \code{agent-turn},
 definitions, not primitives; \file{docs/scheme.md} \S9 lists them.
 \code{(delegate-models)} is a primitive: the configured models this task's
 model may hand work to with the \code{delegate} tool, chosen when the task
-opened (none by default, which leaves the tool out). So is
+opened (none by default, which leaves the tool out; in a folder with a
+label, every other model that carries it, \adr{71}). So is
 \code{(tool-names)}, the tools the model is offered: a helper is offered all
 of them but \code{delegate}.
 \code{(sandbox?)} says whether the run is in sandbox mode

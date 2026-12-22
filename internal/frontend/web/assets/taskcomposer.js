@@ -136,13 +136,14 @@ export const composerMethods = {
     const canJudge = this.conn.has("session.judge.set");
     picker.update({
       desk: this.desk,
+      labels: this.info?.labels || [],
       selection,
       extra,
       unavailable: !!m.unavailable,
       disabled: !canChoose || this.changing || this.uploading || running,
       notes,
       onPick: (sel, reset) => this.chooseModel(sel, reset),
-      ...(judge
+      ...(judge && !this.info?.labels?.length
         ? {
             judge: judge.server || "",
             judgeDisabled: !canJudge || this.judging || this.busy,

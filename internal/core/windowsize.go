@@ -33,7 +33,7 @@ import (
 func (s *Session) sizeWindow(control loop.Endpoint) (loop.Endpoint, config.Window, int, string, string) {
 	w := s.opts.Config.Window
 	from := ""
-	if reporter, ok := control.Provider.(llm.ContextReporter); ok && control.NumCtx == 0 {
+	if reporter, ok := control.Provider.(llm.ContextReporter); ok && control.NumCtx == 0 && len(loop.Missing(s.Labels(), control.Labels)) == 0 {
 		n, err := contextLength(reporter, control.Server, control.Model)
 		if err != nil {
 			like, host, found := s.opts.Config.Like(control.Model)

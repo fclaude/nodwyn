@@ -133,6 +133,10 @@ func Resume(o Options, id string) (_ *Session, err error) {
 		delegates = keepConfigured(o.Config, rec.Models)
 	}
 	s = &Session{opts: o, id: id, logw: writer, out: make(chan event.Event, o.EventBuffer+len(pending)+5), prompts: map[string]pendingConfirmation{}, secrets: map[string]pendingSecret{}, worktree: info.Worktree, modelLost: gone, judge: judge, delegates: delegates, spendBefore: spendBefore}
+	// It keeps the labels it was under too, whatever its folder's are now.
+	s.resumed = true
+	kept := lastLabels(choices)
+	s.adoptLabels(kept)
 	// A task keeps its limits as they were left (ADR 49): a scheduled task
 	// is resumed for every run.
 	for _, ev := range choices {
@@ -155,6 +159,11 @@ func Resume(o Options, id string) (_ *Session, err error) {
 	}
 	if _, err = s.Record(log.KindSessionResume, log.SessionStart{Context: s.loop.WindowContext(), Version: o.Version, Repo: o.Repo, Provider: s.opts.Provider.Name(), Model: s.model.Model, URL: s.model.URL, Tools: len(s.loop.Tools()), Worktree: s.worktree}); err != nil {
 		return nil, err
+	}
+	if len(s.Labels()) > len(kept) {
+		if err = s.recordLabels(); err != nil {
+			return nil, err
+		}
 	}
 	// Resolve missing results for the model's transcript without executing
 	// them, after session.resume: recorded before it, a recovery result

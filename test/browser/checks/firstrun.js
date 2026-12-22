@@ -180,7 +180,7 @@ check(async () => {
     await page.click("button:has-text('Add this folder')");
     await page.waitForSelector(`.ws-row strong:has-text('${name}')`);
   }
-  assert.deepStrictEqual(sent.of("workspace.save")[1], { path: `${root}/receipts`, name: "Receipts", mounts: [{ path: `${root}/reference`, access: "read" }], earlier_tasks: false });
+  assert.deepStrictEqual(sent.of("workspace.save")[1], { path: `${root}/receipts`, name: "Receipts", mounts: [{ path: `${root}/reference`, access: "read" }], earlier_tasks: false, label: "" });
   assert.ok(!fs.existsSync(`${root}/receipts/.nodwyn`), "a mount was written into the folder");
   await page.waitForSelector(".ws-row:has-text('Receipts') >> text=read only");
   await page.click("button[aria-label='Forget Letters']");

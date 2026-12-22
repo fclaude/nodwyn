@@ -62,6 +62,27 @@ mounts again on Workspaces. Changing them is your decision, in the console
 or by editing the file, and applies to tasks started afterwards.
 \end{careful}
 
+\section{A label: who may see the folder}
+
+A folder may carry a \code{label}, and then a task that can read it asks
+only models that carry it too (\adr{71}):
+
+\begin{toml}
+[[workspace]]
+name = "Letters"
+path = "/home/me/letters"
+label = "local"
+\end{toml}
+
+The host checks every request as it is about to be sent, so it holds for your
+own Scheme as well: \code{(sub-agent s task tools "x" '((model . "far")))} in
+such a folder raises an error and sends nothing. \code{delegate} is offered
+whenever another model has the label, without ticking any. The word is yours,
+except for \code{local}, which also closes the network: commands stay in the
+work box and reach no host, remote tools are not started, and nobody is asked
+to make an exception. Labels only grow for a task: taking one off the folder
+does not free a task that already read it.
+
 \section{Undo where git is not the undo}
 
 Writes in the folder go ahead without asking (Chapter~\ref{ch:primitives}),

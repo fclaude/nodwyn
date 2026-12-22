@@ -59,7 +59,7 @@ func TestLabelsChangeInAnOpenSession(t *testing.T) {
 		t.Fatalf("before the edit:\n%s", got)
 	}
 	toolsBefore := len(r.s.loop.Tools())
-	r.s.SetLabels(config.Config{Models: map[string]config.Model{"fast": {Labels: []string{"careful", "slow"}}}})
+	r.s.SetLabels(config.Config{Models: map[string]config.Model{"fast": {Provider: "openai", URL: helper.URL + "/v1", Model: "small", Labels: []string{"careful", "slow"}}}})
 	if got := r.eval(`(assoc-ref (model-info "fast") 'labels)`); got != `("careful" "slow")` {
 		t.Fatalf("model-info after the edit = %s", got)
 	}

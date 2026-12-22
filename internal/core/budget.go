@@ -77,6 +77,9 @@ func (g turnGate) Before(ctx context.Context, p *scheme.Prim, args []scheme.Valu
 	if err := g.s.unplanned(p); err != nil {
 		return err
 	}
+	if err := g.s.leaves(p); err != nil {
+		return err
+	}
 	if err := g.Gate.Before(ctx, p, args); err != nil {
 		return err
 	}

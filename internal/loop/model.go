@@ -144,6 +144,10 @@ func (l *Loop) askWithin(ctx context.Context, name string, offer toolOffer, head
 	if err != nil {
 		return nil, false, 0, err
 	}
+	if err := l.allowed(name, ep); err != nil {
+		_ = l.record(log.KindNote, log.Note{Text: "model request refused: " + err.Error()})
+		return nil, false, 0, err
+	}
 	pol, ceiling := l.policy()
 	highWater := pol.HighWater
 	if headroom && ceiling > pol.HighWater {
@@ -322,6 +326,36 @@ func hasUserMessage(msgs []llm.Message) bool {
 		}
 	}
 	return false
+}
+
+// allowed refuses a request to a model that lacks a label the task's folder
+// asks for (ADR 71). Every request to a model is sent by askWithin, whoever
+// asked for it (the turn, a sub-agent, the title, a project's own strategy), so
+// this is the one place it is decided, before the request is built.
+func (l *Loop) allowed(name string, ep Endpoint) error {
+	if l.cfg.Require == nil {
+		return nil
+	}
+	missing := Missing(l.cfg.Require(), ep.Labels)
+	if len(missing) == 0 {
+		return nil
+	}
+	who := ep.Model
+	if name != ControlModel {
+		who = name + " (" + ep.Model + ")"
+	}
+	return fmt.Errorf("this folder is labelled %s and the model %s is not, so nothing was sent to it", strings.Join(missing, " and "), who)
+}
+
+// Missing are the labels of want that have lacks.
+func Missing(want, have []string) []string {
+	var out []string
+	for _, l := range want {
+		if !slices.Contains(have, l) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // endpoint resolves a model name in the registry.

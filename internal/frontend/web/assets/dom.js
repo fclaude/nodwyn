@@ -263,3 +263,11 @@ export function removal({ label, verb = label, consequence, asking, ask, cancel,
     h("button", { type: "button", class: "btn small ghost", onclick: cancel }, "Cancel"),
   ];
 }
+
+// labelBadge says which labels a folder or a task is under, or is null: only
+// models with them are asked there, and "local" reaches no network (ADR 71).
+export function labelBadge(labels) {
+  if (!labels?.length) return null;
+  const local = labels.includes("local");
+  return h("span", { class: "badge plain folder-label", title: `Only models labelled ${labels.join(" and ")} are asked here.${local ? " Its commands and tools reach no network, and nobody is asked to allow one." : ""}` }, labels.join(", "));
+}

@@ -70,15 +70,3 @@ func lastDelegates(events []log.Event) (rec log.SessionDelegates, found bool) {
 	}
 	return log.SessionDelegates{}, false
 }
-
-// SetLabels gives the configured models the labels c holds now, so a label
-// edited in Settings reaches a task that is already open. Only labels move:
-// where a model's requests go, and the tools offered, are fixed for the
-// session.
-func (s *Session) SetLabels(c config.Config) {
-	labels := make(map[string][]string, len(c.Models))
-	for name, m := range c.Models {
-		labels[name] = c.LabelsOf(m)
-	}
-	s.loop.SetLabels(labels)
-}

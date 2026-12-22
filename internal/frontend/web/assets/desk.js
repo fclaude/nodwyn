@@ -170,6 +170,17 @@ export class Desk {
   workspace(path) {
     return this.workspaces.find((w) => w.path === path) || null;
   }
+  // labelsOf are the labels a model must carry to be asked by a task in the
+  // folder at path (ADR 71): the daemon's word on a named folder, and for
+  // another those of the named ones it is in or holds, as the daemon finds
+  // them when the task opens.
+  labelsOf(path) {
+    const ws = this.workspace(path);
+    if (ws) return ws.labels || [];
+    const within = (a, b) => a === b || a.startsWith(`${b.replace(/\/+$/, "")}/`);
+    const near = path ? this.workspaces.filter((w) => w.label && (within(path, w.path) || within(w.path, path))) : [];
+    return [...new Set(near.map((w) => w.label))].sort();
+  }
   // folderName is what a folder is called: its workspace name, or its last
   // path element.
   folderName(path) {

@@ -385,6 +385,7 @@ func (b *taskBrowser) open() (*browser.Session, error) {
 		return nil, err
 	}
 	proxy.Dial, proxy.List = browserDial, "[browser] sites in config.toml"
+	proxy.Refuse = b.refuse
 	var wrap func(*exec.Cmd) error
 	downloads := ""
 	if b.box != nil {
@@ -459,6 +460,15 @@ func (s *Session) closeBrowser() {
 	if s.browser != nil {
 		s.browser.close()
 	}
+}
+
+// refuse is why the browser may not reach host whatever its lists say: the
+// task stays local, and host is not the task's own server.
+func (b *taskBrowser) refuse(host string) string {
+	if loopbackName(host) {
+		return ""
+	}
+	return b.rec.s.refuseHost(host)
 }
 
 // boxDial connects the browser's proxy to a host: localhost to the work
@@ -539,6 +549,12 @@ func (g browserGuard) CheckURL(ctx context.Context, r browser.Request) error {
 	if p := u.Port(); p != "" {
 		if n, err := strconv.Atoi(p); err == nil {
 			port = n
+		}
+	}
+	if g.b != nil {
+		if why := g.b.refuse(host); why != "" {
+			g.rec.report(egress.Report{Method: r.Method, Host: host, Port: port, Reason: why}, false)
+			return errors.New(why)
 		}
 	}
 	if g.allow[net.JoinHostPort(host, strconv.Itoa(port))] {

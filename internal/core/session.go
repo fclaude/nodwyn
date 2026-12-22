@@ -86,6 +86,12 @@ type Session struct {
 	queued      *ModelChoice
 	modelNotice string
 	modelLost   string
+	// labels are those every model the task asks must carry (labels.go);
+	// openedLocal is whether they held "local" when its box was made, and
+	// resumed whether the task was opened before.
+	labels      taskLabels
+	openedLocal bool
+	resumed     bool
 	// contextUnknown is why the window keeps its default size, when nothing
 	// says how much context the model holds (sizeWindow, ModelState).
 	contextUnknown string
@@ -342,6 +348,12 @@ func (s *Session) runTurn(ctx context.Context, text string, required, reviewed b
 		s.planned.Store(false)
 		s.reviewed.Store(false)
 	}()
+	// A label written into workspaces.toml by hand counts from the next turn;
+	// a file that cannot be read says nothing of what may leave, so no turn
+	// starts on it.
+	if err := s.RefreshLabels(); err != nil {
+		return err
+	}
 	safe, err := s.Record(log.KindUserMsg, log.UserMsg{Text: text})
 	if err != nil {
 		return err

@@ -239,7 +239,7 @@ func (s *Session) SetModel(c ModelChoice) (ModelState, error) {
 	if err != nil {
 		return ModelState{}, err
 	}
-	if err := s.reachable(m); err != nil {
+	if err := s.reachable(c.Name, m); err != nil {
 		return ModelState{}, err
 	}
 	done, busy, err := s.beginSwitch()
@@ -255,15 +255,16 @@ func (s *Session) SetModel(c ModelChoice) (ModelState, error) {
 }
 
 // reachable says whether a conversation can ask m at all: it names a model,
-// and its key, if it has one, is in a keychain this task has.
-func (s *Session) reachable(m config.Model) error {
+// its key, if it has one, is in a keychain this task has, and it carries the
+// labels the task's folder asks for. name is the entry it was chosen by.
+func (s *Session) reachable(name string, m config.Model) error {
 	if m.URL == "" || m.Model == "" {
 		return errors.New("there is nothing to switch to: config.toml's [control] model has no url or model id; choose a [models.NAME] entry, or a [servers.NAME] and the model on it")
 	}
 	if m.Credential != "" && s.keychain == nil {
 		return fmt.Errorf("the %s key is in a keychain this task does not have: unlock it, then close and resume the task", m.Credential)
 	}
-	return nil
+	return s.mismatch(name, m)
 }
 
 // beginSwitch holds the session for one model switch: no turn or attachment
@@ -338,7 +339,7 @@ func (s *Session) applyQueued(c ModelChoice) {
 	}
 	m, effort, err := resolveChoice(s.opts.Config, c)
 	if err == nil {
-		err = s.reachable(m)
+		err = s.reachable(c.Name, m)
 	}
 	if err != nil {
 		fail(err)
@@ -385,7 +386,7 @@ func (s *Session) switchModel(c ModelChoice, m config.Model, effort string) (Mod
 	// The window is what opening the conversation on this model would give
 	// it: sized for its context, asked of the server's model list when
 	// config.toml does not say it.
-	ep, win, ceiling, sizing, unknown := s.sizeWindow(s.endpoint(m, effort))
+	ep, win, ceiling, sizing, unknown := s.sizeWindow(s.endpoint(c.Name, m, effort))
 	marks := window.Policy{HighWater: win.HighWater, LowWater: win.LowWater, MaxResultTokens: win.MaxResultTokens}
 	if err := s.fitsModel(m, ep, marks); err != nil {
 		return ModelState{}, err

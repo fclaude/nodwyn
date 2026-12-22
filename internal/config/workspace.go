@@ -32,7 +32,16 @@ type Workspace struct {
 	// EarlierTasks lets the model search the folder's other tasks and
 	// recall their events (ADR 50 §9); off unless the person turned it on.
 	EarlierTasks bool `json:"earlier_tasks"`
+	// Labels are the labels of every folder a session here can read: its
+	// own, a mounted one's, and those of a labelled folder it is in or
+	// holds. Each model asked must carry them all (ADR 71).
+	Labels []string `json:"labels"`
 }
+
+// LabelLocal is the label that keeps a folder's work on the person's own
+// machines: besides asking only the models that carry it, as any label does,
+// its tasks reach no network (ADR 71).
+const LabelLocal = "local"
 
 // LoadWorkspace is the workspace at root as the registry at registry names
 // it: its mounts, absolute and cleaned, or none for a folder it does not
@@ -46,12 +55,39 @@ func LoadWorkspace(registry, root string) (Workspace, error) {
 		return Workspace{}, err
 	}
 	root = CanonicalPath(root)
+	var ws Workspace
 	for _, r := range list {
 		if CanonicalPath(r.Path) == root {
-			return Workspace{Mounts: r.Mounts, EarlierTasks: r.EarlierTasks}.normalize(root)
+			if ws, err = (Workspace{Mounts: r.Mounts, EarlierTasks: r.EarlierTasks}).normalize(root); err != nil {
+				return Workspace{}, err
+			}
+			break
 		}
 	}
-	return Workspace{}, nil
+	ws.Labels = LabelsWithin(list, root, ws.Mounts)
+	return ws, nil
+}
+
+// LabelsWithin are the labels of the folders in list that share files with
+// root or a mount, sorted: a label follows the files, so naming the folder
+// above or below a labelled one, or mounting it, does not shed it.
+func LabelsWithin(list []Registered, root string, mounts []Mount) []string {
+	reads := []string{root}
+	for _, m := range mounts {
+		reads = append(reads, CanonicalPath(m.Path))
+	}
+	within := func(a, b string) bool {
+		return a == b || strings.HasPrefix(a, strings.TrimSuffix(b, "/")+"/")
+	}
+	var labels []string
+	for _, r := range list {
+		path := CanonicalPath(r.Path)
+		if r.Label != "" && slices.ContainsFunc(reads, func(p string) bool { return within(p, path) || within(path, p) }) {
+			labels = append(labels, r.Label)
+		}
+	}
+	slices.Sort(labels)
+	return slices.Compact(labels)
 }
 
 func (ws Workspace) normalize(root string) (Workspace, error) {
@@ -106,6 +142,10 @@ type Registered struct {
 	// tasks (ADR 50 §9). A repository cannot turn it on: this file is the
 	// console's, in the config directory no model can reach.
 	EarlierTasks bool `toml:"earlier_tasks,omitempty" json:"earlier_tasks"`
+	// Label is what a model must be labelled to be asked anything by a task
+	// that can read this folder, "" for no such rule (ADR 71). It is here for
+	// the reason EarlierTasks is: a repository cannot take it off.
+	Label string `toml:"label,omitempty" json:"label"`
 }
 
 type registry struct {
@@ -214,6 +254,9 @@ func SaveRegistered(path string, entry Registered) (Registered, error) {
 	}
 	if !filepath.IsAbs(entry.Path) {
 		return Registered{}, errors.New("workspaces: path must be absolute")
+	}
+	if entry.Label != "" && !labelPattern.MatchString(entry.Label) {
+		return Registered{}, fmt.Errorf("workspaces: the label %q must be a lower-case word of letters, digits, - and _, as a model's is", entry.Label)
 	}
 	// A folder is one entry however its path is spelled, as LoadWorkspace
 	// finds it: another spelling replaces it rather than adding one that
@@ -344,6 +387,9 @@ func writeRegistry(path string, r registry) error {
 		fmt.Fprintf(&b, "\n[[workspace]]\nname = %s\npath = %s\n", quote(r.Name), quote(r.Path))
 		if r.EarlierTasks {
 			b.WriteString("earlier_tasks = true\n")
+		}
+		if r.Label != "" {
+			fmt.Fprintf(&b, "label = %s\n", quote(r.Label))
 		}
 		for _, m := range r.Mounts {
 			fmt.Fprintf(&b, "\n[[workspace.mount]]\npath = %s\naccess = %s\n", quote(m.Path), quote(m.Access))

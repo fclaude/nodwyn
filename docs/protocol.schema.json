@@ -519,6 +519,15 @@
         "earlier_tasks": {
           "type": "boolean"
         },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "mounts": {
           "items": {
             "$ref": "#/$defs/config.Mount"
@@ -531,7 +540,8 @@
       },
       "required": [
         "mounts",
-        "earlier_tasks"
+        "earlier_tasks",
+        "labels"
       ],
       "type": "object"
     },
@@ -2844,6 +2854,23 @@
       ],
       "type": "object"
     },
+    "log.SessionLabels": {
+      "properties": {
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "labels"
+      ],
+      "type": "object"
+    },
     "log.SessionLimits": {
       "properties": {
         "actions": {
@@ -3768,6 +3795,9 @@
     },
     "payload.session.judge": {
       "$ref": "#/$defs/log.SessionJudge"
+    },
+    "payload.session.labels": {
+      "$ref": "#/$defs/log.SessionLabels"
     },
     "payload.session.limits": {
       "$ref": "#/$defs/log.SessionLimits"
@@ -10154,6 +10184,15 @@
         "judge": {
           "$ref": "#/$defs/core.JudgeState"
         },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "limits": {
           "$ref": "#/$defs/budget.Task"
         },
@@ -10220,6 +10259,7 @@
         "mcp",
         "judge",
         "delegates",
+        "labels",
         "limits"
       ],
       "type": "object"
@@ -10846,6 +10886,18 @@
         "git": {
           "type": "boolean"
         },
+        "label": {
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "mounts": {
           "items": {
             "$ref": "#/$defs/config.Mount"
@@ -10867,7 +10919,9 @@
         "path",
         "mounts",
         "git",
-        "earlier_tasks"
+        "earlier_tasks",
+        "label",
+        "labels"
       ],
       "type": "object"
     },
@@ -10888,6 +10942,16 @@
           "anyOf": [
             {
               "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
             },
             {
               "type": "null"
@@ -12252,6 +12316,30 @@
             },
             "payload": {
               "$ref": "#/$defs/log.SessionJudge"
+            },
+            "seq": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "seq",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "session.labels"
+            },
+            "payload": {
+              "$ref": "#/$defs/log.SessionLabels"
             },
             "seq": {
               "minimum": 0,

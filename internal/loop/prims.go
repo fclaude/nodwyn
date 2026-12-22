@@ -231,7 +231,7 @@ func (l *Loop) install() error {
 		{
 			Name: "delegate-models",
 			Meta: scheme.Meta{
-				Doc:    "The configured models this task's model may hand work to with the delegate tool, chosen when the task opened: names model-turn accepts, sorted; empty by default. The control model is never in it.",
+				Doc:    "The configured models this task's model may hand work to with the delegate tool, chosen when the task opened: names model-turn accepts, sorted; none by default, and in a labelled folder every other model that carries its labels. The control model is never in it.",
 				Hidden: true,
 				Origin: "builtin",
 			},

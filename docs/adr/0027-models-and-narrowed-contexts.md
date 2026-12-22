@@ -233,3 +233,13 @@ next one on that host, with the model and judge chosen there (ADR 41,
 amended 2026-10-27), because the person asked for every choice they make
 there to be the next task's default. A task with none still works with its
 own model alone, and `delegates` is still refused to a paired device.
+
+## Amendment 2026-12-21: in a labelled folder the label chooses the helpers
+
+A folder may carry a label (ADR 71), and only models that carry it are asked
+there. The task's model may then hand work to every other one with nothing
+ticked: ticking was the consent that the work may go to a model's provider, and
+the label gives that consent once, for the folder. `delegate` joins the lean
+tool list when there is a model to hand work to, so `nodwyn run` has it too; the
+helper of a lean task is offered the lean tools. A folder without a label is as
+before: none unless ticked.

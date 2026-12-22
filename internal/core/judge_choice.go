@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/fclaude/brote/scheme"
@@ -105,8 +106,12 @@ func (s *Session) judgeConfig() config.Config {
 	return c
 }
 
-// judgeSpec is the task's judge now, false when it has none.
+// judgeSpec is the task's judge now, false when it has none. A judge carries
+// no label, so a task in a labelled folder has none (ADR 71).
 func (s *Session) judgeSpec() (config.JudgeSpec, bool) {
+	if len(s.Labels()) > 0 {
+		return config.JudgeSpec{}, false
+	}
 	cfg := s.judgeConfig()
 	s.mu.Lock()
 	server := s.judge
@@ -196,6 +201,9 @@ func (s *Session) setJudge(cfg config.Config, server, actor string) (JudgeState,
 	defer done()
 	if err := CheckJudge(cfg, s.keychain, server); err != nil {
 		return JudgeState{}, err
+	}
+	if labels := s.Labels(); server != "" && len(labels) > 0 {
+		return JudgeState{}, fmt.Errorf("this folder is labelled %s, and a judge carries no label: its tasks have none", strings.Join(labels, " and "))
 	}
 	if _, ok := s.interp.Lookup("judge-yes-no"); server != "" && !ok {
 		return JudgeState{}, errors.New("this task opened with no judge it could ask (no keychain open, or judge.content is \"none\"), so it cannot ask one now: close it and resume it")

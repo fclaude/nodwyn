@@ -1,7 +1,7 @@
 // The task view's heading: the task's name and where it runs, its state,
 // and its actions (Stop, Resume, the menu of rarer ones, renaming and
 // deleting). Its methods are TaskView's (task.js mixes them in).
-import { h, icon, shortPath, clock, ago, toast, toastError } from "./dom.js";
+import { h, icon, shortPath, clock, ago, toast, toastError, labelBadge } from "./dom.js";
 import { keychainForm } from "./setup.js";
 import { effortLabel } from "./modelpicker.js";
 import { manageSchedule } from "./schedule.js";
@@ -86,6 +86,7 @@ export const headMethods = {
       item.worktree ? h("span", { class: "badge plain mono", title: `In its own git worktree at ${item.worktree.path}` }, icon("commit", 13), item.worktree.branch) : null,
       item.started ? h("span", { class: "started" }, `· started ${sameDay(item.started) ? clock(item.started) : ago(item.started)}`) : null,
       !item.open && this.logModel ? h("span", { class: "started", id: "saved-model" }, `· ${this.logModel.model}${this.logModel.effort ? ` · ${effortLabel(this.logModel.effort)} effort` : ""}, as it was left`) : null,
+      labelBadge(item.open ? this.info?.labels : null),
       item.archived ? h("span", { class: "badge plain" }, "archived") : null,
     );
     const canRename = this.conn.has("session.rename");

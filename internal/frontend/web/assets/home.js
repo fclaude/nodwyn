@@ -1,6 +1,6 @@
 // Home: start anything, and see what needs you across every task, on every
 // host the window shows (ADR 54).
-import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename } from "./dom.js";
+import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename, labelBadge } from "./dom.js";
 import { newSchedule, nextLine, scheduleTime, scheduleActions } from "./schedule.js";
 import { takeNewWorkflow } from "./workflows.js";
 import { summary } from "./prompts.js";
@@ -8,7 +8,7 @@ import { keychainForm } from "./setup.js";
 import { firstModel } from "./models.js";
 import { Attachments, isImage } from "./attach.js";
 import { keepDraft } from "./taskcomposer.js";
-import { ModelPicker, defaultSelection, choicesOf, blocked, defaultJudge, judgesOf } from "./modelpicker.js";
+import { ModelPicker, defaultSelection, choicesOf, choiceNamed, carries, blocked, defaultJudge, judgesOf } from "./modelpicker.js";
 import { hostState } from "./hosts.js";
 import { usd } from "./transcript.js";
 
@@ -196,6 +196,13 @@ function helpersBox(desk, driving, changed) {
   );
 }
 
+// labelledHelpers says which models a labelled folder's task may hand work to:
+// every other one with the label, since the label is the leave (ADR 71).
+function labelledHelpers(desk, driving, labels) {
+  const others = helpersOffered(desk, driving).filter((c) => carries(c, labels));
+  return h("p", { class: "hint", id: "labelled-helpers" }, others.length ? `Its model may hand pieces of work to the others labelled ${labels.join(" and ")}: ${others.map((c) => c.model).join(", ")}.` : `No other model is labelled ${labels.join(" and ")}, so its model works alone.`);
+}
+
 function pick(selection, desk) {
   const dflt = defaultSelection(desk);
   keep(desk.host, (e) => {
@@ -363,14 +370,27 @@ export function renderHome(root, ctx, openTimetable = false) {
   const away = target.name && !conn.live ? awayLine(target) : "";
   const hint = away || (several ? `Enter starts the task on ${target.name || "this computer"} · Shift+Enter for a new line` : "Enter starts the task · Shift+Enter for a new line");
   // The line under the composer says why a host is away; the model's
-  // field only says that it is.
-  const where = away ? "Not reachable" : control?.model ? `${control.model}${control.host ? ` · ${control.host}` : ""}` : "no model configured";
+  // field only says that it is. In a labelled folder the daemon starts the
+  // task on a model with the label, which need not be the default (ADR 71).
+  const wanted = desk.labelsOf(st.chosen);
+  const where = away ? "Not reachable" : wanted.length ? `a model labelled ${wanted.join(" and ")}` : control?.model ? `${control.model}${control.host ? ` · ${control.host}` : ""}` : "no model configured";
   // This computer chooses where a task's content goes (ADR 30, ADR 40): a
   // paired device starts tasks on the default model and says which it is.
   // A host that cannot be read now offers no choice: what its desk last
   // held is not what it would start a task on, nor are its warnings.
   const canChoose = conn.live && conn.has("session.model.set") && choicesOf(desk).length > 0;
-  const selection = () => pickedOf(target.name) || defaultSelection(desk);
+  // A labelled folder's task asks only models with the label (ADR 71): when
+  // the one chosen last has none, the first that has it and can be asked is
+  // shown and used, and the choice kept for other folders stays as it was.
+  const labels = () => desk.labelsOf(st.chosen);
+  const selection = () => {
+    const sel = pickedOf(target.name) || defaultSelection(desk);
+    const want = labels();
+    if (!want.length || (sel && carries(choiceNamed(desk, sel.name), want))) return sel;
+    const have = choicesOf(desk).filter((c) => carries(c, want));
+    const c = have.find((c) => !blocked(desk, { name: c.name, effort: "" })) || have[0];
+    return c ? { name: c.name, effort: c.effort || "" } : sel;
+  };
   // The judge is chosen beside the model (ADR 47), on this computer only.
   // Its field is always drawn: with no judge to choose, or a host that does
   // not let this window choose, it says so rather than going away.
@@ -570,7 +590,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   // nothing reads as a broken one.
   const needsFolder = "Choose a folder first.";
   const unready = () =>
-    starting ? "A task is starting." : !conn.live ? (away || "Disconnected.") : desk.keysLocked ? "Unlock your keys first." : !st.chosen ? needsFolder : canChoose && blocked(desk, selection()) ? "The chosen model cannot be used yet." : "";
+    starting ? "A task is starting." : !conn.live ? (away || "Disconnected.") : desk.keysLocked ? "Unlock your keys first." : !st.chosen ? needsFolder : canChoose && blocked(desk, selection(), labels()) ? "The chosen model cannot be used yet." : "";
   const ready = () => canStart && !unready() && !!task.value.trim();
   const submit = h("button", { type: "submit", class: "send-round", "aria-label": "Start the task", disabled: true }, icon("up", 18, 2));
   // sync draws what depends on whether a task can start now.
@@ -626,7 +646,7 @@ export function renderHome(root, ctx, openTimetable = false) {
     : null;
   const optionsCount = h("span", { class: "count", hidden: true });
   const count = () => {
-    const changed = (worktreeBox && !notGit && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && helpersOf(desk, selection()?.name).length ? 1 : 0);
+    const changed = (worktreeBox && !notGit && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && !labels().length && helpersOf(desk, selection()?.name).length ? 1 : 0);
     optionsCount.textContent = String(changed);
     optionsCount.hidden = !changed;
   };
@@ -637,10 +657,12 @@ export function renderHome(root, ctx, openTimetable = false) {
   const helpersSlot = h("span", { class: "helpers-slot" });
   const drawPicker = () => {
     const sel = selection();
-    if (canDelegate) helpersSlot.replaceChildren(...[helpersBox(desk, sel.name, count)].filter(Boolean));
+    const want = labels();
+    if (canDelegate) helpersSlot.replaceChildren(...[want.length ? labelledHelpers(desk, sel?.name, want) : helpersBox(desk, sel.name, count)].filter(Boolean));
     count();
     picker.update({
       desk,
+      labels: want,
       selection: sel,
       onPick: (next, reset) => {
         pick(next, desk);
@@ -648,7 +670,8 @@ export function renderHome(root, ctx, openTimetable = false) {
         sync();
         if (reset) toast("That model takes other efforts: its own default is chosen.");
       },
-      judge: judgeChoice(),
+      // A judge carries no label, so a labelled folder's task has none.
+      judge: want.length ? undefined : judgeChoice(),
       judgeDisabled: !canJudge,
       judgeHint: canJudge ? "" : `${target.name || "This computer"} does not let this window choose a task's judge.`,
       onJudge: (name) => {
@@ -729,16 +752,16 @@ export function renderHome(root, ctx, openTimetable = false) {
           // alone, the picker shows the default and the task starts on it, as
           // a task always did: the daemon pins its effort in the log.
           const params = { repo: st.chosen };
-          const sel = canChoose ? pickedOf(target.name) : null;
+          const sel = canChoose ? (labels().length ? selection() : pickedOf(target.name)) : null;
           if (sel) {
             params.name = sel.name;
             if (sel.effort) params.effort = sel.effort;
           }
           // So is a judge chosen here; left alone, the task asks the
           // default of Settings, as a task always did.
-          if (canJudge && pickedJudgeOf(target.name) !== null) params.judge = pickedJudgeOf(target.name);
+          if (canJudge && !labels().length && pickedJudgeOf(target.name) !== null) params.judge = pickedJudgeOf(target.name);
           // And the helpers ticked, if any.
-          const helpers = canDelegate ? helpersOf(desk, selection()?.name) : [];
+          const helpers = canDelegate && !labels().length ? helpersOf(desk, selection()?.name) : [];
           if (helpers.length) params.delegates = [...helpers].sort();
           // A task starts without limits; they are set on its panel, for
           // the few tasks that want one (ADR 49, amended 2026-10-27).
@@ -859,6 +882,7 @@ export function renderHome(root, ctx, openTimetable = false) {
           },
         },
         desk.folderName(folder),
+        labelBadge(desk.labelsOf(folder)),
       ),
     );
   }

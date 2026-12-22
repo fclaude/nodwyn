@@ -116,6 +116,9 @@ type Options struct {
 	// session resolved them (XDG overrides included); the denylist refuses
 	// them to every path argument, like the default places it names.
 	Private []string
+	// StaysLocal, when set, is whether the task may send nothing off this
+	// computer now (ADR 71): git-land then lands on the local branch alone.
+	StaysLocal func() bool
 	// Judge is optional: nil disables its primitives. The host owns
 	// credential injection, redaction, transport and recording; settings are
 	// ordinary data. JudgeConfig is the judge the task starts with, which

@@ -125,6 +125,11 @@ type Proxy struct {
 	// someone is asked (ADR 65). Its reason is what a refusal says. It must
 	// be safe to call concurrently.
 	Ask func(ctx context.Context, host string, port int) (allowed bool, reason string)
+	// Refuse, when set, is asked first, about every host: a reason it gives
+	// refuses the connection whatever the list and Ask would say, as a task
+	// that stays on this computer does (ADR 71). It must be safe to call
+	// concurrently.
+	Refuse func(host string) (reason string)
 }
 
 // New makes a proxy for the allowlist entries. report receives every
@@ -164,6 +169,11 @@ func (p *Proxy) allowed(host string, port int) bool {
 // decide reports whether a connection to host:port goes ahead: on the
 // list, or allowed by Ask. The reason is what a refusal says.
 func (p *Proxy) decide(ctx context.Context, host string, port int) (bool, string) {
+	if p.Refuse != nil {
+		if why := p.Refuse(host); why != "" {
+			return false, why
+		}
+	}
 	if p.allowed(host, port) {
 		return true, ""
 	}
@@ -175,7 +185,7 @@ func (p *Proxy) decide(ctx context.Context, host string, port int) (bool, string
 
 // refusal is what a refused client reads.
 func (p *Proxy) refusal(host, why string) string {
-	if p.Ask == nil {
+	if p.Ask == nil && p.Refuse == nil {
 		return "nodwyn-egress: " + host + " is not on " + p.List
 	}
 	return "nodwyn-egress: " + host + ": " + why

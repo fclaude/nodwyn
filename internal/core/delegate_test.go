@@ -50,7 +50,9 @@ func TestDelegateToExposedModels(t *testing.T) {
 	if len(seen) != 1 || !strings.Contains(seen[0].body, "find the answer") || strings.Contains(seen[0].body, "research this") {
 		t.Fatalf("the helper saw %d requests, or the conversation: %+v", len(seen), seen)
 	}
-	if strings.Contains(seen[0].body, `"name":"delegate"`) || !strings.Contains(seen[0].body, `"name":"fs-read"`) {
+	// Nobody approves this task's calls, so it has the lean tools, and so
+	// has its helper.
+	if strings.Contains(seen[0].body, `"name":"delegate"`) || !strings.Contains(seen[0].body, `"name":"shell-exec"`) || strings.Contains(seen[0].body, `"name":"fs-read"`) {
 		t.Fatalf("the helper is not offered the other tools alone:\n%s", seen[0].body)
 	}
 	if n, want := replayAll(t, r.logb), len(r.srv.Requests)+1; n != want {

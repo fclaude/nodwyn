@@ -30,6 +30,10 @@ type workspaceInfo struct {
 	Git    bool           `json:"git"`
 	// EarlierTasks: the model may search this folder's other tasks (ADR 50).
 	EarlierTasks bool `json:"earlier_tasks"`
+	// Label is the folder's own, "" for none; Labels are those every model a
+	// task here asks must carry, the folders it can read included (ADR 71).
+	Label  string   `json:"label"`
+	Labels []string `json:"labels"`
 }
 type workspaceSaveParams struct {
 	Path   string         `json:"path"`
@@ -39,6 +43,9 @@ type workspaceSaveParams struct {
 	// absent keeps what was saved, so a client that does not know it (an
 	// older console, Home's naming of a folder) never turns it off.
 	EarlierTasks *bool `json:"earlier_tasks,omitempty"`
+	// Label, when given, is the folder's label, "" to take it off (ADR 71);
+	// absent keeps what was saved, for the same reason.
+	Label *string `json:"label,omitempty"`
 }
 type workspacePathParams struct {
 	Path string `json:"path"`
@@ -92,8 +99,9 @@ type undoTurnParams struct {
 	Redo bool `json:"redo,omitempty"`
 }
 
-func describeWorkspace(r config.Registered) workspaceInfo {
-	info := workspaceInfo{Name: r.Name, Path: r.Path, Mounts: []config.Mount{}, EarlierTasks: r.EarlierTasks}
+func describeWorkspace(list []config.Registered, r config.Registered) workspaceInfo {
+	info := workspaceInfo{Name: r.Name, Path: r.Path, Mounts: []config.Mount{}, EarlierTasks: r.EarlierTasks,
+		Label: r.Label, Labels: orEmpty(config.LabelsWithin(list, r.Path, r.Mounts))}
 	_, err := os.Stat(filepath.Join(r.Path, ".git"))
 	info.Git = err == nil
 	if r.Mounts != nil {
@@ -115,7 +123,7 @@ func (s *server) workspaces(req request, _ *peer) (any, *rpcError) {
 		}
 		result := []workspaceInfo{}
 		for _, r := range list {
-			result = append(result, describeWorkspace(r))
+			result = append(result, describeWorkspace(list, r))
 		}
 		return result, nil
 	case "workspace.forgotten":
@@ -186,7 +194,7 @@ func (s *server) workspaces(req request, _ *peer) (any, *rpcError) {
 		return struct{}{}, nil
 	}
 	var p workspaceSaveParams
-	if err := params(req.Params, &p, "path", "name", "mounts", "earlier_tasks"); err != nil {
+	if err := params(req.Params, &p, "path", "name", "mounts", "earlier_tasks", "label"); err != nil {
 		return nil, err
 	}
 	if err := s.folder("path", p.Path); err != nil {
@@ -197,21 +205,37 @@ func (s *server) workspaces(req request, _ *peer) (any, *rpcError) {
 	if name == "" {
 		name = filepath.Base(p.Path)
 	}
-	earlier := false
-	if p.EarlierTasks != nil {
-		earlier = *p.EarlierTasks
-	} else {
-		ws, err := config.LoadWorkspace(registry, p.Path)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		earlier = ws.EarlierTasks
+	list, err := config.LoadRegistry(registry)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
 	}
-	saved, err := config.SaveRegistered(registry, config.Registered{Name: name, Path: p.Path, Mounts: p.Mounts, EarlierTasks: earlier})
+	entry := config.Registered{Name: name, Path: p.Path, Mounts: p.Mounts}
+	for _, r := range list {
+		if config.CanonicalPath(r.Path) == p.Path {
+			entry.EarlierTasks, entry.Label = r.EarlierTasks, r.Label
+		}
+	}
+	if p.EarlierTasks != nil {
+		entry.EarlierTasks = *p.EarlierTasks
+	}
+	if p.Label != nil {
+		entry.Label = strings.TrimSpace(*p.Label)
+	}
+	saved, err := config.SaveRegistered(registry, entry)
 	if err != nil {
 		return nil, failure(-32602, err.Error())
 	}
-	return describeWorkspace(saved), nil
+	// A label reaches the tasks open now, since the next thing one of them
+	// sends would be the folder's.
+	for id, owned := range s.sessions {
+		if err := owned.session.RefreshLabels(); err != nil {
+			return nil, failure(-32000, fmt.Sprintf("the folder is saved, but the open task %s did not take up its label (%s): close it", id, err))
+		}
+	}
+	if list, err = config.LoadRegistry(registry); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return describeWorkspace(list, saved), nil
 }
 
 // newTaskLast reads, or replaces, what the console chose last for a new task

@@ -1249,6 +1249,32 @@ func (c Config) LabelsOf(m Model) []string {
 	return nil
 }
 
+// LabelsAt are the labels c gives the model m an open session asks, which it
+// resolved from the entry named name when it opened: that entry's, else those
+// of another entry for the same model. An entry that names another model or
+// address by now says nothing about where the session's requests go, so its
+// labels are not m's, though the name is (ADR 71).
+func (c Config) LabelsAt(name string, m Model) []string {
+	same := func(e Model) bool {
+		// Two servers of one name are one model to SameModel, and the
+		// name may have been given another address since.
+		return len(e.Labels) > 0 && c.SameModel(e, m) &&
+			strings.TrimRight(c.Resolve(e).URL, "/") == strings.TrimRight(m.URL, "/")
+	}
+	if e, ok := c.Models[name]; ok && same(e) {
+		return e.Labels
+	}
+	if same(c.Control) {
+		return c.Control.Labels
+	}
+	for _, n := range slices.Sorted(maps.Keys(c.Models)) {
+		if e := c.Models[n]; same(e) {
+			return e.Labels
+		}
+	}
+	return nil
+}
+
 // Efforts are the efforts m takes: its own, else those declared by another
 // entry in config.toml for the same model at the same address ([control] first,
 // then the [models.NAME] in name order). A person who lists a model's efforts
