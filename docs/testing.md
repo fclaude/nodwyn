@@ -65,9 +65,10 @@ No other check uses a real model; the benchmark below does, and only when you ru
 ### The benchmark
 
 `make bench` runs the benchmark (`test/bench`, ADR 69): `nodwyn run` on a
-manifest of tasks, this repository's own commits replayed (commit-bench) or
-SWE-bench Verified instances, each graded by the commit's tests or by
-SWE-bench's evaluation, against the model endpoint `NODWYN_BENCH_PROVIDER`,
+manifest of tasks, this repository's own commits replayed (commit-bench),
+SWE-bench Verified instances or everyday work on documents, spreadsheets and
+folders, each graded by the commit's tests, by SWE-bench's evaluation or by
+code that reads the folder, against the model endpoint `NODWYN_BENCH_PROVIDER`,
 `NODWYN_BENCH_URL`, `NODWYN_BENCH_MODEL` and `NODWYN_BENCH_KEY` name in the
 environment:
 

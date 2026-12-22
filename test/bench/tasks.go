@@ -18,9 +18,10 @@ import (
 )
 
 // task is one line of a manifest: a commit of this repository
-// ("commit:HASH") or a SWE-bench Verified instance ("swebench:ID").
+// ("commit:HASH"), a SWE-bench Verified instance ("swebench:ID") or one of
+// the everyday tasks written here ("everyday:ID", everyday_tasks.go).
 type task struct {
-	kind string // "commit" or "swebench"
+	kind string // "commit", "swebench" or "everyday"
 	id   string
 }
 
@@ -37,9 +38,10 @@ var (
 )
 
 // readManifest reads a task manifest: one task a line, "#" to the end of a
-// line a comment. The manifests in test/bench/tasks are public identifiers
-// only; the tasks' text is read at run time, from git or SWE-bench's own
-// dataset, and never kept in the repository.
+// line a comment. The manifests in test/bench/tasks are identifiers only; a
+// commit's or an instance's text is read at run time, from git or SWE-bench's
+// own dataset, and never kept in the repository. An everyday task's is in
+// this package, invented for it.
 func readManifest(file string) ([]task, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
@@ -59,12 +61,14 @@ func readManifest(file string) ([]task, error) {
 		t := task{kind: kind, id: id}
 		switch {
 		case !ok:
-			return nil, fmt.Errorf("%s:%d: a task is commit:HASH or swebench:INSTANCE, not %q", file, n+1, line)
+			return nil, fmt.Errorf("%s:%d: a task is commit:HASH, swebench:INSTANCE or everyday:ID, not %q", file, n+1, line)
 		case kind == "commit" && !commitID.MatchString(id):
 			return nil, fmt.Errorf("%s:%d: %q is not a commit hash", file, n+1, id)
 		case kind == "swebench" && !instanceID.MatchString(id):
 			return nil, fmt.Errorf("%s:%d: %q is not a SWE-bench instance id", file, n+1, id)
-		case kind != "commit" && kind != "swebench":
+		case kind == "everyday" && !isEveryday(id):
+			return nil, fmt.Errorf("%s:%d: no everyday task is named %q", file, n+1, id)
+		case kind != "commit" && kind != "swebench" && kind != "everyday":
 			return nil, fmt.Errorf("%s:%d: unknown task kind %q", file, n+1, kind)
 		case seen[t]:
 			return nil, fmt.Errorf("%s:%d: %s is listed twice", file, n+1, t)

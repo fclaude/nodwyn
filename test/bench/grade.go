@@ -19,12 +19,17 @@ type grade struct {
 	// that failed), which is not the same as unresolved.
 	Resolved *bool `json:"resolved"`
 	// How says what decided it: "tests", "empty patch", "patch does not
-	// apply", "build failed", or "error: ...".
+	// apply", "build failed", an everyday task's "checks" or "nothing
+	// changed", or "error: ...".
 	How string `json:"grade"`
 	// FailToPass is "passed/all" of the tests the change must make pass.
 	FailToPass  string   `json:"f2p,omitempty"`
 	Failed      []string `json:"f2p_failed,omitempty"`
 	Regressions []string `json:"regressions,omitempty"`
+	// Checks is "passed/all" of an everyday task's checks, and ChecksFailed
+	// what the others found wrong.
+	Checks       string   `json:"checks,omitempty"`
+	ChecksFailed []string `json:"checks_failed,omitempty"`
 }
 
 func graded(resolved bool, how string) grade { return grade{Resolved: &resolved, How: how} }

@@ -84,7 +84,9 @@ live:
 	go test -tags live -count=1 -p 1 -timeout 140m ./test/live/
 
 ## bench: the benchmark (test/bench, ADR 69) against the endpoint NODWYN_BENCH_* names, with
-## BENCH_FLAGS="--tasks FILE --out DIR [--label NAME] ..."; it costs what the endpoint charges
+## BENCH_FLAGS="--tasks FILE --out DIR [--label NAME] ..."; it costs what the endpoint charges.
+## The manifests are test/bench/tasks/*.txt: commits, SWE-bench instances, and everyday.txt for
+## work on documents, spreadsheets and folders
 bench:
 	go run ./test/bench run $(BENCH_FLAGS)
 

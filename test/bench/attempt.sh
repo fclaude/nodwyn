@@ -2,8 +2,8 @@
 # One nodwyn attempt at a staged task (test/bench, ADR 69), on this machine
 # or inside a SWE-bench container: start a daemon of the attempt's own, run
 # the task with `nodwyn run`, follow it to its end, resume a run that stopped
-# for marking no plan step, and leave the change as patch.diff. The harness
-# sets the variables:
+# for marking no plan step, and leave the change as patch.diff (a plain
+# folder's changes the harness reads itself). The harness sets the variables:
 #
 #   NB_NODWYN      the nodwyn binary
 #   NB_REPO        the staged checkout
@@ -15,6 +15,7 @@
 #   NB_MODE        how the run goes: --unattended --yolo, or --sandbox container
 #   NB_LIMITS      flags only a start takes (--budget-cost), or nothing
 #   NB_POLL        seconds between reads of the run's state
+#   NB_PLAIN       1 when the checkout is a plain folder and no git repository
 #   NB_CONTAINER   1 inside a SWE-bench container: keep only the base tree
 #   NB_SCHEME      a variant's Scheme file, appended to .nodwyn/init.scm, or nothing
 #
@@ -42,14 +43,18 @@ if [ "${NB_CONTAINER:-}" = 1 ]; then
 	git reflog expire --expire=now --all
 	git gc -q --prune=now 2>/dev/null
 fi
-base=$(git rev-parse HEAD) || exit 3
-echo "$base" > "$NB_OUT/base.txt"
+if [ "${NB_PLAIN:-}" != 1 ]; then
+	base=$(git rev-parse HEAD) || exit 3
+	echo "$base" > "$NB_OUT/base.txt"
+fi
 # A variant's Scheme goes after the project's own, out of git's sight: the
 # model's git-status and the loop's account of what changed do not name it,
-# and the patch leaves .nodwyn out whatever is there.
+# and the patch leaves .nodwyn out whatever is there. In a plain folder there
+# is nothing to hide it from; the model may see .nodwyn in a listing.
 if [ -n "${NB_SCHEME:-}" ]; then
 	mkdir -p .nodwyn
-	tracked=$(git ls-files .nodwyn/init.scm)
+	tracked=
+	[ "${NB_PLAIN:-}" = 1 ] || tracked=$(git ls-files .nodwyn/init.scm)
 	{
 		echo
 		echo ";; The benchmark's variant (test/bench run --scheme)."
@@ -57,7 +62,7 @@ if [ -n "${NB_SCHEME:-}" ]; then
 	} >> .nodwyn/init.scm
 	if [ -n "$tracked" ]; then
 		git update-index --skip-worktree .nodwyn/init.scm
-	else
+	elif [ "${NB_PLAIN:-}" != 1 ]; then
 		exclude=$(git rev-parse --git-path info/exclude)
 		mkdir -p "$(dirname "$exclude")"
 		echo /.nodwyn/ >> "$exclude"
@@ -107,6 +112,7 @@ while :; do
 	sleep "$NB_POLL"
 done
 echo "$resumes" > "$NB_OUT/resumes.txt"
+[ "${NB_PLAIN:-}" = 1 ] && exit 0
 # The change is everything the run left in the work tree, nodwyn's own
 # directory aside, against the commit it began on.
 git add -A -- . ':(exclude).nodwyn' 2> /dev/null
