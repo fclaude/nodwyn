@@ -10548,6 +10548,9 @@
         "id": {
           "type": "string"
         },
+        "redo": {
+          "type": "boolean"
+        },
         "turn": {
           "minimum": 0,
           "type": "integer"
@@ -10734,6 +10737,9 @@
         },
         "omitted": {
           "type": "integer"
+        },
+        "since": {
+          "type": "string"
         }
       },
       "required": [

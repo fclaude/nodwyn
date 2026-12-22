@@ -58,6 +58,11 @@ func TestOnlyACodeFolderGetsTheRulesOnCode(t *testing.T) {
 			t.Errorf("the prompt still says %q", gone)
 		}
 	}
+	// A folder without code is not called a repository, nor its reader a
+	// coding agent; both prompts are for the person who reads the answer.
+	if strings.Contains(docs, "coding agent") || strings.Contains(docs, "repository") || !strings.Contains(docs, "check the result against the files it came from") {
+		t.Errorf("a folder without code gets:\n%s", docs)
+	}
 	if len(docs) > len(code)/2 {
 		t.Errorf("a folder without code gets %d bytes of %d", len(docs), len(code))
 	}

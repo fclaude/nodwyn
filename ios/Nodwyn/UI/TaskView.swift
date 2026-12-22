@@ -410,9 +410,10 @@ struct PlanCard: View {
     }
 }
 
-// ChangesView lists what the task changed: a worktree's diff against its
-// base (worktree.diff), or the files its writes were approved for. On an
-// open worktree it writes a review, as the console's Review does: tap a
+// ChangesView lists what the task changed (worktree.diff): in a worktree
+// against its base, in the folder itself since its first message, when the
+// folder was kept before it; or the files its writes were approved for. On an
+// open task it writes a review, as the console's Review does: tap a
 // line, or a file's Comment, and send the comments as one message
 // (worktree.review).
 struct ChangesView: View {
@@ -442,8 +443,8 @@ struct ChangesView: View {
                     if loading { ProgressView() }
                     if let error { Text(error).font(Face.sans(14)).foregroundStyle(Ink.bad) }
                     if !diff.isNull {
-                        Text("Since \(String(diff["base"].str.prefix(7)))").font(Face.sans(14)).foregroundStyle(Ink.faint)
-                        if diff["changes"].array.isEmpty { Text("Nothing changed in the worktree yet.").font(Face.sans(15)).foregroundStyle(Ink.muted) }
+                        Text(diff["base"].str.isEmpty ? "Since this task began, by it or by you" : "Since \(String(diff["base"].str.prefix(7)))").font(Face.sans(14)).foregroundStyle(Ink.faint)
+                        if diff["changes"].array.isEmpty { Text("Nothing has changed yet.").font(Face.sans(15)).foregroundStyle(Ink.muted) }
                         if reviewing && !diff["changes"].array.isEmpty {
                             Text("Tap a line to comment on it; the comments go to the task as one message.").font(Face.sans(13)).foregroundStyle(Ink.faint)
                         }
@@ -528,7 +529,9 @@ struct ChangesView: View {
     private func load() async {
         defer { loading = false }
         await model.loadTotals()
-        guard model.open, !(model.session?.worktree.isNull ?? true), desk.conn.has("worktree.diff") else { return }
+        // A message whose folder was kept before it (turn.snapshot) has a turn.
+        let kept = model.transcript.root.children.contains { $0.turn != 0 }
+        guard model.open, kept || !(model.session?.worktree.isNull ?? true), desk.conn.has("worktree.diff") else { return }
         do { diff = try await desk.conn.call("worktree.diff", ["id": .string(model.id)], timeout: 40) } catch { self.error = error.localizedDescription }
     }
 }

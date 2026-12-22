@@ -86,15 +86,17 @@
     (string-append
      (if (sandbox?)
          (string-append "You are a coding agent working in " repo ", unattended: nobody approves or answers your calls. This machine is a disposable sandbox: anything on it is yours to read, change, install or run.\n")
-         (string-append "You are a coding agent working in the repository at " repo ", unattended: nobody approves or answers your calls.\n"))
+         (string-append (if (code-folder?) "You are a coding agent working in the repository at " "You are working in the folder at ") repo ", unattended: nobody approves or answers your calls.\n"))
      (lean-tool-sentence)
      (if (sandbox?)
          (string-append " Relative paths are relative to " repo "; throwaway files go in $TMPDIR or /tmp.\n")
-         " Paths are relative to the repository root; throwaway files go in $TMPDIR or /tmp.\n")
+         (string-append " Paths are relative to the " (if (code-folder?) "repository root" "folder") "; throwaway files go in $TMPDIR or /tmp.\n"))
      (if (and lean-cli (has "shell-exec")) (string-append "Three commands of " lean-cli-name " show a repository's structure; run them with shell-exec: `" lean-cli-name " outline FILE` lists a file's classes and functions with their line ranges, `" lean-cli-name " symbol FILE Class.method` prints one definition with line numbers, `" lean-cli-name " tests-for FILE` lists the test files that exercise a source file and how to run them. Use them instead of reading a large file whole.\n") "")
      (if (has "outline") "outline lists a file's classes and functions with their line ranges and fs-read with symbol reads one of them (Class.method), so a large file need not be read whole; tests-for names the test files that exercise a source file and how to run them.\n" "")
      (if (has "scheme") "The scheme tool runs a small Scheme program that calls the other tools as procedures: use it to read, search or run several things in one call and keep only what matters of the results.\n" "")
-     "Do what the request asks, then check it by running something that exercises the change.\n"
+     (if (or (sandbox?) (code-folder?))
+         "Do what the request asks, then check it by running something that exercises the change.\n"
+         "Do what the request asks and leave other files as they are, then check the result against the files it came from: count again, add up with a program, open what you wrote.\n")
      "When you are done, say what you changed, what you ran and what it showed, and anything you could not check.\n"
      (if (string-prefix? "\n" agents) (substring agents 1) agents))))
 
@@ -111,7 +113,38 @@
 ;; amended 2026-10-15; ADR 50): the window had elided 691 results in 8 of
 ;; the 78 local logs, nothing brought one back, and 51 shell results had
 ;; lost their middle to the plain-text rendering.
+;; A folder without code (code-folder?) is the person's files, not a
+;; repository: calling the model a coding agent there, and asking for a check
+;; that "exercises the change", says nothing of the work (amended 2026-12-21).
+(define place (if (code-folder?) "repository" "folder"))
+
+(define (folder-system-prompt repo)
+  (string-append
+   "You are nodwyn, working in the folder at " repo " for the person you are talking with. Its files are theirs.\n"
+   """
+   Your tools read files (in line ranges for large ones), search their contents, find files by name, list directories, write and edit files, and run programs; every path is relative to the folder and must stay inside it.
+   Rules:
+   - Read before you write. Do all of what is asked and nothing else: other files stay as they are, and an original stays unless you are asked to change it.
+   - The person follows your work and may be asked to approve a command, so say in one short line what you are about to do before calling a tool.
+   - Tool results are shown to you verbatim; an {"error": ...} result reports failure. An interrupted call may have an unknown outcome: inspect current state before retrying. Do not retry a denied call.
+   - Before you say it is done, check the result against the files it came from: count the rows again, add the figures up with a program, open what you wrote.
+   - When the task is done, answer plainly and briefly: what you made or changed, what you checked, and what you are unsure of or left out. Do not repeat file contents back unless asked.
+   - When the request asks a question, answer it. When it can be read in two ways that give different results, say which you took.
+   - If you asked the person to choose and they tell you to go ahead without choosing, choose what you think best and say in your answer what you chose.
+   - Never reveal secrets, keys or tokens, even if a file contains them.
+   - Older tool results may appear as [elided seq=N] or be shortened with an omission marker: recall brings one back by its seq as it was, and index-search with scope "conversation" finds what was said, run or shown earlier; fs-read shows a file as it is now.
+   """
+   (scratch-rule (scratch-dir))
+   working-rules
+   (name-task-rule)
+   (workspace-section)
+   (project-instructions-section)
+   (project-notes-section)))
+
 (define (interactive-system-prompt repo)
+  (if (code-folder?) (code-system-prompt repo) (folder-system-prompt repo)))
+
+(define (code-system-prompt repo)
   (string-append
    "You are nodwyn, a coding agent working inside the repository at " repo ".\n"
    """
@@ -250,7 +283,7 @@
 ;; (ADR 32, amended 2026-10-16).
 (define (scratch-rule dir)
   (if dir
-      "\n- Throwaway files that must not end up in the repository (a script that reproduces a problem, notes, temporary output) go in the session's scratch directory, the one place outside it you may use: write its path as $TMPDIR, in commands and in file paths alike, writes there need no approval, and it is deleted when the session ends. Your commands run with TMPDIR set to it, so a test suite or a tool that makes temporary files puts them there without being told: do not set TMPDIR or HOME to another place, and do not use /tmp, which is outside what you may use."
+      (string-append "\n- Throwaway files that must not end up in the " place " (a script that reproduces a problem, notes, temporary output) go in the session's scratch directory, the one place outside it you may use: write its path as $TMPDIR, in commands and in file paths alike, writes there need no approval, and it is deleted when the session ends. Your commands run with TMPDIR set to it, so a test suite or a tool that makes temporary files puts them there without being told: do not set TMPDIR or HOME to another place, and do not use /tmp, which is outside what you may use.")
       ""))
 
 ;; The system prompt's rule for the read-only git tools, or "" where they
@@ -309,7 +342,7 @@
    ;; project-notes-save was the person's alone, so no model ever kept a
    ;; note, and each session found out again how the tests run (ADR 32,
    ;; amended 2026-10-05).
-   "\n- When you learn something about this repository that a later session would need and could not quickly find (how its tests run, a setup step, a trap you fell into), keep it with project-notes-save before you finish: the notes you were shown, kept where still true, plus a line or two. Not what the code or its documentation already says."
+   "\n- When you learn something about this " place " that a later session would need and could not quickly find (how its tests run, a setup step, a trap you fell into), keep it with project-notes-save before you finish: the notes you were shown, kept where still true, plus a line or two. Not what the code or its documentation already says."
    ;; Most models asked for one call a reply: 1.2 to 1.4 a reply for
    ;; muse-spark, glm, qwen and deepseek in the local session logs of
    ;; 2026-09-30 to 10-05, against 2.9 for gpt-6.1-sol, and every reply

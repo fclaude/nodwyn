@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/fclaude/nodwyn/internal/turnkeep"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -201,6 +202,82 @@ func ChangedSince(ctx context.Context, o Options, base string, perFile, total in
 			named = append(named, Change{Path: name, Status: "A"})
 		}
 	}
+	return renderChanges(ctx, o, named, blobAt(ctx, o, base), perFile, total)
+}
+
+// blobAt reads files as a commit or tree has them.
+func blobAt(ctx context.Context, o Options, base string) func(string, int) ([]byte, string) {
+	return func(path string, limit int) ([]byte, string) {
+		// A submodule the base had has no object to read here.
+		size, err := runGit(ctx, o, "cat-file", "-s", base+":"+path)
+		if err != nil {
+			return nil, noteUnreadable
+		}
+		if n, err := strconv.Atoi(strings.TrimSpace(size)); err != nil || n > limit {
+			return nil, noteTooLarge
+		}
+		out, err := runGit(ctx, o, "show", base+":"+path)
+		if err != nil {
+			return nil, noteUnreadable
+		}
+		return []byte(out), ""
+	}
+}
+
+// ChangedSinceCheckpoint is ChangedSince from a turn's checkpoint: the files
+// that differ between it and the workspace now, untracked ones among them,
+// which the person's own index does not know.
+func ChangedSinceCheckpoint(ctx context.Context, o Options, commit string, perFile, total int) (changes []Change, omitted int, err error) {
+	index, done, err := tempIndex()
+	if err != nil {
+		return nil, 0, err
+	}
+	defer done()
+	now, err := snapshotTree(ctx, o, index)
+	if err != nil {
+		return nil, 0, err
+	}
+	out, err := checkpointGit(ctx, o, index, nil, "diff-tree", "-r", "-z", "--no-renames", "--name-status", commit+"^{tree}", now)
+	if err != nil {
+		return nil, 0, err
+	}
+	var named []Change
+	fields := strings.Split(strings.TrimRight(out, "\x00"), "\x00")
+	for i := 0; i+1 < len(fields); i += 2 {
+		named = append(named, Change{Path: fields[i+1], Status: fields[i][:1]})
+	}
+	return renderChanges(ctx, o, named, blobAt(ctx, o, commit), perFile, total)
+}
+
+// ChangedSinceTurn is the same in a folder that is no git work tree, from a
+// turn its store keeps.
+func ChangedSinceTurn(ctx context.Context, o Options, store turnkeep.Store, task, turn string, perFile, total int) (changes []Change, omitted int, err error) {
+	found, err := store.Changes(ctx, TurnFolder(o), task, turn)
+	if err != nil {
+		return nil, 0, err
+	}
+	var named []Change
+	for _, c := range found {
+		named = append(named, Change{Path: c.Path, Status: c.Status})
+	}
+	return renderChanges(ctx, o, named, func(path string, limit int) ([]byte, string) {
+		if raw, ok := store.Content(task, turn, path, int64(limit)); ok {
+			return raw, ""
+		}
+		return nil, noteTooLarge
+	}, perFile, total)
+}
+
+// TurnFolder is the root as a store of turns keeps it: without what the
+// denylist refuses to read.
+func TurnFolder(o Options) turnkeep.Folder {
+	deny := denylist(o)
+	return turnkeep.Folder{Root: o.Root, Deny: func(rel string) bool { return deny.Denies(rel) != "" }}
+}
+
+// renderChanges gives each named change its diff, before reading the file as
+// it was, up to the limits ChangedSince states.
+func renderChanges(ctx context.Context, o Options, named []Change, before func(string, int) ([]byte, string), perFile, total int) (changes []Change, omitted int, err error) {
 	pin, err := os.OpenRoot(o.Root)
 	if err != nil {
 		return nil, 0, err
@@ -216,7 +293,7 @@ func ChangedSince(ctx context.Context, o Options, base string, perFile, total in
 			omitted++
 			continue
 		}
-		c.Diff = changeDiff(ctx, o, pin, base, c, perFile)
+		c.Diff = changeDiff(pin, before, c, perFile)
 		if err := ctx.Err(); err != nil {
 			return nil, 0, err
 		}
@@ -236,7 +313,7 @@ func ChangedSince(ctx context.Context, o Options, base string, perFile, total in
 // changeDiff renders one change as a unified diff, or as a note when there
 // are no lines to show. What is not a regular file now (a link, say) is not
 // read, so the diff never follows it out of the root.
-func changeDiff(ctx context.Context, o Options, pin *os.Root, base string, c Change, limit int) string {
+func changeDiff(pin *os.Root, was func(string, int) ([]byte, string), c Change, limit int) string {
 	var before, after []byte
 	if c.Status != "D" {
 		info, err := pin.Lstat(c.Path)
@@ -255,19 +332,10 @@ func changeDiff(ctx context.Context, o Options, pin *os.Root, base string, c Cha
 		}
 	}
 	if c.Status != "A" {
-		// A submodule the base had has no object to read here.
-		size, err := runGit(ctx, o, "cat-file", "-s", base+":"+c.Path)
-		if err != nil {
-			return noteUnreadable
+		var note string
+		if before, note = was(c.Path, limit); note != "" {
+			return note
 		}
-		if n, err := strconv.Atoi(strings.TrimSpace(size)); err != nil || n > limit {
-			return noteTooLarge
-		}
-		out, err := runGit(ctx, o, "show", base+":"+c.Path)
-		if err != nil {
-			return noteUnreadable
-		}
-		before = []byte(out)
 	}
 	if bytes.IndexByte(before, 0) >= 0 || bytes.IndexByte(after, 0) >= 0 {
 		return noteBinary

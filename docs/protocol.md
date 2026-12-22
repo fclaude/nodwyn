@@ -100,7 +100,7 @@ changes a setting, as `.write` says. It was called `.set` for a day, after
 | `session.list` | `{}` or omitted | Stored sessions, in ID order |
 | `session.open` | `{"repo":"/absolute/repository"}`, or with `"name"`, or `"server"` and `"model"`, and `"effort"`, and `"judge"`, and `"delegates":["MODEL",…]`, and `"limits":{"tool_calls":200,…}` | Open-session details |
 | `worktree.open` | as `session.open` | Open-session details of a session in a new git worktree of `repo` |
-| `worktree.diff` | `{"id"}` | `{base,changes:[{path,status,diff}],omitted}`: what the open session changed in its worktree since its base commit |
+| `worktree.diff` | `{"id"}` | `{base,changes:[{path,status,diff}],omitted}`: what the open session changed: in its worktree since its base, or in the folder itself since its first kept turn (`base` empty, `since` when) commit |
 | `worktree.review` | `{"id","comments":[{"path","line"?,"text"}],"note"?}` | `{}`: sends the comments to the session as one message |
 | `session.resume` | `{"id":"SESSION_ID"}` | Open-session details |
 | `session.totals` | `{"id":"SESSION_ID"}` | Indexed totals and latest turn/run boundaries, for an open or closed session |
@@ -274,9 +274,12 @@ missing one again, on its branch if that still exists. A client offers the
 choice only when `hello` lists the method; a paired device may call it,
 as it may call `session.open`.
 
-`worktree.diff` and `worktree.review` are for an open session in a worktree
-(ADR 34); any other session, or a closed one, is refused (`-32000`).
-`worktree.diff` returns the base commit (the one the worktree's branch
+`worktree.diff` and `worktree.review` are for an open session; a closed one is
+refused (`-32002`). For a session in the folder itself, not in a worktree
+(ADR 65, amended 2026-12-21), `base` is empty and `since` is when the folder
+was kept before the session's first turn, the oldest one still kept, which the
+changes are counted from; with none kept `worktree.diff` is refused
+(`-32000`). For one in a worktree (ADR 34) it returns the base commit (the one the worktree's branch
 started from: a worktree made again on a new branch when its task resumed
 starts from where its base branch was then, ADR 34 amended 2026-10-15) and,
 per file, `status` (`A`, `M` or
@@ -646,9 +649,10 @@ left out as `dropped`. A client shows the refused page requests and the
 count; the proxy's connections are routine.
 
 A `turn.snapshot` event follows the `user.msg` that began a turn in a
-session with a work box and a git work tree (ADR 65): `turn` is that
+session with a work box (ADR 65): `turn` is that
 message's `seq` and `commit` the git commit, under
-`refs/nodwyn/turns/<session>/<turn>`, that keeps the workspace as it was. A
+`refs/nodwyn/turns/<session>/<turn>`, that keeps the workspace as it was, or
+`folder` where nodwyn's own store does, in a folder without git. A
 client offers `session.undo_turn` with it.
 
 A `box.egress` event records a connection from the task's work box through
@@ -922,7 +926,7 @@ method, and refuses one before it with code -32030.
 | `session.restore` | `{"id","path","hash"}` | `{operation_id}`; writes a kept version back through the ordinary approval, keeping the current content as a version too |
 | `hosts.project.list` | `{"repo"}` | the hosts people allowed the folder's commands to reach from the work box without asking (ADR 65), host or host:port, sorted; `[]` for none. Read-only |
 | `hosts.project.remove` | `{"repo","host"}` | `{}`; takes the host off the folder's list: a task opened later asks before reaching it, one open now keeps it until it ends. This computer's setup (ADR 30) |
-| `session.undo_turn` | `{"id","turn"}` | `{operation_id}`; puts the task's workspace back as it was before the turn that began at the `user.msg` numbered `turn`, which a `turn.snapshot` names (ADR 65): files changed since are written back, files added since removed, what git ignores left alone; the workspace before the undo is kept as a checkpoint too. Refused during a turn. Its `policy.result` is named `undo` |
+| `session.undo_turn` | `{"id","turn","redo"?}` | `{operation_id}`; puts the task's workspace back as it was before the turn that began at the `user.msg` numbered `turn`, which a `turn.snapshot` names (ADR 65): files changed since are written back, files added since removed, what was not kept (what git ignores, a credential file) left alone and named in a `note`; the workspace before the undo is kept too, and `redo` puts back what the latest undo of the turn replaced. Refused during a turn. Its `policy.result` is named `undo` |
 | `session.attach` | `{"id","path","name"?}` | The attachment's receipt; `path` is absolute (the web console stages uploads itself). An image returns once its security confirm is answered (see below) |
 | `mcp.list` | `{}` | The configured MCP servers and their state |
 | `mcp.inspect` | `{"name"}` | `{tools, manifest, approved, changed}`: the server's live tools and whether they differ from what was approved; a local server is started for it, in its container or its box, and stopped |

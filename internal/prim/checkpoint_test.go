@@ -59,13 +59,16 @@ func TestACheckpointPutsTheWorkspaceBack(t *testing.T) {
 	must.WriteFile(t, filepath.Join(root, "gen", "deep", "new.go"), []byte("package gen\n"), 0o644)
 	must.WriteFile(t, filepath.Join(root, "build", "out"), []byte("rebuilt\n"), 0o644)
 
-	changed, err := RestoreCheckpoint(context.Background(), o, commit, CheckpointRef("s1", 9)+"-undo", "before the undo")
+	changed, left, err := RestoreCheckpoint(context.Background(), o, commit, CheckpointRef("s1", 9)+"-undo", "before the undo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	slices.Sort(changed)
-	if strings.Join(changed, " ") != "draft.md gen/deep/new.go plants.txt" {
-		t.Fatalf("changed %v", changed)
+	if strings.Join(changed, " ") != "draft.md gen/deep/new.go plants.txt" || len(left) != 0 {
+		t.Fatalf("changed %v, left %v", changed, left)
+	}
+	if info, err := os.Stat(filepath.Join(root, "plants.txt")); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("plants.txt was the person's alone to read (0600) and is %v (%v)", info.Mode(), err)
 	}
 	for path, want := range map[string]string{"plants.txt": "tomato\nstaged basil\n", "draft.md": "untracked draft\n", "build/out": "rebuilt\n"} {
 		if got, _ := os.ReadFile(filepath.Join(root, path)); string(got) != want {
@@ -85,6 +88,35 @@ func TestACheckpointPutsTheWorkspaceBack(t *testing.T) {
 	}
 	if got := git("show", kept+":gen/deep/new.go"); got != "package gen\n" {
 		t.Fatalf("the kept state holds %q", got)
+	}
+}
+
+// A file git ignored at the checkpoint was not kept, so an undo leaves it
+// alone: a turn that edited .gitignore made it look added since, and undoing
+// that turn deleted it (2026-12-21).
+func TestAnUndoLeavesAFileThatWasIgnored(t *testing.T) {
+	root, _ := gitRepo(t)
+	must.WriteFile(t, filepath.Join(root, ".gitignore"), []byte("mine.csv\n"), 0o644)
+	must.WriteFile(t, filepath.Join(root, "mine.csv"), []byte("before the turn\n"), 0o644)
+	o := DefaultOptions(root)
+	commit, err := TakeCheckpoint(t.Context(), o, CheckpointRef("s1", 1), "turn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	must.WriteFile(t, filepath.Join(root, ".gitignore"), nil, 0o644)
+	must.WriteFile(t, filepath.Join(root, "made.csv"), []byte("by the turn\n"), 0o644)
+	changed, left, err := RestoreCheckpoint(t.Context(), o, commit, CheckpointRef("s1", 1)+"-undo", "undo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "mine.csv")); string(got) != "before the turn\n" {
+		t.Errorf("the ignored file is %q (%v)", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "made.csv")); !os.IsNotExist(err) {
+		t.Errorf("what the turn made is still there (%v)", err)
+	}
+	if slices.Sort(changed); !slices.Equal(changed, []string{".gitignore", "made.csv"}) || !slices.Equal(left, []string{"mine.csv"}) {
+		t.Errorf("changed %v, left %v", changed, left)
 	}
 }
 

@@ -166,6 +166,8 @@ type Session struct {
 	// pruneOnce removes the repository's old turn checkpoints at the
 	// session's first (checkpoint.go).
 	pruneOnce sync.Once
+	// tooLargeOnce says once that the folder is too large to keep.
+	tooLargeOnce sync.Once
 	// workspace is the folders outside the root the session may use, as
 	// the workspace list named them at construction (ADR 22).
 	workspace config.Workspace

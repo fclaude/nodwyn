@@ -167,11 +167,11 @@ an evaluation is never queued.
 
 | | Console | Line mode | CLI |
 |---|---|---|---|
-| A worktree's changes since its base (`worktree.diff`) | yes, Review in the centre panel | — | `git diff` in the worktree |
+| What a task changed (`worktree.diff`): in a worktree since its base, in the folder itself since its first message (ADR 65, amended 2026-12-21) | yes, Review in the centre panel | — | `git diff` in the worktree |
 | Line comments sent as one message (`worktree.review`) | yes, Review in the centre panel | — | — |
 | Land a worktree task's work on its base (`git-land`, ADR 34 amended 2026-12-19) | yes, Review's **Land on BASE**, which sends the message that has the model call `git-land` (it asks before it pushes); opening a pull request instead is not built | yes, by asking for it in words ("land it") in a worktree task it resumes | — (`nodwyn run` starts no worktree) |
 | Kept versions of a file, restore (`versions.*`, `session.restore`) | yes, Changes | — | `nodwyn versions`, `nodwyn undo` |
-| Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message that began it, in two steps, when the task is open and idle | not built | not built |
+| Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message that began it, in two steps, when the task is open and idle, in a git work tree or any other folder; then **Put the changes back** | not built | not built |
 | Recorded write approvals, attachments list | yes, Changes | the conversation only | `replay` |
 | Project notes (`notes.read`, `session.notes.write`) | yes, Workspace | — | — |
 | The repository index: what it holds, and forgetting it (`index.status`, `index.forget`; ADR 50) | yes, Workspaces (a folder's line and **Forget the index**) and a task's Workspace tab | — | delete `projects/<key>/index` in the data directory |
@@ -257,10 +257,10 @@ the bridge grants the device it paired as; it offers a control only when
 | Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
 | Send, steer, queue, stop, resume a closed task | yes; every queued message is listed, whichever client queued it |
 | Attach a file (ADR 22): photos from the library, files from Files | yes, the reply box's paperclip, to an open idle task (`POST /attach`, as the console stages it); a photo goes as PNG or JPEG drawn again without its location and other metadata, a GIF as it is; an image's confirm is answered on the page while its upload waits |
-| Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message a `turn.snapshot` names, after a confirm, when the task is idle |
+| Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message a `turn.snapshot` names, after a confirm, when the task is idle; putting the changes back is the console's |
 | The plan, spend, turn time, context | read |
 | A task's model and effort, judge, approvals, Don't ask, limits | yes, when the bridge offers each |
-| A worktree's changes (`worktree.diff`), and line comments sent as one message (`worktree.review`) | yes: Changes in the task's **⋯** menu; tap a line, or **Comment on the file**, then **Send review**, which waits while the task works; unsent comments are kept while the task is shown |
+| What a task changed (`worktree.diff`), in a worktree or in the folder itself, and line comments sent as one message (`worktree.review`) | yes: Changes in the task's **⋯** menu; tap a line, or **Comment on the file**, then **Send review**, which waits while the task works; unsent comments are kept while the task is shown |
 | Workflows (timetables): their next time and today's runs; pause, resume, run now | yes; making and changing one is the console's |
 | Conversation search (ADR 51) | yes; opening a match opens the task, not its history |
 | Settings: approvals, the judge, timeouts, the default model, unlocking the keychain, inviting and revoking devices | yes, when the bridge offers each; read otherwise |

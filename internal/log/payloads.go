@@ -548,11 +548,15 @@ type TurnCheckpoint struct {
 
 // TurnSnapshot records the workspace as it was before the turn that began at
 // the user.msg numbered Turn: a git commit under refs/nodwyn/turns (ADR 65),
-// which "undo this turn" puts back.
+// or FolderSnapshot, which "undo this turn" puts back.
 type TurnSnapshot struct {
 	Turn   uint64 `json:"turn"`
 	Commit string `json:"commit"`
 }
+
+// FolderSnapshot is a TurnSnapshot's Commit in a folder that is no git work
+// tree, which nodwyn's own store keeps.
+const FolderSnapshot = "folder"
 
 // ApprovalChange records the scope and issuer of an explicit temporary grant.
 // It never contains a secret, and replay never reinstalls the grant.

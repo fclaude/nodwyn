@@ -372,7 +372,7 @@ func TestUndoingATurnPutsTheWorkspaceBack(t *testing.T) {
 	if turn == 0 {
 		t.Fatalf("no turn.snapshot:\n%s", r.logb.String())
 	}
-	id, err := r.s.UndoTurn(turn, "test")
+	id, err := r.s.UndoTurn(turn, false, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +392,7 @@ func TestUndoingATurnPutsTheWorkspaceBack(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(r.repo, "gen")); !os.IsNotExist(err) {
 		t.Errorf("what the turn added is still there: %v", err)
 	}
-	if _, err := r.s.UndoTurn(turn+1000, "test"); err == nil || !strings.Contains(err.Error(), "no checkpoint") {
+	if _, err := r.s.UndoTurn(turn+1000, false, "test"); err == nil || !strings.Contains(err.Error(), "no checkpoint") {
 		t.Fatalf("a turn with no checkpoint: %v", err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/redact"
+	"github.com/fclaude/nodwyn/internal/turnkeep"
 )
 
 // Store is a view of the session logs, not a second database.
@@ -276,6 +277,10 @@ func (s Store) Delete(id string) error {
 		return err
 	}
 	if err := log.Remove(path); err != nil {
+		return err
+	}
+	// The folders kept before its turns are copies of the person's files.
+	if err := turnkeep.DeleteTask(projectsDir(filepath.Dir(s.Dir)), id); err != nil {
 		return err
 	}
 	// The log's index and memory are the log's: they go with it.

@@ -1,15 +1,21 @@
-// The worktree review (ADR 34): a task in a worktree of its own shows what it
-// changed since its base, and the reader's comments go to it as one message.
+// The review of a task's changes: a task in a worktree of its own shows what
+// it changed since its base (ADR 34), and one in the folder itself what
+// changed since its first message (ADR 65, amended 2026-12-21), and the reader's comments go to it as one message.
 // Its state is the view's `review` record, which outlives a reload of the
 // same task. Its methods are TaskView's (task.js mixes them in).
 import { h, icon, toast, toastError } from "./dom.js";
 import { parseDiff, splitDiff } from "./prompts.js";
 
 export const reviewMethods = {
+  // reviewable is whether there is something to compare with: a worktree's
+  // base, or a turn before which the folder was kept (turn.snapshot).
+  reviewable() {
+    return !!(this.item?.worktree || this.kept) && this.conn.has("worktree.diff");
+  },
   // Review shares the centre inspector, not its snapshot semantics: events
   // redraw it and an idle task refreshes the diff without reopening it.
   openReview() {
-    if (!this.el || !this.item?.worktree || !this.conn.has("worktree.diff")) return;
+    if (!this.el || !this.reviewable()) return;
     const first = !this.review;
     this.review ||= { comments: [], composing: null, draft: "", note: "", loading: false, mode: "unified", scroll: 0, positions: new Map(), focus: null };
     this.inspecting = "review";
@@ -44,7 +50,7 @@ export const reviewMethods = {
     // thousands of lines, a selection in it and the reading place are not
     // thrown away for an event that changed none of what it shows. A draft
     // being typed is not in the signature: its field keeps its own text.
-    const shown = JSON.stringify([state.filesId, state.base, state.omitted, state.mode, state.composing, state.comments, state.loading, state.error, state.sending, state.landing, this.conn.live, this.working(), this.item.open, this.item.worktree?.base, this.acting, this.desk.keysLocked]);
+    const shown = JSON.stringify([state.filesId, state.base, state.since, state.omitted, state.mode, state.composing, state.comments, state.loading, state.error, state.sending, state.landing, this.conn.live, this.working(), this.item.open, this.item.worktree?.base, this.acting, this.desk.keysLocked]);
     if (!focusDraft && shown === state.shown) return;
     state.shown = shown;
     this.rememberReview();
@@ -81,7 +87,7 @@ export const reviewMethods = {
   async loadReview() {
     const version = this.version;
     const state = this.review;
-    if (!state || !this.item?.open || !this.item.worktree || !this.conn.has("worktree.diff")) return;
+    if (!state || !this.item?.open || !this.reviewable()) return;
     const asked = (state.asked = (state.asked || 0) + 1);
     state.loading = true;
     this.aside();
@@ -98,6 +104,7 @@ export const reviewMethods = {
       state.filesId = (state.filesId || 0) + 1;
       state.files = answer.changes;
       state.base = answer.base;
+      state.since = answer.since;
       state.omitted = answer.omitted;
     }
     this.aside();
@@ -165,7 +172,7 @@ export const reviewMethods = {
   },
   // landRow is the review's Land button, with why it waits when it does.
   landRow(state) {
-    if (!this.conn.has("session.send")) return null;
+    if (!this.item.worktree || !this.conn.has("session.send")) return null;
     const base = this.item.worktree.base;
     const why = state.comments.length
       ? "Send or remove the comments first: landing does not read them."
@@ -184,11 +191,11 @@ export const reviewMethods = {
   },
   reviewPanel() {
     const item = this.item;
-    const panel = h("section", { class: "panel review", "aria-label": "Worktree review" });
-    // The changes are read from the worktree of an open task.
+    const panel = h("section", { class: "panel review", "aria-label": "Review" });
+    // The changes are read from the folder of an open task.
     if (!item.open) {
       panel.append(
-        h("p", { class: "hint" }, "Resume this task to review its changes: they are read from its worktree while it is open."),
+        h("p", { class: "hint" }, "Resume this task to review its changes: they are read from its folder while it is open."),
         h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn dark resume-review", disabled: !this.conn.has("session.resume") || this.desk.keysLocked || this.acting, onclick: async () => { if (await this.resume()) this.openReview(); } }, "Resume and review")),
       );
       return panel;
@@ -205,7 +212,8 @@ export const reviewMethods = {
     }
     const w = item.worktree;
     const total = state.files.length + state.omitted;
-    panel.append(h("p", { class: "hint" }, `${total} file${total === 1 ? "" : "s"} changed since ${w.base ? `${w.base} at ` : ""}${state.base.slice(0, 7)}.`, state.omitted ? ` ${state.omitted} not shown: there are more than a review can list.` : ""));
+    const from = w ? `${w.base ? `${w.base} at ` : ""}${state.base.slice(0, 7)}` : `this task began, ${new Date(state.since).toLocaleString()}, by it or by you`;
+    panel.append(h("p", { class: "hint" }, `${total} file${total === 1 ? "" : "s"} changed since ${from}.`, state.omitted ? ` ${state.omitted} not shown: there are more than a review can list.` : ""));
     panel.append(this.landRow(state) || "");
     const statuses = { A: ["added", "ok"], M: ["modified", "plain"], D: ["deleted", "bad"] };
     // Diff content is session content: h() makes it text, never markup.
@@ -251,7 +259,7 @@ export const reviewMethods = {
       const [word, tone] = statuses[file.status] || [file.status, "plain"];
       panel.append(h("div", { class: "diff review-file" }, h("div", { class: "diff-head" }, h("span", { class: "mono" }, file.path, " ", h("span", { class: `badge ${tone}` }, word)), h("button", { type: "button", class: "btn small ghost", onclick: () => { state.composing = file.path; state.draft = ""; state.focus = null; this.aside(); } }, "Comment on file")), body, whole.map((c) => this.commentCard(c, "")), state.composing === file.path ? this.commentForm("comment", () => this.addComment(file.path, 0, "")) : null));
     }
-    if (!state.files.length) panel.append(h("p", { class: "hint" }, "This task has not changed anything since it branched."));
+    if (!state.files.length) panel.append(h("p", { class: "hint" }, w ? "This task has not changed anything since it branched." : "Nothing here has changed since this task began."));
     // A comment whose file or line the diff no longer shows is still sent, so
     // it is listed where it can be read and removed.
     const orphans = state.comments.filter((c) => !drawn.has(c));

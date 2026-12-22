@@ -15,7 +15,6 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/guard"
-	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/prim"
 )
 
@@ -89,6 +88,8 @@ type restoreParams struct {
 type undoTurnParams struct {
 	ID   string `json:"id"`
 	Turn uint64 `json:"turn"`
+	// Redo puts back what the latest undo of the turn replaced.
+	Redo bool `json:"redo,omitempty"`
 }
 
 func describeWorkspace(r config.Registered) workspaceInfo {
@@ -306,14 +307,14 @@ func (s *server) versions(req request, client *peer) (any, *rpcError) {
 // (ADR 65), as the person at the client asks.
 func (s *server) undoTurn(req request, client *peer) (any, *rpcError) {
 	var p undoTurnParams
-	if err := params(req.Params, &p, "id", "turn"); err != nil {
+	if err := params(req.Params, &p, "id", "turn", "redo"); err != nil {
 		return nil, err
 	}
 	owned, rerr := s.idle(p.ID, "undoing a turn")
 	if rerr != nil {
 		return nil, rerr
 	}
-	operation, err := owned.session.UndoTurn(p.Turn, client.actor)
+	operation, err := owned.session.UndoTurn(p.Turn, p.Redo, client.actor)
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}
@@ -429,7 +430,10 @@ type worktreeDiffParams struct {
 	ID string `json:"id"`
 }
 type worktreeDiffResult struct {
+	// Base is the commit a worktree's branch started at, "" for a task in
+	// the folder itself, whose changes are those since Since.
 	Base    string        `json:"base"`
+	Since   string        `json:"since,omitempty"`
 	Changes []prim.Change `json:"changes"`
 	// Omitted counts the changed files after the ones listed, which the reply
 	// had no room for.
@@ -451,23 +455,9 @@ type worktreeReviewParams struct {
 	Note     string          `json:"note,omitempty"`
 }
 
-// worktreeOf is the worktree of an open session, or the failure to report:
-// review is for sessions in a worktree of their own (ADR 34), where the base
-// commit says what the session changed.
-func (s *server) worktreeOf(id string) (*log.Worktree, ownedSession, *rpcError) {
-	o, ok := s.sessions[id]
-	if !ok {
-		return nil, ownedSession{}, failure(-32002, "Session is not open in this daemon")
-	}
-	w := o.session.Worktree()
-	if w == nil {
-		return nil, ownedSession{}, failure(-32000, "Review is for sessions in a worktree")
-	}
-	return w, o, nil
-}
-
-// worktreeDiff reads what a session changed in its worktree since its base
-// commit. It only reads, with the daemon's authority, and leaves out what the
+// worktreeDiff reads what a session changed: in its worktree since its base
+// commit (ADR 34), or in the folder itself since its first turn that is still
+// kept (ADR 65, amended 2026-12-21). It only reads, with the daemon's authority, and leaves out what the
 // denylist keeps from the model. Git runs without the lifecycle lock, as it
 // does when a worktree is made, so a large branch does not hold every other
 // method.
@@ -476,19 +466,25 @@ func (s *server) worktreeDiff(req request, _ *peer) (any, *rpcError) {
 	if err := params(req.Params, &p, "id"); err != nil {
 		return nil, err
 	}
-	w, _, failed := s.worktreeOf(p.ID)
-	if failed != nil {
-		return nil, failed
+	owned, ok := s.sessions[p.ID]
+	if !ok {
+		return nil, failure(-32002, "Session is not open in this daemon")
 	}
-	o := prim.DefaultOptions(w.Path)
-	o.Private = []string{s.options.Paths.ConfigDir, s.options.Paths.DataDir}
+	result := worktreeDiffResult{}
 	ctx, cancel := context.WithTimeout(context.Background(), reviewDiffTimeout)
 	defer cancel()
-	var changes []prim.Change
-	var omitted int
 	var err error
 	s.slow("", func() {
-		changes, omitted, err = prim.ChangedSince(ctx, o, w.BaseCommit, maxVersionDiffBytes, maxReviewDiffBytes)
+		if w := owned.session.Worktree(); w != nil {
+			o := prim.DefaultOptions(w.Path)
+			o.Private = []string{s.options.Paths.ConfigDir, s.options.Paths.DataDir}
+			result.Base = w.BaseCommit
+			result.Changes, result.Omitted, err = prim.ChangedSince(ctx, o, w.BaseCommit, maxVersionDiffBytes, maxReviewDiffBytes)
+			return
+		}
+		var since time.Time
+		result.Changes, result.Omitted, since, err = owned.session.Changed(ctx, maxVersionDiffBytes, maxReviewDiffBytes)
+		result.Since = since.UTC().Format(time.RFC3339)
 	})
 	if errors.Is(err, context.DeadlineExceeded) {
 		return nil, failure(-32000, "Reading the changes took too long")
@@ -496,10 +492,10 @@ func (s *server) worktreeDiff(req request, _ *peer) (any, *rpcError) {
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}
-	if changes == nil {
-		changes = []prim.Change{}
+	if result.Changes == nil {
+		result.Changes = []prim.Change{}
 	}
-	return worktreeDiffResult{Base: w.BaseCommit, Changes: changes, Omitted: omitted}, nil
+	return result, nil
 }
 
 // worktreeReview sends a review to the session as one message, so the agent
@@ -515,9 +511,13 @@ func (s *server) worktreeReview(req request, _ *peer) (any, *rpcError) {
 	if len(p.Comments) == 0 {
 		return nil, failure(-32602, "comments must hold at least one comment")
 	}
-	_, owned, failed := s.worktreeOf(p.ID)
-	if failed != nil {
-		return nil, failed
+	owned, ok := s.sessions[p.ID]
+	if !ok {
+		return nil, failure(-32002, "Session is not open in this daemon")
+	}
+	heading := "Code review of your changes in this worktree."
+	if owned.session.Worktree() == nil {
+		heading = "Review of your changes in this folder."
 	}
 	for _, c := range p.Comments {
 		if c.Path == "" || strings.TrimSpace(c.Text) == "" {
@@ -528,7 +528,7 @@ func (s *server) worktreeReview(req request, _ *peer) (any, *rpcError) {
 		return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line))
 	})
 	var text strings.Builder
-	text.WriteString("Code review of your changes in this worktree. Address each comment, then say what you changed.\n")
+	text.WriteString(heading + " Address each comment, then say what you changed.\n")
 	if note := strings.TrimSpace(p.Note); note != "" {
 		text.WriteString("\n" + note + "\n")
 	}

@@ -277,8 +277,10 @@ func TestWorktreeDiffReturnsChangesSinceBase(t *testing.T) {
 		t.Fatalf("big.txt was not capped: %.80q", b.Diff)
 	}
 	plain := opened(t, c, repo)
-	if r := c.call("worktree.diff", map[string]any{"id": plain}); r.Error == nil || !strings.Contains(r.Error.Message, "worktree") {
-		t.Fatalf("a session outside a worktree: %+v", r.Error)
+	// A task in the folder itself is compared with its first kept turn, and
+	// says so when it has none.
+	if r := c.call("worktree.diff", map[string]any{"id": plain}); r.Error == nil || !strings.Contains(r.Error.Message, "turns is kept") {
+		t.Fatalf("a session with no turn: %+v", r.Error)
 	}
 }
 
@@ -301,11 +303,6 @@ func TestWorktreeReviewSendsOneBatchedMessage(t *testing.T) {
 	subscribed(t, c, task.ID, 0, 100)
 	if r := c.call("worktree.review", map[string]any{"id": task.ID, "comments": []any{}}); r.Error == nil {
 		t.Fatal("an empty review was accepted")
-	}
-	plain := opened(t, c, repo)
-	comment := []map[string]any{{"path": "a.txt", "line": 1, "text": "rename this"}}
-	if r := c.call("worktree.review", map[string]any{"id": plain, "comments": comment}); r.Error == nil {
-		t.Fatal("a review of a session outside a worktree was accepted")
 	}
 	c.ok("worktree.review", map[string]any{"id": task.ID, "note": "mostly fine", "comments": []map[string]any{
 		{"path": "a.txt", "line": 3, "text": "rename x"},

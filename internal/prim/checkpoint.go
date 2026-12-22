@@ -35,8 +35,11 @@ var ErrNotGitWorkTree = errors.New("not a git work tree")
 // CheckpointRef is the ref a session's checkpoint before the turn that
 // began at a log sequence number is kept under.
 func CheckpointRef(session string, turn int64) string {
-	return "refs/nodwyn/turns/" + session + "/" + strconv.FormatInt(turn, 10)
+	return CheckpointRefs(session) + strconv.FormatInt(turn, 10)
 }
+
+// CheckpointRefs is what the refs of a session's checkpoints begin with.
+func CheckpointRefs(session string) string { return "refs/nodwyn/turns/" + session + "/" }
 
 // checkpointGit runs git in root with a temporary index of its own.
 func checkpointGit(ctx context.Context, o Options, index string, stdin []byte, args ...string) (string, error) {
@@ -125,25 +128,27 @@ func Checkpoint(parent context.Context, o Options, ref string) (string, error) {
 // RestoreCheckpoint puts the workspace back as commit has it: what changed
 // since is written back, and what was added since is removed. What the
 // workspace held just before is kept first under keep, so the undo can
-// itself be undone. It returns the paths it changed.
-func RestoreCheckpoint(parent context.Context, o Options, commit, keep, message string) ([]string, error) {
+// itself be undone. It returns the paths it changed, and those it left: what
+// the checkpoint's own ignore rules leave out was not kept, so that it is not
+// in the checkpoint does not say the turn added it.
+func RestoreCheckpoint(parent context.Context, o Options, commit, keep, message string) (changed, left []string, err error) {
 	ctx, cancel := context.WithTimeout(parent, checkpointTimeout)
 	defer cancel()
 	if _, err := TakeCheckpoint(ctx, o, keep, message); err != nil {
-		return nil, fmt.Errorf("keeping the workspace before the undo: %w", err)
+		return nil, nil, fmt.Errorf("keeping the workspace before the undo: %w", err)
 	}
 	index, done, err := tempIndex()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer done()
 	now, err := snapshotTree(ctx, o, index)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	diff, err := checkpointGit(ctx, o, index, nil, "diff-tree", "-r", "-z", "--no-renames", "--name-status", now, commit+"^{tree}")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var write, remove []string
 	fields := strings.Split(strings.TrimRight(diff, "\x00"), "\x00")
@@ -156,17 +161,52 @@ func RestoreCheckpoint(parent context.Context, o Options, commit, keep, message 
 		}
 	}
 	if len(write) > 0 {
+		// git keeps whether a file runs and not who may read it: what git
+		// writes again keeps the permission it has.
+		modes := map[string]os.FileMode{}
+		for _, p := range write {
+			if info, err := os.Lstat(filepath.Join(o.Root, filepath.FromSlash(p))); err == nil && info.Mode().IsRegular() {
+				modes[p] = info.Mode().Perm()
+			}
+		}
 		if _, err := checkpointGit(ctx, o, index, nil, "read-tree", commit+"^{tree}"); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if _, err := checkpointGit(ctx, o, index, []byte(strings.Join(write, "\x00")+"\x00"), "checkout-index", "-f", "-z", "--stdin"); err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		for p, mode := range modes {
+			abs := filepath.Join(o.Root, filepath.FromSlash(p))
+			info, err := os.Lstat(abs)
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			want := mode &^ 0o111
+			if info.Mode().Perm()&0o100 != 0 {
+				want |= mode & 0o444 >> 2
+			}
+			if want != info.Mode().Perm() {
+				if err := os.Chmod(abs, want); err != nil {
+					return nil, nil, err
+				}
+			}
 		}
 	}
+	// The ignore rules are the checkpoint's again now that its .gitignore is.
+	ignored, err := ignoredNow(ctx, o, remove)
+	if err != nil {
+		return nil, nil, err
+	}
+	changed = write
 	for _, p := range remove {
+		if ignored[p] {
+			left = append(left, p)
+			continue
+		}
+		changed = append(changed, p)
 		abs := filepath.Join(o.Root, filepath.FromSlash(p))
 		if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
-			return nil, err
+			return nil, nil, err
 		}
 		// Folders the turn made, now empty, go too; the workspace's own stay.
 		for dir := filepath.Dir(abs); dir != o.Root && strings.HasPrefix(dir, o.Root+string(filepath.Separator)); dir = filepath.Dir(dir) {
@@ -175,7 +215,61 @@ func RestoreCheckpoint(parent context.Context, o Options, commit, keep, message 
 			}
 		}
 	}
-	return append(write, remove...), nil
+	return changed, left, nil
+}
+
+// ignoredNow is which of paths git's ignore rules leave out, tracked or not.
+func ignoredNow(ctx context.Context, o Options, paths []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(paths) == 0 {
+		return out, nil
+	}
+	cmd := gitCommand(ctx, o.Root, append(scrubEnv(o.EnvAllow), "GIT_TERMINAL_PROMPT=0"), nil, []string{"check-ignore", "--no-index", "-z", "--stdin"})
+	cmd.Stdin = strings.NewReader(strings.Join(paths, "\x00") + "\x00")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	// Its status is 1 when none is ignored.
+	if err := cmd.Run(); err != nil && (cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 1) {
+		return nil, fmt.Errorf("git check-ignore: %v: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	for _, p := range strings.Split(stdout.String(), "\x00") {
+		if p != "" {
+			out[p] = true
+		}
+	}
+	return out, nil
+}
+
+// CheckpointTime is when a checkpoint was made.
+func CheckpointTime(parent context.Context, o Options, commit string) (time.Time, error) {
+	ctx, cancel := context.WithTimeout(parent, checkpointTimeout)
+	defer cancel()
+	out, err := checkpointGit(ctx, o, "", nil, "show", "-s", "--format=%ct", commit)
+	if err != nil {
+		return time.Time{}, err
+	}
+	secs, err := strconv.ParseInt(out, 10, 64)
+	return time.Unix(secs, 0), err
+}
+
+// IsGitWorkTree reports whether git is root's undo, and the git tools apply.
+func IsGitWorkTree(root string) bool { return isGitWorkTree(root) }
+
+// Checkpoints are the names of a session's checkpoints: a turn's number, and
+// for the state an undo replaced the turn's and "-undone-" and the time.
+func Checkpoints(parent context.Context, o Options, session string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(parent, checkpointTimeout)
+	defer cancel()
+	prefix := CheckpointRefs(session)
+	out, err := checkpointGit(ctx, o, "", nil, "for-each-ref", "--format=%(refname)", prefix)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, ref := range strings.Fields(out) {
+		names = append(names, strings.TrimPrefix(ref, prefix))
+	}
+	return names, nil
 }
 
 // checkpointKeep is how long a turn's checkpoint is kept: long enough to

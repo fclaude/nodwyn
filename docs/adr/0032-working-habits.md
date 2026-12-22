@@ -3379,3 +3379,15 @@ where the text is of no use:
   amended the same day).
 
 A session nobody answers has the lean prompt, and is unchanged.
+
+## Amendment 2026-12-21: a folder without code has a prompt of its own
+
+Without the rules on code, the prompt of a folder of documents still opened
+with "a coding agent working inside the repository" and asked for the change
+to be checked "by running something that exercises" it. `(interactive-system-prompt
+repo)` is now `(code-system-prompt repo)`, unchanged, where `(code-folder?)`,
+and `(folder-system-prompt repo)` elsewhere: the folder is the person's files,
+an original stays unless asked, and a result is checked against the files it
+came from (rows counted again, figures added by a program). The lean prompt
+says the same in its two sentences. These lines come from no benchmark yet;
+`everyday` tasks (ADR 69, amended the same day) are how to measure them.

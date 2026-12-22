@@ -533,3 +533,41 @@ decides whether commands are boxed at all, and stays a line a person writes.
 `TestSettingsWriteTheBoxHostsAndBrowserSites`,
 `TestEditWritesListsAndReplacesThemWhole`, `TestLinkWidens` and the
 `settings` and `hosts` browser checks.
+
+## Amendment 2026-12-21: a folder without git has undo and review, and an undo deletes nothing it did not keep
+
+Turns were kept only in a git work tree, so in a folder of documents a
+command's deletion could not be undone, though nothing asked before it.
+
+- **nodwyn keeps the folder itself where git is not its undo**
+  (`internal/turnkeep`): the contents of its files, each once by hash, and a
+  manifest for each turn, in the project's directory of nodwyn's data
+  (`projects/<key>/turns`), which no box and no tool reads. Not a hidden git
+  repository: on a Mac without the developer tools running git opens an
+  installer, and git loses modes, times and empty folders. A file whose size,
+  times and inode have not changed is not read again; on macOS a copy is a
+  clone. 20,000 files and 512 MB took 3.2 s before the first turn and 0.3 s
+  before the next.
+- **What is not kept is recorded and never touched**: what the denylist refuses
+  to read, a file over 256 MB, a folder with a `.git` of its own,
+  `node_modules` and its like. A folder over 2 GB or 50,000 files is not kept
+  at all, and the task says so. Files are read and written through a root a
+  planted link cannot lead out of.
+- **The copies are a person's files, so they go**: after two weeks, by a sweep
+  as the daemon starts and each day, and with the task when it is deleted.
+- **An undo can be undone from the console** (`redo` of `session.undo_turn`),
+  in either kind of folder.
+- **Review is for every task with a kept turn** (`worktree.diff`), not only one
+  in a worktree: what differs from before the task's first message, the
+  person's own edits among it. Landing stays a worktree's.
+
+**An undo in a git work tree deleted files it had not kept.** A turn that
+edited `.gitignore` made a file ignored until then look added since, and
+undoing the turn removed it; the only copy left was in the ref kept before the
+undo. The checkpoint's own ignore rules now decide: what they leave out is left
+alone (`TestAnUndoLeavesAFileThatWasIgnored`). A file git wrote back also lost
+its permission, 0600 becoming 0644; it keeps the one it has.
+
+Not built: undo from line mode or the CLI, and putting an undo back from the
+iPhone app. On Linux without a copy-on-write file system the copies take the
+folder's size once.

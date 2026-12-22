@@ -420,7 +420,7 @@ export class Transcript {
         const holder = h("div", { class: "undo-turn row-actions" });
         const ask = () =>
           holder.replaceChildren(
-            h("span", { class: "hint" }, "Put the folder back as it was before this message? Files changed since are written back and files added since are removed; what git ignores is left alone."),
+            h("span", { class: "hint" }, "Put the folder back as it was before this message? Files changed since are written back and files added since are removed. What was not kept (files git ignores, credential files) is left alone."),
             h("button", { type: "button", class: "btn small dark", onclick: () => this.onUndo(p.turn, holder, idle) }, "Undo"),
             h("button", { type: "button", class: "btn small ghost", onclick: () => idle() }, "Cancel"),
           );

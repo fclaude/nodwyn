@@ -67,7 +67,7 @@ export const asideMethods = {
       { class: "aside-panel", dataset: { tab: tabs[at].id }, role: "tabpanel", id: "aside-panel", "aria-labelledby": `aside-tab-${tabs[at].id}` },
       ...(shown.length ? shown : [h("p", { class: "hint" }, tabs[at].empty)]),
     );
-    const review = this.item.worktree && this.conn.has("worktree.diff")
+    const review = this.reviewable()
       ? h("button", { type: "button", class: "btn small review-open", "aria-expanded": String(this.inspecting === "review"), "aria-controls": "task-inspector", onclick: () => this.openReview() }, this.reviewLabel())
       : null;
     const reviewFocused = side.querySelector(".review-open:focus");

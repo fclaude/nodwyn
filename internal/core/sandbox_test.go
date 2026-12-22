@@ -75,7 +75,7 @@ func TestASandboxSessionChangesFilesOutsideItsFolder(t *testing.T) {
 	if got := plain.eval("(sandbox?)"); got != "#f" {
 		t.Errorf("(sandbox?) = %s without sandbox mode", got)
 	}
-	if sys := plain.s.loop.WindowContext().System; strings.Contains(sys, "sandbox") || !strings.HasPrefix(sys, leanPromptStart+plain.repo+", unattended: nobody approves or answers your calls.\n") {
+	if sys := plain.s.loop.WindowContext().System; strings.Contains(sys, "sandbox") || !strings.HasPrefix(sys, "You are working in the folder at "+plain.repo+", unattended: nobody approves or answers your calls.\n") {
 		t.Errorf("without sandbox mode the system prompt is:\n%s", sys)
 	}
 	if e := plain.turn("serve on port 8080"); e != "" {

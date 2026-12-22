@@ -58,6 +58,7 @@ export class TaskView {
     // A worktree review keeps its diff and drafts here, so closing the centre
     // view or redrawing it for an event does not discard the reader's work.
     this.review = null;
+    this.kept = false; // a turn of it has the folder kept before it
     // The Changes panel's open History lists, by path: what versions.list
     // answered, or an empty record while it has not. Every event redraws the
     // panel, so each list is drawn from here and outlives the redraw.
@@ -162,6 +163,7 @@ export class TaskView {
     if (previous?.id !== id) {
       this.notesDraft = null;
       this.review = null;
+      this.kept = false;
     } else if (this.review) Object.assign(this.review, { loading: false, sending: false, refresh: true });
     this.histories.clear();
     this.changeOpen.clear();
@@ -566,6 +568,8 @@ export class TaskView {
     if (event.kind === "index.update" && !this.loading) this.loadIndex();
     if (event.kind === "session.start" || event.kind === "session.resume" || event.kind === "session.model") this.noteModel(event.kind, p);
     if (event.kind === "user.msg") this.modelChanged = false;
+    // The folder was kept before this turn: there is something to review.
+    if (event.kind === "turn.snapshot") this.kept = true;
     switch (event.kind) {
       case "prompt.confirm":
       case "prompt.secret":
@@ -758,19 +762,28 @@ export class TaskView {
   }
   // undoTurn puts the folder back as it was before a turn (ADR 65), when
   // the task is open and idle: the daemon refuses it during a turn.
-  async undoTurn(turn, holder, idle) {
+  // With redo it puts back what the latest undo of the turn replaced, which
+  // is offered where the undo was.
+  async undoTurn(turn, holder, idle, redo = false) {
     if (!this.item?.open || !this.conn.has("session.undo_turn")) {
       toastError("Resume the task to undo a turn.");
       idle();
       return;
     }
-    holder.replaceChildren(h("span", { class: "hint" }, "Undoing…"));
+    holder.replaceChildren(h("span", { class: "hint" }, redo ? "Putting the changes back…" : "Undoing…"));
     try {
-      const started = await this.conn.call("session.undo_turn", { id: this.item.id, turn });
+      const started = await this.conn.call("session.undo_turn", { id: this.item.id, turn, ...(redo ? { redo } : {}) });
       this.expect(started.operation_id, (result) => {
         idle();
-        if (result.Err) toastError(`Not undone: ${result.Err}`);
-        else toast("The folder is back as it was before that message.");
+        if (result.Err) toastError(redo ? `Not put back: ${result.Err}` : `Not undone: ${result.Err}`);
+        else toast(redo ? "The changes are back." : "The folder is back as it was before that message.");
+        // A review on screen shows what was just put back.
+        if (this.review?.files) this.loadReview();
+        if (result.Err || redo) return;
+        holder.replaceChildren(
+          h("span", { class: "hint" }, "Undone."),
+          h("button", { type: "button", class: "btn small ghost", onclick: () => this.undoTurn(turn, holder, idle, true) }, "Put the changes back"),
+        );
       });
     } catch (error) {
       idle();

@@ -569,8 +569,8 @@ the session ends.
 With the box off, after the one question, it is a shell with your privileges: the credential
 denylist and the folder pin apply to nodwyn's file tools and not to what a
 program in the terminal opens (the model can read any file you can, with
-neovim or `cat`); files it changes are not versioned or shown with a diff,
-so git is the only undo; its network is not limited; and a standing approval
+neovim or `cat`); files it changes are not versioned or shown with a diff
+as they change, so **Undo this turn** and **Review** are the way back; its network is not limited; and a standing approval
 or the judge does not see what it does. Use it in a folder you can restore,
 on a task you would give a shell. It shows plain text only: colour,
 highlighting and the mouse are not visible to the model, and text it types
@@ -961,15 +961,28 @@ says why when it starts and every command refuses with the reason. Set
 `[box] mode = "off"`, or `NODWYN_BOX=off` in nodwyn's environment, to run
 commands as nodwyn's children, asked about as "Confirms" below says.
 
-**Undo a turn.** In a git work tree, each turn starts by keeping the folder
-as it is (its tracked files and the untracked ones git does not ignore) in
-git, under `refs/nodwyn/turns/`, without touching your index or branches.
+**Undo a turn.** Each turn starts by keeping the folder as it is. In a git
+work tree git keeps it (its tracked files and the untracked ones git does not
+ignore), under `refs/nodwyn/turns/`, without touching your index or branches.
+In any other folder nodwyn does, in its data directory, with nothing to
+install; on a Mac the copies take no space until a file changes.
 **Undo this turn**, under the message that began it in the console, puts the
-folder back as it was: files changed since are written back, files added
-since are removed, and what git ignores (build output, `node_modules`) is
-left alone. What the folder held just before the undo is kept too. This is
-why nothing asks before a command deletes a file. Checkpoints older than two weeks are removed when a task in
-the repository first keeps one.
+folder back as it was: files changed since are written back, and files added
+since are removed. What was not kept is left alone, and a line in the
+conversation names it: what git ignores (build output, `node_modules`),
+credential files (`.env`), and in a folder without git a file over 256 MB and
+a folder that is a repository of its own. What the folder held just before the
+undo is kept too: **Put the changes back**, where the undo was, returns to it.
+This is why nothing asks before a command deletes a file. What is kept goes
+after two weeks, and with the task when you delete it. A folder without git
+that holds more than 2 GB or 50,000 files is not kept; the task says so.
+
+**What a task changed.** **Review**, in the task's panel, lists the files that
+differ from before the task's first message (or, once that is over two weeks
+old, the oldest still kept), with their lines, whether the task changed them
+or you did. Comments on lines go to the task as one message. A task in a
+worktree is compared with its base branch instead, and can be landed from
+there.
 
 **Processes.** `ps` sees nothing of the box on macOS; the model has
 `shell-ps`, which lists the box's processes, and `shell-stop` stops one by

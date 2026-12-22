@@ -8,6 +8,7 @@ import (
 	"net"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/startup"
@@ -29,6 +30,22 @@ func WithNotify(notify func(title, body string) error) ServeOption {
 // startup.write).
 func WithStartup(place startup.Place, exe string) ServeOption {
 	return func(s *server) { s.login = &loginItem{place, exe} }
+}
+
+// forgetTurns removes the copies of folders kept before turns once their time
+// is past (core.PruneTurns), as the daemon starts and each day: they are a
+// person's files, and must not wait for a task to be opened again.
+func forgetTurns(ctx context.Context, dataDir string) {
+	day := time.NewTicker(24 * time.Hour)
+	defer day.Stop()
+	for {
+		_ = core.PruneTurns(dataDir, time.Now())
+		select {
+		case <-ctx.Done():
+			return
+		case <-day.C:
+		}
+	}
 }
 
 // Serve owns the listener and all sessions until shutdown. A client disconnect
@@ -53,6 +70,7 @@ func Serve(ctx context.Context, listener *net.UnixListener, options core.Options
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s.ctx = ctx
+	go forgetTurns(ctx, options.Paths.DataDir)
 	if err := s.ensureScheduler(); err != nil {
 		return err
 	}

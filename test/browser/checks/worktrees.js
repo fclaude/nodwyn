@@ -11,6 +11,61 @@ const { out, watch, requests, shows, openOptions, taskMenu, until, step, ready, 
 
 // Held replies make races and refusals deterministic without a real daemon
 // failure. The legacy opener also runs these guards on the unchanged code.
+async function folderReview(page) {
+  // A task in the folder itself, not in a worktree (ADR 65, amended
+  // 2026-12-21): Review appears once a turn's folder was kept, says since
+  // when, offers nothing to land, and an undo is followed by the way back.
+  return page.evaluate(async () => {
+    const { TaskView } = await import("/task.js");
+    const { Desk } = await import("/desk.js");
+    const sent = [], results = new Map();
+    const events = [{ seq: 4, kind: "user.msg", payload: { text: "tidy up" } }];
+    const conn = {
+      live: true,
+      has: (method) => ["session.send", "worktree.diff", "worktree.review", "session.undo_turn"].includes(method),
+      onEvent() { return () => {}; },
+      onResult() { return () => {}; },
+      call(method, params) {
+        sent.push({ method, params });
+        if (method === "session.subscribe") return Promise.resolve({ page: { events, through: 4 }, busy: false });
+        if (method === "worktree.diff") return Promise.resolve({ base: "", since: "2026-12-21T09:00:00Z", omitted: 0, changes: [{ path: "letter.txt", status: "M", diff: "--- a/letter.txt\n+++ b/letter.txt\n@@ -1,1 +1,1 @@\n-Dear Ada\n+Dear Grace\n" }] });
+        if (method === "session.undo_turn") return Promise.resolve({ operation_id: params.redo ? "redo" : "undo" });
+        return Promise.resolve({});
+      },
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+    const desk = new Desk(conn);
+    desk.sessions.set("folder-check", { id: "folder-check", repo: "/tmp/letters", open: true });
+    const task = new TaskView(conn, desk, () => {});
+    task.expect = (id, done) => results.set(id, done);
+    document.querySelector("#view").replaceChildren(task.root);
+    await task.open("folder-check");
+    await settle();
+    const out = { before: !!document.querySelector(".review-open") };
+    task.render({ seq: 5, kind: "turn.snapshot", payload: { turn: 4, commit: "folder" } });
+    task.aside();
+    out.offered = !!document.querySelector(".review-open");
+    document.querySelector(".review-open")?.click();
+    await settle();
+    const review = document.querySelector(".review");
+    out.review = review?.textContent || "";
+    out.land = !!document.querySelector(".review-land");
+    const press = (label) => [...document.querySelectorAll(".undo-turn button")].find((b) => b.textContent === label)?.click();
+    task.closeInspector();
+    press("Undo this turn");
+    press("Undo");
+    await settle();
+    results.get("undo")?.({ Saved: true });
+    out.undone = document.querySelector(".undo-turn")?.textContent || "";
+    press("Put the changes back");
+    await settle();
+    results.get("redo")?.({ Saved: true });
+    out.redone = document.querySelector(".undo-turn")?.textContent || "";
+    out.asked = sent.filter((s) => s.method === "session.undo_turn").map((s) => s.params);
+    return out;
+  });
+}
+
 async function reviewSafeguards(page) {
   return page.evaluate(async () => {
     const { TaskView } = await import("/task.js");
@@ -204,6 +259,11 @@ check(async () => {
   const sandbox = watch(await ctx.newPage(), "review safeguards");
   await sandbox.goto(url.replace(/#.*$/, "") + "#/settings");
   await ready(sandbox);
+  const folder = await folderReview(sandbox);
+  assert.ok(!folder.before && folder.offered, `Review comes with a kept turn: ${JSON.stringify(folder)}`);
+  assert.ok(folder.review.includes("since this task began") && folder.review.includes("Dear Grace") && !folder.land, `a folder's review: ${JSON.stringify(folder)}`);
+  assert.ok(folder.undone.includes("Undone.") && folder.undone.includes("Put the changes back") && folder.redone === "Undo this turn", `the undo and the way back: ${JSON.stringify(folder)}`);
+  assert.deepEqual(folder.asked, [{ id: "folder-check", turn: 4 }, { id: "folder-check", turn: 4, redo: true }], "what was asked of the daemon");
   const safeguards = await reviewSafeguards(sandbox);
   console.log("review safeguards:", JSON.stringify(safeguards));
   for (const [name, passed] of Object.entries(safeguards.guards)) assert.ok(passed, `review safeguard: ${name}`);
