@@ -143,7 +143,7 @@ Files & file contents in; writes out to disk & the pin, the path denylist, \code
 Programs & a command line out; its output in; anything the program itself does & the work box; with it off, you; the guard sees the command line only & \code{guard.decision}, \code{tool.result} \\
 You & messages, answers to prompts, secrets typed into a masked prompt, Scheme you evaluate & you & \code{user.msg}, \code{guard.decision}, \code{cred.register}, \code{eval.req} \\
 Attachments & a document's extracted text; an image, as it is, to a model that takes images & you, by attaching it; for an image, a security confirm that names the host it goes to & \code{attach}, \code{llm.req} \\
-Documents & out: a file sent to Google Drive; on disk: a document pandoc wrote & the binding table, the confirm, L1 on the file's text; for an export, what decides any write & \code{egress.check}, \code{guard.decision}, \code{doc.upload}, \code{file.version} \\
+Documents & out: a file sent to Google Drive; on disk: a document exported & the binding table, the confirm, L1 on the file's text; for an export, what decides any write & \code{egress.check}, \code{guard.decision}, \code{doc.upload}, \code{file.version} \\
 \bottomrule
 \end{longtable}}
 
@@ -409,8 +409,9 @@ carries the image.
 \section{Documents out}
 
 \code{doc-export} converts a Markdown or LaTeX file in the workspace to
-Word, OpenDocument or HTML with pandoc. Nothing leaves the machine, and the
-target is a write like any other. pandoc reads the source in its sandbox,
+Word, OpenDocument or HTML: Markdown to Word in Go (\file{internal/docx}),
+with nothing installed, the rest with pandoc. Nothing leaves the machine, and
+the target is a write like any other. pandoc reads the source in its sandbox,
 so an include or a remote image in it reads nothing, and a Word or
 OpenDocument file embeds only images that are files in the workspace.
 \code{google-doc-upload} sends a document to Google Drive, which makes it a

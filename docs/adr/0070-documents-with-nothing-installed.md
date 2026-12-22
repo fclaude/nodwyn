@@ -2,7 +2,8 @@
 
 - Status: accepted; implemented 2026-12-21, slice by slice as the sections below say
 - Date: 2026-12-21
-- Amends: ADR 22 (§3, attachments: PDF needs no `pdftotext`)
+- Amends: ADR 22 (§3, attachments: PDF needs no `pdftotext`; W5: a `.docx`
+  from Markdown needs no pandoc)
 
 ## Context
 
@@ -98,6 +99,45 @@ The text of the last three documents is kept in memory, by a digest of their
 bytes, since a long one is read a range at a time.
 
 `index-grep` does not look inside documents.
+
+### 3. A Word document is written in Go
+
+`doc-export` of Markdown to `.docx` is written by `internal/docx`: headings,
+paragraphs with bold, italic, struck text, code and links, lists, task lists,
+tables, quotes, code, footnotes and pictures, with the front matter's title,
+author and date. It is used whether or not pandoc is installed, so a document
+is the same on every computer. Markdown is parsed by goldmark
+(`github.com/yuin/goldmark`, MIT, pure Go, no dependencies of its own), since
+CommonMark's rules are long and a parser written for this would get them
+wrong.
+
+pandoc stays for the rest, where it is installed: `.odt`, `.html`, and
+anything from LaTeX. HTML was left there though it would be little work: a
+model writes a page itself with `fs-write`, and there is no program without
+which a person cannot make one.
+
+The checks are the ones an export had. Source and target pass the guard as a
+read and a write, the target's previous version is kept, and the pictures go
+through `vetImage`: a file of the workspace, not credential-shaped, not behind
+a link that is. The writer itself opens no file; it is given the bytes. It
+adds one check, that a picture is one by its content, and one restriction:
+PNG, JPEG and GIF, which every Word shows. An SVG or a metafile, which pandoc
+embedded, is left out and said: both can name things to fetch.
+
+What a source can put in the document is text, and links to web pages, mail
+addresses and the document's own headings. A link to a file, a script or a
+network share (`\\host\share`, to which Windows signs in) is its text alone.
+Markup written into the source is shown as text. The document holds no field,
+macro, template or external picture, so opening it fetches nothing.
+
+A source is at most 1 MB and nests at most 100 deep. goldmark cannot be
+stopped, and its worst source found (link definitions only) takes 9 s at 1 MB
+and grows with the square of it.
+
+Checked by reading it back with `internal/extract`, by a test of the package
+(each part well formed and typed, each relationship, style, list, note and
+bookmark defined), and by macOS's own reader and pandoc's where they are
+installed. It has not been opened in Word or LibreOffice.
 
 ## Rejected
 

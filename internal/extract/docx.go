@@ -105,6 +105,11 @@ func docx(ctx context.Context, r *zip.Reader, out *writer) error {
 				if p != nil {
 					p.text.WriteByte('\n')
 				}
+			case "docPr":
+				// A picture's description is what can be read of it.
+				if about := attr(t, "descr"); p != nil && about != "" {
+					p.text.WriteString("[picture: " + oneLine(about) + "]")
+				}
 			case "noBreakHyphen":
 				if p != nil {
 					p.text.WriteByte('-')
@@ -206,7 +211,8 @@ func docxStyles(ctx context.Context, r *zip.Reader) (map[string]docxStyle, error
 type numbering struct {
 	levels map[string]map[int]docxLevel // by the abstract list
 	of     map[string]string            // a list's abstract list
-	counts map[string]*[9]int           // by the abstract list
+	starts map[string]map[int]int       // the levels a list starts afresh
+	counts map[string]*[9]int           // by the abstract list, or by the list when it starts afresh
 }
 
 type docxLevel struct {
@@ -215,7 +221,7 @@ type docxLevel struct {
 }
 
 func docxLists(ctx context.Context, r *zip.Reader) (*numbering, error) {
-	l := &numbering{levels: map[string]map[int]docxLevel{}, of: map[string]string{}, counts: map[string]*[9]int{}}
+	l := &numbering{levels: map[string]map[int]docxLevel{}, of: map[string]string{}, starts: map[string]map[int]int{}, counts: map[string]*[9]int{}}
 	raw, err := readZip(r, "word/numbering.xml")
 	if errors.Is(err, os.ErrNotExist) {
 		return l, nil
@@ -239,6 +245,15 @@ func docxLists(ctx context.Context, r *zip.Reader) (*numbering, error) {
 			case "lvl":
 				at, _ = strconv.Atoi(attr(t, "ilvl"))
 				level = docxLevel{start: 1}
+			case "lvlOverride":
+				at, _ = strconv.Atoi(attr(t, "ilvl"))
+			case "startOverride":
+				if num != "" {
+					if l.starts[num] == nil {
+						l.starts[num] = map[int]int{}
+					}
+					l.starts[num][at], _ = strconv.Atoi(attr(t, "val"))
+				}
 			case "start":
 				level.start, _ = strconv.Atoi(attr(t, "val"))
 			case "numFmt":
@@ -274,13 +289,21 @@ func (l *numbering) mark(list, level string) string {
 	if how.format == "none" {
 		return ""
 	}
-	counts := l.counts[abstract]
+	// Lists of one kind count on from each other, unless one starts afresh.
+	count := "of " + abstract
+	if l.starts[list] != nil {
+		count = list
+	}
+	counts := l.counts[count]
 	if counts == nil {
 		counts = &[9]int{}
-		l.counts[abstract] = counts
+		l.counts[count] = counts
 	}
 	if counts[at] == 0 {
 		counts[at] = how.start - 1
+		if from, ok := l.starts[list][at]; ok {
+			counts[at] = from - 1
+		}
 	}
 	counts[at]++
 	for i := at + 1; i < len(counts); i++ {

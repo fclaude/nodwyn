@@ -59,6 +59,7 @@ and a recorded result.
 | `internal/core` | the UI-agnostic session façade | `construct.go` `New`, `session.go` `Send`, `confirm.go` `confirm` |
 | `internal/budget` | one turn's budgets and checkpoints | `budget.go` |
 | `internal/extract` | documents: text by file type, images checked but never read as text | `extract.go`, `pdf.go`, `image.go` |
+| `internal/docx` | a Word document from Markdown (ADR 70) | `docx.go`, `parts.go` |
 | `internal/pdf` | PDF pages as text and as pictures, by PDFium as WebAssembly in a sandbox (ADR 70) | `pdf.go`, `layout.go` |
 | `internal/memory`, `internal/retrieval` | what a task remembers of its history (a card for each turn, an episode for each compaction note), and the words-only ranking `index-search` uses over the repository, the conversation and earlier tasks ([docs/memory.md](memory.md)) | `memory/card.go`; `retrieval/index.go` |
 | `internal/schedule` | the civil-time rules of scheduled tasks and the words they are said in; it owns no timers or files ([ADR 49](adr/0049-scheduled-tasks.md)) | `schedule.go` |
@@ -110,6 +111,7 @@ packages by what they do, and follows three paths through them.
 | `schedule`, `catalogue` | Compute scheduled tasks' civil-time rules and say them in words; hold what providers publish about their models. |
 | `startup` | Write the login item that starts the daemon, only when asked. |
 | `termemu`, `frontend/termvt` | Give the terminal primitives an emulator behind an interface, with the Charm library only under `frontend`. |
+| `docx` | Write a Word document from Markdown, taking only the pictures its caller gives it. |
 | `mcp`, `extract`, `pdf` | Talk to remote MCP servers (pinned manifests, bound keys); turn documents into text, with PDF read in a WebAssembly sandbox, check attached images by their content, and read all a document carries before it is sent. |
 | `frontend/workflows` | Read the daemon's timetables, say them in words and act on them, for the command line. |
 | `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that marked a plan step done or skipped. |
@@ -1968,9 +1970,10 @@ inside them.
 
 ### Documents out
 
-nodwyn writes documents three ways: Word, OpenDocument and HTML through
-pandoc, PDF from LaTeX through the TeX toolchain you have, and Google Docs
-through Drive's API.
+nodwyn writes a Word document from Markdown itself, with nothing installed.
+Every other conversion goes through a program you have: OpenDocument, HTML
+and LaTeX sources through pandoc, PDF from LaTeX through a TeX toolchain; and
+Google Docs through Drive's API.
 
 **Word, OpenDocument, HTML.** `doc-export` converts a Markdown (`.md`) or
 LaTeX (`.tex`) file in the workspace; the target's extension picks the
@@ -1980,14 +1983,22 @@ format:
 (doc-export "report.md" "out/report.docx")   ; also .odt and .html
 ```
 
-It needs pandoc 2.15 or later on `PATH` (`dnf install pandoc`, `apt install
-pandoc`, `brew install pandoc`); without it the tool says what to install.
-The target is a write: it goes ahead as any write in the folder does, the
+A `.docx` from Markdown has headings, paragraphs with bold, italic, struck
+text, code and links, lists, task lists, tables, quotes, code blocks,
+footnotes and pictures (PNG, JPEG or GIF files of the workspace), under Word's
+own style names, so its look is changed in Word as any document's is. A block
+of settings at the top of the source (`title:`, `author:`, `date:` between
+lines of `---`) becomes its title. The source is at most 1 MB.
+
+Every other pair (`.odt`, `.html`, anything from LaTeX) needs pandoc 2.15 or
+later on `PATH` (`dnf install pandoc`, `apt install pandoc`, `brew install
+pandoc`); without it the tool says what to install. The target is a write: it goes ahead as any write in the folder does, the
 confirm (with `writes = "ask"`) shows source, target and formats, and
 replacing a file keeps its previous version. The source may come from a read-only mount.
 
-pandoc reads the document in its sandbox, so an `\input`, an include or a
-remote image in it reads nothing. In a `.docx` or `.odt`, images that are
+Nothing in the source is fetched or run: pandoc reads it in its sandbox, so
+an `\input`, an include or a remote image in it reads nothing, and the
+built-in writer opens no file but the pictures. In a `.docx` or `.odt`, images that are
 files in the workspace are embedded; a link, a file outside the workspace
 or a credential-shaped name is left out and its description kept, and the
 result says which. An `.html` page keeps its images by reference, except a

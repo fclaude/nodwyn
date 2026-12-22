@@ -15,6 +15,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/extract"
 	"github.com/fclaude/nodwyn/internal/guard"
 	nlog "github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/test/fakes/document"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 )
 
@@ -109,7 +110,7 @@ func imageTree(sources ...string) string {
 func TestDocExportRunsPandocWithFixedArguments(t *testing.T) {
 	pandoc := newFakePandoc(t, "")
 	h := exportHarness(t, pandoc.path)
-	os.WriteFile(filepath.Join(h.root, "notes.md"), []byte("# Notes\n\n![a figure](fig.png)\n"), 0o644)
+	os.WriteFile(filepath.Join(h.root, "notes.tex"), []byte("\\section{Notes}\n\\figure{fig.png}\n"), 0o644)
 	os.WriteFile(filepath.Join(h.root, "fig.png"), []byte("\x89PNG"), 0o644)
 	os.MkdirAll(filepath.Join(h.root, "keys"), 0o755)
 	os.WriteFile(filepath.Join(h.root, "keys", "id_rsa.png"), []byte("key"), 0o644)
@@ -121,20 +122,20 @@ func TestDocExportRunsPandocWithFixedArguments(t *testing.T) {
 	outside := filepath.Join(filepath.Dir(h.root), "outside.png")
 	os.WriteFile(outside, []byte("\x89PNG"), 0o644)
 	t.Cleanup(func() { os.Remove(outside) })
-	os.WriteFile(filepath.Join(pandoc.dir, "tree.json"), []byte(imageTree("fig.png", "https://example.com/x.png", "../"+filepath.Base(outside), "keys/id_rsa.png", "pic.png", "data:image/png;base64,AAAA", "notes.md", "missing.png")), 0o644)
+	os.WriteFile(filepath.Join(pandoc.dir, "tree.json"), []byte(imageTree("fig.png", "https://example.com/x.png", "../"+filepath.Base(outside), "keys/id_rsa.png", "pic.png", "data:image/png;base64,AAAA", "notes.tex", "missing.png")), 0o644)
 	os.WriteFile(filepath.Join(h.root, "notes.docx"), []byte("old document"), 0o644)
 
-	v := h.mustEval(t, `(doc-export "notes.md" "notes.docx")`)
+	v := h.mustEval(t, `(doc-export "notes.tex" "notes.docx")`)
 	got := v.S
-	if !strings.HasPrefix(got, "wrote notes.docx (Word document, 13 B) from notes.md") || !strings.Contains(got, "6 image(s) left out") {
+	if !strings.HasPrefix(got, "wrote notes.docx (Word document, 13 B) from notes.tex") || !strings.Contains(got, "6 image(s) left out") {
 		t.Fatalf("result: %q", got)
 	}
 	runs := pandoc.runs()
-	want := [][]string{{"--sandbox", "--from=markdown", "--to=json"}, {"--from=json", "--to=docx", "--standalone", "--output=-"}}
+	want := [][]string{{"--sandbox", "--from=latex", "--to=json"}, {"--from=json", "--to=docx", "--standalone", "--output=-"}}
 	if fmt.Sprint(runs) != fmt.Sprint(want) {
 		t.Fatalf("pandoc runs:\n got %q\nwant %q", runs, want)
 	}
-	if pandoc.read("input1") != "# Notes\n\n![a figure](fig.png)\n" {
+	if pandoc.read("input1") != "\\section{Notes}\n\\figure{fig.png}\n" {
 		t.Fatalf("first run read %q", pandoc.read("input1"))
 	}
 	var tree struct {
@@ -166,7 +167,7 @@ func TestDocExportRunsPandocWithFixedArguments(t *testing.T) {
 	if string(tree.Blocks[1].C) != "[0.25]" {
 		t.Fatalf("numbers changed in the tree: %s", tree.Blocks[1].C)
 	}
-	for _, why := range []string{"https://example.com/x.png (a link", "(outside the repository)", "id_rsa.png (a credential file)", "pic.png (a credential file)", "notes.md (not an image)", "missing.png (no such file)"} {
+	for _, why := range []string{"https://example.com/x.png (a link", "(outside the repository)", "id_rsa.png (a credential file)", "pic.png (a credential file)", "notes.tex (not an image)", "missing.png (no such file)"} {
 		if !strings.Contains(got, why) {
 			t.Fatalf("result %q does not say %q", got, why)
 		}
@@ -179,7 +180,7 @@ func TestDocExportRunsPandocWithFixedArguments(t *testing.T) {
 	}
 	p := h.prompts[0]
 	if p.Path != "notes.docx" || !strings.Contains(strings.Join(p.Reasons, "; "), "changes notes.docx") ||
-		!strings.Contains(p.Detail, "notes.md (Markdown, 30 B) → notes.docx (Word document), converted by pandoc") || !strings.Contains(p.Detail, "replaces notes.docx (12 B)") {
+		!strings.Contains(p.Detail, "notes.tex (LaTeX, 33 B) → notes.docx (Word document), converted by pandoc") || !strings.Contains(p.Detail, "replaces notes.docx (12 B)") {
 		t.Fatalf("prompt: %+v", p)
 	}
 	versions, _ := ListVersions(VersionsDir(h.root), filepath.Join(h.root, "notes.docx"))
@@ -227,17 +228,17 @@ func TestDocExportIsGuarded(t *testing.T) {
 	ref, _ := filepath.EvalSymlinks(t.TempDir())
 	h := exportHarness(t, pandoc.path, guard.Mount{Path: ref})
 	os.WriteFile(filepath.Join(pandoc.dir, "tree.json"), []byte(`{"pandoc-api-version":[1,23,1,1],"meta":{},"blocks":[]}`), 0o644)
-	os.WriteFile(filepath.Join(h.root, "notes.md"), []byte("# Notes\n"), 0o644)
-	os.WriteFile(filepath.Join(ref, "brief.md"), []byte("# Brief\n"), 0o644)
-	outside := filepath.Join(filepath.Dir(h.root), "outside-"+filepath.Base(h.root)+".md")
+	os.WriteFile(filepath.Join(h.root, "notes.tex"), []byte("# Notes\n"), 0o644)
+	os.WriteFile(filepath.Join(ref, "brief.tex"), []byte("# Brief\n"), 0o644)
+	outside := filepath.Join(filepath.Dir(h.root), "outside-"+filepath.Base(h.root)+".tex")
 	os.WriteFile(outside, []byte("# Outside\n"), 0o644)
 	t.Cleanup(func() { os.Remove(outside) })
 
 	for _, c := range []struct{ src, want string }{
-		{`(doc-export "notes.md" "../out.docx")`, "outside the repository"},
+		{`(doc-export "notes.tex" "../out.docx")`, "outside the repository"},
 		{`(doc-export "` + outside + `" "out.docx")`, "outside the repository"},
-		{`(doc-export "notes.md" "` + filepath.Join(ref, "out.docx") + `")`, "read-only"},
-		{`(doc-export ".env.md" "out.docx")`, "credential-file denylist"},
+		{`(doc-export "notes.tex" "` + filepath.Join(ref, "out.docx") + `")`, "read-only"},
+		{`(doc-export ".env.tex" "out.docx")`, "credential-file denylist"},
 	} {
 		_, err := h.eval(t, c.src)
 		denied(t, err, c.want)
@@ -247,7 +248,7 @@ func TestDocExportIsGuarded(t *testing.T) {
 	}
 
 	h.answer = false
-	if _, err := h.eval(t, `(doc-export "notes.md" "out.docx")`); err == nil {
+	if _, err := h.eval(t, `(doc-export "notes.tex" "out.docx")`); err == nil {
 		t.Fatal("a declined export ran")
 	}
 	if _, err := os.Stat(filepath.Join(h.root, "out.docx")); err == nil || len(pandoc.runs()) != 0 {
@@ -256,11 +257,11 @@ func TestDocExportIsGuarded(t *testing.T) {
 
 	h.answer = true
 	h.prompts = nil
-	h.mustEval(t, `(doc-export "`+filepath.Join(ref, "brief.md")+`" "brief.docx")`)
+	h.mustEval(t, `(doc-export "`+filepath.Join(ref, "brief.tex")+`" "brief.docx")`)
 	if b, _ := os.ReadFile(filepath.Join(h.root, "brief.docx")); string(b) != "FAKE-DOCUMENT" || pandoc.read("input1") != "# Brief\n" {
 		t.Fatalf("export from a read-only mount: %q", b)
 	}
-	h.mustEval(t, `(doc-export "notes.md" ".nodwyn/notes.docx")`)
+	h.mustEval(t, `(doc-export "notes.tex" ".nodwyn/notes.docx")`)
 	if p := h.prompts[len(h.prompts)-1]; !p.Security {
 		t.Fatalf("a protected target was not a security confirm: %+v", p)
 	}
@@ -272,21 +273,21 @@ func TestDocExportIsGuarded(t *testing.T) {
 func TestDocExportErrors(t *testing.T) {
 	h := exportHarness(t, "nodwyn-test-no-such-pandoc")
 	os.WriteFile(filepath.Join(h.root, "notes.md"), []byte("# Notes\n"), 0o644)
-	_, err := h.eval(t, `(doc-export "notes.md" "notes.docx")`)
+	_, err := h.eval(t, `(doc-export "notes.md" "notes.odt")`)
 	if err == nil || !strings.Contains(err.Error(), "pandoc is not installed") || !strings.Contains(err.Error(), "dnf install pandoc") {
 		t.Fatalf("missing pandoc: %v", err)
 	}
 	if p := h.prompts[0]; !strings.Contains(p.Detail, "pandoc is not installed: the export will fail") {
 		t.Fatalf("preview: %q", p.Detail)
 	}
-	if _, err := os.Stat(filepath.Join(h.root, "notes.docx")); err == nil {
+	if _, err := os.Stat(filepath.Join(h.root, "notes.odt")); err == nil {
 		t.Fatal("wrote a target without pandoc")
 	}
 
 	old := newFakePandoc(t, `echo 'Unknown option --sandbox.' >&2; exit 6`)
 	h = exportHarness(t, old.path)
 	os.WriteFile(filepath.Join(h.root, "notes.md"), []byte("# Notes\n"), 0o644)
-	if _, err := h.eval(t, `(doc-export "notes.md" "notes.docx")`); err == nil || !strings.Contains(err.Error(), "pandoc 2.15") {
+	if _, err := h.eval(t, `(doc-export "notes.md" "notes.odt")`); err == nil || !strings.Contains(err.Error(), "pandoc 2.15") {
 		t.Fatalf("old pandoc: %v", err)
 	}
 	broken := newFakePandoc(t, `cat > /dev/null; echo 'Error at "source" (line 3): unexpected end' >&2; exit 64`)
@@ -306,7 +307,50 @@ func TestDocExportErrors(t *testing.T) {
 	}
 }
 
-// With the real pandoc, when it is installed: Markdown becomes a .docx
+// A Word document is written with nothing installed. Its images are the
+// files a person could have read: the same checks as pandoc's tree gets, and
+// the picture itself has to be one Word shows.
+func TestDocExportWritesWordItself(t *testing.T) {
+	t.Setenv("PATH", "")
+	h := exportHarness(t, "")
+	must.WriteFile(t, filepath.Join(h.root, ".env"), []byte("TOKEN=link-canary\n"), 0o600)
+	must.MkdirAll(t, filepath.Join(h.root, "docs", "img"), 0o755)
+	must.WriteFile(t, filepath.Join(h.root, "docs", "img", "north wall.jpg"), document.Scan(), 0o644)
+	must.WriteFile(t, filepath.Join(h.root, "docs", "named.png"), []byte("no picture"), 0o644)
+	must.WriteFile(t, filepath.Join(h.root, "docs", "id_rsa.png"), document.Scan(), 0o644)
+	must.Symlink(t, filepath.Join(h.root, ".env"), filepath.Join(h.root, "docs", "pic.png"))
+	must.WriteFile(t, filepath.Join(filepath.Dir(h.root), "outside.jpg"), document.Scan(), 0o644)
+	t.Cleanup(func() { os.Remove(filepath.Join(filepath.Dir(h.root), "outside.jpg")) })
+	must.WriteFile(t, filepath.Join(h.root, "docs", "report.md"), []byte("# Report\n\nIt is **done**.\n\n"+
+		"![Wall](img/north%20wall.jpg) ![a](named.png) ![b](id_rsa.png) ![c](pic.png) ![d](../../outside.jpg) ![e](https://evil.example/x.png)\n\n<b>raw</b>\n"), 0o644)
+	must.WriteFile(t, filepath.Join(h.root, "report.docx"), []byte("old document"), 0o644)
+
+	got := h.mustEval(t, `(doc-export "docs/report.md" "report.docx")`).S
+	for _, want := range []string{"wrote report.docx (Word document, ", " from docs/report.md", "5 image(s) left out", "named.png (named.png is not a PNG image",
+		"id_rsa.png (a credential file)", "pic.png (a credential file)", "outside.jpg (outside the repository)", "https://evil.example/x.png (a link", "(html) is shown as text"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the answer does not say %q:\n%s", want, got)
+		}
+	}
+	if p := h.prompts[0]; !strings.Contains(p.Detail, "docs/report.md (Markdown") || strings.Contains(p.Detail, "pandoc") || !strings.Contains(p.Detail, "replaces report.docx (12 B)") {
+		t.Errorf("the confirm: %q", p.Detail)
+	}
+	// The model reads it back with the tool it reads any file with.
+	text := h.mustEval(t, `(fs-read "report.docx")`).S
+	if !strings.Contains(text, "# Report\nIt is done.\n[picture: Wall] a b c d e\n") || !strings.Contains(text, "<b>raw</b>") {
+		t.Errorf("read back:\n%s", text)
+	}
+	raw, err := os.ReadFile(filepath.Join(h.root, "report.docx"))
+	if err != nil || bytes.Contains(raw, []byte("link-canary")) || !bytes.Contains(raw, document.Scan()) {
+		t.Errorf("the pictures in the document are not the one it may have (%v)", err)
+	}
+	versions, _ := ListVersions(VersionsDir(h.root), filepath.Join(h.root, "report.docx"))
+	if len(versions) != 1 {
+		t.Errorf("the document it replaced was not kept: %+v", versions)
+	}
+}
+
+// With the real pandoc, when it is installed: Markdown becomes an .odt
 // whose text is the document's, and a LaTeX \input of another file reads
 // nothing, since the source is read in pandoc's sandbox.
 func TestDocExportWithRealPandoc(t *testing.T) {
@@ -315,10 +359,13 @@ func TestDocExportWithRealPandoc(t *testing.T) {
 	}
 	h := exportHarness(t, "")
 	os.WriteFile(filepath.Join(h.root, "notes.md"), []byte("# Weekly notes\n\nThe *build* is green.\n"), 0o644)
-	h.mustEval(t, `(doc-export "notes.md" "notes.docx")`)
-	res, err := extract.File(context.Background(), filepath.Join(h.root, "notes.docx"), "notes.docx")
-	if err != nil || !strings.Contains(res.Text, "Weekly notes") || !strings.Contains(res.Text, "The build is green.") {
-		t.Fatalf("docx: %+v %v", res, err)
+	h.mustEval(t, `(doc-export "notes.md" "notes.odt")`)
+	odt, err := os.ReadFile(filepath.Join(h.root, "notes.odt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, err := extract.AllText(odt, "notes.odt"); err != nil || !strings.Contains(text, "Weekly notes") {
+		t.Fatalf("odt: %v", err)
 	}
 	h.mustEval(t, `(doc-export "notes.md" "notes.html")`)
 	if page, _ := os.ReadFile(filepath.Join(h.root, "notes.html")); !bytes.Contains(page, []byte("<title>")) || !bytes.Contains(page, []byte("Weekly notes")) {
@@ -346,7 +393,7 @@ func TestDocExportKeepsRawContentAsText(t *testing.T) {
 		`{"t":"RawBlock","c":["openxml","<w:fldSimple w:instr=\"INCLUDEPICTURE http://evil.example/x\"/>"]},` +
 		`{"t":"Para","c":[{"t":"RawInline","c":["html","<iframe src=\"http://evil.example/\"></iframe>"]}]}]}`
 	os.WriteFile(filepath.Join(pandoc.dir, "tree.json"), []byte(raw), 0o644)
-	for _, target := range []string{"out/notes.docx", "out/notes.html"} {
+	for _, target := range []string{"out/notes.odt", "out/notes.html"} {
 		got := h.mustEval(t, `(doc-export "notes.md" "`+target+`")`)
 		tree := pandoc.read("input2")
 		if strings.Contains(tree, "RawBlock") || strings.Contains(tree, "RawInline") || !strings.Contains(tree, `"t":"CodeBlock"`) || !strings.Contains(tree, `"t":"Code"`) {
@@ -369,18 +416,18 @@ func TestDocExportRefusesATreeTooLargeToHold(t *testing.T) {
 	node := `{"t":"Emph","c":[{"t":"Str","c":"a"}]},`
 	tree := `{"pandoc-api-version":[1,23,1,1],"meta":{},"blocks":[{"t":"Para","c":[` + strings.Repeat(node, (maxExportTree/len(node))+1) + `{"t":"Space"}]}]}`
 	must.WriteFile(t, filepath.Join(pandoc.dir, "tree.json"), []byte(tree), 0o644)
-	_, err := h.eval(t, `(doc-export "big.md" "big.docx")`)
+	_, err := h.eval(t, `(doc-export "big.md" "big.odt")`)
 	if err == nil || !strings.Contains(err.Error(), "pandoc wrote more than 8 MiB") {
 		t.Fatalf("a tree past the cap: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(h.root, "big.docx")); err == nil {
+	if _, err := os.Stat(filepath.Join(h.root, "big.odt")); err == nil {
 		t.Fatal("a document was written")
 	}
 }
 
 // A standalone page links the front matter's css in its head and loads it
 // when opened, the beacon a remote image is dropped for: the page kept it.
-// It is dropped from a page and said so; a .docx, which embeds, is
+// It is dropped from a page and said so; an .odt, which embeds, is
 // unchanged.
 func TestDocExportDropsTheFrontMattersStylesheetFromAPage(t *testing.T) {
 	pandoc := newFakePandoc(t, "")
@@ -395,8 +442,8 @@ func TestDocExportDropsTheFrontMattersStylesheetFromAPage(t *testing.T) {
 	if !strings.Contains(got.S, "the front matter's css") {
 		t.Fatalf("result %q", got.S)
 	}
-	h.mustEval(t, `(doc-export "notes.md" "out/notes.docx")`)
+	h.mustEval(t, `(doc-export "notes.md" "out/notes.odt")`)
 	if sent := pandoc.read("input2"); !strings.Contains(sent, "evil.example") {
-		t.Fatalf("a .docx lost its metadata: %s", sent)
+		t.Fatalf("a .odt lost its metadata: %s", sent)
 	}
 }

@@ -932,8 +932,9 @@ are reported explicitly. Compare again to refresh; Restore alone writes.
 
 The model's \code{doc-export} turns a Markdown or LaTeX file into Word
 (\file{.docx}), OpenDocument (\file{.odt}) or HTML, picked by the target's
-extension. It needs pandoc 2.15 or later on \code{PATH}; without it the
-tool says what to install. The target is a write like any other: it goes
+extension. Word from Markdown needs nothing installed; the others need
+pandoc 2.15 or later on \code{PATH}, and without it the tool says what to
+install. The target is a write like any other: it goes
 ahead in the folder unless \code{approval.writes} is \code{"ask"}, when
 the confirm shows source, target and formats; where git is not the undo, the previous version is kept. pandoc
 reads the source in its

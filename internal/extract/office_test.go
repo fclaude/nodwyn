@@ -52,6 +52,22 @@ func TestDocxReadsHeadingsListsAndTables(t *testing.T) {
 	}
 }
 
+// Word starts a list afresh by an override in the list, not in what it
+// shares with the others.
+func TestDocxListsThatStartAfresh(t *testing.T) {
+	item := func(list int) string {
+		return fmt.Sprintf(`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="%d"/></w:numPr></w:pPr><w:r><w:t>x</w:t></w:r></w:p>`, list)
+	}
+	r, err := text(t, "a.docx", document.Zip(map[string]string{
+		"word/numbering.xml": `<w:numbering xmlns:w="w"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1)"/></w:lvl></w:abstractNum>` +
+			`<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride></w:num></w:numbering>`,
+		"word/document.xml": `<w:document xmlns:w="w"><w:body>` + item(1) + item(1) + item(2) + item(1) + `</w:body></w:document>`,
+	}))
+	if err != nil || r.Text != "1) x\n2) x\n5) x\n3) x\n" {
+		t.Fatalf("%q %v", r.Text, err)
+	}
+}
+
 // A date is stored as a number of days, and reads as the date a person
 // sees; a formula is not shown, only the value it had.
 func TestXlsxShowsDatesAsDatesAndNoFormula(t *testing.T) {

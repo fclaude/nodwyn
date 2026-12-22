@@ -133,7 +133,8 @@ type Options struct {
 	// ([experimental] held, ADR 66).
 	Held bool
 
-	// Documents (W5). Pandoc is the program doc-export runs; "" finds
+	// Documents (W5). Pandoc is the program doc-export runs for
+	// what it does not write itself; "" finds
 	// pandoc on PATH. Docs is optional: nil offers no google-doc-upload,
 	// which also needs DocsConfig.GoogleClass. The core is the DocsClient.
 	Pandoc     string

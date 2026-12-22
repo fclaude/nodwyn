@@ -543,7 +543,7 @@ func (c Config) JudgeChoices() []string {
 }
 
 // Docs configures the document tools (W5, ADR 22 answer 4). doc-export
-// needs nothing here: it runs pandoc from PATH. google-doc-upload sends a
+// needs nothing here: it writes a .docx itself and runs pandoc from PATH. google-doc-upload sends a
 // file to Google Drive with the credential of class GoogleCredential, and
 // is offered only to a session that starts with one stored; that class
 // must be bound to GoogleUploadURL's host (bindings.toml, POST at
