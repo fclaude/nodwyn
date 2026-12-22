@@ -530,7 +530,7 @@ struct ChangesView: View {
         defer { loading = false }
         await model.loadTotals()
         // A message whose folder was kept before it (turn.snapshot) has a turn.
-        let kept = model.transcript.root.children.contains { $0.turn != 0 }
+        let kept = model.transcript.nodes.contains { $0.turn != 0 }
         guard model.open, kept || !(model.session?.worktree.isNull ?? true), desk.conn.has("worktree.diff") else { return }
         do { diff = try await desk.conn.call("worktree.diff", ["id": .string(model.id)], timeout: 40) } catch { self.error = error.localizedDescription }
     }
