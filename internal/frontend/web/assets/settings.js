@@ -9,7 +9,7 @@
 // passphrase (a secret is never staged), a provider or a model, each its own
 // form with its own Save, and the choices of This browser, which change
 // nothing on the computer.
-import { h, icon, toast, toastError, ago, tablist, removal } from "./dom.js";
+import { h, icon, toast, toastError, ago, tablist, removal, unpressed } from "./dom.js";
 import { keychainForm, passphraseForm, noPassphraseWarning } from "./setup.js";
 import { modelsRows, resetModelsUi, stagedDefault, discardDefault } from "./models.js";
 import { judgeStateWords, judgeKinds, judgeLabel } from "./modelpicker.js";
@@ -333,7 +333,7 @@ export function renderSettings(root, ctx) {
     if (desk.settings?.docs && conn.has("settings.read")) {
       conn.call("settings.read").then((settings) => {
         desk.settings = settings;
-        if (root.querySelector(":scope > main.settings-page")) redraw();
+        unpressed("settings", () => root.querySelector(":scope > main.settings-page") && redraw());
       }).catch(() => {});
     }
   }

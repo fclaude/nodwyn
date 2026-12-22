@@ -48,10 +48,28 @@ check(async () => {
 
   // The success flow below uses the local OAuth fake.
   let holdList = false;
+  // hold keeps the answers to one method back until let go, so that a check
+  // says when they come.
+  let hold = null;
+  const holding = (method) => (hold = { method, ids: new Set(), send: [] });
+  // pressAcross presses selector, lets the held answers to method come and be
+  // drawn, and releases it.
+  const pressAcross = async (method, selector) => {
+    assert.strictEqual(hold?.method, method);
+    await until(`${method} asked`, () => hold.send.length > 0);
+    await page.hover(selector);
+    await page.mouse.down();
+    const { send } = hold;
+    hold = null;
+    for (const answer of send) answer();
+    await page.waitForTimeout(300); // drawn by now, were it not to wait
+    await page.mouse.up();
+  };
   await page.routeWebSocket("**/socket", (socket) => {
     const server = socket.connectToServer();
     socket.onMessage((message) => {
       const frame = JSON.parse(message);
+      if (frame.method && frame.method === hold?.method) hold.ids.add(frame.id);
       if (frame.method === "credentials.authorize" && frame.params.provider === "custom") {
         holdList = true;
         server.send(message);
@@ -63,7 +81,10 @@ check(async () => {
         setTimeout(() => server.send(message), 2000);
       } else server.send(message);
     });
-    server.onMessage((message) => socket.send(message));
+    server.onMessage((message) => {
+      if (hold?.ids.has(JSON.parse(message).id)) hold.send.push(() => socket.send(message));
+      else socket.send(message);
+    });
   });
   let { app, url } = await startApp();
   await page.goto(url);
@@ -106,10 +127,14 @@ check(async () => {
   // POST alone. Its details open inside that panel at once; any shadowing of
   // the detail renderer blanks the whole tab, so this step guards the
   // panel's wiring too.
+  holding("settings.read");
   await go("#/settings/judge");
   await page.fill("#judge-key-jev", "sk-judge-canary-0001");
-  await page.click("#judge-add-jev");
+  // Settings reads its settings as it opens. That answer drew the page again
+  // under a press, whose click was then lost: nothing was sent, nothing said.
+  await pressAcross("settings.read", "#judge-add-jev");
   await page.waitForSelector("#judge-Jev", { timeout: 10000 });
+  step("an answer that comes while a button is pressed does not lose the click");
   // The key is stored at once; the judge becomes the default with the bar.
   await page.click(".save-bar button:text-is('Save')");
   await page.waitForSelector(".save-bar", { state: "hidden", timeout: 10000 });
@@ -135,6 +160,15 @@ check(async () => {
   await page.waitForSelector("#section-judge >> text=New tasks ask Jev. Its key is stored, unlocked and allowed for api.typesafe.ai", { timeout: 10000 });
   assert.deepStrictEqual(sent.of("settings.write").at(-1), { set: { "judge.server": "Jev" } });
   step("settings reports the judge's key ready once the judge is on its provider");
+  // The models' check draws Settings too, by way of the desk.
+  holding("models.status");
+  await page.reload();
+  const level = "#section-judge button:has-text('Also what calls would send')";
+  await page.click("#judge-tuning > summary");
+  await pressAcross("models.status", level);
+  await page.click(".save-bar button:text-is('Discard')");
+  await page.waitForSelector(".save-bar", { state: "hidden", timeout: 10000 });
+  step("nor does the models' check, which the desk draws");
   // A key stored but not allowed for the judge's host is not ready: the
   // guard would refuse the judge's first request. Settings are read once
   // per connection, so the page is reloaded to see the file's change.

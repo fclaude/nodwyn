@@ -153,7 +153,9 @@ func driveTurn(t *testing.T, s *core.Session, answer func(event.Confirm) string)
 	t.Helper()
 	var asked []guard.Prompt
 	var output strings.Builder
-	timeout := time.After(20 * time.Second)
+	// It only ends a test that hangs: the first PDF compiles PDFium, which took
+	// over twenty seconds under the race detector on a hosted runner.
+	timeout := time.After(90 * time.Second)
 	for {
 		select {
 		case ev := <-s.Events():

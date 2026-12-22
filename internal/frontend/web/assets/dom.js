@@ -213,6 +213,33 @@ export function isMCP(name) {
   return String(name || "").indexOf("__") > 0;
 }
 
+// A redraw puts new nodes in place of the page's, and a click is given only to
+// a node that was both pressed and released: one drawn between the two loses
+// it, with nothing sent and nothing said. So a redraw nobody on the page asked
+// for (an answer that came, a task's progress) waits for the release.
+let pressed = false;
+const waiting = new Map();
+function released() {
+  // The click comes after the release, and on a touch screen a little later.
+  setTimeout(() => {
+    if (pressed) return;
+    const redraws = [...waiting.values()];
+    waiting.clear();
+    for (const redraw of redraws) redraw();
+  }, 50);
+  pressed = false;
+}
+document.addEventListener("pointerdown", () => (pressed = true), true);
+for (const end of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(end, released, true);
+window.addEventListener("blur", released);
+
+// unpressed runs redraw now, or after the press under way. Of those that wait
+// under one name the last is run.
+export function unpressed(name, redraw) {
+  if (pressed) waiting.set(name, redraw);
+  else redraw();
+}
+
 // tablist is the row of tabs of a page that has them (Settings, Connections):
 // links, so a tab has an address that a reload and a shared link keep. Ids
 // are `${prefix}-tab-${id}`, which the page's panel names as its label.

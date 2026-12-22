@@ -1,6 +1,6 @@
 // Entry point: pairing, the connection, the router and the shell. Views are
 // redrawn from the desk's state; the task view keeps its own conversation.
-import { $, h, icon, toast, toastError } from "./dom.js";
+import { $, h, icon, toast, toastError, unpressed } from "./dom.js";
 import { Connection, pair, takeTicket, takeInvite } from "./connection.js";
 import { pairing, passkeysHere, register, assert, confirmTouch } from "./passkey.js";
 import { Desk } from "./desk.js";
@@ -412,8 +412,9 @@ function editing(root) {
   return [...root.querySelectorAll("input, textarea")].some((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked !== el.defaultChecked : el.value !== el.defaultValue));
 }
 
-desk.onChange((what) => render(false, what));
-hosts.onChange((what) => render(false, what));
+const follow = (what) => unpressed(what || "", () => render(false, what));
+desk.onChange(follow);
+hosts.onChange(follow);
 // A throw outside a render (a click's handler, a request nobody waits for)
 // would otherwise reach the console only; a connection that dropped says so
 // on its own banner.
@@ -460,7 +461,7 @@ function showUpdated() {
 // worker is ready and at each connection, whichever comes last. Settings,
 // which says whether it holds, may be drawn already.
 async function pushAgain() {
-  if (await keepPush(conn, desk.notifier)) render(false, "setup");
+  if (await keepPush(conn, desk.notifier)) follow("setup");
 }
 // The service worker makes the console installable as an app and shows its
 // notices (ADR 52); a click on one asks the page to open its task. It caches
