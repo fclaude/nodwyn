@@ -821,6 +821,16 @@ stay aligned even when one side wraps; only the diff scrolls on a phone. */
 .inspector-view form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .inspector-view textarea { width: 100%; font-family: var(--mono); font-size: 12.5px; }
 .inspector-view .warning { color: var(--bad); }
+.document-bar h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.document-pages { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+/* A page is paper: white in either theme, with an edge to see it by. */
+.document-page canvas { display: block; width: 100%; max-width: 860px; height: auto; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+.document-text { max-width: 860px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; }
+.document-sheets h3 { margin: 12px 0 6px; font-size: 14px; }
+.document-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.document-table table { width: auto; min-width: 100%; }
+.document-table th { color: var(--faint); font-weight: 400; text-align: center; }
+.document-table td { max-width: 320px; overflow-wrap: anywhere; }
 
 /* ---------- pages (connections, workspaces, settings) ---------- */
 .page { flex-grow: 1; overflow-y: auto; padding: 48px 64px; display: flex; flex-direction: column; gap: 28px; }

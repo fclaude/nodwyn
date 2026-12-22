@@ -23,7 +23,7 @@ root=$(cd "$here/../.." && pwd)
 out="$here/out"
 engine=${BROWSER:-chromium}
 case $engine in
-chromium) all="screens transcript approve firstrun firstmodel remote reconnect mcp credentials settings tasks schedule away workflows worktrees lastfolder attach models retrieval conversation-search install push hosts dropdown" ;;
+chromium) all="screens transcript approve firstrun firstmodel remote reconnect mcp credentials settings tasks schedule away workflows worktrees lastfolder attach models retrieval conversation-search install push hosts dropdown documents" ;;
 webkit)
 	all="screens approve tasks"
 	out="$out/webkit"

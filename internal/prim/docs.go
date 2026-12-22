@@ -1,8 +1,12 @@
 // Document primitives (W5, ADR 22 answer 4): doc-export converts a
-// workspace document with pandoc; google-doc-upload sends one to Google
-// Drive, which makes it a Google Doc.
+// workspace document; google-doc-upload sends one to Google Drive, which
+// makes it a Google Doc.
 //
-// doc-export runs pandoc twice, with fixed arguments, no shell, the
+// doc-export writes a .docx from Markdown itself (internal/docx, ADR 70 §3),
+// with nothing installed, embedding the images vetImage lets it have. Every
+// other pair of formats goes through pandoc, where that is installed.
+//
+// For those it runs pandoc twice, with fixed arguments, no shell, the
 // session's scrubbed environment and shell-exec's timeout. The first run
 // reads the source in pandoc's sandbox (--sandbox: no file but its input,
 // no network), so an \input, an include or a remote image reads nothing,
@@ -35,6 +39,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -54,6 +59,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/fclaude/brote/scheme"
+	"github.com/fclaude/nodwyn/internal/docx"
 	"github.com/fclaude/nodwyn/internal/extract"
 	"github.com/fclaude/nodwyn/internal/guard"
 	nlog "github.com/fclaude/nodwyn/internal/log"
@@ -109,7 +115,7 @@ func exportFormats(source, target string) (docFormat, docFormat, error) {
 }
 
 // pandocInstall says how to get a pandoc doc-export can run.
-const pandocInstall = "doc-export needs pandoc 2.15 or later: install it with your package manager (dnf install pandoc, apt install pandoc, brew install pandoc) or from https://pandoc.org/installing.html"
+const pandocInstall = "this conversion needs pandoc 2.15 or later: install it with your package manager (dnf install pandoc, apt install pandoc, brew install pandoc) or from https://pandoc.org/installing.html; Markdown to .docx needs none"
 
 // pandocMissing is the error when there is none.
 const pandocMissing = "pandoc is not installed (there is no pandoc on PATH); " + pandocInstall
@@ -127,11 +133,93 @@ func pandocPath(o Options) (string, error) {
 	return p, nil
 }
 
+// builtIn reports whether nodwyn writes to from from itself, without pandoc.
+func builtIn(from, to docFormat) bool { return from.pandoc == "markdown" && to.pandoc == "docx" }
+
+// exported is a document an export made, and what the answer says of it.
+type exported struct {
+	doc     []byte
+	dropped []string // images left out, with why
+	raws    []string // kinds of raw markup shown as text
+	notes   string
+}
+
+// exportDocx makes a .docx of Markdown. An image's file is read here, once,
+// by the path that was vetted, and is embedded only when its content is a
+// picture of a kind Word shows.
+func exportDocx(content []byte, base string, pin guard.RepoPin, deny guard.PathDenylist) (exported, error) {
+	r, err := docx.FromMarkdown(content, func(src string) (docx.Image, string) {
+		path, why := vetImage(src, base, pin, deny)
+		if why != "" {
+			return docx.Image{}, why
+		}
+		var data []byte
+		var img extract.Image
+		var err error
+		if strings.HasPrefix(strings.ToLower(src), "data:") {
+			_, packed, ok := strings.Cut(src, ";base64,")
+			if !ok {
+				return docx.Image{}, "not a picture"
+			}
+			if data, err = base64.StdEncoding.DecodeString(packed); err == nil {
+				img, err = extract.CheckImage(data, "the image", "")
+			}
+		} else {
+			data, img, err = extract.ReadImage(path, filepath.Base(path))
+		}
+		switch {
+		case err != nil:
+			return docx.Image{}, strings.TrimPrefix(err.Error(), extract.ErrImage.Error()+": ")
+		case img.Format == "WebP":
+			return docx.Image{}, "a WebP image, which Word does not show: convert it to PNG or JPEG"
+		}
+		return docx.Image{Data: data, Format: img.Format, Width: img.Width, Height: img.Height}, ""
+	})
+	if err != nil {
+		return exported{}, err
+	}
+	out := exported{doc: r.Document, dropped: r.Dropped}
+	if r.Raw {
+		out.raws = []string{"html"}
+	}
+	return out, nil
+}
+
+// exportPandoc makes a document with pandoc, in its two runs.
+func exportPandoc(c *scheme.Call, o Options, pin guard.RepoPin, from, to docFormat, content []byte, src, dst string) (exported, error) {
+	prog, err := pandocPath(o)
+	if err != nil {
+		return exported{}, err
+	}
+	ctx, cancel := context.WithTimeout(c.Ctx, o.ShellTimeout)
+	defer cancel()
+	tree, notes1, err := runPandoc(ctx, c.Ctx, o, prog, content, maxExportTree, "--sandbox", "--from="+from.pandoc, "--to=json")
+	if err != nil {
+		return exported{}, err
+	}
+	title := ""
+	if !to.embeds {
+		title = strings.TrimSuffix(filepath.Base(dst), filepath.Ext(dst))
+	}
+	tree, dropped, raws, err := vetTree(tree, filepath.Dir(src), pin, denylist(o), title, to.embeds)
+	if err != nil {
+		return exported{}, err
+	}
+	doc, notes2, err := runPandoc(ctx, c.Ctx, o, prog, tree, maxExportOutput, "--from=json", "--to="+to.pandoc, "--standalone", "--output=-")
+	if err != nil {
+		return exported{}, err
+	}
+	if len(doc) == 0 {
+		return exported{}, errors.New("pandoc wrote nothing")
+	}
+	return exported{doc: doc, dropped: dropped, raws: raws, notes: strings.TrimSpace(notes1 + notes2)}, nil
+}
+
 func docExport(o Options, pin guard.RepoPin) *scheme.Prim {
 	return &scheme.Prim{
 		Name: "doc-export",
 		Meta: scheme.Meta{
-			Doc: "Convert a Markdown (.md) or LaTeX (.tex) file in the repository to a Word document (.docx), OpenDocument text (.odt) or HTML page (.html) with pandoc; the target's extension picks the format. In a .docx or .odt, images that are files in the repository are embedded; others (links, files outside) are left out, their descriptions kept; an .html page drops images linked from elsewhere; raw markup written into the source is kept as text. Replacing an existing target keeps its previous version.",
+			Doc: "Convert a Markdown (.md) or LaTeX (.tex) file in the repository to a Word document (.docx), OpenDocument text (.odt) or HTML page (.html); the target's extension picks the format. All but .md to .docx need pandoc installed. In a .docx or .odt, images that are files in the repository are embedded; others (links, files outside) are left out, their descriptions kept; an .html page drops images linked from elsewhere; raw markup written into the source is kept as text. Replacing an existing target keeps its previous version.",
 			Params: []scheme.Param{
 				{Name: "source", Type: "string", Doc: "the .md or .tex file, relative to the repository root", Role: "source"},
 				{Name: "target", Type: "string", Doc: "the file to write, relative to the repository root: .docx, .odt or .html", Role: "path"},
@@ -159,30 +247,14 @@ func docExport(o Options, pin guard.RepoPin) *scheme.Prim {
 			if err != nil {
 				return scheme.Value{}, err
 			}
-			prog, err := pandocPath(o)
+			var made exported
+			if builtIn(from, to) {
+				made, err = exportDocx(content, filepath.Dir(src), pin, denylist(o))
+			} else {
+				made, err = exportPandoc(c, o, pin, from, to, content, src, dst)
+			}
 			if err != nil {
 				return scheme.Value{}, err
-			}
-			ctx, cancel := context.WithTimeout(c.Ctx, o.ShellTimeout)
-			defer cancel()
-			tree, notes1, err := runPandoc(ctx, c.Ctx, o, prog, content, maxExportTree, "--sandbox", "--from="+from.pandoc, "--to=json")
-			if err != nil {
-				return scheme.Value{}, err
-			}
-			title := ""
-			if !to.embeds {
-				title = strings.TrimSuffix(filepath.Base(dst), filepath.Ext(dst))
-			}
-			tree, dropped, raws, err := vetTree(tree, filepath.Dir(src), pin, denylist(o), title, to.embeds)
-			if err != nil {
-				return scheme.Value{}, err
-			}
-			doc, notes2, err := runPandoc(ctx, c.Ctx, o, prog, tree, maxExportOutput, "--from=json", "--to="+to.pandoc, "--standalone", "--output=-")
-			if err != nil {
-				return scheme.Value{}, err
-			}
-			if len(doc) == 0 {
-				return scheme.Value{}, errors.New("pandoc wrote nothing")
 			}
 			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 				return scheme.Value{}, err
@@ -190,19 +262,19 @@ func docExport(o Options, pin guard.RepoPin) *scheme.Prim {
 			if err := o.Versions.Keep(dst); err != nil {
 				return scheme.Value{}, fmt.Errorf("keeping the previous version failed, so nothing was written: %w", err)
 			}
-			if err := os.WriteFile(dst, doc, 0o644); err != nil {
+			if err := os.WriteFile(dst, made.doc, 0o644); err != nil {
 				return scheme.Value{}, err
 			}
 			var b strings.Builder
-			fmt.Fprintf(&b, "wrote %s (%s, %s) from %s", dstName, to.name, byteCount(len(doc)), srcName)
-			if len(dropped) > 0 {
-				fmt.Fprintf(&b, "\n%d image(s) left out, their descriptions kept: %s", len(dropped), strings.Join(dropped, "; "))
+			fmt.Fprintf(&b, "wrote %s (%s, %s) from %s", dstName, to.name, byteCount(len(made.doc)), srcName)
+			if len(made.dropped) > 0 {
+				fmt.Fprintf(&b, "\n%d image(s) left out, their descriptions kept: %s", len(made.dropped), strings.Join(made.dropped, "; "))
 			}
-			if len(raws) > 0 {
-				fmt.Fprintf(&b, "\nraw content written into the source (%s) is shown as text, not interpreted", strings.Join(raws, ", "))
+			if len(made.raws) > 0 {
+				fmt.Fprintf(&b, "\nraw content written into the source (%s) is shown as text, not interpreted", strings.Join(made.raws, ", "))
 			}
-			if notes := strings.TrimSpace(notes1 + notes2); notes != "" {
-				b.WriteString("\npandoc said:\n" + clip(notes, maxPandocNotes))
+			if made.notes != "" {
+				b.WriteString("\npandoc said:\n" + clip(made.notes, maxPandocNotes))
 			}
 			return scheme.Str(b.String()), nil
 		},
@@ -227,13 +299,17 @@ func previewExport(o Options, pin guard.RepoPin, args []scheme.Value) string {
 		size = byteCount(int(st.Size()))
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s (%s, %s) → %s (%s), converted by pandoc\n", args[0].S, from.name, size, args[1].S, to.name)
+	by := ", converted by pandoc"
+	if builtIn(from, to) {
+		by = ""
+	}
+	fmt.Fprintf(&b, "%s (%s, %s) → %s (%s)%s\n", args[0].S, from.name, size, args[1].S, to.name, by)
 	if st, err := os.Stat(dst); err == nil {
 		fmt.Fprintf(&b, "replaces %s (%s)", args[1].S, byteCount(int(st.Size())))
 	} else {
 		fmt.Fprintf(&b, "creates %s", args[1].S)
 	}
-	if _, err := pandocPath(o); err != nil {
+	if _, err := pandocPath(o); err != nil && !builtIn(from, to) {
 		b.WriteString("\npandoc is not installed: the export will fail")
 	}
 	return b.String()

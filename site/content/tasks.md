@@ -26,6 +26,8 @@ Under them are three tabs.
 
 **Changes** lists every file the model wrote, with the diff you approved. Click a file to see it with line numbers. The label says *Approved preview*, and it isn't proof that the write succeeded: approval comes before the write, and the tool result says whether it worked. **History** keeps the previous versions of a file, so you can compare an old version with the file as it is now and **Restore** the one you want. nodwyn keeps a version before it writes, unless git already has the file committed and unchanged.
 
+Under it, **Documents** lists the PDFs, Word files, spreadsheets and presentations the task read, wrote or was given. **Open** shows one beside the task: a PDF a page at a time, a spreadsheet as a table, the rest as text. nodwyn draws and reads them itself on the computer the task runs on, with nothing else to install, and your phone gets the picture and not the file.
+
 **Statistics** has this turn's budget (tool calls, time, tokens, actions, and spend if you set a limit) and the task's totals, including how much of the prompt the provider served from its cache.
 
 **Workspace** shows where the task works, the tools it was offered and the project notes it kept.

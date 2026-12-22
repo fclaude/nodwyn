@@ -94,7 +94,7 @@ export const asideMethods = {
   // Statistics, and retained notes belong with the workspace they describe.
   asideTabs() {
     const tabs = [
-      { id: "changes", label: "Changes", draw: () => [this.changesPanel(), this.attachmentsPanel()], empty: "No approved changes yet." },
+      { id: "changes", label: "Changes", draw: () => [this.changesPanel(), this.documentsPanel(), this.attachmentsPanel()], empty: "No approved changes yet." },
       { id: "statistics", label: "Statistics", draw: () => [this.turnPanel(), this.totalsPanel()], empty: "Nothing has run yet." },
       { id: "workspace", label: "Workspace", draw: () => [this.workspacePanel(), this.toolsPanel(), this.detailsPanel(), this.notesPanel()], empty: "Nothing to show." },
     ];

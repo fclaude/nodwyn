@@ -612,10 +612,10 @@ this computer deletes, and so does a device signed in with a passkey,
 after a touch of it.
 
 **Attaching.** The paperclip in either composer attaches files to the next
-message (at most 20 MB each): text formats, `.docx`, `.xlsx`, `.pptx`, PDF
-when `pdftotext` is installed, and images (PNG, JPEG, GIF, WebP; at most
-10 MB) when the control model takes them; line mode attaches
-nothing. Each file is copied into the folder's
+message (at most 20 MB each): text formats, PDF, `.docx`, `.xlsx`, `.pptx`,
+and images (PNG, JPEG, GIF, WebP; at most 10 MB) when the control model
+takes them; line mode attaches nothing. Nothing need be installed for any of
+them. Each file is copied into the folder's
 `.nodwyn/attachments/`, its text redacted and capped, and shown to the
 model as data. The conversation shows a chip per file with how many
 secret-like strings were hidden.
@@ -629,6 +629,23 @@ reply box: send it there, with or without attaching again. Home starts
 afresh, so the same image is not asked about twice. An attached image shows as
 "image · 1200×800 · ~1,105 tokens": what it costs the context. It goes only
 to the host you allowed, never to the judge.
+
+A **scan** (a PDF whose pages are pictures) is asked about the same way, once
+for the whole of it: its first ten pages go to the model as images, and the
+card says how many and where to. If the model takes no images and `tesseract`
+is installed on the computer the task runs on, the scan is read there and
+attached as text, with nothing to ask.
+
+**Documents.** Beside a task, under Changes, **Documents** lists each PDF, Word
+file, spreadsheet and presentation it read, wrote or was given, the latest
+first. **Open** shows one in the centre: a PDF a page at a time as a picture,
+a spreadsheet as a table of its first thousand rows, any other as its text.
+It works on a phone and for a task that is closed. The computer the task runs
+on draws and reads the document and sends only pictures and text, so nothing
+in it can run or load here, and only a document in the task's folder (or one
+mounted in its workspace) that the task itself may read is shown. Text hides
+the folder's secrets as the conversation does; a page's picture shows what is
+on the page.
 
 **Undo.** Unless git already has a file committed and unchanged, nodwyn keeps
 its previous content before changing it, so a write that went ahead without
@@ -1067,7 +1084,7 @@ client for session data. There is no JavaScript build system, second history sto
 `app.js` is the entry point (pairing, router, shell); `connection.js` is a
 connection to the bridge, one per host; `desk.js` holds what every page reads
 (tasks, what needs you), one per host; `hosts.js` the hosts and their page; `sidebar.js`, `home.js`, `task.js`, `transcript.js` and `pages.js`
-draw the views; `task.js` keeps a task's conversation and applies its events, and the rest of the task view is in modules whose methods it mixes into `TaskView` (a name two of them define stops the console loading): `taskhead.js` the heading and its actions, `taskcomposer.js` the reply box, drafts, sending and the model picker, `taskaside.js` the side panel and its tabs, `taskchanges.js` Changes and kept versions, `taskstats.js` the monitor, This turn and Totals, `taskplan.js` the pinned plan, `taskreview.js` the worktree review and `taskinspect.js` the inspectors under Details; `prompts.js` renders review choices; `setup.js` the keychain
+draw the views; `task.js` keeps a task's conversation and applies its events, and the rest of the task view is in modules whose methods it mixes into `TaskView` (a name two of them define stops the console loading): `taskhead.js` the heading and its actions, `taskcomposer.js` the reply box, drafts, sending and the model picker, `taskaside.js` the side panel and its tabs, `taskchanges.js` Changes and kept versions, `taskstats.js` the monitor, This turn and Totals, `taskplan.js` the pinned plan, `taskreview.js` the worktree review `taskdocument.js` a task's documents and `taskinspect.js` the inspectors under Details; `prompts.js` renders review choices; `setup.js` the keychain
 forms; `modelpicker.js` the model and effort picker of the New task window, a conversation and Settings; `models.js` Settings › Models, whose provider and model forms the first run draws too; `credentials.js` Connections › Credentials; `attach.js` attachments; `dropdown.js` the list every select opens, drawn in the console's colours instead of the system's white popup (the select keeps its value and events; a pointer at rest where the list opens does not take a row from the keyboard, only one that moves does; a phone keeps the system's picker); `markdown.js` model replies;
 `inspectors.js` fixed snapshots from the same redacted records; `policy.js`
 policy drafts and review controls; `dom.js` the helpers that keep every string

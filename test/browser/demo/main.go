@@ -10,6 +10,7 @@
 //	go run ./test/browser/demo            # prints the URL (with a launch ticket)
 //	go run ./test/browser/demo -seed      # also starts tasks so every view has content
 //	go run ./test/browser/demo -docs      # a Google credential, and a fake Drive to upload to
+//	go run ./test/browser/demo -documents # a PDF and a spreadsheet for "Report" to read
 //	go run ./test/browser/demo -oauth-only  # only a fake OAuth2 provider, for Connections › Credentials
 //	go run ./test/browser/demo -chat-only   # only a fake chat-completions provider, for Settings › Models
 //
@@ -49,6 +50,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/startup"
 	fakechat "github.com/fclaude/nodwyn/test/fakes/chat"
 	fakecontainer "github.com/fclaude/nodwyn/test/fakes/container"
+	"github.com/fclaude/nodwyn/test/fakes/document"
 	fakedrive "github.com/fclaude/nodwyn/test/fakes/drive"
 	fakemcp "github.com/fclaude/nodwyn/test/fakes/mcp"
 	fakeoauth "github.com/fclaude/nodwyn/test/fakes/oauth"
@@ -57,6 +59,10 @@ import (
 
 // pace is how long the scripted model waits before each reply.
 var pace time.Duration
+
+// documents puts a PDF and a spreadsheet in each folder, for the check that
+// opens them (documents.js).
+var documents bool
 
 // chatKey is the key the demo's chat-completions provider wants: made up, and
 // worth nothing anywhere else.
@@ -77,6 +83,7 @@ func main() {
 	chatOnly := flag.Bool("chat-only", false, "run only a fake chat-completions provider and print its address and key")
 	locked := flag.Bool("locked", false, "a keychain with a passphrase (demo-passphrase), left locked, holding the key the model needs, and a task scheduled for 2099")
 	flag.DurationVar(&pace, "pace", 400*time.Millisecond, "how long the scripted model waits before each reply")
+	flag.BoolVar(&documents, "documents", false, "put a PDF and a spreadsheet in each folder, which a task told Report reads")
 	flag.Parse()
 	// The demo's seeded tasks wait on a command's confirm, which a command
 	// in the work box (ADR 65) never asks, and the console's checks read
@@ -385,6 +392,10 @@ func writeRepo(dir, name string) error {
         (else (record-plan (list (cons 'decision "plan") (cons 'plan demo-plan))))))
 `
 	}
+	if documents {
+		files["report.pdf"] = string(document.PDF(document.Lines("Quarterly report", "Sales rose by a tenth."), document.Lines("Second page: the costs"), nil))
+		files["books.xlsx"] = string(document.Xlsx(document.Sheet{Name: "Shelf", Rows: [][]string{{"Title", "Year"}, {"<img src=x onerror=alert(1)>", "1815"}}}, document.Sheet{Name: "Empty"}))
+	}
 	for rel, body := range files {
 		path := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -566,6 +577,23 @@ func respond(req fake.Request) fake.Turn {
 			return fake.Turn{ToolCalls: []fake.ToolCall{{ID: "n1", Name: "name-task", Args: map[string]any{"title": "Fix login redirect"}}, {ID: "n2", Name: "fs-list", Args: map[string]any{"path": "."}}}}
 		}
 		return fake.Turn{Content: "Looked at the login page.", Chunk: 12}
+	}
+	if strings.HasPrefix(last, "Report") {
+		// With -documents: reads a PDF, a spreadsheet and a document that is
+		// not there, and writes a Word file from Markdown (ADR 70).
+		switch rounds {
+		case 0:
+			var calls []fake.ToolCall
+			for i, name := range []string{"report.pdf", "books.xlsx", "missing.pdf"} {
+				calls = append(calls, fake.ToolCall{ID: fmt.Sprintf("d%d", i), Name: "fs-read", Args: map[string]any{"path": name}})
+			}
+			return fake.Turn{ToolCalls: calls}
+		case 1:
+			return fake.Turn{ToolCalls: []fake.ToolCall{{ID: "d3", Name: "fs-write", Args: map[string]any{"path": "summary.md", "content": "# Summary\n\nSales rose. <b>Not bold</b>\n"}}}}
+		case 2:
+			return fake.Turn{ToolCalls: []fake.ToolCall{{ID: "d4", Name: "doc-export", Args: map[string]any{"source": "summary.md", "target": "summary.docx"}}}}
+		}
+		return fake.Turn{Content: "The summary is in summary.docx.", Chunk: 16}
 	}
 	if strings.HasPrefix(last, "Describe") {
 		return fake.Turn{Content: fmt.Sprintf("This request carries %d image(s). The demo model does not look at them.", images), Chunk: 16}

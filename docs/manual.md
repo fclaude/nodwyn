@@ -58,7 +58,9 @@ and a recorded result.
 | `internal/loop` | the loop's primitives and default strategy | the package comment's reading order, starting at `loop.go` `Turn` |
 | `internal/core` | the UI-agnostic session façade | `construct.go` `New`, `session.go` `Send`, `confirm.go` `confirm` |
 | `internal/budget` | one turn's budgets and checkpoints | `budget.go` |
-| `internal/extract` | attachments: text by file type, images checked but never read as text | `extract.go`, `image.go` |
+| `internal/extract` | documents: text by file type, images checked but never read as text | `extract.go`, `pdf.go`, `image.go` |
+| `internal/docx` | a Word document from Markdown (ADR 70) | `docx.go`, `parts.go` |
+| `internal/pdf` | PDF pages as text and as pictures, by PDFium as WebAssembly in a sandbox (ADR 70) | `pdf.go`, `layout.go` |
 | `internal/memory`, `internal/retrieval` | what a task remembers of its history (a card for each turn, an episode for each compaction note), and the words-only ranking `index-search` uses over the repository, the conversation and earlier tasks ([docs/memory.md](memory.md)) | `memory/card.go`; `retrieval/index.go` |
 | `internal/schedule` | the civil-time rules of scheduled tasks and the words they are said in; it owns no timers or files ([ADR 49](adr/0049-scheduled-tasks.md)) | `schedule.go` |
 | `internal/startup` | the login item that starts the daemon (a systemd user unit, a launchd agent), written only when asked ([ADR 53](adr/0053-workflows.md) §11) | `startup.go` |
@@ -109,7 +111,8 @@ packages by what they do, and follows three paths through them.
 | `schedule`, `catalogue` | Compute scheduled tasks' civil-time rules and say them in words; hold what providers publish about their models. |
 | `startup` | Write the login item that starts the daemon, only when asked. |
 | `termemu`, `frontend/termvt` | Give the terminal primitives an emulator behind an interface, with the Charm library only under `frontend`. |
-| `mcp`, `extract` | Talk to remote MCP servers (pinned manifests, bound keys); turn attached documents into redacted text, check attached images by their content, and read all a document carries before it is sent. |
+| `docx` | Write a Word document from Markdown, taking only the pictures its caller gives it. |
+| `mcp`, `extract`, `pdf` | Talk to remote MCP servers (pinned manifests, bound keys); turn documents into text, with PDF read in a WebAssembly sandbox, check attached images by their content, and read all a document carries before it is sent. |
 | `frontend/workflows` | Read the daemon's timetables, say them in words and act on them, for the command line. |
 | `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that marked a plan step done or skipped. |
 | `frontend/plain`, `frontend/web`, `frontend/rpc`, `config`, `cmd/nodwyn` | Render and answer events; own local RPC connections and sessions; load settings; wire the application together. |
@@ -1931,11 +1934,52 @@ a cancelled first attempt, so older nodwyn binaries refuse them rather
 than silently discarding the stable host identity. Back up the keychain
 before trying an older binary.
 
+### Documents in
+
+The model reads a PDF, a Word file (`.docx`), a spreadsheet (`.xlsx`) or a
+presentation (`.pptx`) in its folder with `fs-read`, as it reads a text file,
+and with nothing installed: the reading is done on this computer, by the
+nodwyn binary. The answer's first line says what the file is, and `start` and
+`count` page through a long one:
+
+```scheme
+(fs-read "contract.pdf")        ; [PDF, 12 pages, as 431 lines of text] ...
+(fs-read "contract.pdf" 200 80) ; ... [lines 200-279 of 431]
+```
+
+A page starts with `## Page N`, a slide with `## Slide N`, a sheet with its
+name; a spreadsheet's row has its number and its cells between tabs. A form's
+answers are read with it. What is read passes every check a file read passes:
+the credential files, the folder and its mounts, redaction. A document is at
+most 20 MB; of a PDF, 2,000 pages and half a minute are read, and of any
+document 8 MB of text, and one that goes past a bound says what is not shown.
+A document that asks for a password is refused.
+
+**Scans.** A PDF whose pages are pictures has no text to give. In the folder it
+is read by `tesseract` when that is installed (`brew install tesseract`, `apt
+install tesseract-ocr`; its other languages come in packages of their own):
+nodwyn draws each page, up to 50, and hands the picture to the program in the
+work box, with at most three minutes for the document. English and the language
+of your locale are read. The text says it was read by OCR, since a program that
+guesses at print gets a figure wrong now and then. Without tesseract the answer
+says so. Such a page never goes to a model as a picture from the folder: only
+attaching the file does that, and asks ("Images" below).
+
+**Looking at one.** In the console, a task's **Documents** (under Changes)
+opens what it read, wrote or was given: a PDF a page at a time as a picture, a
+spreadsheet as a table, the rest as text, on a phone too
+([the browser view](browser.md)).
+
+The file tools do not write these formats as text: an edit of one is refused
+rather than leaving a file that no longer opens. `index-grep` does not search
+inside them.
+
 ### Documents out
 
-nodwyn writes documents three ways: Word, OpenDocument and HTML through
-pandoc, PDF from LaTeX through the TeX toolchain you have, and Google Docs
-through Drive's API.
+nodwyn writes a Word document from Markdown itself, with nothing installed.
+Every other conversion goes through a program you have: OpenDocument, HTML
+and LaTeX sources through pandoc, PDF from LaTeX through a TeX toolchain; and
+Google Docs through Drive's API.
 
 **Word, OpenDocument, HTML.** `doc-export` converts a Markdown (`.md`) or
 LaTeX (`.tex`) file in the workspace; the target's extension picks the
@@ -1945,14 +1989,22 @@ format:
 (doc-export "report.md" "out/report.docx")   ; also .odt and .html
 ```
 
-It needs pandoc 2.15 or later on `PATH` (`dnf install pandoc`, `apt install
-pandoc`, `brew install pandoc`); without it the tool says what to install.
-The target is a write: it goes ahead as any write in the folder does, the
+A `.docx` from Markdown has headings, paragraphs with bold, italic, struck
+text, code and links, lists, task lists, tables, quotes, code blocks,
+footnotes and pictures (PNG, JPEG or GIF files of the workspace), under Word's
+own style names, so its look is changed in Word as any document's is. A block
+of settings at the top of the source (`title:`, `author:`, `date:` between
+lines of `---`) becomes its title. The source is at most 1 MB.
+
+Every other pair (`.odt`, `.html`, anything from LaTeX) needs pandoc 2.15 or
+later on `PATH` (`dnf install pandoc`, `apt install pandoc`, `brew install
+pandoc`); without it the tool says what to install. The target is a write: it goes ahead as any write in the folder does, the
 confirm (with `writes = "ask"`) shows source, target and formats, and
 replacing a file keeps its previous version. The source may come from a read-only mount.
 
-pandoc reads the document in its sandbox, so an `\input`, an include or a
-remote image in it reads nothing. In a `.docx` or `.odt`, images that are
+Nothing in the source is fetched or run: pandoc reads it in its sandbox, so
+an `\input`, an include or a remote image in it reads nothing, and the
+built-in writer opens no file but the pictures. In a `.docx` or `.odt`, images that are
 files in the workspace are embedded; a link, a file outside the workspace
 or a credential-shaped name is left out and its description kept, and the
 result says which. An `.html` page keeps its images by reference, except a
@@ -3703,6 +3755,11 @@ permissions or discard one copy. See [ADR 45](adr/0045-project-trust-and-securit
 
 ## Desktop shortcut icon
 
+A scan is attached as the images of its first ten pages, about 1,100 tokens
+each, through one confirm of the same kind, which names the pages and the host.
+For a model that takes no images it is read by `tesseract` on this computer,
+where that is installed, and attached as text.
+
 The native app's icon is a dark **n** and blue dot on a cream rounded tile, on
 macOS and on Linux. On
 macOS, pin `Nodwyn.app` from Applications. On Linux, run
@@ -3710,13 +3767,6 @@ macOS, pin `Nodwyn.app` from Applications. On Linux, run
 checkout, then pin nodwyn from the application menu. This installs the
 launcher and icon for your account; see [the app](app.md#application-icon-and-linux-shortcuts)
 for package paths and options.
-
-## Office extraction cancellation
-
-Office document extraction honours cancellation and request deadlines before
-reading and between XML tokens. A cancelled extraction returns an error rather
-than a successful partial document; spreadsheet cell references and the
-workbook/deck ordering remain authoritative.
 
 ## Validation certificates in this repository
 

@@ -287,6 +287,7 @@ var methodTable = map[string]handler{
 	"workspace.remove":             (*server).workspaces,
 	"versions.list":                (*server).versions,
 	"versions.diff":                (*server).versions,
+	"document.preview":             (*server).documentPreview,
 	"session.restore":              (*server).versions,
 	"session.undo_turn":            (*server).undoTurn,
 	"session.attach":               (*server).attach,

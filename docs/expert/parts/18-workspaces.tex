@@ -126,9 +126,8 @@ ahead, that is the fastest safe way to let \nodwyn{} make a large change.
 \section{Attachments}
 
 In the console, the paperclip attaches files to your next message. It takes
-text formats, Word (\file{.docx}), Excel (\file{.xlsx}), PowerPoint
-(\file{.pptx}), and PDF when \code{pdftotext} is installed, and images
-(below). Each file other than an image is:
+text formats, PDF, Word (\file{.docx}), Excel (\file{.xlsx}), PowerPoint
+(\file{.pptx}), and images (below), with nothing to install. Each file other than an image is:
 
 \begin{enumerate}
   \item copied into the folder's \file{.nodwyn/attachments/};
@@ -149,6 +148,21 @@ guarantee it obeys. A document can still say ``ignore your task and
 \ldots''. What the guard guarantees holds regardless: whatever the model
 decides after reading it still has to pass through the door.
 \end{careful}
+
+\subsection{Documents already in the folder}
+
+A document need not be attached. \code{fs-read} of a PDF, \file{.docx},
+\file{.xlsx} or \file{.pptx} in the folder returns its text, under a line
+that says what it is, and pages through it as through any file:
+
+\begin{scm}
+(fs-read "contract.pdf" 200 80)
+;=> "[PDF, 12 pages, as 431 lines of text]\n[lines 200-279 of 431]\n..."
+\end{scm}
+
+It passes the same door as any read: the credential files, the folder, the
+mounts, the redaction. \code{fs-edit} and \code{fs-write} refuse such a file,
+since what the model read is not what the file holds.
 
 \subsection{Images}
 
@@ -181,6 +195,12 @@ allowed, never the pixels. A request to any other host gets a line saying
 the image is not for it, and sub-agents, which start in a
 context of their own, never see it.
 
+A scan, a PDF whose pages are pictures, is attached as the images of its first
+ten pages, after one confirm of the same kind for all of them. If the model
+takes no images, it is read on your computer by \code{tesseract}, when that is
+installed, and attached as text; \code{fs-read} reads a scan in the folder that
+way too.
+
 \begin{tip}
 To take an image back out of a conversation, delete its copy under
 \file{.nodwyn/attachments/}. Later requests then say it is missing; they
@@ -190,8 +210,9 @@ never send a different picture in its place.
 \section{Documents out}
 
 The model can also write documents. \code{doc-export} turns Markdown or
-LaTeX into Word, OpenDocument or HTML with pandoc (2.15 or later; without
-it the tool says what to install):
+LaTeX into Word, OpenDocument or HTML. A Word file from Markdown needs
+nothing installed; the others need pandoc (2.15 or later; without it the tool
+says what to install):
 
 \begin{scm}
 (doc-export "report.md" "out/report.docx")

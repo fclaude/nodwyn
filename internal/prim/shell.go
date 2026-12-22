@@ -419,7 +419,7 @@ func stopProcessGroup(pgid int, sig syscall.Signal, gone func() bool) bool {
 		return true
 	}
 	_ = syscall.Kill(-pgid, syscall.SIGKILL)
-	return waitUntil(time.Second, gone)
+	return waitUntil(procKillSeen, gone)
 }
 
 // waitUntil polls cond until it holds or d has passed, and reports whether

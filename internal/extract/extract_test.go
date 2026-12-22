@@ -5,12 +5,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/fclaude/nodwyn/test/fakes/document"
+	"github.com/fclaude/nodwyn/test/fakes/must"
 )
 
 func zipFile(t *testing.T, name string, files map[string]string) string {
@@ -133,41 +134,65 @@ func TestZipBombRefused(t *testing.T) {
 	}
 }
 
-// minimalPDF is a one-page PDF with a text layer.
-func minimalPDF(text string) []byte {
-	stream := fmt.Sprintf("BT /F1 24 Tf 72 720 Td (%s) Tj ET", text)
-	objects := []string{
-		"<< /Type /Catalog /Pages 2 0 R >>",
-		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(stream), stream),
-		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+// A PDF is read with nothing installed, each page under its number.
+func TestPDF(t *testing.T) {
+	t.Setenv("PATH", "")
+	path := filepath.Join(t.TempDir(), "roadmap.pdf")
+	must.WriteFile(t, path, document.PDF(document.Lines("Roadmap Q4"), nil, document.Lines("Appendix")), 0o644)
+	r, err := File(context.Background(), path, "roadmap.pdf")
+	want := "## Page 1\nRoadmap Q4\n\n## Page 2\n[no text on this page: a picture, or a scan]\n\n## Page 3\nAppendix\n\n"
+	if err != nil || r.Type != "pdf" || r.Pages != 3 || r.Text != want {
+		t.Fatalf("%+v %v", r, err)
 	}
-	var b bytes.Buffer
-	b.WriteString("%PDF-1.4\n")
-	offsets := make([]int, len(objects))
-	for i, o := range objects {
-		offsets[i] = b.Len()
-		fmt.Fprintf(&b, "%d 0 obj\n%s\nendobj\n", i+1, o)
+	must.WriteFile(t, path, document.PDF(document.Lines("One page")), 0o644)
+	if r, err := File(context.Background(), path, "roadmap.pdf"); err != nil || r.Text != "One page\n\n" || r.Pages != 1 {
+		t.Fatalf("%+v %v", r, err)
 	}
-	xref := b.Len()
-	fmt.Fprintf(&b, "xref\n0 %d\n0000000000 65535 f \n", len(objects)+1)
-	for _, off := range offsets {
-		fmt.Fprintf(&b, "%010d 00000 n \n", off)
-	}
-	fmt.Fprintf(&b, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, xref)
-	return b.Bytes()
 }
 
-func TestPDF(t *testing.T) {
-	if _, err := exec.LookPath("pdftotext"); err != nil {
-		t.Skip("pdftotext not installed")
+// What is not read says what it is, so a person knows what to do about it.
+func TestPDFThatGivesNoText(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.pdf")
+	for _, c := range []struct {
+		data []byte
+		want string
+	}{
+		{document.PDF(nil, nil), "this PDF is a scan: its 2 pages hold pictures and no text"},
+		{document.Locked(), "asks for a password"},
+		{[]byte("no PDF"), "does not read as a PDF"},
+	} {
+		must.WriteFile(t, path, c.data, 0o644)
+		if _, err := File(context.Background(), path, "a.pdf"); !errors.Is(err, ErrUnsupported) || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("want %q, got %v", c.want, err)
+		}
 	}
-	path := filepath.Join(t.TempDir(), "roadmap.pdf")
-	os.WriteFile(path, minimalPDF("Roadmap Q4"), 0o644)
-	r, err := File(context.Background(), path, "roadmap.pdf")
-	if err != nil || r.Type != "pdf" || r.Pages != 1 || !strings.Contains(r.Text, "Roadmap Q4") {
-		t.Fatalf("%+v %v", r, err)
+	must.WriteFile(t, path, document.PDF(nil, nil), 0o644)
+	var scan *ScanError
+	if _, err := File(context.Background(), path, "a.pdf"); !errors.As(err, &scan) || scan.Pages != 2 {
+		t.Fatalf("a scan is not known as one: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := File(ctx, path, "a.pdf"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled: %v", err)
+	}
+}
+
+// A long document is read up to a bound and says where it stops.
+func TestPDFStopsAtItsPageBound(t *testing.T) {
+	pages := make([][]document.Text, maxPDFPages+5)
+	for i := range pages {
+		pages[i] = document.Lines("p")
+	}
+	path := filepath.Join(t.TempDir(), "long.pdf")
+	must.WriteFile(t, path, document.PDF(pages...), 0o644)
+	r, err := File(context.Background(), path, "long.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A slow machine may stop at the time bound first, which says so too.
+	if r.Pages != maxPDFPages+5 || !strings.Contains(r.Text, "to 2005 are not shown: ") || strings.Contains(r.Text, "## Page 2001\n") {
+		t.Fatalf("pages %d, end %q", r.Pages, r.Text[max(0, len(r.Text)-200):])
 	}
 }
 

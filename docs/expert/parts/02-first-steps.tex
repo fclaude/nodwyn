@@ -33,9 +33,9 @@ make app          # bin/Nodwyn.app on macOS: the same program with a window
 \end{sh}
 
 To build it you need Go; to run it, nothing else: search, the console and
-the keychain are all built in. (Two document features call programs you
-install yourself: exporting documents needs pandoc, and reading a PDF
-attachment needs \code{pdftotext}; Chapter~\ref{ch:workspaces}.) You also
+the keychain are all built in, and so are reading a PDF and writing a Word document.
+(Exporting to OpenDocument or HTML needs pandoc, which you install yourself;
+Chapter~\ref{ch:workspaces}.) You also
 need a \textbf{model} to talk to: \nodwyn{} has no built-in model.
 Any Ollama server works, on your machine or another one on your network, and
 so does any server that speaks the OpenAI chat-completions protocol, and

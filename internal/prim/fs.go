@@ -15,6 +15,7 @@ import (
 
 	"github.com/fclaude/brote/scheme"
 	"github.com/fclaude/nodwyn/internal/detect/l1"
+	"github.com/fclaude/nodwyn/internal/extract"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/redact"
 )
@@ -37,7 +38,7 @@ func resolve(pin guard.RepoPin, c *scheme.Call, i int) (string, error) {
 const readRangeLines = 200
 
 func fsRead(o Options, pin guard.RepoPin) *scheme.Prim {
-	doc := "Read a UTF-8 text file inside the repository. Without start, returns the whole file. With start (a 1-based line number) and count (default 200), returns a header [lines A-B of N] and those lines exactly as in the file, without line numbers. Read files over about 18 KB in ranges: a whole read that large is shortened in your context. index-grep gives line numbers to start from."
+	doc := "Read a UTF-8 text file inside the repository, or the text of a PDF, .docx, .xlsx or .pptx. Without start, returns the whole file. With start (a 1-based line number) and count (default 200), returns a header [lines A-B of N] and those lines exactly as in the file, without line numbers. Read files over about 18 KB in ranges: a whole read that large is shortened in your context. index-grep gives line numbers to start from."
 	params := []scheme.Param{
 		{Name: "path", Type: "string", Doc: "path relative to the repository root", Role: "path"},
 		{Name: "start", Type: "integer", Doc: "first line to read, 1-based; omit both start and count to read the whole file", Optional: true},
@@ -63,17 +64,18 @@ func fsRead(o Options, pin guard.RepoPin) *scheme.Prim {
 			if st.IsDir() {
 				return scheme.Value{}, fmt.Errorf("%s is a directory (use fs-list)", c.Args[0].S)
 			}
-			if len(c.Args) > 1 {
-				start, err := c.Int(1)
+			if extract.IsDocument(behind(abs)) {
+				text, err := readDocumentText(c, o, abs)
 				if err != nil {
 					return scheme.Value{}, err
 				}
-				count := int64(readRangeLines)
-				if len(c.Args) > 2 {
-					if count, err = c.Int(2); err != nil {
-						return scheme.Value{}, err
-					}
-				}
+				return scheme.Str(text), nil
+			}
+			start, count, ranged, err := readRange(c)
+			if err != nil {
+				return scheme.Value{}, err
+			}
+			if ranged {
 				budget := o.MaxRangeBytes
 				if o.RangeBytes != nil {
 					budget = o.RangeBytes()
@@ -94,6 +96,24 @@ func fsRead(o Options, pin guard.RepoPin) *scheme.Prim {
 			return scheme.Str(string(b)), nil
 		},
 	}
+}
+
+// readRange is the range a read asks for: whether it asks for one, its first
+// line and how many.
+func readRange(c *scheme.Call) (start, count int64, ranged bool, err error) {
+	if len(c.Args) < 2 {
+		return 0, 0, false, nil
+	}
+	if start, err = c.Int(1); err != nil {
+		return 0, 0, false, err
+	}
+	count = readRangeLines
+	if len(c.Args) > 2 {
+		if count, err = c.Int(2); err != nil {
+			return 0, 0, false, err
+		}
+	}
+	return start, count, true, nil
 }
 
 // readLines returns lines start..start+count-1 of the file at abs (shown as
@@ -255,6 +275,9 @@ func fsWrite(o Options, pin guard.RepoPin) *scheme.Prim {
 			if err != nil {
 				return scheme.Value{}, err
 			}
+			if err := notADocument(c.Args[0].S, abs, content); err != nil {
+				return scheme.Value{}, err
+			}
 			if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 				return scheme.Value{}, err
 			}
@@ -358,8 +381,11 @@ func previewWrite(pin guard.RepoPin, args []scheme.Value) string {
 	if abs == "" {
 		return "" // RepoPin denies it
 	}
-	old, err := readEditable(abs)
 	newText := args[1].S
+	if err := notADocument(args[0].S, abs, newText); err != nil {
+		return "the write would fail: " + err.Error()
+	}
+	old, err := readEditable(abs)
 	switch {
 	case errors.Is(err, errTooLargeToEdit):
 		return fmt.Sprintf("%s: the file is too large to show a diff (%v)", args[0].S, err)
@@ -762,6 +788,9 @@ func fsEdit(o Options, pin guard.RepoPin) *scheme.Prim {
 		if abs == "" {
 			return ""
 		}
+		if err := documentNotText(args[0].S, abs); err != nil {
+			return "edit would fail: " + err.Error()
+		}
 		cur, err := readEditable(abs)
 		if err != nil {
 			return "cannot read " + args[0].S + ": " + err.Error()
@@ -810,6 +839,9 @@ func fsEdit(o Options, pin guard.RepoPin) *scheme.Prim {
 			}
 			edits, list, err := editsOf(c.Args)
 			if err != nil {
+				return scheme.Value{}, err
+			}
+			if err := documentNotText(c.Args[0].S, abs); err != nil {
 				return scheme.Value{}, err
 			}
 			cur, err := readEditable(abs)

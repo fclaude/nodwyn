@@ -923,6 +923,7 @@ method, and refuses one before it with code -32030.
 | `workspace.remove` | `{"path"}` | `{}`; forgets a named or unnamed absolute folder, its name and mounts, never its files or tasks; persists a suggestion-exclusion marker and clears a matching last pick. Repeated removal is harmless. `workspace.save`, or a task started or resumed in the folder (by any client, a paired device or a terminal included), clears the marker |
 | `versions.list` | `{"repo","path"}` | A file's kept previous versions (outside git); `repo` must be a named workspace or a folder a task has used |
 | `versions.diff` | `{"repo","path","hash"}` | `{label,diff}`: read-only unified comparison from a kept version to the current file, not a recorded write preview. Requires a recognised workspace/task root, a path inside it and a kept hash belonging to that file. Rejects path/link escapes and denylisted paths. A missing current file is a deletion; identical content has headers only. Inputs above 128 KiB each or the unified-diff line limit return a labelled `(diff too large to show)` summary. May be read by paired devices; does not restore or require an idle task. Worktree versions use the parent repository's store. |
+| `document.preview` | `{"repo","path","page"?}` | A PDF, `.docx`, `.xlsx` or `.pptx` of a task's folder, for a person to look at (ADR 70): `{name,type,about}` with, for a PDF, `pages`, `page` (from 1), `width`, `height` and `jpeg`, that page drawn by the daemon as a base64 JPEG of at most 640 KB; for a spreadsheet, `sheets` (`{name,rows:[{number,cells}]}`, at most 1,000 rows of 50 cells); for the others, `text`. `cut` says there is more. `repo` is as for `versions.list`; `path` is in it or in a folder mounted in its workspace, links included, and not on the credential denylist, and the file must be such a document by its content. Text is redacted, the folder's own `.env` values included; a picture cannot be. The file itself is never sent. May be read by paired devices; it takes at most 10 seconds and needs no open task |
 | `session.restore` | `{"id","path","hash"}` | `{operation_id}`; writes a kept version back through the ordinary approval, keeping the current content as a version too |
 | `hosts.project.list` | `{"repo"}` | the hosts people allowed the folder's commands to reach from the work box without asking (ADR 65), host or host:port, sorted; `[]` for none. Read-only |
 | `hosts.project.remove` | `{"repo","host"}` | `{}`; takes the host off the folder's list: a task opened later asks before reaching it, one open now keeps it until it ends. This computer's setup (ADR 30) |
@@ -997,6 +998,14 @@ refused, as is one with `mode`. The receipt of an image is its `attach` record: 
 estimate), `destination` (the only host its requests go to) and
 `approved_by`; never the pixels. A request that did not carry an image
 records why in `llm.req` `withheld_images`.
+
+A scan, a PDF with text on no page, is attached through the same confirm (ADR
+70), asked once for all its pages: `Args` is the file name and which pages
+(`scan.pdf, pages 1 to 10 of 12`; at most ten go). Its receipt is of `type`
+`pdf`, and it leaves an `attach` record for the document and one of `type`
+`image` for each page, named `scan.pdf, page 1` and so on. A control model that
+takes no images is given the text `tesseract` reads of it on the daemon's
+computer, where that is installed, with nothing asked.
 
 ## Linked hosts (ADR 54)
 

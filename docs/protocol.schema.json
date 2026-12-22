@@ -1528,6 +1528,48 @@
       ],
       "type": "object"
     },
+    "extract.Row": {
+      "properties": {
+        "cells": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "number": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "number",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "extract.Sheet": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/extract.Row"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "rows"
+      ],
+      "type": "object"
+    },
     "guard.ApprovalOptions": {
       "properties": {
         "binding": {
@@ -3891,6 +3933,9 @@
           "$ref": "#/$defs/request.credentials.unbind"
         },
         {
+          "$ref": "#/$defs/request.document.preview"
+        },
+        {
           "$ref": "#/$defs/request.hello"
         },
         {
@@ -4465,6 +4510,37 @@
           "allOf": [
             {
               "$ref": "#/$defs/rpc.credentialUnbindParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    "request.document.preview": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "document.preview"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.documentPreviewParams"
             }
           ],
           "unevaluatedProperties": false
@@ -7390,6 +7466,9 @@
     "result.credentials.unbind": {
       "$ref": "#/$defs/rpc.credentialsResult"
     },
+    "result.document.preview": {
+      "$ref": "#/$defs/rpc.documentPreview"
+    },
     "result.hello": {
       "$ref": "#/$defs/rpc.helloResult"
     },
@@ -8373,6 +8452,80 @@
       "required": [
         "google",
         "google_upload"
+      ],
+      "type": "object"
+    },
+    "rpc.documentPreview": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "jpeg": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "pages": {
+          "type": "integer"
+        },
+        "sheets": {
+          "items": {
+            "$ref": "#/$defs/extract.Sheet"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "about"
+      ],
+      "type": "object"
+    },
+    "rpc.documentPreviewParams": {
+      "properties": {
+        "page": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo",
+        "path"
       ],
       "type": "object"
     },
