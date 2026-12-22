@@ -1,27 +1,29 @@
 # ADR 0012: Two binaries, always
 
-- Status: accepted
+- Status: **accepted**, as it stands on 2026-12-22
 - Date: 2026-09-20
+- The full text, with its amendments: `git show 5c98baef:docs/adr/0012-two-binaries.md`
 
-## Context
-From week 5 nodwyn builds nodwyn. A broken working tree must never strand
-development.
+## Rule
 
-## Decision
-`bin/nodwyn` is the working-tree build. `~/.local/bin/nodwyn-stable` is the last
-promoted build. All development sessions run `nodwyn-stable`. nodwyn never edits
-itself through the binary being edited.
+nodwyn never edits itself through the binary being edited. `bin/nodwyn` is the build of
+the working tree, for testing a change. The work is done with an installed release or
+package, and going back means installing the one before.
 
-## Consequences
-- Editing the interpreter's own dispatch path (P6) is safe.
-- Rollback is `mv nodwyn-stable.prev nodwyn-stable`.
+## Why
 
-## Amendment 2026-12-19: the installed binary is a package
+nodwyn is used to build nodwyn, and a broken working tree must never leave its author
+without a tool to repair it.
 
-The principle stands: nodwyn never edits itself through the binary being
-edited. The second binary is no longer `~/.local/bin/nodwyn-stable`, made by
-`make promote` (ADR 13): it is an installed release or package. Packages
-built from every commit of main had replaced it on the computers it is
-developed from (an Arch repository and a Homebrew tap), and no
-`nodwyn-stable` was installed on either. Rollback is the previous package or
-release.
+## Tried and dropped
+
+- **`~/.local/bin/nodwyn-stable`, made by `make promote`** (ADR 13). Packages built from
+  every commit of main had replaced it on the computers nodwyn is developed from.
+
+## Known limits
+
+It is a habit, not a check: nothing stops a session started from `bin/nodwyn`.
+
+## When it changed
+
+- 2026-12-19: the second binary is a release or a package, not `nodwyn-stable`.

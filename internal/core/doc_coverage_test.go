@@ -10,7 +10,7 @@ import (
 )
 
 // Every primitive a session registers is documented in docs/scheme.md, not
-// only the interpreter's builtins (TestDocCoverage in internal/scheme):
+// only the interpreter's builtins (TestDocCoverage in Brote):
 // host primitives and the loop's too (ADR 7).
 func TestSessionPrimitivesAreDocumented(t *testing.T) {
 	t.Parallel()

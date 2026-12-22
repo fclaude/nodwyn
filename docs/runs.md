@@ -137,11 +137,10 @@ nodwyn run --task task.txt --repo . --budget-wall 2h --max-turns 20 --unattended
 An unattended run is one nobody answers (ADR 18 §5). It gets more guards, not
 fewer, and nothing in it ever waits for a person:
 
-- **Tool confirms are declined** without asking: a command runs only if a
-  standing approval covers it (a trusted `.nodwyn/allow.toml`, or user config), and a write
-  only if one does; writes in the folder are one by default
-  (`[approval] writes`, ADR 35). Any other is refused, logged, and the model
-  is told. With `--yolo` too, ordinary
+- **Questions are answered no.** Commands in the work box and writes in the folder
+  raise none (`[approval] writes`, ADR 35), so they go ahead. What would ask (a
+  command with the box off, a new host, a connected tool that acts) is refused,
+  logged, and the model is told. With `--yolo` too, ordinary
   confirms are answered yes instead. Security confirms (a credential-shaped
   write, a protected path, a command built from tool output) are declined
   either way.

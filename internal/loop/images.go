@@ -10,9 +10,8 @@ import (
 )
 
 // TakesImages reports whether the named model takes images: ollama says so
-// in /api/show, an openai model's configuration with vision = true. The
-// provider is asked once per session; a provider that cannot say is taken
-// not to.
+// in /api/show; any other takes them unless its entry, or what its provider
+// publishes of it, says not (ADR 22). The provider is asked once per session.
 func (l *Loop) TakesImages(ctx context.Context, name string) (bool, error) {
 	ep, err := l.endpoint(name)
 	if err != nil {

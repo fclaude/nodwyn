@@ -562,11 +562,9 @@ Failure to record a guard decision prevents the host operation.
 prompt ID. `approval.change` records the explicit scope, derived kind/prefix
 and actor. File-backed approvals and in-process terminal replies need not have
 an RPC actor. Resume reads these as history and never reinstalls transient
-authority. A confirm `[approval]` answers without a person (ADR 35) has
-actor `judge` (the judge allowed it) or `setting` (`commands = "allow"`);
-a write that `writes = "allow"` lets through is an allow with checker
-`standing` and the diff in `detail`. When the judge refuses, the prompt the
-person gets carries the judge's answer among its reasons.
+authority. A write that `writes = "allow"` lets through is an allow with checker `standing`
+and the diff in `detail`. Logs from before 2026-12-19 may hold confirms answered by
+actor `judge` or `setting`; nothing answers one so now (ADR 35, ADR 46).
 
 `llm.resp` `usage` may carry `cached_tokens` (the prompt tokens the
 provider read from its cache; absent is unknown, not 0), `cache_write_tokens`,
@@ -701,7 +699,7 @@ can leave an unknown outcome. Inspect current state before retrying.
 | `attention.list` | `{}` | Open sessions with pending prompts: `[{id, pending}]`, the same redacted descriptors `session.subscribe` returns |
 | `notes.read` | `{"repo":"/absolute/repository"}` | `{text}`: that repository's project notes; needs no session |
 | `index.status` | `{"repo":"/absolute/repository"}` | `{files, trees, bytes, updated}`: that repository's index (ADR 50), the files its own tree holds, how many working trees the project keeps one for, its size on disk and when the tree last changed; all zero for none. Needs no session; a paired device may read it |
-| `index.forget` | `{"repo":"/absolute/repository"}` | `{}`; deletes that repository's index, which the next search builds again. Only on this computer, as `workspace.save` is |
+| `index.forget` | `{"repo":"/absolute/repository"}` | `{}`; deletes that repository's index, which the next search builds again. For this computer, or a device with the person's passkey after a touch, as `workspace.save` is |
 | `session.notes.write` | `{"id":"SESSION_ID","text":"…"}` | `{operation_id}`; a `policy.result` event named `notes` reports the guarded save |
 | `models.status` | `{}` or `{"fresh":true}` | Each configured model: `name`, `server?`, `provider`, `model`, `host`, `state` (`ready`, `missing`, `unreachable`, `unconfigured`, `needs_key`, `locked`, `unbound`), `detail` (what to do about a state that is not `ready`); `fresh` asks every server now instead of taking what a check in the last 15 seconds found |
 | `models.test` | `{"name"}`, or `{"server","model"}`, and `{"effort"}` | `{ok, state, detail, model, effort?, cache_control?, status?, ms}` for one short request to the model, with that effort, through the same binding check a task's request passes: `ok`, `rejected`, `no_model`, `refused`, `limited`, `unreachable`, `error`, or the key states above before anything is sent |
@@ -744,9 +742,9 @@ fix. `models.test` is the one request that sends a key: after the same binding
 check, one short message ("Reply with the single word ok.") and nothing of any
 task; its `detail` is the provider's own message, redacted, and never the key.
 The effort it asks must be one the model takes, refused before anything is sent
-when it is not. It carries what the model's entry asks of its provider as a
-task's request would, `cache_control` included (ADR 9, 2026-10-05), so a
-provider that refuses it answers `refused` with what to turn off. `models.offered` asks one configured server for its list. Unlike
+when it is not. It carries what the model's entry asks of its provider, a
+`cache_control` set there included, so a provider that refuses it answers `refused`
+with what to turn off. `models.offered` asks one configured server for its list. Unlike
 `models.status`, a chat-completions server is asked with its key, after the
 same binding check a model's requests have, since OpenAI, Cerebras and
 Anthropic list their models only to one: a model key is bound for GET (the
@@ -1314,9 +1312,10 @@ and kept-version indexes remain readable through former aliases. A workspace wit
 two registered aliases is refused for reconciliation, not merged with broader
 mount authority.
 
-Repository init and approvals load only when `trusted-projects.json` in the user
+A repository's `init.scm` loads only when `trusted-projects.json` in the user
 configuration directory grants their current combined revision. Otherwise ordinary
-startup skips both and emits a note; reload refuses. The CLI `nodwyn trust` owns
+startup skips it and emits a note; reload refuses. An old `allow.toml` counts in that
+revision and grants nothing (ADR 17). The CLI `nodwyn trust` owns
 the explicit review/accept/revoke flow, and `trust.read {repo}` and
 `trust.set {repo, revision}` do the same for a console of a person signed in
 with a passkey (ADR 45, amended 2026-10-17): `trust.read` returns `{repo,
@@ -1445,8 +1444,9 @@ reading old run previews or replaying the whole log.
   Busy tasks, pending answers, resume conflicts and inaccessible models
   refuse dispatch and record a skip when the log can be written.
 
-Set (including removal) and resuming through pause are local-only, checked in
-both daemon and bridge. Paired devices may pause and run now; read-only
+Set (including removal) and resuming through pause are for this computer and a device
+signed in with the person's passkey, checked in both daemon and bridge. Other paired
+devices may pause and run now; read-only
 bridges expose only read and next. No Scheme primitive creates schedules.
 The ordinary task-opening methods retain all folder/worktree/model/helper/
 judge/limits choices; the console then calls set without sending a message.
@@ -1498,13 +1498,12 @@ standing for every time it held (ADR 49, amended 2026-10-17).
   write is refused, either way. It starts nothing now: the daemon starts at
   the next login.
 
-Both are this computer's: the daemon and the bridge refuse them to a paired
-device. With the setting `notify.desktop` on (`settings.write`, off by
+Both are for this computer: the daemon and the bridge refuse them to a paired
+device that only answers. With the setting `notify.desktop` on (`settings.write`, off by
 default), a daemon given a notifier shows a desktop notice, with fixed
 words, when an open session's state turns to `needs_answer` while no client
 of this computer (one that did not hello with `via`) is in `session.watch`,
-and once when a locked keychain makes a scheduled run skip, until the
-keychain is unlocked.
+and once when a locked keychain holds a scheduled run until it is unlocked.
 
 ## Workflows that watched a source (removed)
 

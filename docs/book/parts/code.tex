@@ -675,8 +675,7 @@ The pipeline is assembled in \file{internal/core/construct.go}
 (\code{newGuard}, around \code{prim.Checkers}), in this order:
 \code{BindingReload}, \code{MetaPolicy}, \code{RepoPin},
 \code{PathDenylist}, \code{ProtectedPaths},
-\code{ScratchWrites}, \code{WritePreview},
-\code{WriteAllow}, then \code{Taint} (L2), \code{Egress} (E3, when a
+\code{ScratchWrites}, \code{WritePreview}, then \code{Taint} (L2), \code{Egress} (E3, when a
 keychain is open) and \code{TextSecret} (L1, on by default), then
 \code{FolderWrites} when \code{approval.writes} is \code{"allow"}, the
 default, then any checker a project added with \code{register-check},

@@ -521,7 +521,8 @@ func (s *server) authorizationList() []authorizationInfo {
 // authorize starts an OAuth2 authorization and answers with the provider's
 // consent page as soon as it exists; the page polls credentials.list for
 // the outcome. Authorizing is a user action (ADR 24): this method is
-// offered to the console on this computer only, never to a tool.
+// offered to the console on this computer, and to a device with the person's
+// passkey after a touch, never to a tool.
 func (s *server) authorize(req request) (any, *rpcError) {
 	var p credentialAuthorizeParams
 	if err := params(req.Params, &p, "id", "class", "provider", "client_id", "client_secret", "scopes", "auth_url", "token_url", "revoke_url"); err != nil {

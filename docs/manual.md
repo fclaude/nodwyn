@@ -932,9 +932,6 @@ cannot change the list, as it cannot change the policy.
 [box]
 mode = "on"                   # the default; "off" runs commands as before, asked about
 hosts = ["git.example.com"]   # reached by every project's commands without asking
-
-[approval]
-network = "ask"               # the default: you; "judge": the judge first
 ```
 
 The console's **Workspaces** page lists the hosts you allowed each folder,
@@ -1020,8 +1017,9 @@ dont_ask = false    # the default: no task offers "Don't ask" ("Standing approva
   an upload.
 
   The protected paths are guarded where the guard sees the path, a write by
-  the model's file tools, and in the work box, which makes them read-only to
-  commands. With the box off, a command writes whatever the shell lets it,
+  the model's file tools. The work box keeps commands from `.git`'s hooks and
+  configuration; `scripts/`, a `Makefile` and CI files are ordinary files there
+  ([ADR 17](adr/0017-standing-command-approvals.md)). With the box off, a command writes whatever the shell lets it,
   so a yes to a command can be a yes to one that changes a protected file:
   `git config core.hooksPath tools/hooks` (every later commit runs what is
   there), `sed -i … Makefile`, `echo … > .git/hooks/pre-commit`. Read a
@@ -1060,19 +1058,9 @@ does not offer declines.
   method, position) to `bindings.toml`. It is offered only with
   `policy.unbound = "confirm"`; by default a keyed request no binding covers
   is denied outright.
-- Read the reason lines. `command line names a path outside the
-  repository` and `uses the network tool curl` are the guard telling you
-  what a `y` would do. A path anywhere in a `bash -c` line counts, a
-  redirection's target included; the interpreter of a Python environment
-  (`…/envs/NAME/bin/python`, `.venv/bin/python`) that only you or root can
-  change runs without asking, as a program on your `PATH` does. What the
-  command does with a path counts too: listing a folder anywhere (`ls`,
-  `find` without `-exec` or `-delete`, `which`), reading or `source`-ing
-  what is in such an environment (conda's activation script) and a `for`
-  loop's list ask nothing; reading a file elsewhere, writing or running
-  something outside, and `cd` outside still ask. A glob pattern
-  (`/tmp/run-*/log`) counts by where it can match: its leading folder and
-  every path it matches, links followed.
+- Read what is asked. With the box off the guard does not read a command line for
+  the paths or hosts it reaches, so the question is the whole command, and a `y`
+  runs it with your account.
 
 ### Limits on a task
 
@@ -1324,8 +1312,7 @@ above). No Scheme can turn it on, a repository's `init.scm`
 included, and it is never saved: a resumed task asks again. Line mode's
 `--yolo` turns it on as its task opens, and off again when it leaves a task
 another client has open. Since writes in
-the folder already go ahead by default (`[approval]`, "Confirms" above), it
-matters most for commands: while it is on, the judge is not asked.
+the folder already go ahead by default (`[approval]`, "Confirms" above), it matters most with the work box off, where every command asks.
 
 The switch is not there until you offer it: Settings › General › Approvals › **Don't
 ask in tasks** (`[approval] dont_ask = true`), off by default, with a red
@@ -1629,10 +1616,8 @@ tasks to discard their already loaded code and approvals. A managed worktree may
 use its main project's trust only when both files match. A Go embedder explicitly
 setting `Options.InitFile` supplies host authority for that chosen file.
 
-Standing command prefixes match the executable's resolved identity as well as its
-arguments. A repository's `tools/git` does not inherit `git status`; an explicit
-repository path can be approved separately. Shell wrappers and implicit pipeline
-filters must resolve to the host tools. Approval does not sandbox what they run.
+No command is approved in advance: an `allow.toml` from before 2026-12-19 still counts
+in the reviewed revision, and grants nothing.
 
 ### Changing the loop
 
@@ -1913,9 +1898,8 @@ methods = ["GET", "POST"]
 `dialect = "responses"` is required: plan credentials are sent only as
 bearer headers to the public `GET /v1/models` and `POST /v1/responses`
 endpoints, even if their binding is broader. Each Responses request asks
-for `store = false` and `stream = true`; nodwyn buffers the reply until its
-terminal event before showing it, so redaction covers credentials split
-across deltas. The model list uses the account's visible model slugs.
+for `store = false` and `stream = true`; the reply is shown as it arrives,
+but for a tail held back so that a credential split across deltas is redacted whole. The model list uses the account's visible model slugs.
 Restart the daemon after editing its model configuration, then choose the
 model or use **Try** in Models to check access. There is no automatic
 fallback to API-key billing when sign-in or quota is refused.
@@ -2169,8 +2153,8 @@ written into the arguments is refused unless its class is bound for every
 host on the list. The containers stop when the task closes. If nodwyn is
 killed instead, their input ends: the proxy stops, and so does a server
 that ends with its input, as MCP servers do; anything left shows in
-`podman ps --filter label=nodwyn.mcp`, and the networks remain until
-`podman network prune --filter label=nodwyn.mcp`. `transport =
+`podman ps --filter label=nodwyn.mcp`, and the next contained server to start
+removes it, networks included. `transport =
 "host-process"` is refused.
 
 #### A server in a box of its own
@@ -2924,8 +2908,7 @@ The **Workflows** page (in the sidebar, and **All workflows** on Home's
 Scheduled section) lists every schedule: its task, the rule in words, when
 it runs next (or Paused, or held by locked keys), what today's runs cost
 and how the latest ended, with Pause, Run now and Schedule…. **New
-timetable** opens Home's Schedule dialog, beside the task's folder, model
-and limits. If you haven't chosen a folder, Home asks you to add one before
+timetable** opens Home's Schedule dialog, beside the task's folder and model. If you haven't chosen a folder, Home asks you to add one before
 opening the Schedule dialog.
 
 A timetable has a **Run type**: **Send a message**
@@ -3001,8 +2984,8 @@ data-directory lock prevents two daemons from dispatching the same timer.
 
 Scheduled messages use normal approvals and discard Don't ask. The task’s
 own limits apply to each run, none unless set on the task; a schedule’s
-spend limit per run replaces the task’s spend limit while a run goes, and
-counts each run and its human follow-ups, then resets at the
+spend limit per run replaces the task’s spend limit from the first run on, even when
+the schedule sets none. It counts each run and its human follow-ups, and resets at the
 next scheduled or manual run. Statistics keeps whole-task totals and shows
 **This run** separately for the loaded scheduled run. Unknown prices remain outside the limit.
 A scheduled task closes after 15 idle minutes with no pending answer, freeing
@@ -3021,8 +3004,8 @@ note when the note covers the whole conversation; a small run or a follow-up
 after it is in no note, so the conversation stays whole until a later note
 covers it. A pending answer prevents preparation, and only a conversation
 prepares one, never an evaluation or a read in Settings.
-Creating, editing, resuming or removing schedules stays on this computer;
-paired devices can pause and run now. There is no scheduling Scheme primitive.
+Schedules are created, edited, resumed and removed on this computer or from a device
+signed in with your passkey; other paired devices can pause and run now. There is no scheduling Scheme primitive.
 For runs with no window open, have the daemon start at login and turn on its
 desktop notices (Local daemon, below).
 
@@ -3254,7 +3237,7 @@ published of is taken to read images:
 [models.text-only]
 server = "openrouter"
 model = "some-text-model"
-vision = false                    # it reads no images; openai only
+vision = false                    # it reads no images; not for ollama, which says so itself
 ```
 
 `vision = true` says a model reads images that its provider's published
@@ -3322,7 +3305,7 @@ redacted for display. The standalone `eval` and `repl` commands are interpreter
 tools, outside the conversational context boundary.
 
 Paths remain pinned; credential-shaped files stay denied; child environments
-remain allowlisted; shell commands still require approval. Recognized secret
+remain allowlisted; commands run in the work box, or ask with it off. Recognized secret
 shapes are covered, not arbitrary passwords, encodings, or confidential prose.
 Unknown entropy remains a residual for P8's optional L3 classifier.
 
@@ -3807,12 +3790,8 @@ above; a native Windows host port and desktop release runner are not built.
 Projects have one identity through symlinks: `/tmp/x` and `/private/tmp/x` on macOS
 share workspace mounts, MCP selection, notes and session listings. A linked git
 worktree remains a distinct checkout of its recorded main project. Old session
-logs and kept-version indexes are read without rewriting them. Notes under an old
-path hash are migrated from the requested spelling or earlier session records (read
-once for each folder, a `.aliases-checked` marker in its notes directory saying so),
-leaving a `notes.md.before-path-migration` backup. Conflicting note contents or
-duplicate registered aliases require manual reconciliation; nodwyn does not merge
-permissions or discard one copy. See [ADR 45](adr/0045-project-trust-and-security-boundaries.md).
+logs and kept-version indexes are read without rewriting them. Duplicate registered aliases require manual reconciliation; nodwyn does not merge
+permissions. See [ADR 45](adr/0045-project-trust-and-security-boundaries.md).
 
 ## Desktop shortcut icon
 

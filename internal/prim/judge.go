@@ -13,8 +13,8 @@
 // carries. Go looks the stored key up itself at call time, and the guard
 // judges every call as carrying its class (Meta.EgressClass, as for an MCP
 // server's key), so no Scheme holds a handle to ask the judge. The core
-// registers them only when the session starts with the key stored. They are
-// hidden, for the plan gate and the user's Scheme, unless judge.content is
+// registers them whenever a keychain is open and judge.content is not "none"
+// (ADR 47). They are hidden, for the user's Scheme, unless judge.content is
 // "full": then they are the model's tools too, because what the model sends
 // is its own choice of text, which is the level at which content leaves
 // (ADR 20, amended 2026-09-30). A tool the user registers may call them,

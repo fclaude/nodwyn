@@ -1,106 +1,57 @@
-# ADR 44: Wails owns the desktop window
+# ADR 0044: Wails owns the desktop window
 
-Date: 2026-10-05. Status: accepted.
+- Status: **accepted**, as it stands on 2026-12-22
+- Date: 2026-10-05
+- The full text, with its amendments: `git show 5c98baef:docs/adr/0044-wails-desktop.md`
 
-## Context
+## Rule
 
-Native desktop distribution needs a maintained window framework and native
-dialogs. The small webview binding left this integration to platform scripts.
-Nodwyn already owns a browser console with authenticated, same-origin RPC.
-Wails v2's asset-origin model would require adapting that transport. Wails v3
-can load the existing loopback URL directly and reports native message origins.
+1. **The window is Wails v3, pinned to a beta** (`v3.0.0-beta.28`), behind the
+   `webview` build tag. A change of version needs a run of the real window
+   (`NODWYN_TEST_DESKTOP=1`), not only a build.
+2. **The console stays as it is.** The window opens the same loopback address, with the
+   same pairing ticket, cookies, content policy and origin checks. The console is not
+   served through Wails' asset server, and no task method is a Wails service.
+3. **The bridge does three things**: choose a folder, show one fixed notice, and open
+   an HTTP or HTTPS link. A request must come from the window's own origin and carry
+   a random capability that only the host creates, one for each window. A reply is
+   delivered only while the page is still on that origin.
+4. **One window for each account and daemon socket.** A second start shows and focuses
+   the first, and its arguments and ticket are ignored. The browser mode does not
+   take part.
+5. **The icons are the bundle's rounded tile.** The running app embeds the image from
+   `packaging/macos/Nodwyn.icns`. The Linux launcher installs the same tile, cropped
+   for a dock that adds no margin, under the name `com.nodwyn.app`.
+6. **Releases carry two native builds** (ADR 42): the universal macOS app, and a
+   Linux amd64 archive on Ubuntu 24.04's GTK 3 and WebKitGTK 4.1. The portable
+   archives have no window and open the browser.
 
-## Decision
+## Why
 
-1. Pin Wails v3.0.0-beta.28 and replace webview_go behind the existing
-   `webview` build tag. Accept the beta dependency explicitly; changes to it
-   require another native window run, not just cross-compilation.
-2. Keep the existing console, pairing tickets, cookies, CSP and WebSocket
-   checks. Do not register Wails task services or redirect console RPC through
-   the Wails asset server.
-3. Limit the native bridge to folder selection, the fixed attention notice,
-   and HTTP(S) links. Only the host writes its JS bootstrap and creates its
-   random per-window capability. A repository file cannot choose the origin,
-   replace that bootstrap, or mint a capability. Native origin checks and the
-   capability gate every request; GTK's missing frame identity makes the
-   capability necessary. Replies check the current origin again.
-4. Use Wails' folder chooser. Keep the existing platform notification commands
-   with fixed text. Select GTK4 or GTK3 through their real build tags and keep
-   the macOS universal bundle recipe, adding a verified, zipped bundle output.
-5. Exercise the real window and JS-to-Go reply path in a desktop session,
-   and the bridge's refusal cases in normal Go tests. Browser checks cover
-   the late arrival of the desktop bridge.
+- The small webview binding used before left folder choosers and dialogs to scripts for
+  each platform.
+- Wails v2 serves pages from an origin of its own, so the console's authenticated
+  transport would have had to be adapted to it. Version 3 opens the loopback address
+  directly and reports which origin a message came from. That was worth a beta.
+- The capability is there because GTK reports a page's address without saying which
+  frame sent the message. A file in a repository can choose neither the origin nor the
+  capability.
+- The console's icon is a square without margins, made for a phone's mask. In the
+  Dock and in GNOME's dock it looked larger than its neighbours, or like a black box.
 
-## Consequences and remaining work
+## Tried and dropped
 
-The dependency is larger and still beta. This migration supplies the desktop
-shell on the host's supported systems, Linux and macOS. It does not port Unix
-file locking, process groups or authenticated local sockets to Windows. A
-Windows-only app package must wait for that host port or an explicitly chosen
-WSL backend. The Linux runner still publishes portable binaries and books;
-native app publication needs a separately exercised build recipe. macOS signing
-remains ad hoc and no notarisation is claimed. The Linux native check is not
-evidence that a macOS or Windows app has run.
+- **The console's square as the app's icon**, on macOS and then on Linux: see above.
+- **An SVG icon for the Linux launcher**: the tile has no vector source, and an SVG
+  would be chosen over it. The installer removes one left by an earlier version.
+- **A Homebrew formula that wrapped the portable binary**: it had no window and no icon.
+  Homebrew installs the release's app.
 
-## Amendment 2026-10-27: Carry the icon into the native app
+## Known limits
 
-The console and macOS bundle already have the cream n and blue dot, but the
-native Wails options did not carry an icon and the repository provided no
-Linux application-menu entry. Embed the console PNG in the native build and
-set the GTK application id to `com.nodwyn.app`, matching the new desktop file.
-Install the existing SVG and PNG in the hicolor theme with that name. A
-source-checkout installer targets an explicitly selected executable and the
-person's XDG data directory; it reads no project policy or session content.
-The macOS bundle keeps its existing icon. Linux distribution packages can
-install the supplied desktop file and the same assets in their prefix.
-
-## Amendment 2026-10-30: The release publishes the macOS app
-
-The "separately exercised build recipe" this ADR left for native app
-publication is `scripts/app-macos.sh` on a macOS runner, in `ci.yml` on every
-push and in the release (ADR 42, amended 2026-10-30). The script now runs the
-bundle's executable after signing it, so a bundle that does not start fails
-the job; it does not open the window, which still needs a desktop session.
-Homebrew installs the release's bundle as a cask, in place of a formula that
-wrapped the portable binary in a script without an icon.
-
-## Amendment 2026-10-31: The native window uses the bundle's icon
-
-The console PNG embedded on 2026-10-27 is a full-bleed dark square. Wails
-sets it as the application's icon when the app starts, so on macOS it
-replaced the bundle's icon in the Dock with a square larger than its
-neighbours, without the margin and rounded corners of the macOS grid. The
-embedded `cmd/nodwyn/icon.png` is now the 512-point image of
-`packaging/macos/Nodwyn.icns`, so the running app shows the bundle's icon.
-The Linux launcher keeps installing the console's icons.
-
-## Amendment 2026-11-02: Linux desktop release and daemon identity
-
-Publish a separate amd64 GTK3/WebKitGTK 4.1 archive on Ubuntu 24.04, carrying
-its desktop file, hicolor icons and packaging contract. Portable releases
-remain browser builds. Use the same com.nodwyn.app GNOME identity and refresh
-icon and desktop caches. Scope Wails activation by effective UID and socket;
-a repeat launch only shows and focuses the existing window, ignoring its
-arguments and ticket. Browser mode bypasses native activation. No project
-file supplies activation policy or authority. The daemon handshake reports
-its OS hostname and effective account, displayed in the console header beside
-the execution daemon of a linked route; neither a URL nor a link alias proves
-identity. Existing authentication and socket ownership checks remain the gate.
-Native arm64 publication and automated GNOME dock acceptance are not built.
-
-## Amendment 2026-11-11: The Linux launcher shows the tile too
-
-The console's icon that the Linux launcher kept is a full-bleed dark square,
-right for a maskable web-app icon and wrong in a GNOME dock, where it sat
-beside rounded tiles as a black box. The launcher now installs
-`packaging/linux/com.nodwyn.app.png`: the 1024-pixel image of
-`packaging/macos/Nodwyn.icns`, cropped to its tile and shadow (the macOS grid
-leaves a fifth of the canvas empty, which a Linux dock does not expect) and
-scaled to 512 pixels. No scalable icon is installed, because the tile has no
-vector source and hicolor's `scalable/apps` wins over `512x512/apps` at the
-sizes a dock asks for. A distribution package drops the SVG. The installer
-removes the one an earlier run left in the person's data directory and puts
-the PNG in `scalable/apps` there as well, which GTK then chooses over the
-SVG of a system package that has not been updated (looked up with
-`Gtk.IconTheme` against such a package, at 32 to 256 pixels). The console
-and the website keep the square.
+- Building the app does not open its window: that needs a desktop session, so neither
+  CI nor a release shows that the window works.
+- No Windows app. The host needs Unix processes, file locks and sockets; Windows goes
+  through WSL 2 (ADR 60).
+- No native Linux arm64 build, and no automated check of the GNOME dock.
+- The macOS app is signed ad hoc and not notarised.

@@ -172,9 +172,8 @@ func (s *Session) Box() (backend string, err error) {
 
 // hostAsker decides the box's connections to hosts that are not on the
 // list every project has: the project's own list, kept in nodwyn's data
-// directory and written only by a person's yes; what the judge allowed for
-// this task; and otherwise a question, one per host at a time, which the
-// connection waits for.
+// directory and written only by a person's yes, and otherwise a question,
+// one per host at a time, which the connection waits for.
 type hostAsker struct {
 	s      *Session
 	file   string   // the project's hosts, "" for none

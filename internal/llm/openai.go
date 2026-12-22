@@ -12,9 +12,9 @@ import (
 )
 
 // OpenAI speaks the chat-completions protocol that OpenAI defined and many
-// servers copy (OpenRouter, vLLM, LM Studio, llama.cpp). Responses requests
-// are streamed on the wire, but output is only shown once whole, because a
-// credential can be split across tokens (ADR 25).
+// servers copy (OpenRouter, vLLM, LM Studio, llama.cpp). A chat
+// completion is shown only once whole, because a credential can be split across
+// tokens (ADR 25); the Responses dialect streams (responses.go).
 type OpenAI struct {
 	Dialect ChatDialect
 	URL     string // base including the version, e.g. https://api.openai.com/v1

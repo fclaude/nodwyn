@@ -1,48 +1,41 @@
 # ADR 0014: `.nodwyn/init.scm` convention
 
-- Status: accepted
+- Status: **accepted**, as it stands on 2026-12-22
 - Date: 2026-09-20
+- The full text, with its amendments: `git show 5c98baef:docs/adr/0014-init-scm-convention.md`
 
-## Context
-This repo needs dev tools (`go-test`, `git-diff`, …) that nodwyn's model can
-call, and they must cross the guard like everything else.
+## Rule
 
-## Decision
-On start, after `prelude/`, nodwyn loads `./.nodwyn/init.scm` if present. This
-repo's `init.scm` loads `dev/*.scm`, which register tools composed from host
-primitives via `register-tool`. Nothing in `dev/` bypasses the guard.
+- A project can extend nodwyn with `.nodwyn/init.scm`. It is loaded as a session
+  starts, after the prelude and the default loop and before the first message, so it
+  can add tools (`register-tool`) and replace any part of the loop (ADR 26).
+- **It runs only once a person has reviewed that exact version** (ADR 45). Until then
+  it is skipped, and the session says so.
+- Its tools are made from the host's primitives, and every call they make crosses the
+  guard. While it loads nobody is there to answer, so a question is answered no.
+- This repository's `init.scm` loads its tools from `dev/*.scm`. Its check, `validate`,
+  is defined in `init.scm` itself: a session must not be able to change, unasked, the
+  check it is judged by.
 
-## Consequences
-- Loading happens before the first message (ADR 9).
-- A project can ship its own tools the same way.
-- A project can replace the agent loop the same way: the default
-  `agent-turn` is installed before `init.scm` loads (ADR 26).
+**`grep-repo`, this repository's search, reads Perl-compatible expressions** and says
+so when nothing matched, naming the pattern and the files. It searches tracked files
+only.
 
-## Amendment 2026-10-05: grep-repo reads Perl-compatible expressions and says when nothing matched
+## Why
 
-This repository's `grep-repo` (`dev/repo.scm`) ran `git grep -e`, a basic
-expression, where `a|b` is the three characters `a|b`, and answered no
-match with `exit 1` alone. In the local sessions of 2026-09-30 to 10-05 all
-248 of its searches with an alternation came back empty, 222 of which match
-this tree with `-P`, and models took the silence for an answer: "the
-console uses no ARIA roles" (20261004T043621Z-4f1e4886), and a "verified by
-grep" claim about `docs/browser.md` that reached main
-(20261004T053047Z-1b4c67dc). It now runs `git grep -P`, the syntax the
-models write and `index-grep` reads (`a|b`, `\b`, `\d`, `(?i)`), and when
-nothing matches says so, naming the pattern and the files, and that only
-tracked files were searched.
+- A repository needs tools of its own, and they must not be a way round the guard.
+- The tool list is part of what the provider caches, so it is fixed before the first
+  message (ADR 9).
+- `grep-repo` once ran basic expressions, where `a|b` is three characters, and answered
+  no match with `exit 1`. All 248 of its searches with an alternation between
+  2026-09-30 and 2026-10-05 came back empty, though 222 of them match with the present
+  syntax. Models took the silence for an answer, and one false "verified by grep"
+  reached main.
+- It stays on tracked files because it runs through the shell: untracked ones could
+  include a `.env` that the file tools refuse. `index-grep` searches those files and
+  skips the refused ones.
 
-It stays on tracked files. It runs through `shell-exec`, so `--untracked`
-would search files the denylist keeps from `fs-read`, a `.env` not yet
-ignored say, which `index-grep` skips; the no-match line names
-`index-grep` for files not yet added. TestGrepRepoReadsAlternationsAndSaysWhenNothingMatched
-(scripts/validate) runs it on a fixture with this repository's `dev/`.
+## When it changed
 
-## Amendment 2026-10-06: security review and project identity
-
-[ADR 45](0045-project-trust-and-security-boundaries.md) supersedes the earlier
-behaviour where it differs: repository startup and approval files need an external
-user trust record; executable identity is resolved, credential transport is a user
-setting with secure defaults, keychain decoding and persistence are bounded, and
-project paths resolve symlinks consistently. Its compatibility rules apply to
-existing sessions, workspaces, notes and worktrees.
+- 2026-10-05: `grep-repo` reads Perl-compatible expressions and says when nothing
+  matched.

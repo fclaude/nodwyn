@@ -9,8 +9,8 @@
 // directory and caches, and the toolchains under the home directory that
 // are listed below, read-only; the rest of the home directory, other
 // temporary directories and nodwyn's own directories are out of its
-// reach. It writes the workspace, but not what makes git or the person run
-// code later (hooks, the git configuration, CI, scripts and the Makefile),
+// reach. It writes the workspace, but not what makes git run code later
+// (hooks and the git configuration) or nodwyn's own state there,
 // its temporary directory and its caches. It connects to the session's
 // proxy and to its own servers on loopback, and to Unix sockets in its own
 // directories only, which shuts out nodwyn's daemon, the person's tmux, the

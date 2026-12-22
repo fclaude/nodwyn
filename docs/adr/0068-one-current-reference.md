@@ -36,8 +36,8 @@ touched exactly one ADR, as a changelog would.
   the records' 201,000 words, and to learn today's rule on approving commands
   (ADR 17) one read 25 to find that no approval is left. Git keeps the text
   before, so a record keeps only what a later change needs: the rule, the
-  reason, what was tried and dropped, and the limits. The records written
-  before are folded in as they are changed; ADR 32 was the first.
+  reason, what was tried and dropped, and the limits. All 71 were
+  rewritten so by 2026-12-22, from 201,000 words to 50,000.
 - A change that decides nothing says why in its commit message and touches no
   ADR (AGENTS.md).
 - The books' primitive table, `docs/book/source/primitives.tex`, is generated

@@ -14,14 +14,12 @@ once it is saved, and one **⋯** menu for the rarer ones: **Search**,
 **Schedule…**, **Close** (an open task), **Archive** or **Unarchive** and
 **Delete…** (a saved one).
 
-While a task works, **Send** is off and the reply box offers **Queue** and
-**Steer** beside it (the box says so). **Queue** sends the message to run
-when the response ends, after any queued before it; **Steer** stops the
-response, as **Stop** does, and sends the message next, ahead of the queued
-ones. What was sent shows above the box, dashed, as queued until the
-message starts, and **Stop** discards what still waits. Both are
+While a task works, **Send** and Enter steer it: the response stops, as **Stop**
+does, and the message goes next, ahead of any queued. **Queue**, beside it, sends
+the message to run when the response ends, after any queued before it. What was sent
+shows above the box, dashed, as queued until the message starts, and **Stop** discards what still waits. Both are
 `session.send` with `mode` `queue` or `steer`, are off for a task a run drives, and
-need a message in the box; Enter still sends nothing while the task works.
+need a message in the box.
 
 ## The monitoring summary
 
@@ -309,7 +307,7 @@ unsaved changes keeps those made in every tab. The tabs:
   something in it is set: *What it sees* (the task and plan, or also what
   calls would send; the judge is turned off by *No judge*, and a hand-written
   `judge.content` of `none` or `plan+summaries` is shown as such until one of
-  the two is chosen), *Allows a command at*, *Waits for an answer* and the
+  the two is chosen), *Waits for an answer* and the
   default judge's own prices, each empty for the published one. A `[judge]
   model` its provider does not answer to is said, with a button that clears
   it.
@@ -378,14 +376,14 @@ takes none). Choosing another model keeps the effort when the new model takes
 it, else takes that model's own default, and says so. Beside them, where a
 judge is set up and on this computer, a **Judge** select (ADR 47): *No judge*,
 then each judge of Settings › Judge, labelled with what is wrong when it
-cannot be asked. A judge that cannot be asked does not stop a task, since you
-answer instead; the lines under the picker say why. A conversation's summary
+cannot be asked. A judge that cannot be asked does not stop a task: a program that asks it gets
+an error. The lines under the picker say why. A conversation's summary
 says which judge it asks ("judged by Jev", or "no judge").
 
 - *New task.* It starts on what was chosen for the task before it (ADR 41,
   amended 2026-10-27), and before any choice on the default of Settings. The
-  choices (Runs on; per host the model and effort, the judge, the helpers,
-  the limits and, per folder, In a worktree) are kept by this computer's
+  choices (Runs on; per host the model and effort, the judge, the helpers
+  and, per folder, In a worktree) are kept by this computer's
   daemon (`newtask.last`, `new-task.toml`), saved as each is made and not
   dropped when a task starts, so a reload, an app restart or another browser
   starts with them; a daemon without the method leaves them to this
@@ -1018,11 +1016,11 @@ protected-path questions still ask (a command that changes a protected
 file is not one: it is answered), the conversation says when it was switched
 and each call it approved says so. It is the daemon's, not Scheme's
 (`session.approve_all`, [protocol](protocol.md)), it is never saved, so a
-resumed task starts asking again, and only this computer turns it on: a
-paired device sees the switch only while it is on, and can turn it off (the
-daemon refuses to turn it on for one), so a task skipping its questions can be
-stopped from a phone without aborting it. The switch is shown only while Settings › General ›
-Approvals offers it (**Don't ask in tasks**, `approval.dont_ask`, off by
+resumed task starts asking again. This computer turns it on, and so does a
+device signed in with your passkey. An invited device sees the switch only while
+it is on, and can turn it off (the daemon refuses to turn it on for one), so a
+task skipping its questions can be stopped from a phone without aborting it. The
+switch is shown only while Settings › General › Approvals offers it (**Don't ask in tasks**, `approval.dont_ask`, off by
 default), or while it is still on; offering it shows a red warning in place
 of the hint, and taking the offer away turns the switch off in every open
 task (ADR 17, amended 2026-10-05). The daemon sends

@@ -7,7 +7,7 @@ import (
 )
 
 // A task's limits are its own and none unless set (ADR 49, amended
-// 2026-10-28): each is one number, so a turn stops at it without a
+// 2026-10-27): each is one number, so a turn stops at it without a
 // checkpoint, and a change is within the old limits only when it adds or
 // lowers one.
 func TestTaskLimits(t *testing.T) {

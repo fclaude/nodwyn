@@ -136,8 +136,7 @@ A plan's `Docs:` steps name every file this list asks for the change.
   listed in `docs/adr/README.md`, or an edit in place of the ADR it changes,
   so that the record says what is true now. Rewrite the rule and its reason,
   give what was dropped one line saying why, and add no dated amendment: git
-  keeps the text before (ADR 68). An ADR that still has amendments has them
-  folded in when you change it. A rule in `docs/rules.md`, the page of what
+  keeps the text before (ADR 68). A rule in `docs/rules.md`, the page of what
   is in force, changes in the same commit. A change that decides nothing (a
   fix, a rename) says why in its commit message, and touches no ADR.
   Behaviour a person sees goes in
@@ -184,9 +183,9 @@ A plan's `Docs:` steps name every file this list asks for the change.
   (ADR 30), but for the settings methods in `linkSettings`, which another
   nodwyn linked with the person's passkey is also granted unless the
   console was started with `--no-link-settings`, and not what `linkWidens`
-  names (the policy, the judge but its default) nor the providers (ADR 54, amended
-  2026-10-23; the default model is granted). A link never holds a touch: `caller.touched` is false
-  for it.
+  names (the policy, the judge but its default, the box's and the browser's
+  hosts) nor the providers (ADR 54; the default model is granted). A link never
+  holds a touch: `caller.touched` is false for it.
 
 ## When nodwyn runs its own tests
 

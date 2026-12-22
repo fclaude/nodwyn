@@ -1,124 +1,72 @@
 # ADR 0005: Keychain crypto
 
-- Status: accepted
+- Status: **accepted**, as it stands on 2026-12-22
 - Date: 2026-09-20
+- The full text, with its amendments: `git show 5c98baef:docs/adr/0005-keychain-crypto.md`
 
-## Context
-SPEC invariant 3: secrets are credentials, not content. The harness holds
-handles; the value lives in a log-excluded encrypted store.
+## Rule
 
-## Decision
-`$XDG_CONFIG_HOME/nodwyn/keychain` is an XChaCha20-Poly1305 encrypted file whose
-key is derived from a passphrase with argon2id. Values leave the package only
-through sink functions that write them into an outgoing request at a bound
-position; a value is never a `scheme.Value` and the value type has no
-`String()`. An OS keyring backend is a later option, not v0.
+**One encrypted file.** Keys live in `keychain`, in nodwyn's configuration directory,
+sealed with XChaCha20-Poly1305 under a key derived from the passphrase with argon2id.
+ADR 45 bounds what is read before the file is authenticated, and says how it is saved.
 
-## Consequences
-- The passphrase is prompted with masked input through the front-end's
-  `Answer` channel (ADR 10), never read from an environment variable.
-- Losing the passphrase loses the credentials; they are re-registerable.
+**A value goes in and is never shown again.** It leaves the package only through sink
+functions, which write it into a request at the position its binding names, or into
+the environment of the container runtime that starts a contained MCP server (ADR 23).
+It is never a Scheme value, and no method over the socket returns one. A key replaced
+in place keeps its class, so its bindings carry on.
 
-## Amendment — 2026-09-30: kinds, and more than one process
+**The passphrase is typed**, or comes from a systemd credential (below). It is never
+read from an environment variable or an argument, which other processes can read.
 
-A credential has a kind (ADR 24): `static`, one value as above, or `oauth2`,
-a token set that the keychain refreshes and injects as its access token.
-The plaintext document is version 2 when it holds an oauth2 entry, so a
-binary that predates them refuses the file rather than rewriting it without
-the token sets; a keychain of static keys is still version 1.
+**A keychain may have no passphrase.** It is the same file, sealed under the empty
+passphrase, and every part of nodwyn opens it without asking. nodwyn tries that first,
+at the cost of one key derivation. Such a file is as safe as its permissions (0600)
+and no safer: whoever reads it, or a backup of it, can use every key. It is not
+recommended, and that is said where one is made and in the console until a passphrase
+is set.
 
-The daemon, a terminal session and a `nodwyn credential` command may hold
-the same keychain open. Every change takes an advisory lock on the sibling
-`keychain.lock`, rereads the file, applies the change and writes it back;
-a read rereads the file if another process wrote it. Before this, each
-process re-sealed what it had in memory, and the last writer won. The
-store can now list its credentials' metadata and delete one.
+**Changing or removing a passphrase needs the current one**, at the console too.
+Being at the console lets a person use the keys where bindings allow; removing the
+passphrase would let them read every key from the file. Each change uses a new salt.
 
-## Amendment — 2026-10-02: a keychain without a passphrase
+**Several processes may hold it open.** A change takes a lock on `keychain.lock`, reads
+the file again, applies the change and writes it back. A process still holding the
+keychain after its passphrase changed goes on using the keys it has, and can change
+nothing until it is unlocked again.
 
-Some people will not type a passphrase, and an unattended run or a daemon a
-service manager starts has nobody to type it. A keychain may now have none:
-`nodwyn keychain init --no-passphrase`, or "Don't protect it with a
-passphrase" in the console's Settings. It is the same file, sealed under the
-empty passphrase, so nothing about the format changes and a binary that
-predates this opens it by being given an empty passphrase. Opening tries
-the empty passphrase first (`keychain.OpenWithoutPassphrase`, one key
-derivation, about 20 ms) and asks for one only if that fails; the command
-line, the TUI, a daemon and the app all open such a keychain without
-asking, terminal or not.
+**A daemon may be given the passphrase by systemd**, as the credential
+`nodwyn-keychain`, so that it opens by itself after a restart. This is opt-in. A
+passphrase that does not open the keychain starts the daemon locked, with a line
+saying so.
 
-What it gives up is said wherever one is made or opened: the AEAD still
-protects the file's integrity, but its key is one anyone can derive, so the
-keychain is as safe as its file permissions (0600, the user) and no safer.
-Anyone who can read the file, or a backup of it, can use every key in it.
-It is not recommended, and the console marks it until a passphrase is set.
+## Why
 
-The passphrase can be set, changed or removed later (`nodwyn keychain
-passphrase [--remove]`, Settings in the console, `keychain.passphrase` over
-the socket). Each seals the file under a new salt. Changing or removing an
-existing passphrase needs the current one, at the console too: being at the
-console lets a person use the keys where bindings allow, and removing the
-passphrase would let them read every key from the file. Another process
-that holds the keychain open can no longer change it after that, and says
-to unlock again; reads go on from what it has.
+- Without the lock and the second read, each process sealed what it had in memory, and
+  the last writer won.
+- Some people will not type a passphrase, and a daemon started by a service manager
+  has nobody to type one. The empty passphrase needed no new format.
+- A systemd credential keeps the rule about the environment: the variable names a
+  directory, and the passphrase is a file only that account can read, in memory.
+- A daemon that exited on a wrong passphrase would be started again at once, for ever,
+  and could never be unlocked from a console.
+- The file has a version number that rises when it holds something an older binary
+  would drop, such as OAuth2 tokens (ADR 24). That binary then refuses the file.
 
-A static key's value can be replaced in place (`Store.Replace`): same id,
-same class, so the bindings and settings that name the class carry on after
-a key is rotated where it was issued. Values still only go in.
+## Known limits
 
-The console's Connections › Credentials manages credentials without a
-terminal: the list (classes, kinds, scopes, expiry, the binding rows that
-name each class, and what is configured to send it), adding a static key
-with exact binding rows for one host, allowing a stored credential for a
-host, replacing, removing and revoking. No method returns a value or a
-token (protocol.md, "Credentials"), and only a console on this computer may
-change anything.
+- Losing the passphrase loses the keys. They have to be registered again.
+- While a daemon with a systemd credential runs, any process of the same account can
+  read the passphrase. Against such code the keychain is as open as one with no
+  passphrase. What is protected is the file at rest: a copy, a backup, a disk taken
+  out. A task's file tools are refused that directory and the work box hides it; a
+  command run with the box off can read it.
+- Root, or whoever controls how the computer starts, has the keys either way.
+- A credential sealed to the computer's TPM needs a system service: a user's unit has
+  no access to it. That setup, and nodwyn started by such a unit, were not run.
+- The operating system's own keyring was left as a later option and is not built.
 
-## Amendment 2026-10-06: security review and project identity
+## When it changed
 
-[ADR 45](0045-project-trust-and-security-boundaries.md) supersedes the earlier
-behaviour where it differs: repository startup and approval files need an external
-user trust record; executable identity is resolved, credential transport is a user
-setting with secure defaults, keychain decoding and persistence are bounded, and
-project paths resolve symlinks consistently. Its compatibility rules apply to
-existing sessions, workspaces, notes and worktrees.
-
-## Amendment 2026-10-17: the passphrase may come from a systemd credential
-
-A daemon nobody sits at (ADR 30, amended 2026-10-17) starts, after a reboot,
-with the keychain locked until a person unlocks it from a console, and the
-schedules due meanwhile wait (ADR 49, amended 2026-10-17). A person who would
-rather it open by itself can give the unit the passphrase as a **credential**
-(systemd's `LoadCredentialEncrypted=nodwyn-keychain:FILE`, or
-`LoadCredential=`, `SetCredential=`): `nodwyn daemon` reads
-`$CREDENTIALS_DIRECTORY/nodwyn-keychain`, one trailing newline removed, when
-the keychain has a passphrase, before it looks for a terminal. It is opt-in:
-without the credential nothing changes. The rule "never from the environment
-or an argument" holds: the environment names a directory, and the passphrase
-is a file the service manager made in a memory file system (0400, in a 0700
-directory of that unit). A passphrase that does not open the keychain starts
-the daemon locked, with a line saying so, not failed: a service that exits is
-started again at once, and could never be unlocked from a console.
-
-What it gives and does not. The passphrase is never plain on disk or in a
-backup, and with `systemd-creds encrypt --with-key=host+tpm2` (a system
-service: root encrypts it, and a user unit has no TPM, which a run of
-`systemd-creds encrypt --with-key=tpm2` as a user refused on 2026-10-17) the
-blob opens only on that computer. But while the daemon runs, the decrypted
-file is readable by any process of the same account: against code running as
-that account the keychain is then as open as one with no passphrase (ADR 5,
-amended 2026-10-02). What stays protected is the file at rest: a copy of the
-keychain, a backup, a disk taken out. A task's path arguments refuse the
-credentials directory as they refuse nodwyn's own (`core.privateDirs`), but a
-command the person approved runs as the account and can read it. Whoever
-controls how the computer boots, or root, has the keys either way. Say so
-when you set it up (the manual does).
-
-Checks: `TestOpenKeychainFromASystemdCredential` (the passphrase with a
-newline opens it with no terminal; a wrong one and a relative directory
-start it locked) and `TestTheCredentialsDirectoryIsPrivateToTasks`. Run by
-hand on 2026-10-17: `systemd-creds --user encrypt` and a transient user unit
-with `LoadCredentialEncrypted=` (`systemd-run --user`) gave the unit the
-decrypted file, 0400, in `/run/user/UID/credentials/UNIT/`. Not run: the
-TPM-sealed system service (the machine's TPM needs root), nodwyn started by
-such a unit.
+- 2026-10-17: the passphrase may come from a systemd credential, and a task's file
+  tools are refused the directory it is in.

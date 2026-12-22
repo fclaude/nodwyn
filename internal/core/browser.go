@@ -22,8 +22,8 @@ package core
 //     through the proxy too.
 //
 // The browser starts at the first call, not with the task, and closes with
-// it. Its profile is new each time and deleted after, and downloads are
-// refused.
+// it. Its profile is new each time and deleted after. With the work box off
+// downloads are refused; with it on they land in the scratch directory.
 
 import (
 	"context"
@@ -71,8 +71,7 @@ type browserUse struct{ acts, sends bool }
 
 // browserTools are the Raulí tools a task is offered. Left out until a later
 // part of ADR 62: screenshot and click_at, since a tool's result cannot yet
-// carry a picture to the model; upload, which sends a file of this computer
-// and would need the path checks; eval, which runs code in the page and can
+// carry a picture to the model; eval, which runs code in the page and can
 // read its cookies; credentials and fill_credential, which need nodwyn's
 // keychain as Raulí's Vault; and resize, which nothing needs.
 var browserTools = map[string]browserUse{

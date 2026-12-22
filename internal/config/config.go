@@ -426,7 +426,7 @@ const (
 )
 
 // Judge is the judge's configuration (ADR 19/20, ADR 46): the service that
-// answers the plan gate's questions and a session's confirms. It is a
+// answers the questions a program or, at "full", the model asks it. It is a
 // provider's, as a model is: Server names a [servers.NAME] whose provider is
 // "jev" (TypeSafe's System One API) or "openai" (OpenAI's Decisions API),
 // and the judge's requests go to that server's address with its key, which

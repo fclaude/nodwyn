@@ -110,9 +110,10 @@ No answer of yours changes these from inside a task.
 |---|---|---|---|
 | Read tasks, send, stop, answer questions, start a task | Yes | Yes | Yes |
 | Choose the model or the judge, set a schedule, unlock the keychain | No | Yes | Yes, but for a "tasks only" link |
-| Settings | No | After a passkey touch | Most, without a touch; never the policy, the box's hosts or providers |
+| Settings | No | After a passkey touch | Most, without a touch, but for a "tasks only" link; never the policy, the judge's tuning, the hosts of the box and browser, or providers |
 | Keys, connected tools, folders, deleting tasks, other devices | No | After a passkey touch | No |
-| Start a run nobody watches, or turn "Don't ask" on | No | No | No |
+| Turn "Don't ask" on, once Settings offers it | No | Yes | No |
+| Start a run nobody watches | No | No | No |
 
 - An invitation works once, for ten minutes. A touch lasts 15 minutes from the last
   change it allowed. A device unused for 90 days is forgotten

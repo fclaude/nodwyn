@@ -1,130 +1,64 @@
 # ADR 0061: Iteration omits race instrumentation; acceptance retains it
 
-- Status: accepted; implemented 2026-11-02
+- Status: **accepted**, as it stands on 2026-12-22
 - Date: 2026-11-02
-- Amends: ADR 13 and ADR 37
+- The full text, with its amendments: `git show 5c98baef:docs/adr/0061-platform-test-runner.md`
 
-## Context
+## Rule
 
-The full race suite took approximately 55 seconds on a Linux desktop and
-247 seconds on an Apple silicon Mac in the 2026-11-02 investigation. The
-Mac spent extensive kernel CPU time on copy-on-write faults when Go launched
-subprocesses from a large heap. A fixed-buffer launch control and smaller
-independent test heaps demonstrated the mechanism. Several long packages also
-ran most top-level tests serially. Splitting them reduced the complete race
-suite to roughly 19 seconds on that desktop and 42 seconds on the Mac.
-Those measurements used earlier source revisions; they are not timing promises
-for later changes.
+1. **`make test` runs the whole suite without the race detector; `make test-race` runs it
+   with.** `make accept`, `make validate` and CI use the second, and a failed race run
+   stops before the exfiltration suite. Before a push, `make validate` runs after the
+   last edit. No git hook is installed for it.
+2. **The slow packages are split into separate processes** (`scripts/test.py`), balanced
+   by timings recorded for each system in `scripts/test-weights`. The timings only
+   schedule. The list of tests comes from Go each time, and a test that is missing,
+   run twice or incomplete fails the command. So old timings lose no test.
+3. **Explicit Go flags, and the unsharded targets, use plain `go test`.** Splitting
+   changes which tests share a process, so an order-dependent failure needs that way
+   to be looked into.
+4. **How much runs at once is limited** by the number of CPUs (from 2 to 32), and by
+   `NODWYN_TEST_JOBS` where memory is short. GitHub sets it to 2. Gitea works it out
+   from its memory limit: 3 GiB for each process, after 2 GiB for the rest.
+   `NODWYN_TEST_PROGRESS=1` prints what is running and the memory left.
+5. **On macOS the scratch files go to a private RAM disk** of 2 GiB, made and removed by
+   the command, when 6 GiB of memory can be had. Otherwise it says so and uses the
+   disk. `NODWYN_TEST_RAM=off` turns it off. Logs and results stay outside.
+6. **The RAM disk is handled as something that could be another's.** The device, its size,
+   its owner and its helper process are checked before it is formatted and again
+   before it is detached, since device names are reused. It is never detached by force. It
+   is mounted under a directory only this account can enter, because a new HFS+ volume may
+   ignore ownership. A clean-up that fails, or a device that cannot be
+   identified, fails the command.
+7. The whole run has a deadline of 15 minutes, stops only processes it can identify as
+   its own, and keeps the logs.
 
-The owner requested automatic platform settings, including measured macOS
-weights, then requested a separate faster iteration command without race
-instrumentation, with race checks retained before pushes. Changing only the
-Makefile's test target would silently weaken the validator: ADR 37 invokes
-acceptance's parts directly. Both entry points must retain the race gate.
+## Why
 
-## Decision
+- The race suite took about 55 seconds on a Linux desktop and 247 on a Mac. macOS spends
+  much of that copying memory when Go starts a process from a large heap, and several
+  long packages ran their tests one after another. Split, it took about 19 and 42.
+- The owner asked for a faster command while working. Changing only `make test` would
+  have weakened the validator without a word, so acceptance names the race run
+  itself.
+- On the Mac the RAM disk took the suite without the race detector from 41 seconds to 20.
+  On a Linux machine whose `/tmp` was already in memory, the difference was 6%.
+- Memory has its own limit because the kernel killed the 8 GiB Gitea runner's tests
+  twice with five processes at once. Lowering the CPU count instead put more
+  tests in each process, and one passed 3 GiB.
+- Four GitHub jobs reached their 45-minute limit without a log to download, so progress
+  is printed as it runs, and a new push to `main` cancels an older one's checks.
 
-- `make test` runs the complete non-race suite. `make test-race` runs the
-  complete race suite and first runs the runner's own fixture tests. Iteration
-  avoids that additional harness-check overhead.
-- `make accept` depends on lint, test-race and exfil. The validator's parallel
-  acceptance implementation calls test-race before exfil; a failed race run
-  stops that path. Promotion and CI keep using acceptance. Before a push,
-  agents run validation after the last edit; no Git hook is silently installed.
-- A standard-library Python runner splits the slow packages into independent
-  processes and uses checked-in OS/architecture timing hints. Repository
-  contributors maintain those hints under the same trust as tests/Makefile;
-  the files only affect scheduling and cannot select executable commands.
-- Current Go test inventories, including examples and fuzz seeds, determine
-  coverage. Weights never select or remove tests. Missing/duplicate outcomes,
-  test failures and incomplete package results fail the command.
-- Explicit Go filters/options use the ordinary Go runner. An uncached single
-  pass remains optimised. Unsharded targets remain available because splitting
-  processes changes global-state and test co-execution interactions.
-- Concurrent hot processes are bounded by the host CPU count (the
-  logical CPUs, minimum 2, maximum 32); smaller heaps must not mean flooding
-  a laptop with runnable processes.
-- Process deadlines, identity-checked cleanup and retained failure logs are
-  part of the runner. The default GC remains in use; no host policy changes.
+## Known limits
 
-## Consequences
+- The normal test command needs Python 3.9 or later.
+- A hard kill leaves the RAM disk attached. The receipts kept with the logs say which
+  one it is.
+- The figures are from November 2026 and one revision each. They explain the choice and
+  promise nothing for later code.
 
-Iteration no longer pays race-detector overhead, while finishing/promotion
-retain that check. Python 3.9+ becomes a prerequisite for the normal test
-command. Timing data can age without losing tests; its provenance remains in
-the JSON. Workers use more independent processes, which can expose scheduling
-assumptions in existing tests. An observed failure is reported and investigated,
-not excluded to obtain a timing result.
+## When it changed
 
-See [testing](../testing.md) for commands, overrides and platform selection.
-
-## Amendment 2026-11-02: Automatic private RAM scratch on macOS
-
-The subsequent storage controls reduced the Mac's full non-race loop from
-41.42 seconds on ordinary SSD scratch to 19.99/19.60 seconds on APFS RAM
-scratch. HFS+ RAM was similarly fast; a shorter SSD path was not. Source,
-assertions, GC and worker budgets were unchanged. The owner requested that
-agents receive this environment automatically through the normal commands.
-
-- Full sharded macOS commands allocate a per-invocation 2 GiB HFS+ RAM image
-  when at least 6 GiB of free/reclaimable memory is available. HFS+ uses a
-  simple whole-device lifecycle; both measured RAM filesystem types passed.
-- Only fixtures, Go build scratch and compiled test binaries move. Retained
-  logs/results/receipts and durable caches stay outside the image.
-- A native attachment receipt, RAM-image metadata, current UID, whole virtual
-  device/size and helper PID establish ownership before initialisation. A
-  random volume label and helper identity distinguish concurrent invocations
-  and reused device IDs. Repository contributors maintain this trusted runner
-  with the same authority as the Makefile; timing data cannot name devices.
-- Mount the image below a short mode-0700 host directory before writing test data.
-  Newly formatted HFS+ images may ignore ownership; a protected ancestor on
-  the host filesystem enforces privacy without privileged policy changes.
-- Each native operation has a 30-second deadline and a recorded PID/exit.
-  Image operations defer handled signals until ownership/cleanup is safe.
-  Worker cleanup precedes detach; helper identity/exit and mount removal are
-  checked before reporting success. Transient busy detach results get at most
-  five identity-checked attempts without force. Cleanup failure fails the command.
-- Low memory or unavailable setup falls back visibly to the disk runner only
-  after known resources are removed. An uncertain attachment/identity is an
-  error. A hard kill/crash cannot run cleanup; retained receipts support
-  identity-checked operator recovery.
-- `NODWYN_TEST_RAM=off` keeps disk scratch with the same sharding. Explicit
-  Go options/filters and unsharded diagnostics retain ordinary Go execution
-  without image setup overhead. Race acceptance is unchanged.
-- Linux/WSL use existing temporary storage. X1 already has RAM-backed `/tmp`;
-  its alternating RAM/SSD control showed only a 6% median difference.
-
-This adds ephemeral OS resources, not a daemon or persistent workstation policy.
-The measured integration includes allocation and cleanup time; it does not
-claim the earlier pre-mounted RAM timings as automatic-command timings.
-
-## Amendment 2026-11-17: bound concurrent shards independently
-
-The 8 GiB Gitea runner killed a core race-test process in both attempts for
-`c6681292` with five shards running together. Reducing CPU affinity also puts
-more tests in each shard. In an 8 GiB local cgroup, one of three larger core
-shards reached over 3 GiB of resident anonymous memory before the kernel killed
-it.
-
-Keep CPU affinity as the input to partitioning. A positive `NODWYN_TEST_JOBS`
-can lower the sharded runner's queue limit. Gitea derives this limit from its
-memory cgroup independently of its CPU quota, leaving 2 GiB for the runner,
-the other packages and the file cache. It allows two concurrent shards on
-the 8 GiB runner.
-
-## Amendment 2026-11-22: GitHub acceptance reports progress and memory
-
-Four GitHub Linux jobs reached the 45-minute limit inside acceptance and had
-no downloadable job logs. A release retry on the latest affected commit
-passed the same check in under six minutes. GitHub also held newer pushes
-behind a stalled run on `main`.
-
-- GitHub acceptance sets `NODWYN_TEST_JOBS=2` to reduce concurrent race-test
-  memory use while retaining the existing partitioning and coverage.
-- GitHub acceptance enables `NODWYN_TEST_PROGRESS=1`. The sharded runner
-  writes phase and shard starts and exits and periodic Linux memory readings
-  directly to the job log. The OOM-kill counter can help distinguish memory
-  pressure from other stalls.
-- A new push to `main` can cancel obsolete push CI. Manual release checks
-  keep their own concurrency group, and the Linux job keeps its 45-minute
-  limit.
+- 2026-11-02: the RAM disk on macOS, the same day.
+- 2026-11-17: `NODWYN_TEST_JOBS`, for the Gitea runner.
+- 2026-11-22: GitHub runs two at a time and prints progress.

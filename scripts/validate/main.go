@@ -7,8 +7,8 @@
 //
 //	make validate        (go run ./scripts/validate; the validate tool)
 //
-// It lives under scripts/, a protected path, so a session cannot weaken the
-// check it is judged by without a person agreeing (ADR 17).
+// A session in the work box can write scripts/, so what keeps the check it is
+// judged by is AGENTS.md's rule and the person who reads the diff (ADR 37).
 package main
 
 import (

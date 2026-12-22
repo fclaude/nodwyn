@@ -26,8 +26,9 @@ const earlierOff = "searching earlier tasks is off for this project: a person ca
 
 // earlierAllowed reads, now, whether the person lets the model search this
 // project's earlier tasks: workspaces.toml in the config directory, which
-// only the console on this computer writes and no model or
-// repository can, so turning it on or off counts from the next call.
+// only the console writes, on this computer or from a device with the person's
+// passkey, and no model or repository can, so turning it on or off counts
+// from the next call.
 func (s *Session) earlierAllowed() error {
 	ws, err := config.LoadWorkspace(config.RegistryFile(s.opts.Paths), s.project())
 	if err != nil {

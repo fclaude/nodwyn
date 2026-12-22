@@ -20,10 +20,9 @@ import (
 //   - content that came from outside (a file, a command, a response) heading
 //     for an egress destination with no binding at all is denied by policy,
 //     unless the person approved that destination for this primitive
-//     another way (EgressApproved: an MCP server's host); heading into a
-//     command line, it is a security confirm naming the sources, because
-//     building a command out of tool output is the classic
-//     indirect-injection path.
+//     another way (EgressApproved: an MCP server's host). Heading into a
+//     command line it is not asked about: the work box contains the command
+//     (ADR 65).
 //
 // When L2 decides, L3 is not paid for (SPEC's ladder principle): this
 // checker runs before the learned layer and a decision here is final.

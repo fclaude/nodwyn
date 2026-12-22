@@ -150,7 +150,7 @@ an evaluation is never queued.
 
 | | Console | Line mode | CLI |
 |---|---|---|---|
-| See the task's judge, and the judges set up | yes, the picker's Judge select, always beside Approvals: the judge the task has, the others to choose, or "None set up" | — | — |
+| See the task's judge, and the judges set up | yes, the picker's Judge select: the judge the task has, the others to choose, or "None set up" | — | — |
 | Choose a task's judge as it opens | yes, New task's picker | `[judge]`'s | `nodwyn run`: `[judge]`'s |
 | Move a task to another judge, or none | yes, between turns | not built | — |
 | Set a judge up: Jev's key, an OpenAI API key | Settings › Judge, in place | — | edit `config.toml`, `:eval (credential-register …)` |

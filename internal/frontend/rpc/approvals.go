@@ -69,10 +69,10 @@ func (s *server) answer(req request, client *peer) (any, *rpcError) {
 // approveAll turns "don't ask" on or off for an open session: its ordinary
 // writes and commands are approved without a prompt. Turning it on widens
 // what the session does unasked, so like a run that answers itself it is
-// for the computer nodwyn runs on (ADR 30): a paired device's relayed actor
-// may only turn it off. It is turned on only while Settings offers it
-// (approval.dont_ask, off by default; ADR 17, amended 2026-10-05); turning
-// it off is always allowed.
+// for the computer nodwyn runs on, or a device with the person's passkey
+// (ADR 30): a device that only answers may only turn it off. It is turned on
+// only while Settings offers it (approval.dont_ask, off by default; ADR 17);
+// turning it off is always allowed.
 func (s *server) approveAll(req request, client *peer) (any, *rpcError) {
 	if client.actor == "" {
 		return nil, failure(-32003, "Peer identity is unavailable")

@@ -83,7 +83,7 @@ the denylist's directories (nodwyn's configuration and data, the
 credentials directory a service manager gives the daemon, `~/.ssh`,
 `~/.aws`, `~/.gnupg`, `~/.config/gcloud`, `~/.azure`, `~/.kube`), which no
 file tool may name; a command's line is not read. Of the protected paths
-only `.nodwyn/` and `.nibb/` still need a person, so a write there is
+only `.nodwyn/` still needs a person, so a write there is
 refused. The denylist, its credential-file names, L1, taint, egress
 bindings, ingress redaction and the scrubbed child environment are what
 they are in every other mode, and security confirms are declined. What a
@@ -143,9 +143,7 @@ A keychain without a passphrase remains only as private as the file and its back
 Folder identities resolve symbolic links, including macOS `/tmp` and `/var`
 aliases. Registrations, session summaries, MCP workspace selection, kept file
 versions and notes use that identity. Existing logs and version indexes are read
-compatibly. On startup, old notes named by the requested path or recorded sessions
-are migrated, leaving `notes.md.before-path-migration` beside the old file.
-Different note contents require manual reconciliation. Duplicate registered
+compatibly. Duplicate registered
 aliases require choosing one entry and its intended mounts; permissions are never
 silently combined. Symlinks should continue to point to the same project during
 this migration; unknown historical aliases cannot be recovered from a path hash.

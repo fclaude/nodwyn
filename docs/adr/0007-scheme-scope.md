@@ -1,134 +1,68 @@
 # ADR 0007: Scheme scope: written from scratch, documented first
 
-- Status: accepted
+- Status: **accepted**, as it stands on 2026-12-22
 - Date: 2026-09-20
+- The full text, with its amendments: `git show 5c98baef:docs/adr/0007-scheme-scope.md`
 
-## Context
-No interpreter exists. The kernel is the surface everything else sits on, and
-the model will read its documentation when writing `.scm` for nodwyn in P1b.
+## Rule
 
-## Decision
-`docs/scheme.md` is written before the code and is the contract: syntax, data
-types, special forms, builtins, the error model, the primitive-table contract,
-and an explicit list of what is *not* in nodwyn Scheme. A builtin without a doc
-entry and a conformance snippet fails the suite.
+- **The language is Brote**, an interpreter of its own in `github.com/fclaude/brote`.
+  A change to the language (a form, a builtin, the reader, the primitive table) is made
+  and tested there, then pinned in `go.mod`. nodwyn keeps the host's primitives, the
+  guard, credentials and the loop.
+- **The language is documented before it is built.** Brote's `docs/scheme.md` is the
+  contract, with a list of what is left out, and its tests fail on a builtin with no
+  entry. `docs/scheme.md` here keeps a copy of those sections so that it reads whole;
+  where they differ, Brote's wins. A session's own primitives must be documented there
+  too (`TestSessionPrimitivesAreDocumented`).
+- **nodwyn, and Raulí, the browser it links (ADR 62), ask for the same Brote**, now
+  v0.9.1. A module that needs both gets the newer one in any case.
+- **Loading Scheme cannot change how evaluation works.** It can add to the primitive
+  table and define macros. A macro only rewrites code: it cannot take the name of a
+  special form, and what it expands to crosses the guard one primitive at a time.
+- **The model's `scheme` tool runs in an environment of its own**, so what a program
+  defines ends with it. Only the person's own code, `init.scm` or `:eval`, defines
+  something for the session.
+- **Nesting is bounded** at 10,000 (`scheme.MaxDepth`), in evaluation, the reader, the
+  printer, `equal?` and `json-emit`. Past it there is an ordinary error, which a
+  program can catch. Tail calls do not count. A file cannot load itself.
+- **Provenance follows a value** through string ports, characters, copies and
+  `set-car!`. Only a predicate or a measurement drops it.
+- **Left out**: `call/cc` and `dynamic-wind`. Brote's tasks, channels, promises and
+  `std` library exist but are not given to a session, so `delay` is an error. No
+  program reads the terminal's or the daemon's input: the current input port is empty.
 
-Bootstrap kernel: `define lambda if let let* begin set! quote quasiquote cond
-and or`; int64 and float64; strings; lists; association lists; `error`;
-proper tail calls. Phase 1b adds `letrec case do`, vectors, string ports,
-`guard`, and `define-macro` only if the prelude needs it.
+## Why
 
-Never in v0: hygienic macros, `call/cc`, `dynamic-wind`.
+- Every effect goes through one surface, so the language stays small enough to know
+  what can cross it. The model writes this Scheme from its documentation.
+- A module of its own lets the Coigüe editor embed the same interpreter. It is public,
+  so a stock Go environment builds nodwyn.
+- Without a bound on depth, a runaway recursion grew the Go stack to its limit of a
+  gigabyte and ended the daemon, with every session in it. A nested evaluation takes one
+  to five kilobytes, measured, so the bound costs about 50 MB.
 
-## Consequences
-- `eval` and `apply` are two fixed Go functions; loading `.scm` cannot add
-  special forms. `TestKernelFixed` checks that loading Scheme grows the
-  primitive table and no new form appears (amended 2026-10-16).
-- Scope growth is a documented decision, not drift.
+## Tried and dropped
 
-## Amendment 2026-10-16: no kernel fingerprint
+- **No macros.** They were left out to keep evaluation fixed. A macro that only rewrites
+  code does not touch it, and Brote's records and `let-values` are macros.
+- **Pairs that cannot change.** `set-car!` and `set-cdr!` came with Brote v0.9.1, for a
+  program running alone, and can never make a list hold itself.
+- **A fingerprint of the kernel**, a hash that was said to show that loading code
+  changed nothing. No Scheme code reached what it hashed, so it passed by construction.
+  Brote's conformance tests hold the meaning of the language.
 
-The kernel fingerprint (a hash of a version string and the special-form
-names) was said to check that loading code cannot change evaluation. It could
-not: no Scheme code reaches either input, so the test passed by construction,
-and a change to how `define` or `guard` evaluates left it unchanged. It is
-removed. What `TestKernelFixed` really asserts stays (the primitive table grew
-by exactly the registered tools; `define-syntax` stays a plain binding), and
-evaluation semantics are held by the conformance suite.
+## Known limits
 
-## Amendment 2026-10-16: nesting is bounded
+- The macros are not fully hygienic: a name a template only refers to means what it
+  means where the macro is used.
+- The language sections exist twice, and copies drift.
+- Brote's Go interface still carries what only nodwyn needs. Narrowing it waits for a
+  second host to show which parts it uses.
 
-The evaluator had no depth limit. A call that is not in tail position recurses
-in Go, so a runaway recursion (a model's mistake, or an `init.scm` wrapper
-that captured itself on `(reload)`) grew the Go stack to its gigabyte limit
-and ended the process: the daemon and every session in it. So did a vector
-that holds itself, through the printer and `equal?`, a file that loads itself,
-and a datum nested deeply enough in the reader.
+## When it changed
 
-Evaluation now counts the `Eval`s in progress and raises an ordinary,
-catchable error past `scheme.MaxDepth` (10,000); tail calls loop inside one
-`Eval` and do not count. A nested `Eval` costs one to five kilobytes of Go
-stack, measured on 2026-10-16 with and without `-race`, so the limit stays
-near 50 MB. The reader, the printer, `equal?` and `json-emit` take the same
-bound, and `load` refuses a file it is already loading. The kernel's
-semantics are otherwise unchanged (docs/scheme.md §3).
-
-## Amendment 2026-10-22: the interpreter is Brote
-
-The interpreter was extracted from `internal/scheme` into its own module,
-`github.com/fclaude/brote` (package `scheme`), so that nodwyn and the Coigüe
-editor embed one implementation of this language. What this amendment decides:
-
-- **Brote owns the language.** Values, reader, `eval`/`apply`, builtins, the
-  primitive table, the prelude, the conformance suite (`TestConformance`,
-  `TestDocCoverage`, `TestKernelFixed`, `TestTailCalls`, `TestGateIsTheSingleExit`
-  and the rest of `scheme_test.go`) and the language reference now live in
-  Brote. Nodwyn keeps the host primitives, the guard, credentials, the loop and
-  everything that registers a primitive or installs a gate.
-- **The extraction changed nothing.** Brote's `scheme/` is `internal/scheme` at
-  commit `3846cd7f`, file for file, but for the package comment and the docs
-  path in one test. Error strings and doc strings that nodwyn's tests and
-  prompts assert on are unchanged, and the API still carries what nodwyn
-  needed (egress declarations, provenance tags, tool schemas, origin, the gate).
-  Narrowing that API waits until a second host shows which parts it uses.
-- **How nodwyn gets it.** `go.mod` requires Brote at its tag, v0.1.0 (a later change to the language is pinned by commit until it is tagged).
-  Brote is public on GitHub, so a stock Go environment fetches it with no
-  `GOPRIVATE` and no git configuration (a clean `git archive` of this tree
-  builds that way). Brote's MIT licence is bundled into
-  `nodwyn licenses` like any dependency's.
-- **`nodwyn repl` and `nodwyn eval`** run Brote's `repl` package and
-  `scheme.LoadFile`; the standalone interpreter for everyone else is `brote`.
-- **`docs/scheme.md` keeps the language sections** so that it reads whole, and
-  says that Brote's reference wins where they differ. Two copies drift; once
-  Brote's repository is public this file links to it for those sections instead.
-
-
-## Amendment 2026-11-08: Brote v0.9.1, in step with Raulí
-
-nodwyn links Raulí (ADR 62), whose recipes are Brote, so the two must agree
-on one Brote: a module that requires both gets the newer anyway. Both now
-require Brote v0.9.1, the latest release, and nodwyn requires Raulí v0.2.0,
-which requires the same. The language reference (`docs/scheme.md` §§1-6,
-§10) follows Brote's for v0.9.1. This reverses two lines of the Decision
-above, on purpose:
-
-- **Macros are in.** `define-syntax`, `let-syntax` and `letrec-syntax` with
-  `syntax-rules`, not fully hygienic (a name a template only refers to means
-  what it means where the macro is used), and the prelude's
-  `define-record-type`, `let-values` and `case-lambda` are macros. "Never in
-  v0: hygienic macros" was about keeping evaluation fixed. What still holds:
-  a macro only rewrites code, and what it expands to crosses the guard
-  primitive by primitive, as `TestGateIsTheSingleExit` says; a macro cannot
-  take a special form's name (`(define-syntax if …)` is an error, tried); and
-  the model's `scheme` tool runs in an environment of its own, so a macro it
-  defines ends with its program. Only user-origin code (init.scm, `:eval`)
-  can define one for the session.
-- **Pairs can change.** `set-car!` and `set-cdr!`, in a program running
-  alone, never making a list hold itself; what is stored keeps its
-  provenance.
-
-Also new, from Brote 0.3.0 to 0.9.1: hash tables; characters; string ports,
-`read`, `read-line` and the rest, with `current-input-port` empty in every
-session (it reads EOF even with input piped to `nodwyn eval`, tried), so no
-program reads the daemon's or the terminal's input; nested quasiquote;
-positions and a trace in errors; `gensym`, `doc`, `apropos`; prelude
-procedures for lists, strings and vectors, and Scheme's test procedures. In
-all, 67 more builtins (110 to 177 in `nodwyn eval`). Provenance survives
-the new paths: a tagged string written to a string port, read back a
-character, a line or a datum at a time, split into characters and joined,
-mapped through `char->integer` and `integer->char`, copied, or stored with
-`set-car!`, keeps its tag (tried, one by one); only predicates and
-measurements (`char?`, `digit-value`, the comparisons) drop it, as before.
-
-Brote's tasks, channels and promises, and its `std` library, are not
-granted: nodwyn gives no `scheme.WithTasks` and imports no `std`, so those
-names are unbound and the prelude's `delay` is an error.
-
-Moving needed one fix in Brote and one line here. Brote 0.9.0 deadlocked a
-gate that evaluates Scheme inside its own check, which nodwyn's judge does:
-every judge test stopped at its 60-second wait and three packages hit the
-ten-minute test timeout. Brote 0.9.1 gives a check a turn of its own
-(Brote `fac397f`). Brote's vectors hide their items behind `Elements()`,
-which `prim/schemetool.go` now calls. With both, the whole suite passes;
-the only other failures were the two tests that every primitive is
-documented.
+- 2026-10-16: the fingerprint was removed, and nesting was bounded.
+- 2026-10-22: the interpreter moved to Brote, with no change in behaviour.
+- 2026-11-08: Brote v0.9.1, with macros and pairs that can change, and the `scheme`
+  tool's own environment as the limit on what a program defines.

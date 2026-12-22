@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       tier:
-        description: core (the quick nine) or extended (every scenario)
+        description: core (the quick seven) or extended (every scenario)
         default: extended
         type: choice
         options: [extended, core]
