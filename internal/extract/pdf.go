@@ -27,10 +27,21 @@ const (
 type ScanError struct{ Pages int }
 
 func (e *ScanError) Error() string {
-	return fmt.Sprintf("%v: this PDF is a scan: its %s hold pictures and no text", ErrUnsupported, Count(e.Pages, "page"))
+	hold := "hold pictures and no text"
+	if e.Pages == 1 {
+		hold = "holds a picture and no text"
+	}
+	return fmt.Sprintf("this PDF is a scan: its %s %s", Count(e.Pages, "page"), hold)
 }
 
 func (e *ScanError) Unwrap() error { return ErrUnsupported }
+
+// unreadable is a document that cannot be read as it is, in its own words:
+// ErrUnsupported without that error's, which speak of a type.
+type unreadable struct{ error }
+
+func (u unreadable) Is(target error) bool { return target == ErrUnsupported }
+func (u unreadable) Unwrap() error        { return u.error }
 
 // Count is n of what is named: "1 page", "3 pages".
 func Count(n int, what string) string {
@@ -110,9 +121,9 @@ func pdfError(ctx context.Context, err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return fmt.Errorf("extract: this PDF took more than %d seconds to read, so it was stopped", int(pdfTime.Seconds()))
 	case errors.Is(err, pdf.ErrPassword):
-		return fmt.Errorf("%w: %w: save a copy without one", ErrUnsupported, err)
+		return unreadable{fmt.Errorf("%w: save a copy without one", err)}
 	case errors.Is(err, pdf.ErrDamaged):
-		return fmt.Errorf("%w: %w", ErrUnsupported, err)
+		return unreadable{err}
 	}
 	return fmt.Errorf("extract: %w", err)
 }

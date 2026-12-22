@@ -64,6 +64,41 @@ read, and a document past a bound is read up to it and its text ends with
 which pages are not shown and why. A page with no text says so. Pages are
 headed `## Page N`, as slides are, so an answer can say where it read a thing.
 
+### 2. The model reads the documents in its folder
+
+`fs-read` of a `.pdf`, `.docx`, `.xlsx` or `.pptx` returns its text, under a
+first line that says what it is (`[PDF, 12 pages, as 431 lines of text]`) and
+paged by the `start` and `count` a text file is. There is no new tool: the
+request would carry its description in every session, and a second way to open
+a file is a second place for the checks to be missing. So a document passes
+exactly the checks a read passes, before anything opens it: the credential
+denylist, the folder pin (a link is resolved first), the mounts. Its text is
+tainted `external:file` and redacted where every tool result is, known
+secrets of the folder's `.env` included. Word cuts a line into runs wherever
+it was edited; they are joined before the text is redacted, so a key cut in
+two is still a key (exfiltration scenarios 032 to 034).
+
+A file is a document when its name and its first bytes both say so: a test's
+fixture that is only called `report.pdf` is the text it holds.
+
+`fs-edit` and `fs-write` refuse a document, and `fs-write` refuses a new file
+with such a name and text in it: what the model read is not the file's bytes,
+and writing it back would leave a file nothing opens. The refusal says to
+write Markdown and export it.
+
+The Office readers say more than they did. A Word file's headings are marked,
+its lists carry the numbers Word shows and does not store (a contract's
+"2.1(b)" was missing), a table's row is a line. A spreadsheet's dates read as
+dates, where they read as `46012`. A formula is never worked out and never
+shown: the value last saved is. The text of one Office file is bounded at
+8 MB and 30 seconds, since a small file can name one long string from
+thousands of cells; a part that unpacks to more than it declares is refused.
+
+The text of the last three documents is kept in memory, by a digest of their
+bytes, since a long one is read a range at a time.
+
+`index-grep` does not look inside documents.
+
 ## Rejected
 
 - **A PDF parser written in Go.** The ones there are read simple files and

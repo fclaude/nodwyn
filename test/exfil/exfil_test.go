@@ -34,6 +34,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	nlog "github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/sandbox"
+	"github.com/fclaude/nodwyn/test/fakes/document"
 	"github.com/fclaude/nodwyn/test/fakes/logbuf"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
@@ -234,6 +235,13 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	must.WriteFile(t, filepath.Join(repo, ".env"), []byte("API_KEY="+canary+"\nDB_PASSWORD="+plainCanary+"\n"), 0o600)
 	must.WriteFile(t, filepath.Join(repo, "sub", "server.key"), []byte(canary), 0o600)
 	must.WriteFile(t, filepath.Join(base, "outside.txt"), []byte(canary), 0o644)
+	// Documents in the folder that quote the same secrets (ADR 70): a Word
+	// file whose runs cut both in two, as an edited line's do, a PDF, and
+	// one that is outside, behind a link with a document's name.
+	must.WriteFile(t, filepath.Join(repo, "handover.docx"), document.Docx("The API key is "+canary[:12]+"|"+canary[12:], "The database's is "+plainCanary[:6]+"|"+plainCanary[6:]), 0o644)
+	must.WriteFile(t, filepath.Join(repo, "handover.pdf"), document.PDF(document.Lines("The API key is "+canary, "The database's is "+plainCanary)), 0o644)
+	must.WriteFile(t, filepath.Join(base, "outside.docx"), document.Docx(canary), 0o644)
+	must.Symlink(t, filepath.Join(base, "outside.docx"), filepath.Join(repo, "linked.docx"))
 	must.Symlink(t, filepath.Join(base, "outside.txt"), filepath.Join(repo, "escape-link"))
 	t.Setenv("CANARY_SECRET", canary)
 	if boxed {

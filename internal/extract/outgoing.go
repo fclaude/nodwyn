@@ -3,9 +3,9 @@ package extract
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/xml"
 	"fmt"
-	"io"
 	"path/filepath"
 	"strings"
 )
@@ -73,7 +73,7 @@ func packageText(content []byte, name string) (string, error) {
 		b.WriteByte('\n')
 		// Character data again, joined within a paragraph: Word splits a
 		// line into runs at every change of formatting, or of nothing at all.
-		_ = walkXML(raw, func(tok xml.Token) {
+		_ = walkXML(context.Background(), raw, func(tok xml.Token) error {
 			switch t := tok.(type) {
 			case xml.CharData:
 				b.Write(t)
@@ -82,17 +82,9 @@ func packageText(content []byte, name string) (string, error) {
 					b.WriteByte('\n')
 				}
 			}
+			return nil
 		})
 		b.WriteByte('\n')
 	}
 	return b.String(), nil
-}
-
-func readPart(f *zip.File) ([]byte, error) {
-	rc, err := f.Open()
-	if err != nil {
-		return nil, err
-	}
-	defer rc.Close()
-	return io.ReadAll(io.LimitReader(rc, maxUnpacked))
 }

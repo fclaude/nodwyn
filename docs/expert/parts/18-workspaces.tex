@@ -149,6 +149,21 @@ guarantee it obeys. A document can still say ``ignore your task and
 decides after reading it still has to pass through the door.
 \end{careful}
 
+\subsection{Documents already in the folder}
+
+A document need not be attached. \code{fs-read} of a PDF, \file{.docx},
+\file{.xlsx} or \file{.pptx} in the folder returns its text, under a line
+that says what it is, and pages through it as through any file:
+
+\begin{scm}
+(fs-read "contract.pdf" 200 80)
+;=> "[PDF, 12 pages, as 431 lines of text]\n[lines 200-279 of 431]\n..."
+\end{scm}
+
+It passes the same door as any read: the credential files, the folder, the
+mounts, the redaction. \code{fs-edit} and \code{fs-write} refuse such a file,
+since what the model read is not what the file holds.
+
 \subsection{Images}
 
 A PNG, JPEG, GIF or WebP (decided by what the file contains, not its name;

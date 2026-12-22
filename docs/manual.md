@@ -1940,6 +1940,32 @@ a cancelled first attempt, so older nodwyn binaries refuse them rather
 than silently discarding the stable host identity. Back up the keychain
 before trying an older binary.
 
+### Documents in
+
+The model reads a PDF, a Word file (`.docx`), a spreadsheet (`.xlsx`) or a
+presentation (`.pptx`) in its folder with `fs-read`, as it reads a text file,
+and with nothing installed: the reading is done on this computer, by the
+nodwyn binary. The answer's first line says what the file is, and `start` and
+`count` page through a long one:
+
+```scheme
+(fs-read "contract.pdf")        ; [PDF, 12 pages, as 431 lines of text] ...
+(fs-read "contract.pdf" 200 80) ; ... [lines 200-279 of 431]
+```
+
+A page starts with `## Page N`, a slide with `## Slide N`, a sheet with its
+name; a spreadsheet's row has its number and its cells between tabs. A form's
+answers are read with it. What is read passes every check a file read passes:
+the credential files, the folder and its mounts, redaction. A document is at
+most 20 MB; of a PDF, 2,000 pages and half a minute are read, and of any
+document 8 MB of text, and one that goes past a bound says what is not shown.
+A document that asks for a password is refused, and so is a scan, a PDF whose
+pages are pictures.
+
+The file tools do not write these formats as text: an edit of one is refused
+rather than leaving a file that no longer opens. `index-grep` does not search
+inside them.
+
 ### Documents out
 
 nodwyn writes documents three ways: Word, OpenDocument and HTML through
@@ -3709,13 +3735,6 @@ macOS, pin `Nodwyn.app` from Applications. On Linux, run
 checkout, then pin nodwyn from the application menu. This installs the
 launcher and icon for your account; see [the app](app.md#application-icon-and-linux-shortcuts)
 for package paths and options.
-
-## Office extraction cancellation
-
-Office document extraction honours cancellation and request deadlines before
-reading and between XML tokens. A cancelled extraction returns an error rather
-than a successful partial document; spreadsheet cell references and the
-workbook/deck ordering remain authoritative.
 
 ## Validation certificates in this repository
 
