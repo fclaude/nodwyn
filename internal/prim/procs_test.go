@@ -91,8 +91,14 @@ func TestShellProcessLimitBufferAndClose(t *testing.T) {
 	}
 	evalStr(t, in, `(shell-stop "p1")`)
 	// Output past the buffer is dropped from the front, and the read says so.
-	evalStr(t, in, `(shell-start "sh" (list "-c" "yes x | head -c 1500000; echo end"))`)
+	// The program prints it only once shell-start has returned its first
+	// line: on a busy computer shell-start's own read came after all of it,
+	// and was the one that said so.
+	evalStr(t, in, `(shell-start "sh" (list "-c" "echo ready; read go; yes x | head -c 1500000; echo end"))`)
 	p5, _ := ps.get("p5")
+	if _, err := p5.stdin.Write([]byte("go\n")); err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 500; i++ {
 		p5.mu.Lock()
 		done := p5.done
