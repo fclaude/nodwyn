@@ -152,6 +152,7 @@ final class TaskModel {
             queued = []
             transcript.waiting(activePrompt != nil)
             transcript.publish()
+            transcript.showLatest()
             if item.open { await loadInfo() }
             await loadTotals()
         } catch {
@@ -184,6 +185,7 @@ final class TaskModel {
             // The earlier run is drawn ahead of what is shown, as the
             // console draws it, by drawing everything again in order.
             let shown = shownEvents
+            let drawn = transcript.shown.count
             transcript.reset()
             plan = nil
             seen = []
@@ -191,6 +193,7 @@ final class TaskModel {
             for e in events + shown { render(e, live: false) }
             transcript.waiting(activePrompt != nil)
             transcript.publish()
+            transcript.showLatest(keep: drawn)
         } catch {
             notice = "Could not read the earlier runs: \(error.localizedDescription)"
         }

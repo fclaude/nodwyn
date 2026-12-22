@@ -85,6 +85,11 @@ below are faster for a focused change.
   when Playwright's WebKit is installed (`npx playwright install webkit`); it
   says so and runs nothing when it is not.
   To look by hand: `make demo` (`go run ./test/browser/demo -seed`) prints a launch URL.
+- **The iPhone app** (`ios/`): `ios/scripts/test.sh` (its unit tests) and
+  `ios/scripts/phone.sh`, which drives the built app in a simulator of its
+  own against a daemon and a console on this Mac. Neither is run by
+  `validate`, and CI does not run the second. Extend it to what your change
+  adds (`ios/NodwynPhoneTests`), and look at its pictures.
 - **The website** (`site/`, or a page the site converts: `docs/*.md`,
   `docs/history/*.md`, the ADRs): `pip install -r site/requirements.txt && python3
   site/build.py`, which fails on a broken link. A change to how the console

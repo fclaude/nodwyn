@@ -47,6 +47,15 @@ struct PromptSummary {
     }
 }
 
+// plainConfirm says whether a question can be allowed from a list: a plain
+// command or write. A security confirmation or a send to another host needs
+// what the task's card shows (the reasons, the destination, the diff), so a
+// list offers Review alone (home.js).
+func plainConfirm(_ event: JSON) -> Bool {
+    let prompt = event["payload"]["Prompt"]
+    return event["kind"].str == "prompt.confirm" && !prompt["Security"].bool && prompt["Egress"].isNull
+}
+
 func dimensionWord(_ name: String) -> String {
     ["tool_calls": "tool-call", "tokens": "token", "actions": "action", "wall": "time", "cost": "spend"][name] ?? name
 }

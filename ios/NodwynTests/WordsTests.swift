@@ -20,6 +20,13 @@ final class WordsTests: XCTestCase {
         XCTAssertEqual(diffStats("--- a\n+++ b\n@@ -1 +1,2 @@\n-x\n+y\n+++z").minus, 1)
     }
 
+    func testAListAllowsOnlyAPlainCommandOrWrite() {
+        XCTAssertTrue(plainConfirm(["kind": "prompt.confirm", "payload": ["Prompt": ["Prim": "shell-exec", "Security": false, "Egress": .null]]]))
+        XCTAssertFalse(plainConfirm(["kind": "prompt.confirm", "payload": ["Prompt": ["Prim": "fs-edit", "Path": "Makefile", "Security": true]]]))
+        XCTAssertFalse(plainConfirm(["kind": "prompt.confirm", "payload": ["Prompt": ["Prim": "http-post", "Security": false, "Egress": ["Host": "example.com"]]]]))
+        XCTAssertFalse(plainConfirm(["kind": "prompt.checkpoint", "payload": ["Checkpoint": ["dimension": "cost"]]]))
+    }
+
     func testAPlanReadsAsItsSteps() throws {
         let records = try Fixtures.log("plan-and-edit")
         let plan = try XCTUnwrap(records.first { $0["kind"] == "gate.plan" })["payload"]["plan"].str

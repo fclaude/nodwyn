@@ -253,10 +253,10 @@ the bridge grants the device it paired as; it offers a control only when
 |---|---|
 | Pair | yes: an invitation (typed, or an invitation link pasted) and a name; a loopback console's pairing code in the simulator. Several consoles, one shown at a time |
 | Sign in with a passkey: make one with an invitation, sign in with one already made, the touch before a setup change | yes, where the console names the app (`--apple-app`) and the app is built for its host (ADR 64 §7); otherwise it pairs as a device that answers |
-| Home: Needs you (Review, Allow once), start a task in a folder, in a worktree when offered, the model and effort, the judge and who answers commands when the bridge offers them, running and finished tasks | yes |
-| Add a folder (`workspace.save`) | yes, when the bridge offers it (this computer's) |
+| Home: Needs you (Review; Allow once for a plain command or write, as the console), start a task in a folder, in a worktree when offered, the model and effort, the judge and who answers commands when the bridge offers them, running and finished tasks | yes |
+| Add a folder by its path | yes, as the console: the next task starts there, which lists it; named as a workspace (`workspace.save`) when the bridge offers that (this computer's) |
 | Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
-| A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes; the work box's connections (`box.egress`) as the console says them |
+| A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes; it opens on the latest 30 entries, and **Show earlier messages** gives the ones before; the work box's connections (`box.egress`) as the console says them |
 | Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
 | Send, steer, queue, stop, resume a closed task | yes; every queued message is listed, whichever client queued it |
 | Attach a file (ADR 22): photos from the library, files from Files | yes, the reply box's paperclip, to an open idle task (`POST /attach`, as the console stages it); a photo goes as PNG or JPEG drawn again without its location and other metadata, a GIF as it is; an image's confirm is answered on the page while its upload waits |

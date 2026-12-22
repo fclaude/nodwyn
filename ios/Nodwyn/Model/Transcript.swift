@@ -142,6 +142,11 @@ func indexLine(_ p: JSON) -> String {
 final class Transcript {
     private(set) var nodes: [TNode] = []
     private(set) var version = 0
+    // from is the first node the page draws: a long conversation opens on
+    // its latest entries, and gives the ones before them when asked.
+    private(set) var from = 0
+    static let page = 30
+    var shown: [TNode] { Array(nodes.dropFirst(from)) }
     @ObservationIgnored private let root = TNode(.marker)
 
     @ObservationIgnored private var turn: TNode?
@@ -193,6 +198,7 @@ final class Transcript {
     var empty: Bool { !nodes.contains { $0.kind == .user || $0.kind == .agent } }
 
     func reset() {
+        from = 0
         root.children = []
         endTurn()
         narrowed = []
@@ -209,6 +215,12 @@ final class Transcript {
         nodes = root.children
         version += 1
     }
+
+    // showLatest draws the last entries of what was just read, and keep of
+    // the ones that were drawn before it was read again.
+    func showLatest(keep: Int = 0) { from = max(0, nodes.count - keep - Self.page) }
+
+    func showEarlier() { from = max(0, from - Self.page) }
 
     private func endTurn() {
         turn = nil

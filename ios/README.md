@@ -22,8 +22,11 @@ console's screens. Nothing here is built by `make` or checked by `validate`.
   read, the transcript drawn from session logs the demo daemon wrote
   (`NodwynTests/Fixtures`), the review and attachment requests checked
   against `docs/protocol.schema.json`, which the test bundle carries.
+- `NodwynPhoneTests`: the app driven as a person drives it, against a
+  daemon and a console on this Mac.
 - `scripts/build.sh`: the simulator build and the ad hoc package;
-  `scripts/test.sh`: the unit tests in the simulator.
+  `scripts/test.sh`: the unit tests in the simulator; `scripts/phone.sh`:
+  the end-to-end test.
 
 ## Running it in the simulator
 
@@ -61,6 +64,24 @@ does not: a change here is checked with this and
 `build.sh sim`. A new fixture is a session log from the demo daemon's data
 directory (`DIR/data/sessions/*.jsonl` of `go run ./test/browser/demo
 -seed`), after driving a task from the app.
+
+The whole path is tested end to end by
+
+```sh
+ios/scripts/phone.sh
+```
+
+which needs Go besides, and takes about two minutes, one of them the test.
+It starts a daemon with its work box on, a console that pairs devices and the
+demo's scripted model, all on this Mac with a home of their own, makes a new
+simulator, and drives the app in it: it pairs with an invitation, gives a
+folder by its path, starts tasks, allows and denies what they ask, comments on
+a change and undoes it, loses the console and finds it again, starts again
+still paired, and is revoked. It checks the files the answers were about, not
+only the screens, and that the log records them as `via web:phone`. Pictures
+of each screen land in `build/phone/shots`. It deletes the simulator and stops
+what it started, and touches none of yours. CI does not run it: run it after a
+change here, or to what the console's bridge sends.
 
 ## Installing it on an iPhone
 

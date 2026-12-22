@@ -126,6 +126,8 @@ struct PairView: View {
                 .font(mono ? Face.mono(15) : Face.sans(16))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                // VoiceOver reads the field by its name, not its example.
+                .accessibilityLabel(label)
                 .padding(12)
                 .background(Ink.surface, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Ink.lineInput))

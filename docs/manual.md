@@ -3748,7 +3748,9 @@ Settings and the paired consoles. From a task it also reviews a worktree's
 changes (**⋯ › Changes**: tap a line or **Comment on the file**, then **Send
 review**), attaches photos and files with the reply box's paperclip (a photo
 goes without its location and other metadata), and offers **Undo this turn**
-under a message whose folder was kept. Whoever builds it signs it with their own
+under a message whose folder was kept. **Add a folder** on its Home takes the
+path of any folder on that computer. A long conversation opens on its latest
+entries, with **Show earlier messages** above them. Whoever builds it signs it with their own
 Apple developer team and installs it (`ios/README.md`); it is not in a
 store. Open it, type the console's address or paste an invitation link
 (`nodwyn devices invite` makes one), name the phone and tap **Connect and

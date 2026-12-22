@@ -25,10 +25,22 @@ struct TaskView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                // Not a lazy stack: near its end one was laid out again
+                // without end when a question or a reply arrived, and the
+                // app stopped answering (2026-12-22). The transcript's
+                // shown entries bound what is laid out instead.
+                VStack(alignment: .leading, spacing: 18) {
                     header
                     if let n = model.notice { Banner(text: n) { model.notice = nil } }
-                    if model.earlier {
+                    if model.transcript.from > 0 {
+                        Button("Show earlier messages") {
+                            // What was first stays where it is read.
+                            let first = model.transcript.shown.first?.id
+                            model.transcript.showEarlier()
+                            Task { if let first { proxy.scrollTo(first, anchor: .top) } }
+                        }
+                        .buttonStyle(PillButton())
+                    } else if model.earlier {
                         Button("Show the earlier run") { Task { await model.loadEarlier() } }.buttonStyle(PillButton())
                     }
                     if model.loading {
@@ -43,7 +55,7 @@ struct TaskView: View {
                     }
                     let version = model.transcript.version
                     let undo: ((Int) -> Void)? = conn.has("session.undo_turn") ? { turn in Task { await model.undoTurn(turn) } } : nil
-                    ForEach(model.transcript.nodes) { node in TurnView(node: node, version: version, undo: undo, canUndo: !model.busy && !model.acting && conn.live) }
+                    ForEach(model.transcript.shown) { node in TurnView(node: node, version: version, undo: undo, canUndo: !model.busy && !model.acting && conn.live) }
                     if let plan = model.plan { PlanCard(steps: plan.steps, marks: plan.marks) }
                     if !model.held.isEmpty {
                         ForEach(Array(model.held.enumerated()), id: \.offset) { _, t in

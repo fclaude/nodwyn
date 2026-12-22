@@ -87,3 +87,28 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.nodwyn.app.tests
+  # The app driven as a person drives it, against a daemon and a console on
+  # this Mac: ios/scripts/phone.sh, which starts them, runs it. It has a
+  # scheme of its own, so the unit tests need neither.
+  NodwynPhoneTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: NodwynPhoneTests
+    dependencies:
+      - target: Nodwyn
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.nodwyn.app.phonetests
+        TEST_TARGET_NAME: Nodwyn
+schemes:
+  NodwynPhone:
+    build:
+      targets:
+        Nodwyn: [test]
+        NodwynPhoneTests: [test]
+    test:
+      config: Debug
+      targets:
+        - NodwynPhoneTests

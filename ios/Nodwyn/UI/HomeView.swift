@@ -37,6 +37,7 @@ struct HomeView: View {
     let desk: Desk
     @State private var draft = Draft()
     @State private var folder = ""
+    @State private var typed = "" // a folder given by its path, until a task there lists it
     @State private var model = "" // a choice's name, "" for the default
     @State private var effort: String?
     @State private var judge: String? // nil for the default, "" for none
@@ -68,7 +69,7 @@ struct HomeView: View {
         .background(Ink.bg)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { if folder.isEmpty { folder = desk.lastFolder.isEmpty ? (desk.folders.first ?? "") : desk.lastFolder } }
-        .onChange(of: desk.folders) { _, list in if folder.isEmpty || !list.contains(folder) { folder = desk.lastFolder.isEmpty ? (list.first ?? "") : desk.lastFolder } }
+        .onChange(of: desk.folders) { _, list in if folder.isEmpty || !(list.contains(folder) || folder == typed) { folder = desk.lastFolder.isEmpty ? (list.first ?? "") : desk.lastFolder } }
     }
 
     // MARK: Needs you
@@ -92,9 +93,7 @@ struct HomeView: View {
                         Text("\(oneLine(w.session.title, 80)) · \(desk.folderName(w.session.project))").font(Face.sans(14)).foregroundStyle(Ink.muted)
                         HStack(spacing: 10) {
                             Button("Review") { app.open(.task(w.session.id)) }.buttonStyle(PillButton(kind: .invert))
-                            // Allow once answers from Home what has a plain
-                            // yes; the rest are answered on the task's page.
-                            if w.event["kind"].str == "prompt.confirm" && conn.has("session.answer") {
+                            if plainConfirm(w.event) && conn.has("session.answer") {
                                 Button("Allow once") { Task { await allowOnce(w.session.id, w.event) } }.buttonStyle(PillButton())
                             }
                         }
@@ -282,7 +281,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Work in").font(Face.sans(16)).foregroundStyle(Ink.muted)
             FlowLayout(spacing: 8) {
-                ForEach(desk.folders, id: \.self) { f in
+                ForEach(offered, id: \.self) { f in
                     Button { folder = f; worktree = nil } label: {
                         Text(desk.folderName(f)).font(Face.sans(16))
                             .padding(.horizontal, 16).padding(.vertical, 9)
@@ -292,7 +291,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if conn.has("workspace.save") {
+                if canStart {
                     Button { addingFolder = true } label: {
                         Label("Add a folder", systemImage: "plus").font(Face.sans(16))
                             .padding(.horizontal, 16).padding(.vertical, 9)
@@ -301,9 +300,6 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-            }
-            if desk.folders.isEmpty && !conn.has("workspace.save") {
-                Text("No folder yet: add one on the computer nodwyn runs on, or start a task there.").font(Face.sans(14)).foregroundStyle(Ink.faint)
             }
         }
         .alert("Add a folder", isPresented: $addingFolder) {
@@ -315,9 +311,26 @@ struct HomeView: View {
         }
     }
 
+    // offered is the desk's folders, and the one the person typed.
+    private var offered: [String] { typed.isEmpty || desk.folders.contains(typed) ? desk.folders : [typed] + desk.folders }
+
+    // addFolder starts the next task in the folder typed, as the console
+    // does. A device that may not change nodwyn's setup cannot name the
+    // folder a workspace: the task it starts there puts it in the list.
     private func addFolder() async {
-        let path = newFolder.trimmingCharacters(in: .whitespaces)
-        guard !path.isEmpty else { return }
+        var path = newFolder.trimmingCharacters(in: .whitespaces)
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        guard path.hasPrefix("/") else {
+            desk.error = "Give the folder's full path, starting with /."
+            return
+        }
+        guard conn.has("workspace.save") else {
+            typed = path
+            folder = path
+            worktree = nil
+            newFolder = ""
+            return
+        }
         do {
             _ = try await conn.call("workspace.save", ["path": .string(path), "name": .string(basename(path)), "mounts": []])
             await desk.refreshWorkspaces()

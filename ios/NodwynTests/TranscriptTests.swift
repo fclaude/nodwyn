@@ -39,6 +39,28 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(t.nodes.filter { $0.turn > 0 }.count, 0)
     }
 
+    // The page lays out every entry it shows, so a long conversation opens on
+    // its latest ones; what arrives later is added and nothing drops away.
+    func testALongConversationOpensOnItsLatestEntries() {
+        let t = drawn((1...50).map { (n: Int) in event("user.msg", ["text": .string("message \(n)")], seq: n) })
+        t.publish()
+        XCTAssertEqual(t.shown.count, 50)
+        t.showLatest()
+        XCTAssertEqual(t.shown.map(\.text), (21...50).map { "message \($0)" })
+        t.draw(event("user.msg", ["text": "message 51"], seq: 51))
+        t.publish()
+        XCTAssertEqual(t.shown.map(\.text), (21...51).map { "message \($0)" })
+        t.showEarlier()
+        XCTAssertEqual(t.from, 0)
+        XCTAssertEqual(t.shown.count, 51)
+        // Read again with an earlier run ahead of it, it keeps what it drew
+        // and adds a page.
+        t.showLatest(keep: 5)
+        XCTAssertEqual(t.shown.first?.text, "message 17")
+        t.reset()
+        XCTAssertEqual(t.from, 0)
+    }
+
     func testAPlannedTaskFoldsItsLooksAndShowsTheCommandItWaitsOn() throws {
         let t = drawn(try Fixtures.log("plan-and-edit"))
         let lines = outline(t.nodes)
