@@ -28,12 +28,23 @@ touched exactly one ADR, as a changelog would.
   `docs/maintenance-review.md` move to `docs/history/`, kept as they were
   written, with a README saying what superseded each. The invariants SPEC
   listed are in the manual's table of the tests that hold them.
-- An ADR amendment records a decision. A change that decides nothing says
-  why in its commit message and touches no ADR (AGENTS.md).
-
-The books' primitive tables were left hand-written at first, since their
-entries were written descriptions and generating them would replace those
-with the primitives' doc strings (see the amendment below).
+- `docs/rules.md` is the rules in force on one page: what asks, what is
+  refused, keys, models, phones and runs, each with the ADR that says why. It
+  is short enough to be read whole.
+- An ADR says what is true now, and is edited in place. Until 2026-12-21 a
+  change was appended as a dated amendment: 437 of them had grown to 63% of
+  the records' 201,000 words, and to learn today's rule on approving commands
+  (ADR 17) one read 25 to find that no approval is left. Git keeps the text
+  before, so a record keeps only what a later change needs: the rule, the
+  reason, what was tried and dropped, and the limits. The records written
+  before are folded in as they are changed; ADR 32 was the first.
+- A change that decides nothing says why in its commit message and touches no
+  ADR (AGENTS.md).
+- The books' primitive table, `docs/book/source/primitives.tex`, is generated
+  from the primitives the sessions register, with their doc strings
+  (`TestTheBooksPrimitiveTableIsCurrent`, and `-update-primitives` to rewrite
+  it). It was written by hand at first, for better wording, which the owner
+  gave up so that a primitive is described once, in `docs/scheme.md`.
 
 ## Consequences
 
@@ -41,24 +52,3 @@ with the primitives' doc strings (see the amendment below).
   abilities change, the protocol or Scheme reference when those change, and
   the books where they describe it; `docs/history/` is never one of them.
 - The site lists the history documents under History.
-
-## Amendment 2026-12-19: the books' primitive table is generated
-
-The owner accepted losing the books' own wording for the primitives. Both
-books now include one table, `docs/book/source/primitives.tex`, made from
-the primitives the sessions register, each with its parameters and its doc
-string (`TestTheBooksPrimitiveTableIsCurrent` in
-`internal/core/primtable_test.go`; `-update-primitives` rewrites it, and the
-test fails while it is stale, as the protocol schema's does). Its sessions
-have every switch on that registers more primitives: the judge and the held
-store, the terminal, the browser, a keychain with a Google credential, a
-worktree of a git repository with titles, a data directory, and a session
-nobody approves for the lean tools; `shell-ps` and `browser-upload`, which
-need a work box not every machine can make, are named in a sentence beside
-it instead, so the table is the same wherever it is made. The builtins keep
-their own section. A new primitive is now written once by hand, in
-`docs/scheme.md`, which `TestSessionPrimitivesAreDocumented` checks against
-the code. validate's "primitive tables" check, which looked for a new
-primitive in the two hand-written tables, is removed with them
-(`TestNewPrimitivesAreInTheTables`, `scripts/validate/prims.go`): the golden
-test, which `make accept` runs, fails first.

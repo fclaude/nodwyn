@@ -3,10 +3,13 @@
 The implemented boundaries are the Go guard, user-owned configuration, opaque
 credential sinks and redacted event ingress. Scheme chooses the agent's
 behaviour; it does not decide whether a refused host operation becomes allowed.
-This is a coding agent running with its user's operating-system account. Approved
-commands can execute project code with that account's privileges. The guard and
-secret scanner are not an operating-system sandbox, and scanning does not detect
-every unknown, encoded or transformed secret.
+[The rules in force](rules.md) lists them on one page.
+
+nodwyn runs with its user's operating-system account. The commands its model runs do
+not have that account's reach: they run in the work box below. With the box off they
+do, and each one asks first. The guard's checks and the secret scanner are not a
+sandbox themselves, and scanning does not detect every unknown, encoded or
+transformed secret.
 
 ## Repository startup is a trust decision
 
@@ -24,7 +27,7 @@ The first command only displays the files and their combined revision. The secon
 refuses if either file changed. Review files and scripts the init loads or invokes
 too: the revision covers the two authority files, not all transitive project code.
 Trust allows init to run with user origin. It still crosses the guard; startup
-confirms are denied, but an applicable standing approval may permit an action.
+confirms are denied.
 
 `trusted-projects.json` lives beside `config.toml`, outside the repository and
 protected from the guarded file tools. There is no Scheme primitive to grant

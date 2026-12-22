@@ -111,8 +111,9 @@ p1: exited 143 (stopped by SIGTERM) (python3 -u -m http.server 8765)
     line with the state (\code{running} or \code{exited N}); with a wait
     (up to 60 seconds) it first waits for something new. Each process keeps
     its latest 1~MiB of output, and a read says when some was dropped.
-  \item \code{shell-send} types into the program. It asks every time,
-    because typing into a shell is running commands.
+  \item \code{shell-send} types into the program. With the work box off it
+    asks every time, because typing into a shell is running commands; in
+    the box it asks nothing.
   \item \code{shell-stop} needs no approval: it only ends what this session
     started. At most four run at once, and all of them stop when the
     session closes.

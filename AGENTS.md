@@ -4,7 +4,8 @@ nodwyn is a coding agent whose behaviour is Scheme on a Go host: `cmd/` the
 binaries, `internal/` the host (guard, keychain, bindings, egress, the loop's
 window, the JSON-RPC frontend and the console in
 `internal/frontend/web/assets`), `internal/loop/*.scm` the default prompts and
-loop, `docs/` the decisions (`docs/adr`), the Scheme reference
+loop, `docs/` the rules in force (`docs/rules.md`), the decisions behind
+them (`docs/adr`), the Scheme reference
 (`docs/scheme.md`), the protocol, the manual, what each client can do
 (`docs/clients.md`, read it before closing a gap between clients rather than
 surveying the code), the book and the expert guide,
@@ -101,8 +102,8 @@ below are faster for a focused change.
   until you do.
 - **Prompts and the default loop** (`internal/loop/*.scm`): the
   `internal/core` tests. The working rules were measured on a benchmark
-  (ADR 32): a rule you add says, in a comment and an ADR 32 amendment, the
-  failure it comes from. There is one loop (`docs/scheme.md` §9.8): a
+  (ADR 32): a rule you add says in a comment the failure it comes from,
+  and gets its row in ADR 32's tables. There is one loop (`docs/scheme.md` §9.8): a
   session nobody approves gets the lean prompt and `lean-tools`, one a person
   answers the interactive prompt and every tool, and a test of the loop says
   which of the two it runs.
@@ -131,11 +132,15 @@ A plan's `Docs:` steps name every file this list asks for the change.
   done"); its body says why, with the evidence. No AI attribution lines
   (Co-Authored-By, Generated with).
 - A change carries everything that belongs with it: code, tests, the
-  regenerated schema, and docs. A decision goes in `docs/adr`, as a new ADR
-  listed in `docs/adr/README.md` or an `## Amendment YYYY-MM-DD: ...` section
-  of the ADR it changes. An amendment records a decision: a change that
-  decides nothing (a fix, a measurement, a rename) says why in its commit
-  message, and touches no ADR. Behaviour a person sees goes in
+  regenerated schema, and docs. A decision goes in `docs/adr`: a new ADR
+  listed in `docs/adr/README.md`, or an edit in place of the ADR it changes,
+  so that the record says what is true now. Rewrite the rule and its reason,
+  give what was dropped one line saying why, and add no dated amendment: git
+  keeps the text before (ADR 68). An ADR that still has amendments has them
+  folded in when you change it. A rule in `docs/rules.md`, the page of what
+  is in force, changes in the same commit. A change that decides nothing (a
+  fix, a rename) says why in its commit message, and touches no ADR.
+  Behaviour a person sees goes in
   `docs/manual.md`, the one current reference, and wherever the book or the
   expert guide describe it; `docs/history/` is not kept up to date.
 - Add nothing the change does not use: no helper, field or export for a
@@ -145,7 +150,7 @@ A plan's `Docs:` steps name every file this list asks for the change.
   choose, and name what you chose in your answer. Told to go ahead after you
   offered several slices: build the first end to end, run it where it runs,
   and name the rest. Building from an ADR, each clause of its Decision
-  becomes a plan step or a line in the amendment saying it was not built.
+  becomes a plan step or a line in the ADR saying it was not built.
 - A file in the repository that the host reads is written by whoever can
   commit to it, a stranger's clone included. Before such a file decides
   anything (which project a session belongs to, what it may reach), say who

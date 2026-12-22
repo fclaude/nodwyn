@@ -1,6 +1,17 @@
 # Architecture decision records
 
-One decision per file. Amend by editing and noting the change; never delete.
+What nodwyn does today is on one page, [the rules in force](../rules.md). A record
+here says why: the rule, the reason, what was tried and dropped, and the known
+limits.
+
+One decision per file, and each says what is true now. When a decision changes, its
+record is **edited in place**: the rule is rewritten, what was dropped gets a line
+saying why, and git keeps the text before. No dated amendments are added. A number
+is never reused, since code cites it, and a retired decision keeps its file, a few
+lines long.
+
+Records written before 2026-12-21 still carry dated amendments below the decision:
+there the latest one wins. Whoever changes such a record folds its amendments in.
 
 ADRs 2, 8, 28 and 34 cite sections of the original build plan (`§3.3`, the
 bootstrap safety envelope; `§3.4`, the control plane's reference; `§4, B3`,
@@ -20,9 +31,9 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0008](./0008-llm-provider-ollama-first.md) — LLM client is a Provider interface, Ollama first
 - [0009](./0009-context-and-cache-discipline.md) — Context and cache discipline (amended 2026-12-19: Anthropic caches by default, an overflow is trimmed and sent again, four retries; amended 2026-12-19: no new hand-written summaries)
 - [0010](./0010-core-frontend-boundary.md) — Core/front-end boundary
-- [0011](./0011-terminal-stack.md) — Terminal stack
+- [0011](./0011-terminal-stack.md) — Terminal stack (retired 2026-12-19, with the terminal client)
 - [0012](./0012-two-binaries.md) — Two binaries, always (amended 2026-12-19: the installed binary is a package)
-- [0013](./0013-promotion.md) — Promotion (amended 2026-12-19: retired)
+- [0013](./0013-promotion.md) — Promotion (retired 2026-12-19)
 - [0014](./0014-init-scm-convention.md) — `.nodwyn/init.scm` convention
 - [0015](./0015-friction-log.md) — Friction log (retired 2026-12-19)
 - [0016](./0016-fallback-is-allowed.md) — Fallback is allowed and honest
@@ -41,7 +52,7 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0029](./0029-optional-tool-parameters.md) — Optional tool parameters
 - [0030](./0030-one-app-three-ways-to-reach-it.md) — One app, three ways to reach it: desktop, browser, phone (amended: a computer nobody sits at, where devices pair by invitation and the person signs in with a passkey; another nodwyn links as a device, ADR 54; this computer's sign-in makes no passkey and is no cookie; the first launch on macOS is Open Anyway)
 - [0031](./0031-renamed-to-nodwyn.md) — The project is renamed nodwyn
-- [0032](./0032-working-habits.md) — The default loop works the way pil did (amended 2026-10-17: a lean profile for sessions nobody approves, and a full one; 2026-10-18: the lean prompt carries AGENTS.md, this repository's completeness rules are in its own init.scm, and sandbox mode's lean prompt and no-change reminder) (amended 2026-12-19: one loop, the lean one; a session a person approves keeps the interactive prompt and every tool; amended 2026-12-19: the measurements can be run again with `test/bench`, ADR 69; the explorer, planner and judge gate removed; the terminal joins lean-tools; 2026-12-20: the quiet loop's switches are removed; 2026-12-21: the reading reminder is given where nobody answers; the rules on code go only where there is code; and a folder without code its own prompt)
+- [0032](./0032-working-habits.md) — The default loop: one loop that says little, who answers decides its prompt and tools, and one table of what was tried and what it showed
 - [0033](./0033-go-126-base.md) — Go 1.26 is the base
 - [0034](./0034-sessions-in-git-worktrees.md) — Sessions in git worktrees (partly implemented: a session in a worktree from the console)
 - [0035](./0035-chat-is-the-way-to-work.md) — A chat is the way to work, and it asks less (amends 17, 18, 30; amended: `approval.commands = "judge-auto"` lets the judge answer security confirms about commands; who answers commands answers all of them, and each task chooses its own)
@@ -64,20 +75,20 @@ the bootstrap's dev tools), which `plan.md` no longer has: read it with
 - [0053](./0053-workflows.md) — Workflows: a trigger (a timetable, an event polled through the guard, Run now), filters, an instruction with the event attached as data, runs going to one task or one per subject, and an outbox for outward actions (amends 49, 30; implemented: the timetable, as ADR 49's amendment of 2026-10-17, slice 0: a login item, the daemon's desktop notices, locked keys said on Home, slice 2: the Workflows page and a daily spend limit, slice 3: workflows that watch pull requests or a command, slice 4: the outbox, slice 5: email through Gmail, and slice 6: the TUI and the command line; the rest not built; amended 2026-12-19: workflows that watch a source and the outbox removed, unused beyond fakes, timetables kept)
 - [0054](./0054-several-hosts-in-one-window.md) — Several hosts in one window: this computer links to another nodwyn as a device of its console, with an invitation made there, keeps the token in its keychain bound to that host, and relays a console's socket to it through its daemon; the sidebar by host, Needs you across hosts, Runs on, Hosts and Add a host (amends 30, 52; implemented; amended: a link that is the person's changes the host's limits, models, default model and default judge, and, after a second click, its approvals and Google Docs uploads, not its policy, its judge's tuning or its providers, unless the host is started with `--no-link-settings`, and never holds a touch; and, from 2026-10-27, the sidebar starts every host folded, this browser remembering the hosts opened; a phone's home host, the TUI and line mode not built; amended 2026-11-15: terminal invitations default to owner access, existing links are authorised in place after destination confirmation, and sensitive setup retains its passkey checks)
 - [0055](./0055-sandbox-mode.md) — Sandbox mode: `nodwyn run --sandbox container` declares the machine a disposable sandbox, as a benchmark's task container is; its tools reach any path but nodwyn's own directories and credential files, what its commands start in the background keeps running, it needs no git repository, and it is unattended and auto-approved; a turn that ends on the model's word is asked once to check its result, and the same call four times in a row warns rather than stops (amends 17, 18, 28, 32)
-- [0056](./0056-managed-child-apps.md) — Withdrawn 2026-11-21: an explicit managed static-app service for children, removed before it was deployed
+- [0056](./0056-managed-child-apps.md) — A managed service for children's apps (withdrawn 2026-11-21, never deployed)
 - [0057](./0057-read-only-calls-run-together.md) — A batch of read-only calls (`fs-read`, `fs-list`, `fs-find`, `index-grep`, `outline`, the git tools) runs concurrently, its budget reserved and its results recorded in the order of the calls; any other batch runs in order (amends 18 and 38)
 - [0058](./0058-apache-licence-and-public-repository.md) — Apache 2.0, and a public repository on GitHub
 - [0059](./0059-website-on-github-pages.md) — A website on GitHub Pages, built from the docs: a guide for the console, standalone and server use, and the repository's docs as the reference
 - [0060](./0060-windows-through-wsl2.md) — Windows through WSL 2 and a Windows browser; route documented, native port deferred, WSL acceptance gate and integration not built
 
 - [0061](./0061-platform-test-runner.md) — Platform-weighted process sharding, a non-race iteration command, and race acceptance before pushes
-- [0062](./0062-the-task-browser.md) — The task's web browser: Raulí's tools as `browser-NAME` primitives across the guard, driving a headless Chromium that reaches only `[browser] sites` in config.toml, through Raulí's request filter and an egress proxy in nodwyn's process; an action on a page asks, pages are `external:web`, screenshots, logins and the live view come later (amends 7, 23)
+- [0062](./0062-the-task-browser.md) — The task's web browser: Raulí's tools as `browser-NAME` primitives across the guard, driving a headless Chromium that reaches only `[browser] sites` in config.toml, through Raulí's request filter and an egress proxy in nodwyn's process; an action on a page asks only with the work box off, pages are `external:web`, screenshots, logins and the live view come later (amends 7, 23)
 - [0063](./0063-live-model-checks.md) — Live model checks: `test/live` behind a `live` build tag, run only by the Gitea runner nightly or `make live` against an endpoint its secrets and variables name, through a recording proxy so nothing kept names the endpoint; scenarios check files, logs and what was sent, never wording
 - [0064](./0064-the-iphone-app.md) — The iPhone app: a SwiftUI client of the console's bridge in `ios/` that pairs by invitation, replicates the console's screens and transcript, and signs in with the person's passkey where the console names it (`nodwyn ui --apple-app`), and is built with the builder's own team; no background notices (amends 52)
 - [0065](./0065-work-runs-in-boxes.md) — The model's work runs in a box: every command, background process and terminal in an operating-system sandbox (Seatbelt on macOS, bubblewrap on Linux) that reads the system and the workspace, writes the whole workspace (amended 2026-12-17: only git's hooks and configuration and nodwyn's own state stay read-only; amended 2026-12-18: the file tools ask about a write only there), and reaches the network through the session's proxy alone; nothing in it is asked, a host the project was not allowed waits for the person or the judge (`approval.network`), no box means no commands, and the browser goes on the DevTools pipe with localhost meaning the box (amends 2, 17, 35, 48, 55, 62; amended 2026-12-19: one workspace policy for the file tools and the box; a box apart for a local MCP server, and on macOS a box reads other processes' environments; amended 2026-12-21: a folder without git has undo and review)
 - [0066](./0066-held-results.md) — A result can be held unread: `hold` runs a tool call and keeps its result by id, `held-check` has the judge screen it for text that tries to direct an agent (or answer a question about it) without the model reading it, and `held-read` reads it unless the screen flagged it; offered where the judge's tools are (amends 20; amended 2026-12-19: experimental, and off)
 - [0067](./0067-the-terminal-ui-is-removed.md) — The full-screen terminal client is removed: line mode is the terminal client and the console the rest, as every RPC method the TUI called has another client (amends 11, 21, 30)
-- [0068](./0068-one-current-reference.md) — One current reference (the manual), and history kept as history (amended 2026-12-19: the books' primitive table is generated)
+- [0068](./0068-one-current-reference.md) — One current reference (the manual), one page of rules in force, records edited in place, and history kept as history
 - [0069](./0069-the-benchmark-is-in-the-repository.md) — The benchmark is in the repository: `test/bench` (`make bench`) runs `nodwyn run` on commit-bench commits and SWE-bench Verified instances, grades each by the commit's tests or SWE-bench's evaluation, and writes results as JSONL with a summary and an A/B comparison (a variant's Scheme or build, an exact sign test); the endpoint comes from `NODWYN_BENCH_*`, and nothing committed or kept to share names it (amends 32) (amended 2026-12-21: everyday tasks on documents, spreadsheets and folders, graded by code that reads the folder, and a variant with the prompt and tools of a session a person answers)
 - [0070](./0070-documents-with-nothing-installed.md) — Documents with nothing installed: PDF read by PDFium as WebAssembly in the binary, sandboxed and bounded, never `pdftotext`; `fs-read` reads the documents in the folder, through the checks of any read, and the file tools refuse to write one as text; `doc-export` writes Markdown to `.docx` itself, pandoc staying for the other formats; a scan goes to a model that takes images as its pages, after the confirm an image has, or is read here by `tesseract` where installed; the console opens a task's documents as pictures, tables and text the daemon made (`document.preview`) (amends 22)
 - [0071](./0071-a-folder-and-its-models-carry-a-label.md) — A folder and its models carry a label: a task that can read a labelled folder asks only models with the label, checked by the host before a request is sent, and may hand work to any of them; `local` also closes the network, with nobody asked (amends 27, 47, 65)

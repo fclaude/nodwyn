@@ -1,21 +1,10 @@
 # ADR 0011: Terminal stack
 
-- Status: accepted
+- Status: **retired** 2026-12-19, with the terminal client it was for (ADR 67)
 - Date: 2026-09-20
 
-## Context
-SPEC names "bubbletea + crossterm". crossterm is a Rust crate.
+The full-screen terminal client was built on bubbletea, bubbles and lipgloss, kept
+to its own package. What is left of the Charm libraries is the terminal emulator
+behind the model's terminal (ADR 48), which the boundary lint keeps out of the core.
 
-## Decision
-bubbletea + bubbles + lipgloss, confined to `internal/frontend/tui`. bubbletea
-owns the terminal in Go; nothing is missing.
-
-## Consequences
-- The boundary lint (ADR 10) keeps charmbracelet packages out of the core.
-
-## Amendment 2026-12-19: no client is left
-
-The full-screen terminal client was removed (ADR 67), and bubbletea, bubbles
-and lipgloss with it. The Charm packages left are the terminal emulator the
-experimental terminal uses (ADR 48), still kept out of the core by the
-boundary lint.
+The full text: `git show 5872c3d1:docs/adr/0011-terminal-stack.md`.

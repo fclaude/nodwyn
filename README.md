@@ -108,6 +108,7 @@ servers, workflows and the rest.
 |---|---|
 | [The website](https://nodwyn.com/) | A guide to the console, running it standalone and running it on a server, with screenshots; the reference below is on it too |
 | [docs/manual.md](docs/manual.md) | How to use nodwyn, and how to read the code: the one current reference |
+| [docs/rules.md](docs/rules.md) | The rules in force, on one page: what asks you, what is refused, keys, models, phones and runs |
 | [docs/clients.md](docs/clients.md) | What each client (the console, line mode, the CLI, the iPhone app) can do |
 | [docs/adr/](docs/adr/) | The decisions, one file each, with why |
 | [docs/scheme.md](docs/scheme.md) | The Scheme dialect the agent is written in |

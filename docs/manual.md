@@ -3,6 +3,8 @@
 This manual covers how to read the code and how to use nodwyn. If you're
 starting with the console, the [website's guide](https://nodwyn.com/)
 walks through a first task with screenshots. It is the one current reference:
+what asks you, what is refused and who may do what are on one page, [the
+rules in force](rules.md);
 what each client can do is in [clients.md](clients.md), the protocol in
 [protocol.md](protocol.md), the Scheme in [scheme.md](scheme.md), and why
 things work the way they do in the [decision records](adr/). The v0
@@ -530,10 +532,11 @@ is cut at 256 KiB alone. A lean session's model also reads the result's note
 from `/tmp` (the files never reach the repository's diff); a command that
 names a path outside the repository, `$TMPDIR` and `/tmp` is refused, and the
 model is told nothing of it ran. For a server, a watcher or a
-program to talk to, the model has `shell-start` (asks, like `shell-exec`),
+program to talk to, the model has `shell-start`,
 `shell-read` to see new output (optionally waiting up to 60 s),
-`shell-send` to type into it (asks every time: typing into a shell is running
-commands), and `shell-stop`. At most four run at once, each keeps its latest
+`shell-send` to type into it, and `shell-stop`. In the work box none of them
+asks; with the box off, starting a program and typing into it ask, since typing
+into a shell is running commands. At most four run at once, each keeps its latest
 1 MiB of output, and all of them are stopped when the session closes. They
 run in their own process group; if nodwyn itself is killed, they are not
 cleaned up.
@@ -2256,11 +2259,10 @@ browser starts at the first call and closes with the task.
 
 - **Reading asks nothing.** Opening a listed page, reading it, scrolling,
   going back and waiting run without a question.
-- **Acting asks every time.** A click, typing, a key press or a choice in a
-  list can pay, delete or send what was typed, so each asks, naming the page
-  and the element (`button "Pay now"`) and what is typed. `[approval]
-  commands` decides who answers, the judge by default, as for an MCP tool
-  that acts.
+- **Acting asks nothing in the work box.** A click, typing, a key press or a
+  choice in a list goes ahead: the browser holds none of your sign-ins, and
+  reaches only the hosts allowed. With the box off each asks you, naming the
+  page and the element (`button "Pay now"`) and what is typed.
 - **Only the listed sites.** Every request a page makes (the page, its
   scripts, images, frames and fetches) is checked before it is sent, and the
   browser's only way out is a proxy inside nodwyn that lets through the

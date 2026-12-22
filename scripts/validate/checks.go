@@ -188,7 +188,7 @@ func docRules(base string, changed []string) []result {
 	var out []result
 	has := func(p string) bool { return slices.Contains(changed, p) }
 	if has("internal/loop/prompts.scm") && !has("docs/adr/0032-working-habits.md") {
-		out = append(out, result{status: "WARN", name: "prompts", detail: "internal/loop/prompts.scm changed without an ADR 32 amendment: a working rule you added says there which failure it comes from"})
+		out = append(out, result{status: "WARN", name: "prompts", detail: "internal/loop/prompts.scm changed without ADR 32: a working rule you added gets its row there, with the failure it comes from"})
 	}
 	if has("docs/protocol.schema.json") && !has("docs/protocol.md") {
 		out = append(out, result{status: "WARN", name: "protocol", detail: "the wire schema changed and docs/protocol.md did not: new methods and fields are described there"})

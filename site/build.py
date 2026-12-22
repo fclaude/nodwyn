@@ -50,6 +50,7 @@ GUIDE = [
 # sidebar). A title of None is the document's own first heading.
 REFERENCE = [
     ("docs/manual.md", "Manual", "Manual"),
+    ("docs/rules.md", "Manual", "The rules in force"),
     ("docs/browser.md", "Manual", "The console, in detail"),
     ("docs/app.md", "Manual", "The app and its window"),
     ("docs/windows.md", "Manual", "Windows through WSL 2"),

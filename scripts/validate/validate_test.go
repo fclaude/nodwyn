@@ -329,7 +329,7 @@ func TestDoubleIsNotNegative(t *testing.T) {
 	}
 }
 
-// A prompt change without an ADR 32 amendment, a wire change without its
+// A prompt change without ADR 32, a wire change without its
 // description and code without a test are each said; a change that brings
 // them is not.
 func TestDocRulesSayWhatIsMissing(t *testing.T) {
