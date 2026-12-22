@@ -639,7 +639,7 @@ func TestAnEverydayTaskIsRunAndGraded(t *testing.T) {
 	for _, tool := range first.Tools {
 		tools = append(tools, tool.Function.Name)
 	}
-	if !strings.HasPrefix(first.Messages[0].Content, "You are nodwyn, a coding agent") || !slices.Contains(tools, "fs-write") || slices.Contains(tools, "term-type") {
+	if !strings.HasPrefix(first.Messages[0].Content, "You are nodwyn, working in the folder at ") || !slices.Contains(tools, "fs-write") || slices.Contains(tools, "term-type") {
 		t.Errorf("the variant's prompt begins %.60q with the tools %v", first.Messages[0].Content, tools)
 	}
 	if text := string(srv.Requests[0].Raw); !strings.Contains(text, "Teodor says the March total in budget.csv is wrong") {
