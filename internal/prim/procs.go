@@ -25,7 +25,11 @@ const (
 	procSettle     = 1 * time.Second // how long shell-start waits for first output
 	procMaxWait    = 600             // seconds shell-read may wait: a whole test suite, read once
 	procStopGrace  = 2 * time.Second // SIGTERM, then SIGKILL
-	procMaxText    = termMaxText     // the most one shell-send types
+	// procKillSeen is how long the end a SIGKILL brings may take to be seen.
+	// It costs nothing when the computer is idle; on a busy one a second was
+	// not enough, and shell-stop said that what it had killed was running.
+	procKillSeen = 5 * time.Second
+	procMaxText  = termMaxText // the most one shell-send types
 )
 
 // Procs holds a session's background processes: those shell-start started,
