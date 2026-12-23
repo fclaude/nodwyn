@@ -1415,9 +1415,9 @@ gives it the lean prompt and tools; `(define lean-tools (append lean-tools
 '("fs-read")))` adds a tool to the lean prompt, which then says the model can
 read files.
 
-### 9.9 Workflow programs
+### 9.9 A schedule's program
 
-A timetable can run a saved Scheme program instead of
+A schedule can run a saved Scheme program instead of
 sending a message (ADR 53, amended 2026-11-11). Choose **Run Scheme** in the
 console's **Run type** field. The editor highlights syntax; saving parses
 the source without running it. The harness evaluates every expression in
@@ -1425,7 +1425,7 @@ order and records the source and final value as `eval.req` and `eval.result`;
 `display` output also appears in the task. There is no implicit model request:
 
 ```scheme
-(display "Workflow ran")
+(display "The schedule ran")
 (+ 20 22)
 ```
 
@@ -1440,15 +1440,15 @@ The program has an active harness turn, so the loop's `add-message`,
 `turn-start` resets the session's per-turn habits with an empty request;
 the default `nodwyn-turn` is not called. The program runs with user origin:
 it is authored by the person saving the schedule through the same local
-or passkey-authorised API as a message timetable, in the task's log,
+or passkey-authorised API as a schedule's message, in the task's log,
 never read from a repository file. The guard, approvals, budget
 and cancellation still apply.
 
-**Run now** runs a timetable's program. A run
+**Run now** runs a schedule's program. A run
 performs real actions under the task's approvals. Definitions remain in
 the open session's interpreter and reset when it resumes; persist needed
 state through the guarded file tools. No new Scheme primitive schedules or
-edits a timetable.
+edits a schedule.
 
 ## 10. Not in nodwyn Scheme
 

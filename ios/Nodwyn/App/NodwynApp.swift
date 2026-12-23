@@ -36,7 +36,7 @@ final class AppModel {
 
     enum Route: Hashable {
         case task(String)
-        case workflows
+        case schedules
         case search
         case settings
         case hosts

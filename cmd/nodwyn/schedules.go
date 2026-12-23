@@ -8,30 +8,30 @@ import (
 	"time"
 
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
-	"github.com/fclaude/nodwyn/internal/frontend/workflows"
+	"github.com/fclaude/nodwyn/internal/frontend/schedules"
 )
 
-// workflows lists the daemon's timetables (scheduled tasks), and pauses,
-// resumes or runs one now:
+// schedules lists the tasks that start by themselves, and pauses, resumes
+// or runs one now:
 //
-//	nodwyn workflows [list]
-//	nodwyn workflows pause|resume|run REF
+//	nodwyn schedules [list]
+//	nodwyn schedules pause|resume|run REF
 //
 // REF is the reference in brackets in the list, or the end of it. It lists
-// what the console's Workflows page lists. A timetable is made in the console
+// what the console's Schedules page lists. A schedule is made in the console
 // (ADR 53).
-func (c *cli) workflows() error {
-	if err := c.rejectGlobals("workflows: put --%s after workflows"); err != nil {
+func (c *cli) schedules() error {
+	if err := c.rejectGlobals("schedules: put --%s after schedules"); err != nil {
 		return err
 	}
-	return workflowsCommand(c.rest(), "workflows", func(ctx context.Context, client *rpc.Client, args []string) error {
-		listing, err := workflows.Read(ctx, client)
+	return schedulesCommand(c.rest(), func(ctx context.Context, client *rpc.Client, args []string) error {
+		listing, err := schedules.Read(ctx, client)
 		if err != nil {
 			return err
 		}
 		switch {
 		case len(args) == 0 || (len(args) == 1 && args[0] == "list"):
-			fmt.Print(listing.Workflows())
+			fmt.Print(listing)
 			return nil
 		case len(args) == 2 && (args[0] == "pause" || args[0] == "resume" || args[0] == "run"):
 			msg, err := listing.Act(ctx, client, args[1], args[0])
@@ -41,14 +41,14 @@ func (c *cli) workflows() error {
 			fmt.Println(msg)
 			return nil
 		}
-		return fmt.Errorf("workflows: use nodwyn workflows, or nodwyn workflows pause|resume|run REF")
+		return fmt.Errorf("schedules: use nodwyn schedules, or nodwyn schedules pause|resume|run REF")
 	})
 }
 
-// workflowsCommand connects to the running daemon (--socket PATH, else the
+// schedulesCommand connects to the running daemon (--socket PATH, else the
 // default) and runs do with the arguments left after the flag.
-func workflowsCommand(args []string, name string, do func(context.Context, *rpc.Client, []string) error) error {
-	flags := flag.NewFlagSet(name, flag.ContinueOnError)
+func schedulesCommand(args []string, do func(context.Context, *rpc.Client, []string) error) error {
+	flags := flag.NewFlagSet("schedules", flag.ContinueOnError)
 	socket := flags.String("socket", "", "the daemon's Unix socket")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -64,7 +64,7 @@ func workflowsCommand(args []string, name string, do func(context.Context, *rpc.
 	defer cancel()
 	client, err := rpc.Dial(ctx, *socket)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s needs a running nodwyn daemon: nodwyn app, nodwyn chat or nodwyn daemon starts one\n", name)
+		fmt.Fprintln(os.Stderr, "schedules needs a running nodwyn daemon: nodwyn app, nodwyn chat or nodwyn daemon starts one")
 		return err
 	}
 	defer client.Close()

@@ -1,9 +1,9 @@
-// Package workflows is what the command line (nodwyn workflows) takes of
-// ADR 53: reading the daemon's timetables, which are scheduled tasks, saying
+// Package schedules is what the command line (nodwyn schedules) takes of
+// ADR 53: reading which of the daemon's tasks have a schedule, saying
 // them in words, and acting on them by a short reference. The daemon says the
 // sentences and statuses; this only lays them out, so the console and the CLI
 // tell the same story.
-package workflows
+package schedules
 
 import (
 	"context"
@@ -35,10 +35,10 @@ func plural(n int) string {
 	return "s"
 }
 
-// Listing is what the console's Workflows page holds: the timetables
-// (scheduled tasks) that are not archived.
+// Listing is what the console's Schedules page holds: the tasks with a
+// schedule that are not archived.
 type Listing struct {
-	Timetables []rpc.SessionInfo
+	Tasks []rpc.SessionInfo
 }
 
 // Read reads a Listing from the daemon.
@@ -50,13 +50,13 @@ func Read(ctx context.Context, c Caller) (Listing, error) {
 	}
 	for _, s := range sessions {
 		if s.Schedule != nil && s.Schedule.Definition != nil && !s.Archived {
-			l.Timetables = append(l.Timetables, s)
+			l.Tasks = append(l.Tasks, s)
 		}
 	}
 	return l, nil
 }
 
-// name is what a timetable is called: its task's title, else its first
+// name is what a schedule is called: its task's title, else its first
 // message.
 func name(s rpc.SessionInfo) string {
 	if s.Title != "" {
@@ -65,18 +65,18 @@ func name(s rpc.SessionInfo) string {
 	return s.FirstMessage
 }
 
-// Workflows says every timetable, one block each.
-func (l Listing) Workflows() string {
-	if len(l.Timetables) == 0 {
-		return "No timetables. One starts from Home's Schedule dialog or a task's Schedule….\n"
+// String says every schedule, one block each.
+func (l Listing) String() string {
+	if len(l.Tasks) == 0 {
+		return "No schedules. One starts from Home's Schedule dialog or a task's Schedule….\n"
 	}
 	var b strings.Builder
-	for i, s := range l.Timetables {
+	for i, s := range l.Tasks {
 		if i > 0 {
 			b.WriteString("\n")
 		}
 		sc := s.Schedule
-		fmt.Fprintf(&b, "%s  [%s]  a timetable: the runs go into this task\n", name(s), Ref(s.ID))
+		fmt.Fprintf(&b, "%s  [%s]\n", name(s), Ref(s.ID))
 		fmt.Fprintf(&b, "  %s\n", sc.Sentence)
 		switch {
 		case sc.Definition.Paused:
@@ -104,23 +104,23 @@ func (l Listing) Workflows() string {
 	return b.String()
 }
 
-// Act pauses, resumes or runs now the timetable a reference names, and says
+// Act pauses, resumes or runs now the schedule a reference names, and says
 // what was done.
 func (l Listing) Act(ctx context.Context, c Caller, ref, action string) (string, error) {
-	var tables []rpc.SessionInfo
-	for _, s := range l.Timetables {
+	var found []rpc.SessionInfo
+	for _, s := range l.Tasks {
 		if ref != "" && strings.HasSuffix(s.ID, ref) {
-			tables = append(tables, s)
+			found = append(found, s)
 		}
 	}
-	switch len(tables) {
+	switch len(found) {
 	case 0:
-		return "", fmt.Errorf("no timetable ends with %q: the list shows each one's reference in brackets", ref)
+		return "", fmt.Errorf("no schedule ends with %q: the list shows each one's reference in brackets", ref)
 	case 1:
 	default:
-		return "", fmt.Errorf("%q ends %d timetables: give more of it", ref, len(tables))
+		return "", fmt.Errorf("%q ends %d schedules: give more of it", ref, len(found))
 	}
-	s := tables[0]
+	s := found[0]
 	switch action {
 	case "pause", "resume":
 		if err := c.Call(ctx, "schedule.pause", map[string]any{"id": s.ID, "paused": action == "pause"}, nil); err != nil {
@@ -133,5 +133,5 @@ func (l Listing) Act(ctx context.Context, c Caller, ref, action string) (string,
 		}
 		return name(s) + ": a run started.", nil
 	}
-	return "", fmt.Errorf("a timetable is paused, resumed or run now, not %q", action)
+	return "", fmt.Errorf("a schedule is paused, resumed or run now, not %q", action)
 }

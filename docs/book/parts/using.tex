@@ -306,7 +306,7 @@ provider that cannot read one refuses that request, and the turn says so
   Over https the console is also an app: the phone adds it to its Home
   Screen, where it opens full screen and says when a task needs an answer.
 \item[Several hosts] A laptop's window can show an always-on server's
-  tasks beside its own (\adr{54}). Hosts \textrightarrow{} Add a host links
+  tasks beside its own (\adr{54}). Computers \textrightarrow{} Add a computer links
   the laptop to the server with its address and an invitation made there,
   choosing names automatically unless the person supplies them, as a device of
   the server's console; the link's token stays in the laptop's keychain.
@@ -1113,7 +1113,7 @@ the request into a schedule with the same folder or worktree, model, helpers
 and judge, and asks for the message in its own form. \textbf{Run type} also
 offers \textbf{Run Scheme}: a program evaluated directly in the task's harness,
 with a highlighted editor and syntax checked on save. For a first check,
-\texttt{(display "Workflow ran")} followed by \texttt{(+ 20 22)} prints the
+\texttt{(display "The schedule ran")} followed by \texttt{(+ 20 22)} prints the
 text and returns 42 without a model. \textbf{Run now} executes it with normal
 approvals, limits, Stop and history. A program asks a model explicitly with
 \texttt{add-message} and \texttt{model-turn}. Definitions last while the task
@@ -1129,11 +1129,11 @@ in this computer's named zone, and refuses what a schedule cannot be before it
 is saved. If saving fails, the dialog keeps the draft so you can correct it and
 try again. A new schedule first runs at its first time after now. The task's
 \textbf{Schedule\ldots} also lists recent runs: when, how each ended or why
-it was skipped, and its cost. The \textbf{Workflows} page lists every
+it was skipped, and its cost. The \textbf{Schedules} page lists every
 schedule with what today's runs cost, beside a daily spend limit that skips
-the rest of a day's times once reached (\adr{53}). \textbf{New timetable}
+the rest of a day's times once reached (\adr{53}). \textbf{New schedule}
 opens the Schedule dialog on Home, after asking for a folder if one is needed.
-\texttt{nodwyn workflows} lists the timetables in the daemon's words and
+\texttt{nodwyn schedules} lists them in the daemon's words and
 pauses, resumes or runs one now by a reference in brackets. Workflows that
 watched pull requests, Gmail or a command, and the outbox of answers they
 held, were removed on 2026-12-19: nobody had used them outside the test

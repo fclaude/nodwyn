@@ -60,8 +60,8 @@ the turn did.
 `, false},
 	{"undo", "put back a file's newest kept version", `nodwyn [--repo PATH] undo FILE
 `, false},
-	{"workflows", "list the scheduled tasks, or pause, resume or run one", `nodwyn workflows
-nodwyn workflows pause|resume|run REF
+	{"schedules", "list the tasks that start by themselves, or pause, resume or run one", `nodwyn schedules
+nodwyn schedules pause|resume|run REF
 `, true},
 	{"", "Models, keys and tools", "", false},
 	{"credential", "the keys and accounts in the keychain, never shown", `nodwyn credential [list]

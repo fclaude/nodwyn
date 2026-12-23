@@ -1,6 +1,6 @@
 # Models, keys and folders
 
-Four pages hold what nodwyn knows about the world: Settings for models and choices, Connections for keys and tools, Workspaces for folders, and Hosts for other nodwyns. This page goes through the first three.
+Four pages hold what nodwyn knows about the world: Settings for models and choices, Connections for keys and tools, Workspaces for folders, and Computers for other nodwyns. This page goes through the first three.
 
 ## Settings
 

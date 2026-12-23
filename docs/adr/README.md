@@ -68,7 +68,7 @@ is at `git show add368d6^:plan.md`.
 - [0050](./0050-retrieval.md) — Retrieval: `index-search` over the repository, the conversation and, when allowed, earlier tasks; embeddings not built
 - [0051](./0051-task-memory.md) — Task memory: a card for each turn, the compaction notes and the events' words, kept beside the log
 - [0052](./0052-the-console-installs-on-a-phone.md) — The console installs on a phone as a web app, and tells a paired browser by Web Push while nodwyn is closed
-- [0053](./0053-workflows.md) — Workflows: timetables running a message or a Scheme program, a daily spend limit, a login item and desktop notices
+- [0053](./0053-workflows.md) — Schedules: a message or a Scheme program, a daily spend limit, a login item and desktop notices
 - [0054](./0054-several-hosts-in-one-window.md) — Several hosts in one window: links between nodwyns, with owner access or tasks only, and why a link is trusted less than a passkey
 - [0055](./0055-sandbox-mode.md) — Sandbox mode: a run on a disposable machine, unattended and with no box of its own
 - [0056](./0056-managed-child-apps.md) — A managed service for children's apps (withdrawn 2026-11-21, never deployed)

@@ -1,4 +1,4 @@
-// A run's two forms share one editor in the timetable's Schedule dialog.
+// A run's two forms share one editor in the Schedule dialog.
 // The textarea remains the editable, accessible source of truth; the layer
 // beneath it only colours text nodes, so even unfinished or hostile Scheme
 // cannot become markup or change the text that is saved.

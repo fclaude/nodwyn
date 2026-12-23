@@ -54,7 +54,7 @@ var commands = map[string]func(*cli) error{
 	"trust":      (*cli).trust,
 	"hosts":      (*cli).hosts,
 	"startup":    (*cli).startup,
-	"workflows":  (*cli).workflows,
+	"schedules":  (*cli).schedules,
 	"repl":       (*cli).repl,
 	"eval":       (*cli).eval,
 }
@@ -157,6 +157,9 @@ func (c *cli) run() error {
 	case name == "licenses":
 		fmt.Print(licenseText())
 		return nil
+	}
+	if name == "workflows" {
+		name = "schedules" // its name until 2026-12, which a script may hold
 	}
 	handler, ok := commands[name]
 	if !ok {

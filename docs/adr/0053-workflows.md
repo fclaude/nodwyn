@@ -1,4 +1,4 @@
-# ADR 0053: Workflows: timetables, a daily spend limit, and a daemon that keeps running
+# ADR 0053: Schedules: a message or a program, a daily spend limit, and a daemon that keeps running
 
 - Status: **accepted**, as it stands on 2026-12-22; workflows that watched a source, and
   the outbox, were built and then removed
@@ -9,9 +9,9 @@
 
 The parts keep the numbers other files cite.
 
-### 1. A workflow is a timetable
+### 1. A schedule is when a task runs, and what it does
 
-It is a scheduled task (ADR 49): when it runs, and what it does. All its runs go to that
+It belongs to a task (ADR 49). All its runs go to that
 one task, and its definition is in that task's log. There is no second record to keep in
 step.
 
@@ -42,10 +42,10 @@ cron.
 - **7.** An outbox held an answer until the person posted it.
 - **8.** Each such workflow had a log of its own.
 
-### 9. No model or repository makes a workflow
+### 9. No model or repository makes a schedule
 
 An injected instruction wants nothing more than to run again. This computer makes,
-changes and resumes a timetable, and so do a phone with the person's passkey and a
+changes and resumes a schedule, and so do a phone with the person's passkey and a
 linked nodwyn with the owner's access. An invited phone may pause one or run it now. No
 primitive does any of it.
 
@@ -67,11 +67,11 @@ person's choice, and is not held to it.
 - **A locked keychain holds a run, and does not skip it.** Home says so, and the run goes
   once, late, after the unlock (ADR 49).
 
-### 12. The console has a Workflows page, and the command line follows
+### 12. The console has a Schedules page, and the command line follows
 
-The page lists every timetable with its next run, today's runs and cost, and how the
-last one ended. `nodwyn workflows` lists the same in the daemon's words, and pauses,
-resumes or runs one. A timetable is made only in the console, by the dialog that starts
+The page lists every schedule with its next run, today's runs and cost, and how the
+last one ended. `nodwyn schedules` lists the same in the daemon's words, and pauses,
+resumes or runs one. A schedule is made only in the console, by the dialog that starts
 any task on a schedule, so there stays one way to start a task.
 
 ## Why
@@ -82,12 +82,17 @@ nobody when a run needed them, because the daemon stopped with the app's window.
 
 ## Tried and dropped
 
+- **Three words for one thing.** The page was Workflows, what it listed a timetable, and
+  the dialog that made one Schedule…, from when a workflow could also watch a source. A
+  person who had made a schedule had no reason to look for it under Workflows. The old
+  address and command still work, and old logs keep the word.
+
 - **Workflows on pull requests, Gmail and a command's output, with the outbox**
   (2026-10-17 to 2026-12-19). They were built and tested against stand-ins, and nothing
   records a use beyond the tests. Code nobody runs still has to be kept working, reviewed
   and explained. It is in git: bringing it back is a revert, and wants the record of the
   use that asks for it.
-- **A workflow log for a timetable:** its task's log already holds its runs, skips and
+- **A log of its own for a schedule:** its task's log already holds its runs, skips and
   sums.
 - **A cron line, a zone for each workflow, one workflow starting another:** not proposed.
 
@@ -102,7 +107,7 @@ nobody when a run needed them, because the daemon stopped with the app's window.
 ## When it changed
 
 - **2026-10-17:** built in slices. Slice 0 is the login item, the notices and the locked
-  keychain (§11); slice 2 the Workflows page and the daily limit (§10, §12); slices 3 to
+  keychain (§11); slice 2 the page and the daily limit (§10, §12); slices 3 to
   5 the watchers, the outbox and Gmail, since removed; slice 6 the command line (§12).
 - **2026-11-11:** a run is a message or a Scheme program (§1).
 - **2026-12-19:** workflows that watch a source, and the outbox, removed (§4 to §8).

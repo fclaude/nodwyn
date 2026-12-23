@@ -14,18 +14,18 @@ struct PageHeader: View {
     }
 }
 
-// WorkflowsView is the console's Workflows page as a paired device has it
-// (protocol.md, ADR 53): every timetable, which is a scheduled task, with
+// SchedulesView is the console's Schedules page as a paired device has it
+// (protocol.md, ADR 53): every task that starts by itself, with
 // when it runs next and today's runs, to pause, resume or run now. Making
 // and changing one stays with the console.
-struct WorkflowsView: View {
+struct SchedulesView: View {
     @Environment(AppModel.self) private var app
     let desk: Desk
     @State private var error: String?
     private var conn: Connection { desk.conn }
-    // timetables are the tasks with a schedule, as session.list says them:
+    // scheduled are the tasks with a schedule, as session.list says them:
     // those not archived first, by name.
-    private var timetables: [Session] {
+    private var scheduled: [Session] {
         desk.all.filter { !$0.raw["schedule"]["definition"].isNull }
             .sorted { ($0.archived ? 1 : 0, $0.title) < ($1.archived ? 1 : 0, $1.title) }
     }
@@ -33,10 +33,10 @@ struct WorkflowsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(title: "Workflows", lede: "Timetables: each sends a message or runs a Scheme program in its task when its time comes. Make or change one in the console.")
+                PageHeader(title: "Schedules", lede: "Each sends a message or runs a Scheme program in its task when its time comes. Make or change one in the console.")
                 if let error { Banner(text: error, bad: true) { self.error = nil } }
-                if timetables.isEmpty { Text("No timetables yet.").font(Face.sans(16)).foregroundStyle(Ink.muted) }
-                ForEach(timetables) { s in
+                if scheduled.isEmpty { Text("No schedules yet.").font(Face.sans(16)).foregroundStyle(Ink.muted) }
+                ForEach(scheduled) { s in
                     let sc = s.raw["schedule"]
                     let d = sc["definition"]
                     let paused = d["paused"].bool
@@ -159,7 +159,7 @@ struct HostsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(title: "Hosts", lede: "The nodwyn consoles this phone is paired with.")
+                PageHeader(title: "Computers", lede: "The nodwyn consoles this phone is paired with.")
                 ForEach(app.hosts.hosts) { h in
                     Card {
                         HStack {

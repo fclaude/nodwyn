@@ -1,4 +1,4 @@
-package workflows
+package schedules
 
 import (
 	"context"
@@ -23,7 +23,7 @@ func (f *fakeCaller) Call(_ context.Context, method string, params, result any) 
 	return nil
 }
 
-func timetableAnswer() map[string]any {
+func scheduleAnswer() map[string]any {
 	return map[string]any{"session.list": []map[string]any{
 		{"id": "20261018T010101Z-aaaabbbb1111", "title": "Release notes", "archived": false, "schedule": map[string]any{
 			"definition": map[string]any{"message": "Draft them.", "paused": false, "day_cost": 3.0, "actor": "x"},
@@ -35,16 +35,16 @@ func timetableAnswer() map[string]any {
 	}}
 }
 
-// The timetables (scheduled tasks) are listed as the console's page lists
+// The tasks with a schedule are listed as the console's page lists
 // them, and acted on by the reference the list shows.
-func TestTimetablesAreListedAndActedOn(t *testing.T) {
-	c := &fakeCaller{answer: timetableAnswer()}
+func TestSchedulesAreListedAndActedOn(t *testing.T) {
+	c := &fakeCaller{answer: scheduleAnswer()}
 	l, err := Read(context.Background(), c)
-	if err != nil || len(l.Timetables) != 1 {
+	if err != nil || len(l.Tasks) != 1 {
 		t.Fatalf("%+v %v", l, err)
 	}
-	out := l.Workflows()
-	for _, want := range []string{"Release notes  [bbbb1111]  a timetable", "Tuesdays and Thursdays at 15:00", "Next: Tue 20 Oct 15:00", "Today: 1 run · $0.310 of $3.00 a day · Last: Finished (Run now)"} {
+	out := l.String()
+	for _, want := range []string{"Release notes  [bbbb1111]\n", "Tuesdays and Thursdays at 15:00", "Next: Tue 20 Oct 15:00", "Today: 1 run · $0.310 of $3.00 a day · Last: Finished (Run now)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the list has no %q:\n%s", want, out)
 		}
@@ -59,9 +59,9 @@ func TestTimetablesAreListedAndActedOn(t *testing.T) {
 		t.Fatalf("%q %v", msg, err)
 	}
 	if _, err := l.Act(context.Background(), c, "aaaabbbb1111", "check"); err == nil {
-		t.Error("a timetable was checked")
+		t.Error("a schedule was checked")
 	}
-	if _, err := l.Act(context.Background(), c, "nothing", "pause"); err == nil || !strings.Contains(err.Error(), "no timetable ends with") {
+	if _, err := l.Act(context.Background(), c, "nothing", "pause"); err == nil || !strings.Contains(err.Error(), "no schedule ends with") {
 		t.Errorf("a reference that means nothing: %v", err)
 	}
 	if _, err := l.Act(context.Background(), c, "", "pause"); err == nil {
@@ -74,7 +74,7 @@ func TestTimetablesAreListedAndActedOn(t *testing.T) {
 	if strings.Join(c.calls[len(c.calls)-2:], ",") != "schedule.pause,schedule.run" {
 		t.Fatal(c.calls)
 	}
-	if !strings.Contains((Listing{}).Workflows(), "No timetables") {
+	if !strings.Contains((Listing{}).String(), "No schedules") {
 		t.Error("an empty list is not said")
 	}
 }

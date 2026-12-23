@@ -1,6 +1,6 @@
-# Schedules and workflows
+# Schedules
 
-A task can start by itself, on a schedule. You set one up on Home or on a task, and the Workflows page lists them all.
+A task can start by itself, on a schedule. You set one up on Home or on a task, and the Schedules page lists them all.
 
 ## A schedule
 
@@ -12,7 +12,7 @@ limits and Stop button. Saving checks syntax; **Run now** executes it and
 shows its output and returned value in the task. For a first check:
 
 ```scheme
-(display "Workflow ran")
+(display "The schedule ran")
 (+ 20 22)
 ```
 
@@ -30,14 +30,14 @@ If saving fails, the dialog shows the error and keeps your draft so you can corr
 
 Scheduled runs happen in the daemon, so they need it to be running. Settings › General › **While you're away** › **Start at login** keeps it going after you close the window, and on a computer nobody logs in to, [the server page](server.html) shows how to have it start at boot. If the keychain has a passphrase, a daemon that started by itself is locked, and a run that needs a key waits until you unlock it from Home, once. It then runs once, late.
 
-## Workflows
+## The Schedules page
 
-Workflows is a page for everything that starts without you.
+Schedules is the page for everything that starts without you.
 
-![Workflows](shot:workflows)
+![Schedules](shot:schedules)
 
-It lists every timetable: when it runs next, today's runs and spend against the daily spend limit you can set, and how the latest one ended. Each can be paused, resumed or run right now, and **Schedule…** opens its dialog.
+It lists every schedule: when it runs next, today's runs and spend against the daily spend limit you can set, and how the latest one ended. Each can be paused, resumed or run right now, and **Schedule…** opens its dialog.
 
-**New timetable** opens the Schedule dialog on Home. If you haven't chosen a folder, Home asks you to add one first.
+**New schedule** opens the Schedule dialog on Home. If you haven't chosen a folder, Home asks you to add one first.
 
-From a terminal, `nodwyn workflows` lists them, and `nodwyn workflows pause`, `resume` or `run` acts on one.
+From a terminal, `nodwyn schedules` lists them, and `nodwyn schedules pause`, `resume` or `run` acts on one.

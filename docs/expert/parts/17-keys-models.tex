@@ -756,8 +756,8 @@ locked period when a locked keychain skips a scheduled run. Given a pusher
 itself for those that chose it, and the held run, unless a window that says so
 (session.showing) shows the task or is open on that device.
 
-\paragraph{A timetable's program (\adr{53}).}
-A timetable chooses exactly one message or \texttt{program}, at most 1 MiB.
+\paragraph{A schedule's program (\adr{53}).}
+A schedule chooses exactly one message or \texttt{program}, at most 1 MiB.
 Saving a program reads Scheme syntax without executing it, and the console's
 Schedule dialog edits it in a highlighted textarea. The program is authored
 by the person saving the schedule through the local or passkey-authorised
@@ -767,8 +767,8 @@ budget, cancellation, worktree catch-up and run markers. The host records
 eval.req and eval.result, resets turn-start with an empty request and calls
 no default strategy. Thus model-turn and the context operations work, but no
 model is asked implicitly. Definitions persist only while the interpreter is
-open. The command line lays the timetables out with one package,
-internal/frontend/workflows, from session.list, so it says what the console
+open. The command line lays the schedules out with one package,
+internal/frontend/schedules, from session.list, so it says what the console
 says.
 
 Workflows that watched a source (a forge's pull requests, a Gmail search, a

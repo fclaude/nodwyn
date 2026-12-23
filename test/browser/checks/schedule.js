@@ -26,10 +26,10 @@ check(async () => {
   await page.click("[id='set-approval.writes-ask']");
   await page.click(".save-bar button:has-text('Save')");
   await until('write approval setting saved', async () => sent.of('settings.write').length === 1 && await page.$eval('.save-bar', (el) => el.hidden));
-  // A fresh desk needs a folder before it can create a timetable. New
-  // timetable on Workflows takes the person straight to the folder field.
-  await page.click('.nav-link[href="#/workflows"]');
-  await page.click('#new-workflow');
+  // A fresh desk needs a folder before it can create a schedule. New
+  // schedule on Schedules takes the person straight to the folder field.
+  await page.click('.nav-link[href="#/schedules"]');
+  await page.click('#new-schedule');
   await page.waitForSelector('.add-folder [role=alert]:has-text("Choose a folder first.")', { timeout: 3000 });
   await page.fill('#add-path', repo);
   await page.click('button:text-is("Add this folder")');
@@ -112,19 +112,19 @@ check(async () => {
   await until('card resumed', async () => (await page.locator('[aria-label="Scheduled tasks"] article').textContent()).includes('Next: Tue 20 Oct 2099 15:00'));
   assert.deepStrictEqual(sent.of('schedule.pause').at(-1), { id, paused: false });
   await page.screenshot({ path: `${out}/schedule-home.png` });
-  // The Workflows page lists it, reached from the sidebar and from Home's
+  // The Schedules page lists it, reached from the sidebar and from Home's
   // Scheduled section, with when it runs, the day's limit and its controls.
-  await page.click('[aria-label="Scheduled tasks"] a:text-is("All workflows")');
-  await page.waitForSelector('.workflow-row');
-  const workflow = await page.textContent('.workflow-row');
-  assert.ok(workflow.includes('Write scheduled') && workflow.includes('Tuesdays and Thursdays at 15:00') && workflow.includes('Next: Tue 20 Oct 2099 15:00') && workflow.includes('up to $5.00 a day'), `the Workflows page does not say it: ${workflow}`);
-  assert.strictEqual(await page.getAttribute('.nav-link[href="#/workflows"]', 'aria-current'), 'page', 'the sidebar does not mark the Workflows page');
-  await page.screenshot({ path: `${out}/schedule-workflows.png` });
-  // New timetable starts one on Home, in the Schedule dialog with every
+  await page.click('[aria-label="Scheduled tasks"] a:text-is("All schedules")');
+  await page.waitForSelector('.schedules-row');
+  const listed = await page.textContent('.schedules-row');
+  assert.ok(listed.includes('Write scheduled') && listed.includes('Tuesdays and Thursdays at 15:00') && listed.includes('Next: Tue 20 Oct 2099 15:00') && listed.includes('up to $5.00 a day'), `the Schedules page does not say it: ${listed}`);
+  assert.strictEqual(await page.getAttribute('.nav-link[href="#/schedules"]', 'aria-current'), 'page', 'the sidebar does not mark the Schedules page');
+  await page.screenshot({ path: `${out}/schedule-list.png` });
+  // New schedule starts one on Home, in the Schedule dialog with every
   // choice of a task beside it.
-  await page.click('#new-workflow');
+  await page.click('#new-schedule');
   await page.waitForSelector('dialog.schedule-dialog[open] #schedule-message');
-  assert.strictEqual(await page.evaluate(() => location.hash), '#/', 'New timetable did not go to Home');
+  assert.strictEqual(await page.evaluate(() => location.hash), '#/', 'New schedule did not go to Home');
   await page.click('button[aria-label="Close schedule"]');
   await page.evaluate((hash) => location.hash = hash, taskHash);
   await page.waitForSelector('.task[data-loaded]');
@@ -234,11 +234,11 @@ check(async () => {
   assert.ok(recent.includes('Finished (Run now)'), `the history does not say what came of the run: ${recent}`);
   await page.screenshot({ path: `${out}/schedule-controls.png` });
   await close();
-  // The Workflows page counts today's run, under the day's limit, and says how it ended.
-  await page.evaluate(() => (location.hash = '#/workflows'));
-  await until('the run counted on the Workflows page', async () => (await page.textContent('.workflow-row')).includes('Today: 1 run'), () => page.textContent('.workflow-row'));
-  const counted = await page.textContent('.workflow-row');
-  assert.ok(counted.includes('of $5.00 a day') && counted.includes('Last: Finished (Run now)'), `the Workflows page does not say what today came to: ${counted}`);
+  // The Schedules page counts today's run, under the day's limit, and says how it ended.
+  await page.evaluate(() => (location.hash = '#/schedules'));
+  await until('the run counted on the Schedules page', async () => (await page.textContent('.schedules-row')).includes('Today: 1 run'), () => page.textContent('.schedules-row'));
+  const counted = await page.textContent('.schedules-row');
+  assert.ok(counted.includes('of $5.00 a day') && counted.includes('Last: Finished (Run now)'), `the Schedules page does not say what today came to: ${counted}`);
   await page.evaluate((hash) => (location.hash = hash), taskHash);
   await page.waitForSelector('.task[data-loaded]');
   await manage(); await status("Scheduled");
@@ -254,7 +254,7 @@ check(async () => {
   await close();
   await page.reload(); await ready(page); await page.waitForSelector('.task[data-loaded]');
   await manage(); await status('No schedule');
-  // A timetable also runs Scheme, and saving invalid syntax leaves the
+  // A schedule also runs Scheme, and saving invalid syntax leaves the
   // schedule unchanged. Switching back retains the other draft's text.
   await page.selectOption('#schedule-run-kind', 'scheme');
   await page.fill('#schedule-program', '(');
@@ -291,7 +291,7 @@ check(async () => {
   assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'schedule controls overflow phone');
   await page.selectOption('#schedule-repeat', 'every');
   await page.check('#schedule-window');
-  assert.strictEqual(await page.$eval('dialog.schedule-dialog', (el) => el.scrollWidth > el.clientWidth), false, 'the timetable overflows its dialog on a phone');
+  assert.strictEqual(await page.$eval('dialog.schedule-dialog', (el) => el.scrollWidth > el.clientWidth), false, 'the schedule overflows its dialog on a phone');
   await page.screenshot({ path: `${out}/schedule-phone.png` });
   console.log('schedule create on set days, preview in words, persist, pause, edit to an interval and a monthly rule, resume, run with approval and history, and remove');
 });

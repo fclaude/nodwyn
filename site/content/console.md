@@ -4,7 +4,7 @@ The console is a web app that a daemon serves. `nodwyn app` shows it in a window
 
 ## The sidebar
 
-The sidebar is the same on every page. **New task** is at the top (⌘N on a Mac), and the magnifier next to it searches what your earlier tasks did. Under that, **Needs you** lists the tasks that have stopped to ask something, and below it your folders, each with its tasks. At the bottom are the pages: Connections, Workspaces, Workflows, Hosts and Settings.
+The sidebar is the same on every page. **New task** is at the top (⌘N on a Mac), and the magnifier next to it searches what your earlier tasks did. Under that, **Needs you** lists the tasks that have stopped to ask something, and below it your folders, each with its tasks. At the bottom are the pages: Connections, Workspaces, Schedules, Computers and Settings.
 
 On a phone the sidebar is a drawer, and a pill in the top bar says how many tasks need you. Tap it and you land on the one that's waiting.
 
@@ -30,7 +30,7 @@ A task is a conversation in a folder. The page has the conversation in the middl
 
 ## The other pages
 
-Settings has five tabs: General, Models, Judge, Keys & devices and This browser. Connections holds the keys and the MCP servers. Workspaces lists the folders. Workflows holds the timetables and the watchers. Hosts is where you link other nodwyns, which matters when you run [a server](server.html). [Models, keys and folders](setup.html) goes through the first three, and [schedules and workflows](automation.html) the last.
+Settings has five tabs: General, Models, Judge, Keys & devices and This browser. Connections holds the keys and the MCP servers. Workspaces lists the folders. Schedules lists the tasks that start by themselves. Computers is where you link other nodwyns, which matters when you run [a server](server.html). [Models, keys and folders](setup.html) goes through the first three, and [schedules](automation.html) the last.
 
 ## Light and dark
 

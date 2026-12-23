@@ -29,7 +29,7 @@ script or a quick look over ssh, and line mode does that.
 2. Line mode stays the terminal client, unchanged. What only the TUI had
    (`:model`, `:judge`, `:hosts`, `:undo`, `:attach`, `:earlier`, `:index`,
    `:plan`, `:budget`, `:workflows`, `:outbox` and its inspectors) is the
-   console's; `nodwyn workflows`, `nodwyn outbox` and `nodwyn hosts` keep
+   console's; `nodwyn schedules`, `nodwyn outbox` and `nodwyn hosts` keep
    the command line's share.
 3. No RPC method goes with it: every method the TUI called is also called
    by the console, line mode or the iPhone app.

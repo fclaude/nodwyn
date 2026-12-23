@@ -5,7 +5,7 @@
 // and Allow once answers workshop's task over workshop's socket, which workshop
 // records as the laptop's answer. A notice of workshop's task names its host,
 // and opening it opens that task on workshop. workshop revoking the laptop says so
-// in the sidebar and on Hosts, and Unlink forgets the link.
+// in the sidebar and on Computers, and Unlink forgets the link.
 const assert = require("assert");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
@@ -106,8 +106,8 @@ check(async () => {
   assert.strictEqual(await page.locator("#runs-on").count(), 0, "a window with no link offers Runs on");
   step("the laptop's console, with no link");
 
-  // Add a host, with an invitation from workshop's terminal.
-  await page.click(".nav-link[href='#/hosts']");
+  // Add a computer, with an invitation from workshop's terminal.
+  await page.click(".nav-link[href='#/hosts']:has-text('Computers')");
   await page.waitForSelector("#hosts .host-card");
   await page.click("#add-host");
   assert.strictEqual(await page.locator("#host-as").isVisible(), false, "names should be optional");
@@ -149,7 +149,7 @@ check(async () => {
   await page.fill("#host-as", "laptop");
   await page.fill("#host-name", "bad@host");
   await page.click("#add-host-form button[type=submit]");
-  await shows(page, "#add-host-form [role=alert]", "Name the other host");
+  await shows(page, "#add-host-form [role=alert]", "Name the other computer");
   assert.strictEqual(of(sent.local, "host.link").length, beforeManual, "an invalid host name was sent");
   await page.fill("#host-name", "workshop");
   await page.screenshot({ path: `${out}/add-host.png` });

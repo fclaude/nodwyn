@@ -79,7 +79,7 @@ export const headMethods = {
       { class: "task-meta" },
       // A linked host's task says where it runs (ADR 54): its folders,
       // models and keys are that host's.
-      this.desk.host ? h("span", { class: "host-chip", title: `Runs on ${this.desk.host}, a linked host` }, icon("server", 13), this.desk.host) : null,
+      this.desk.host ? h("span", { class: "host-chip", title: `Runs on ${this.desk.host}, a linked computer` }, icon("server", 13), this.desk.host) : null,
       icon("folder", 15),
       h("strong", {}, this.desk.folderName(this.desk.project(item))),
       h("span", { class: "mono" }, shortPath(this.desk.project(item), home)),

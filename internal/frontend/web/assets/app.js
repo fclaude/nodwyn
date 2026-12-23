@@ -11,7 +11,7 @@ import { renderHome, startIn } from "./home.js";
 import { ConversationSearchView, ConversationContextView } from "./search.js";
 import { TaskView } from "./task.js";
 import { renderWorkspaces, renderConnections } from "./pages.js";
-import { renderWorkflows } from "./workflows.js";
+import { renderSchedules } from "./schedules.js";
 import { Hosts, renderHosts } from "./hosts.js";
 import { installDropdowns } from "./dropdown.js";
 import { renderSettings, applyTheme, storedTheme, applyThinking, storedThinking } from "./settings.js";
@@ -51,7 +51,9 @@ function parse() {
   if (parts[0] === "history" && parts[1] && parts[2]) return { host, name: "history", id: decodeURIComponent(parts[1]), seq: Number(parts[2]), search: query.get("search") || "", query: query.get("q") || "", scope: query.get("scope") || "project" };
   if (parts[0] === "task" && parts[1]) return { host, name: "task", id: decodeURIComponent(parts[1]), review: parts[2] === "review" };
   if (parts[0] === "settings") return { host, name: "settings", tab: parts[1] };
-  if (["workspaces", "connections", "workflows", "hosts"].includes(parts[0])) return { host: "", name: parts[0], tab: parts[1] };
+  // The page was at #/workflows until 2026-12, which a bookmark may hold.
+  if (parts[0] === "workflows") return { host: "", name: "schedules" };
+  if (["workspaces", "connections", "schedules", "hosts"].includes(parts[0])) return { host: "", name: parts[0], tab: parts[1] };
   return { host: "", name: "home" };
 }
 // viewKey keys a task's view by its host and id: two hosts may each have a
@@ -364,15 +366,15 @@ function draw(routeChanged, what) {
     if (route.name === "settings") renderSettings(view, settingsCtx(ctx, entry));
     else if (route.name === "workspaces") renderWorkspaces(view, ctx);
     else if (route.name === "connections") renderConnections(view, { ...ctx, tab: route.tab });
-    else if (route.name === "workflows") renderWorkflows(view, ctx);
+    else if (route.name === "schedules") renderSchedules(view, ctx);
     else if (route.name === "hosts") renderHosts(view, ctx);
   } else if (route.name === "hosts" && !editing(view)) {
     // A host's state changes while the page is open.
     renderHosts(view, ctx);
-  } else if (route.name === "workflows") {
+  } else if (route.name === "schedules") {
     // Its rows follow the list: a run starting, ending or skipped changes
     // what they say.
-    renderWorkflows(view, ctx);
+    renderSchedules(view, ctx);
   } else if (route.name === "settings" && (!what || what === "setup" || what === "models")) {
     // Settings holds fields being typed into: a task's progress elsewhere
     // does not redraw it.
@@ -400,9 +402,9 @@ function settingsCtx(ctx, entry) {
 // cannot be read: not linked, connecting, or not reachable, and why.
 function hostAway(name, entry, what = "task") {
   const [title, words] = !entry
-    ? [`${name} is not linked`, "This computer has no host of that name. Link it on Hosts."]
+    ? [`${name} is not linked`, "This computer is not linked to one of that name. Link it on Computers."]
     : entry.conn.state === "unpaired"
-      ? [`${name} refuses this computer`, entry.detail || "Link it again on Hosts."]
+      ? [`${name} refuses this computer`, entry.detail || "Link it again on Computers."]
       : entry.conn.state === "down"
         ? [`${name} is not reachable`, entry.info?.locked || entry.detail || `This page shows its ${what} once it answers.`]
         : [`Connecting to ${name}…`, `${what === "settings" ? "Its settings show" : "The task shows"} once it answers.`];
@@ -516,7 +518,7 @@ conn.onState(async (state, detail) => {
     }
     pushAgain();
     // The hosts this computer is linked to, each read on its own.
-    hosts.refresh().catch((error) => toastError(`Could not read the linked hosts: ${error.message}`));
+    hosts.refresh().catch((error) => toastError(`Could not read the linked computers: ${error.message}`));
     render(true);
     // The browser checks wait for this mark before they look at a page: the
     // desk's first refresh is drawn and the models have answered.

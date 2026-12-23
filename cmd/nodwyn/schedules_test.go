@@ -17,10 +17,10 @@ import (
 	"github.com/fclaude/nodwyn/internal/schedule"
 )
 
-// nodwyn workflows reads what the console's Workflows page shows, in the same
-// words, and acts the same way: a timetable is paused and resumed, and a
+// nodwyn schedules reads what the console's Schedules page shows, in the same
+// words, and acts the same way: a schedule is paused and resumed, and a
 // reference that means nothing is refused. The daemon is in this process.
-func TestWorkflowsFromTheCommandLine(t *testing.T) {
+func TestSchedulesFromTheCommandLine(t *testing.T) {
 	dir, err := os.MkdirTemp("/tmp", "nodwyn-wf-cli-")
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestWorkflowsFromTheCommandLine(t *testing.T) {
 		}
 		return stdout.String(), nil
 	}
-	// A scheduled task is a timetable: listed, paused and resumed.
+	// A task with a schedule is listed, paused and resumed.
 	cfg := config.Default()
 	session, err := core.New(core.Options{Config: cfg, Paths: paths, Repo: repo})
 	if err != nil {
@@ -73,35 +73,38 @@ func TestWorkflowsFromTheCommandLine(t *testing.T) {
 	if err := (core.Store{Dir: paths.SessionsDir}).SetSchedule(taskID, log.SessionSchedule{Definition: schedule.Definition{Message: "Draft the notes.", Rule: &rule}}); err != nil {
 		t.Fatal(err)
 	}
-	tableRef := workflowRef(taskID)
-	if out, err := invoke("workflows", "--socket", socket); err != nil || !strings.Contains(out, "["+tableRef+"]  a timetable") || !strings.Contains(out, "Tuesdays and Thursdays at 15:00") || !strings.Contains(out, "Next: Tue 20 Oct 2099 15:00") {
+	ref := scheduleRef(taskID)
+	if out, err := invoke("schedules", "--socket", socket); err != nil || !strings.Contains(out, "["+ref+"]\n") || !strings.Contains(out, "Tuesdays and Thursdays at 15:00") || !strings.Contains(out, "Next: Tue 20 Oct 2099 15:00") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if out, err := invoke("workflows", "--socket", socket, "pause", tableRef); err != nil || !strings.Contains(out, "paused.") {
+	if out, err := invoke("workflows", "--socket", socket); err != nil || !strings.Contains(out, "["+ref+"]") {
+		t.Fatalf("by its old name: %v\n%s", err, out)
+	}
+	if out, err := invoke("schedules", "--socket", socket, "pause", ref); err != nil || !strings.Contains(out, "paused.") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if out, err := invoke("workflows", "--socket", socket); err != nil || !strings.Contains(out, "  Paused") {
+	if out, err := invoke("schedules", "--socket", socket); err != nil || !strings.Contains(out, "  Paused") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if out, err := invoke("workflows", "--socket", socket, "resume", tableRef); err != nil || !strings.Contains(out, "resumed.") {
+	if out, err := invoke("schedules", "--socket", socket, "resume", ref); err != nil || !strings.Contains(out, "resumed.") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if out, err := invoke("workflows", "--socket", socket, "pause", "zzzzzzzz"); err == nil || !strings.Contains(out, "no timetable ends with") {
+	if out, err := invoke("schedules", "--socket", socket, "pause", "zzzzzzzz"); err == nil || !strings.Contains(out, "no schedule ends with") {
 		t.Fatalf("%q %v", out, err)
 	}
 	if err := (core.Store{Dir: paths.SessionsDir}).SetSchedule(taskID, log.SessionSchedule{Removed: true}); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := invoke("workflows", "--socket", socket); err != nil || !strings.Contains(out, "No timetables") {
+	if out, err := invoke("schedules", "--socket", socket); err != nil || !strings.Contains(out, "No schedules") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if out, err := invoke("workflows", "--socket", socket, "frobnicate"); err == nil || !strings.Contains(out, "use nodwyn workflows") {
+	if out, err := invoke("schedules", "--socket", socket, "frobnicate"); err == nil || !strings.Contains(out, "use nodwyn schedules") {
 		t.Fatalf("%q %v", out, err)
 	}
-	if out, err := invoke("workflows", "--socket", filepath.Join(dir, "none")); err == nil || !strings.Contains(out, "needs a running nodwyn daemon") {
+	if out, err := invoke("schedules", "--socket", filepath.Join(dir, "none")); err == nil || !strings.Contains(out, "needs a running nodwyn daemon") {
 		t.Fatalf("%q %v", out, err)
 	}
 }
 
-// workflowRef is the reference the list shows for an id.
-func workflowRef(id string) string { return id[len(id)-8:] }
+// scheduleRef is the reference the list shows for an id.
+func scheduleRef(id string) string { return id[len(id)-8:] }

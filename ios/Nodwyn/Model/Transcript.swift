@@ -444,7 +444,7 @@ final class Transcript {
             root.append(TNode(.marker, label: "Run · turn \(p["number"].str)"))
         case "eval.req":
             let actor = p["actor"].str
-            let note = audit(actor == "workflow" || actor == "scheduler" ? "Workflow evaluated Scheme" : "You evaluated Scheme", outside: true)
+            let note = audit(actor == "workflow" || actor == "scheduler" ? "The schedule evaluated Scheme" : "You evaluated Scheme", outside: true)
             note.detail = p["source"].str
             note.mono = "scheme"
         case "eval.result":

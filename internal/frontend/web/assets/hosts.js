@@ -139,14 +139,14 @@ export function hostRole(e) {
   return e.conn.has("session.model.set") ? "Owner access" : "Tasks only";
 }
 
-// The Add a host form, open across redraws of the page.
+// The Add a computer form, open across redraws of the page.
 let adding = false;
 let unlinking = "";
 const typed = { address: "", as: "", name: "", invite: "" };
 
 // renderHosts draws the Hosts page: this computer and each linked host, with
 // its state, its address, the name this computer has there and what it may
-// do there, Add a host and Unlink.
+// do there, Add a computer and Unlink.
 export function renderHosts(root, ctx) {
   const { conn, desk, hosts } = ctx;
   const redraw = () => renderHosts(root, ctx);
@@ -217,12 +217,12 @@ export function renderHosts(root, ctx) {
       h(
         "div",
         { class: "page-col" },
-        h("h1", {}, "Hosts"),
-        h("p", { class: "lede" }, "Each host runs its own tasks, with its own folders, models and keys. This window shows them together and sends each answer to the host that asked."),
-        canLink && !adding ? h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "add-host", onclick: () => { adding = true; redraw(); document.getElementById("host-address")?.focus(); } }, icon("plus", 15), "Add a host")) : null,
+        h("h1", {}, "Computers"),
+        h("p", { class: "lede" }, "Each computer runs its own tasks, with its own folders, models and keys. This window shows them together and sends each answer to the one that asked."),
+        canLink && !adding ? h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "add-host", onclick: () => { adding = true; redraw(); document.getElementById("host-address")?.focus(); } }, icon("plus", 15), "Add a computer")) : null,
         adding && canLink ? addHost(ctx, redraw) : null,
-        h("section", { class: "stack-md", "aria-label": "Hosts" }, hosts.all().map(card)),
-        h("p", { class: "hint" }, "Link your own computers with owner access to run tasks, choose models and change settings here. Sensitive changes require passkey confirmation in the other host’s console. A tasks-only link can be authorised there without linking again."),
+        h("section", { class: "stack-md", "aria-label": "Computers" }, hosts.all().map(card)),
+        h("p", { class: "hint" }, "Link your own computers with owner access to run tasks, choose models and change settings here. Sensitive changes require passkey confirmation in the other computer’s console. A tasks-only link can be authorised there without linking again."),
       ),
     ),
   );
@@ -238,7 +238,7 @@ function addHost(ctx, redraw) {
     return h(
       "div",
       { class: "card setup-form", id: "add-host-keychain" },
-      h("h2", {}, "Add a host"),
+      h("h2", {}, "Add a computer"),
       h("p", { class: "hint" }, "The link's token is kept in this computer's keychain, like a key: open it first."),
       keychainForm(ctx, { onDone: async () => {
         await desk.refreshSetup();
@@ -285,12 +285,12 @@ function addHost(ctx, redraw) {
           return;
         }
         if (!chosen) {
-          error.textContent = "Name the host, for example workshop.";
+          error.textContent = "Name the computer, for example workshop.";
           name.focus();
           return;
         }
         if (!validName.test(chosen)) {
-          error.textContent = "Name the other host with up to 32 lower-case letters, digits, dots, underscores or dashes, starting with a letter or digit.";
+          error.textContent = "Name the other computer with up to 32 lower-case letters, digits, dots, underscores or dashes, starting with a letter or digit.";
           name.focus();
           return;
         }
@@ -309,13 +309,13 @@ function addHost(ctx, redraw) {
         redraw();
       },
     },
-    h("h2", {}, "Add a host"),
-    h("p", { class: "hint" }, "On the other host, make an invitation: ", h("span", { class: "mono" }, "nodwyn devices invite"), " in its terminal, or invite from its console after signing in with your passkey. Linking grants owner access to run tasks, choose models and change settings. Use an https address for another computer. For restricted access, use nodwyn devices invite --tasks-only."),
-    h("div", { class: "field" }, h("label", { for: "host-address" }, "The host's address"), address),
+    h("h2", {}, "Add a computer"),
+    h("p", { class: "hint" }, "On the other computer, make an invitation: ", h("span", { class: "mono" }, "nodwyn devices invite"), " in its terminal, or invite from its console after signing in with your passkey. Linking grants owner access to run tasks, choose models and change settings. Its address starts with https. For restricted access, use nodwyn devices invite --tasks-only."),
+    h("div", { class: "field" }, h("label", { for: "host-address" }, "Its address"), address),
     h("div", { class: "field" }, h("label", { for: "host-invite" }, "Invitation"), invite, h("p", { class: "hint" }, "It is good once, for ten minutes.")),
     h("details", {}, h("summary", {}, "Choose names (optional)"),
-      h("div", { class: "field" }, h("label", { for: "host-as" }, "Name for this computer on the other host"), as, h("p", { class: "hint" }, "Leave empty to choose one automatically. A chosen name must not already be paired there.")),
-      h("div", { class: "field" }, h("label", { for: "host-name" }, "Name for the other host here"), name, h("p", { class: "hint" }, "Leave empty to use its address. Both names use up to 32 lower-case letters, digits, dots, underscores or dashes, starting with a letter or digit."))),
+      h("div", { class: "field" }, h("label", { for: "host-as" }, "Name for this computer on the other one"), as, h("p", { class: "hint" }, "Leave empty to choose one automatically. A chosen name must not already be paired there.")),
+      h("div", { class: "field" }, h("label", { for: "host-name" }, "Name for the other computer here"), name, h("p", { class: "hint" }, "Leave empty to use its address. Both names use up to 32 lower-case letters, digits, dots, underscores or dashes, starting with a letter or digit."))),
     error,
     h("div", { class: "row-actions" }, submit, h("button", { type: "button", class: "btn ghost", onclick: () => { adding = false; redraw(); } }, "Cancel")),
   );

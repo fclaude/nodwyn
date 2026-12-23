@@ -80,7 +80,7 @@ and a recorded result.
 | `internal/frontend/plain` | line mode and replay | `chat.go` `show` |
 | `internal/frontend/rpc` | local daemon sessions, turns and events | `server.go`, `sessions.go`, `events.go` |
 | `internal/frontend/run` | supervised and unattended runs ([docs/runs.md](runs.md)) | `run.go` `Driver` |
-| `internal/frontend/workflows` | the daemon's timetables, laid out and acted on by reference, used by `nodwyn workflows` | `workflows.go` |
+| `internal/frontend/schedules` | the daemon's schedules, laid out and acted on by reference, used by `nodwyn schedules` | `schedules.go` |
 | `internal/frontend/web` | the browser console: its bridge to the daemon and its pages ([docs/browser.md](browser.md)) | `server.go`, `assets/app.js` |
 | `cmd/nodwyn` | flags → core → front-end; nothing else | `main.go` |
 | `cmd/nodwyn-schema` | generates `docs/protocol.schema.json` | `main.go` |
@@ -115,7 +115,7 @@ packages by what they do, and follows three paths through them.
 | `termemu`, `frontend/termvt` | Give the terminal primitives an emulator behind an interface, with the Charm library only under `frontend`. |
 | `docx` | Write a Word document from Markdown, taking only the pictures its caller gives it. |
 | `mcp`, `extract`, `pdf` | Talk to remote MCP servers (pinned manifests, bound keys); turn documents into text, with PDF read in a WebAssembly sandbox, check attached images by their content, and read all a document carries before it is sent. |
-| `frontend/workflows` | Read the daemon's timetables, say them in words and act on them, for the command line. |
+| `frontend/schedules` | Read the daemon's schedules, say them in words and act on them, for the command line. |
 | `frontend/run` | Chain planned turns, with optional deadline and turn limits; ask a person to continue, or, unattended, go on only after a turn that changed the files or marked a plan step. |
 | `frontend/plain`, `frontend/web`, `frontend/rpc`, `config`, `cmd/nodwyn` | Render and answer events; own local RPC connections and sessions; load settings; wire the application together. |
 
@@ -2937,31 +2937,30 @@ If saving fails, the Schedule dialog shows the error and keeps what you typed
 so you can correct it and try again.
 Saving opens the task immediately; its message is sent when due. Scheduled
 tasks appear on Home with their next time or Paused, and a card has **Pause
-schedule** (or **Resume schedule**) and **Run now**; Home says "Nothing
-scheduled." when there is none.
+schedule** (or **Resume schedule**) and **Run now**.
 
-The **Workflows** page (in the sidebar, and **All workflows** on Home's
+The **Schedules** page (in the sidebar, and **All schedules** on Home's
 Scheduled section) lists every schedule: its task, the rule in words, when
 it runs next (or Paused, or held by locked keys), what today's runs cost
 and how the latest ended, with Pause, Run now and Schedule…. **New
-timetable** opens Home's Schedule dialog, beside the task's folder and model. If you haven't chosen a folder, Home asks you to add one before
+schedule** opens Home's Schedule dialog, beside the task's folder and model. If you haven't chosen a folder, Home asks you to add one before
 opening the Schedule dialog.
 
-A timetable has a **Run type**: **Send a message**
+A schedule has a **Run type**: **Send a message**
 starts the ordinary agent loop; **Run Scheme** evaluates the program you
 write in the task's harness. The Scheme editor highlights syntax and Tab
 inserts two spaces. Saving checks syntax without executing the program.
-Existing timetables keep their messages. Each Scheme run keeps the task's
+Existing schedules keep their messages. Each Scheme run keeps the task's
 tools, normal approvals, spend limit, Stop button and run history; its
 source, output and returned value appear in the task. A model is asked only
 when the program asks one. For a first check, use:
 
 ```scheme
-(display "Workflow ran")
+(display "The schedule ran")
 (+ 20 22)
 ```
 
-It prints the text and returns `42`. A timetable's **Run now** runs it.
+It prints the text and returns `42`. A schedule's **Run now** runs it.
 Use a scratch workspace for a program that writes files: a manual run
 performs its real actions, under the task's approvals. To ask a model
 explicitly:
@@ -2975,16 +2974,17 @@ Returned Scheme values and printed output stay in the task. Programs use the ses
 definitions can survive later runs while it is open, and reset on resume.
 Keep any state needed across a restart in files through the guarded tools.
 
-### Workflows from a terminal
+### Schedules from a terminal
 
-`nodwyn workflows` lists what the console's Workflows page lists, in the
-daemon's words: each timetable (a scheduled task), with a reference in
+`nodwyn schedules` lists what the console's Schedules page lists, in the
+daemon's words: each schedule, with a reference in
 brackets, when it runs next, what today's runs cost and how the latest
-ended. `nodwyn workflows pause|resume|run REF` acts on one (REF is the
+ended. `nodwyn schedules pause|resume|run REF` acts on one (REF is the
 reference or the end of it): pause or resume it, or start a run now. A
-terminal makes and changes no timetable: that is the console's Schedule
+terminal makes and changes no schedule: that is the console's Schedule
 dialog. It needs a running daemon (`nodwyn app`, `nodwyn chat` or
-`nodwyn daemon`; `nodwyn startup on` keeps one).
+`nodwyn daemon`; `nodwyn startup on` keeps one). `nodwyn workflows`, its
+name until 2026-12, still works.
 
 Workflows that watched pull requests, Gmail or a command, and the answers
 they held on Home to be posted, were removed on 2026-12-19 (ADR 53): nobody
@@ -3570,7 +3570,7 @@ run it (ADR 54). The laptop links to the server once:
    and change ordinary settings. Use an https address for another computer;
    loopback addresses also work locally. For restricted delegation, use
    `nodwyn devices invite --tasks-only`.
-2. On the laptop, open **Hosts** in the sidebar and **Add a host**: the
+2. On the laptop, open **Computers** in the sidebar and **Add a computer**:
    enter the server's address (`https://nodwyn.example.net`) and invitation,
    then **Link**. The form chooses names for both computers; **Choose names
    (optional)** lets you provide your own. A chosen name starts with a
@@ -3611,7 +3611,7 @@ are changed in its own console, after a touch of your passkey. To refuse
 the rest, start the server's console
 with `nodwyn ui --no-link-settings` (also taken by `nodwyn app`). The rest
 of its setup (keys, folders, connections, devices) is changed in its own
-console: **Open its console** on Hosts.
+console: **Open its console** on Computers.
 
 A **Tasks only** link starts and answers tasks, with the server's model fixed.
 To authorise it, choose **Authorise on SERVER** in its Settings here. In the
@@ -3619,7 +3619,7 @@ server's Settings > Keys & devices, choose **Authorise owner access** beside
 this computer, confirm, and use your passkey when asked. The existing link
 reconnects automatically: its token and host entry stay the same. You can also
 run `nodwyn devices authorise NAME` in the server's terminal, using the
-**Linked as** name shown on Hosts. There is no need to unlink or invite again.
+**Linked as** name shown on Computers. There is no need to unlink or invite again.
 A terminal grant lasts until the device is revoked; a passkey-backed grant
 also loses owner access if its authorising passkey is removed. Sensitive
 changes still require confirmation in the server's own console.
@@ -3780,7 +3780,7 @@ in a phone's browser but neither installs as an app nor notifies.
 
 `ios/` holds a native iPhone app (ADR 64) with the console's screens: Home,
 the tasks by folder, a task's conversation, its plan and the question it
-waits on, the task's model, judge, approvals and limits, Workflows, Search,
+waits on, the task's model, judge, approvals and limits, Schedules, Search,
 Settings and the paired consoles. From a task it also reviews a worktree's
 changes (**⋯ › Changes**: tap a line or **Comment on the file**, then **Send
 review**), attaches photos and files with the reply box's paperclip (a photo

@@ -28,7 +28,9 @@
 6. **Unlinking** asks the host to forget this computer, then forgets the token, its
    bindings and its line, and says when the host could not be told.
 7. **The window groups tasks by host**, folded at first, under one Needs you. Runs on
-   chooses where a new task starts. A linked host's Settings are read and saved there.
+   chooses where a new task starts. The page that links
+   them is **Computers**: in the console "host" is a network address, in the protocol and
+   here it is still a linked nodwyn. A linked host's Settings are read and saved there.
    This computer's locked keychain is always shown, because every link needs it.
 8. **Notices are per host**, in the same fixed words.
 9. **Not built:** a phone that reaches every host through one of them, and linked hosts

@@ -134,14 +134,13 @@ top right and the edit form folded behind **Edit**; the transcript shows a
 `session.schedule` record by its `words`. Schedule creation and
 changes are local-only; devices can pause and run now. A pause survives reload,
 as do edits and removal. Runs discard Don’t ask and use normal approvals.
-The **Workflows** page (`#/workflows`, `workflows.js`) lists every timetable,
-each schedule
-from the desk's list with its sentence, next time or why not, `today` (runs
+The **Schedules** page (`#/schedules`, `schedules.js`; `#/workflows`, its
+address until 2026-12, still opens it) lists each schedule from the desk's list with its sentence, next time or why not, `today` (runs
 and cost against `day_cost`) and the latest `history` entry, with Pause or
 Resume, Run now and Schedule…; it follows the list as runs start and end.
-**New timetable** goes to Home and opens its Schedule dialog once Home is
-drawn. With none, it says a timetable starts from Home.
-The timetable dialog offers **Run type**:
+**New schedule** goes to Home and opens its Schedule dialog once Home is
+drawn. With none, it says a schedule starts from Home.
+The schedule dialog offers **Run type**:
 **Send a message** or **Run Scheme**. `runeditor.js` shares the editor:
 a native textarea over a highlighted layer of text nodes, with comments,
 strings, keywords and literals coloured in either theme, Tab indentation
@@ -149,7 +148,7 @@ and scrolling kept together. Only the selected message or program is sent.
 The saved program is highlighted in the schedule dialog and the task's
 evaluation record. Syntax is checked before saving; a run records
 `eval.req`, output and `eval.result` under the normal task lifetime.
-**Run now** executes a timetable's program. A program can ask a
+**Run now** executes a schedule's program. A program can ask a
 model with `add-message` and `model-turn`. The page works out no words of
 its own. In an older log, written while workflows could watch a source
 (until 2026-12-19, ADR 53), the transcript labels an event such a workflow
@@ -185,7 +184,7 @@ model's context.
 ## Other pages
 
 **Connections** (MCP tools and credentials),
-**Workspaces**, **Hosts** (the other nodwyns this computer is linked to,
+**Workspaces**, **Computers** (the other nodwyns this computer is linked to,
 below) and **Settings** hold the rest; Settings also creates, unlocks and
 sets the passphrase of the keychain. The
 U3 inspectors described below sit under a task's **Details**, in the
@@ -1126,12 +1125,12 @@ from `go list -deps` on each platform nodwyn is built for, and checked against
 
 This computer's console shows the tasks of the other nodwyns it is linked
 to beside its own: a laptop's window with an always-on server's tasks, say.
-**Hosts** (in the sidebar's places, on this computer or a device signed in
+**Computers** (in the sidebar's places, on this computer or a device signed in
 with your passkey) lists this computer and each linked host, with its state
 (ready, connecting, not reachable, refused, keys locked), its address, the
 name this computer has there and what it may do there.
 
-**Add a host** links this computer to another nodwyn. On the other host,
+**Add a computer** links this one to another nodwyn. On the other computer,
 make an invitation (`nodwyn devices invite` in its terminal, or Settings ›
 Keys & devices in its console); here, give the other console's address and
 the invitation. The form chooses a local host name from the address and a
@@ -1195,11 +1194,11 @@ The page keeps one origin: a linked host's socket is `/socket?host=NAME` on
 this computer's console, which this computer's daemon relays to that host's
 console, and a file for a linked host's task is `POST /attach?host=NAME`.
 Every request for a linked host passes this computer's daemon, so the window
-shows a host only while it runs. Connections, Workspaces and Workflows stay
+shows a host only while it runs. Connections, Workspaces and Schedules stay
 this computer's.
 
 **A linked host's Settings** are at `#/host/NAME/settings` (each host's
-card on Hosts has **Settings**, and Settings has a chip for each host when
+card on Computers has **Settings**, and Settings has a chip for each host when
 there is a link): its General, Models and Judge tabs, read from that host and
 saved there over its socket, named as that host's. The limits, the
 default model and the models of its list change from here; its default

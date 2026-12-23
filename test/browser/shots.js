@@ -91,8 +91,8 @@ check(async () => {
     await shot("connections");
     await go("#/workspaces");
     await shot("workspaces");
-    await go("#/workflows");
-    await shot("workflows");
+    await go("#/schedules");
+    await shot("schedules");
 
     // Home with the composer's options open, and the schedule dialog.
     await go("#/");

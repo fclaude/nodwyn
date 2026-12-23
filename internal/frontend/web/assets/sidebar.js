@@ -325,7 +325,7 @@ export function renderSidebar(nav, { desk, hosts, route, conn, rerender }) {
     searching ? h("div", { class: "search" }, search) : null,
     h("a", { class: "new-task", href: "#/", onclick: () => setTimeout(() => document.getElementById("task")?.focus(), 0) }, icon("plus"), h("span", {}, "New task"), h("kbd", {}, "⌘N")),
     tasks,
-    h("div", { class: "nav-links" }, link("#/connections", "plug", "Connections"), link("#/workspaces", "folder", "Workspaces"), link("#/workflows", "clock", "Workflows"), conn.has("host.list") ? link("#/hosts", "hosts", "Hosts") : null, link("#/settings", "sliders", "Settings")),
+    h("div", { class: "nav-links" }, link("#/connections", "plug", "Connections"), link("#/workspaces", "folder", "Workspaces"), link("#/schedules", "clock", "Schedules"), conn.has("host.list") ? link("#/hosts", "hosts", "Computers") : null, link("#/settings", "sliders", "Settings")),
     ].filter(Boolean),
   );
   tasks.scrollTop = kept;

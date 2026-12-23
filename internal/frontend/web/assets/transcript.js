@@ -675,7 +675,7 @@ export class Transcript {
         this.el.append(h("div", { class: "audit" }, `Run · turn ${p.number}`));
         break;
       case "eval.req": {
-        const note = this.audit(p.actor === "workflow" || p.actor === "scheduler" ? "Workflow evaluated Scheme" : "You evaluated Scheme", undefined, "", true);
+        const note = this.audit(p.actor === "workflow" || p.actor === "scheduler" ? "The schedule evaluated Scheme" : "You evaluated Scheme", undefined, "", true);
         note.append(h("pre", { class: "scheme-preview" }, schemeCode(p.source || "")));
         break;
       }
@@ -719,7 +719,7 @@ export class Transcript {
         this.audit(p.server ? `Judge: ${p.server}${p.model ? ` · ${p.model}` : ""}${p.host ? ` at ${p.host}` : ""}` : "No judge: you answer the commands");
         break;
       case "session.schedule":
-        // The daemon writes the timetable in words into the record; a record
+        // The daemon writes the schedule in words into the record; a record
         // from before it did has its repeat and first time.
         this.audit(p.removed ? "Schedule removed" : `Schedule: ${p.words || `${p.repeat} from ${p.at}`}${p.paused ? " · paused" : ""}${p.cost ? ` · up to $${p.cost} a run` : ""}`, p);
         break;

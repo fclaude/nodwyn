@@ -32,7 +32,7 @@ struct Shell: View {
                     .navigationDestination(for: AppModel.Route.self) { route in
                         switch route {
                         case .task(let id): TaskView(desk: desk, id: id).id(id)
-                        case .workflows: WorkflowsView(desk: desk)
+                        case .schedules: SchedulesView(desk: desk)
                         case .search: SearchView(desk: desk)
                         case .settings: SettingsView(desk: desk)
                         case .hosts: HostsView()

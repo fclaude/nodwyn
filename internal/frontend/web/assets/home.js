@@ -2,7 +2,7 @@
 // host the window shows (ADR 54).
 import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename, labelBadge, folds } from "./dom.js";
 import { newSchedule, nextLine, scheduleTime, scheduleActions } from "./schedule.js";
-import { takeNewWorkflow } from "./workflows.js";
+import { takeNewSchedule } from "./schedules.js";
 import { summary } from "./prompts.js";
 import { keychainForm } from "./setup.js";
 import { firstModel } from "./models.js";
@@ -346,7 +346,7 @@ function spendLine(read, today, chip) {
   );
 }
 
-export function renderHome(root, ctx, openTimetable = false) {
+export function renderHome(root, ctx, openSchedule = false) {
   const { navigate, hosts } = ctx;
   // The host a new task starts on (ADR 54), and what the composer offers
   // follows it: its folders, its models and the choices its console lets
@@ -510,7 +510,7 @@ export function renderHome(root, ctx, openTimetable = false) {
       ),
     );
 
-  const schedules = h("section", { class: "home-section", "aria-label": "Scheduled tasks" }, h("h2", { class: "eyebrow" }, "Scheduled", " ", h("a", { class: "eyebrow-link", href: "#/workflows" }, "All workflows")));
+  const schedules = h("section", { class: "home-section", "aria-label": "Scheduled tasks" }, h("h2", { class: "eyebrow" }, "Scheduled", " ", h("a", { class: "eyebrow-link", href: "#/schedules" }, "All schedules")));
   for (const { item, desk: d, conn: c } of everyHost((d) => [...d.sessions.values()])) if (item.schedule?.definition && !item.archived) {
     const s = item.schedule;
     const update = async (method, params = {}) => {
@@ -558,7 +558,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   const keysWords = () => {
     if (keys.host) return keys.d.keysLocked ? `Unlock ${keys.host}'s keys to start a task there: its model needs one.` : `${keys.host}'s keys are locked. Unlock them to use them in tasks there.`;
     if (ctx.desk.keysLocked) return "Unlock your keys to start a task: the model needs one.";
-    if (target.name) return "This computer's keys are locked. Unlock them to start tasks here and reach the hosts linked to it.";
+    if (target.name) return "This computer's keys are locked. Unlock them to start tasks here and reach the computers linked to it.";
     return "Your saved keys are locked. Unlock them to use them in new tasks.";
   };
   // Startup finishes with a full redraw, but a passphrase already being
@@ -749,7 +749,7 @@ export function renderHome(root, ctx, openTimetable = false) {
   const runsOnPicker = several
     ? h(
         "label",
-        { class: "runs-on", title: "The host this task starts on, with its folders, models and keys" },
+        { class: "runs-on", title: "The computer this task starts on, with its folders, models and keys" },
         h("span", { class: "runs-on-label" }, "Runs on"),
         h(
           "select",
@@ -1073,9 +1073,9 @@ export function renderHome(root, ctx, openTimetable = false) {
   // the field to land in.
   if (!draft && canStart && !settingUp && document.activeElement === document.body) focus();
   if (canChoose) drawPicker();
-  // New timetable on the Workflows page comes here for the Schedule dialog,
+  // New schedule on the Schedules page comes here for the Schedule dialog,
   // which starts a task with every choice above.
-  if (takeNewWorkflow() || openTimetable) {
+  if (takeNewSchedule() || openSchedule) {
     const why = settingUp ? "Set up a model on Home first." : unready() || (!scheduleButton || !canStart ? "Choose a computer that can create schedules." : "");
     if (why === needsFolder && canStart) {
       scheduleAfterFolder = true;

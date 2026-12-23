@@ -73,10 +73,10 @@ struct SidebarView: View {
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 4) {
-                        link("Workflows", "clock.arrow.circlepath", .workflows, enabled: desk.conn.has("session.list"))
+                        link("Schedules", "clock.arrow.circlepath", .schedules, enabled: desk.conn.has("session.list"))
                         link("Search", "magnifyingglass", .search, enabled: desk.conn.has("conversation.search"))
                         link("Settings", "gearshape", .settings, enabled: true)
-                        link("Hosts", "server.rack", .hosts, enabled: true)
+                        link("Computers", "server.rack", .hosts, enabled: true)
                     }
                 }
                 .padding(16)

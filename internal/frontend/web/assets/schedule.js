@@ -20,7 +20,7 @@ export function nextLine(state) {
   return `Next: ${words[0]}${words.length > 1 ? `, then ${words[1]}` : ""}`;
 }
 
-// kindOf is which form of the timetable a rule is written in: once, every so
+// kindOf is which form of the repeat a rule is written in: once, every so
 // often, at set times on days of the week, or monthly.
 function kindOf(rule) {
   if (rule.once) return "once";
@@ -29,10 +29,10 @@ function kindOf(rule) {
   return "times";
 }
 
-// timetable is the form of a rule. A new one runs every day at 09:00 from
+// repeatForm is the form of a rule. A new one runs every day at 09:00 from
 // now (the daemon fills in now); an existing one is shown as the daemon's
 // normal form has it, so saving it unchanged keeps the schedule's progress.
-function timetable(rule, changed) {
+function repeatForm(rule, changed) {
   const r = rule || { at: ["09:00"] };
   const kind = h("select", { id: "schedule-repeat", class: "input" }, [["times", "At set times"], ["every", "Every few minutes or hours"], ["monthly", "Monthly"], ["once", "Once"]].map(([value, label]) => h("option", { value, selected: value === kindOf(r) }, label)));
   // Times of day, for set times and monthly.
@@ -117,7 +117,7 @@ function timetable(rule, changed) {
     if (until.value) out.until = until.value;
     return out;
   };
-  return { node: h("fieldset", { class: "schedule-timetable" }, h("legend", {}, "Repeat"), kind, ...Object.values(sections)), value };
+  return { node: h("fieldset", { class: "schedule-repeat" }, h("legend", {}, "Repeat"), kind, ...Object.values(sections)), value };
 }
 
 // scheduleEditor is the form of a schedule: what to ask on each run, when,
@@ -143,7 +143,7 @@ export function scheduleEditor(conn, state, save, { draft = "", submitLabel = "S
       }
     } catch (e) { if (version === revision) preview.replaceChildren(h("p", { class: "hint" }, e.message)); }
   };
-  const rule = timetable(state?.rule, () => refresh());
+  const rule = repeatForm(state?.rule, () => refresh());
   const value = () => ({ ...run.value(), rule: rule.value(), cost: Number(cost.value), day_cost: Number(dayCost.value) || 0, paused: !!d.paused });
   const submit = h("button", { type: "submit", class: "btn dark" }, submitLabel);
   const form = h("form", { class: "schedule-form", onsubmit: async (event) => {

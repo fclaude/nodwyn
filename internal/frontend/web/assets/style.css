@@ -1167,8 +1167,8 @@ button.list-row:hover, button.list-row.selected { background: var(--selected); }
 .schedule-form label { display: grid; gap: 6px; }
 .schedule-form textarea { min-height: 80px; width: 100%; }
 .schedule-dialog .row-actions { flex-wrap: wrap; }
-.schedule-timetable { display: grid; gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
-.schedule-timetable legend { padding: 0 4px; font-weight: 500; font-size: 13.5px; }
+.schedule-repeat { display: grid; gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.schedule-repeat legend { padding: 0 4px; font-weight: 500; font-size: 13.5px; }
 .schedule-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .schedule-row.schedule-bounds { align-items: end; }
 .schedule-bounds > label { flex: 1 1 180px; }
@@ -1182,13 +1182,13 @@ button.list-row:hover, button.list-row.selected { background: var(--selected); }
 .hint.warn { color: var(--warn-ink); }
 .eyebrow-link { margin-left: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--accent-link); }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.workflow-list { display: grid; gap: 10px; margin-top: 20px; }
-.workflow-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.workflow-row p { margin: 0; }
-.workflow-main { display: grid; gap: 4px; min-width: 0; }
-.workflow-name { font-weight: 600; color: var(--ink); }
-.workflow-when { font-family: var(--serif); font-size: 16px; }
-.workflow-row .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+.schedules-list { display: grid; gap: 10px; margin-top: 20px; }
+.schedules-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.schedules-row p { margin: 0; }
+.schedules-main { display: grid; gap: 4px; min-width: 0; }
+.schedules-name { font-weight: 600; color: var(--ink); }
+.schedules-when { font-family: var(--serif); font-size: 16px; }
+.schedules-row .row-actions { flex-wrap: wrap; justify-content: flex-end; }
 .builder-field { display: grid; gap: 6px; min-width: 0; }
 .builder-field .input { width: 100%; }
 .run-editor { display: grid; gap: 12px; min-width: 0; }
@@ -1206,7 +1206,7 @@ textarea.scheme-input::selection { background: var(--accent-ring); }
 .scheme-paren { color: var(--muted); }
 .scheme-preview { padding: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: var(--code-bg); color: var(--ink); font: 13px/1.6 var(--mono); white-space: pre; }
 .scheme-preview code { padding: 0; background: none; color: inherit; font: inherit; }
-@media (max-width: 700px) { .workflow-row { grid-template-columns: 1fr; } .workflow-row .row-actions { justify-content: flex-start; } }
+@media (max-width: 700px) { .schedules-row { grid-template-columns: 1fr; } .schedules-row .row-actions { justify-content: flex-start; } }
 .schedule-preview { display: grid; gap: 4px; }
 .schedule-preview p { margin: 0; }
 .schedule-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
