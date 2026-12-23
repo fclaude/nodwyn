@@ -715,13 +715,13 @@ can leave an unknown outcome. Inspect current state before retrying.
 | `keychain.create` | `{"passphrase":"…"}` or `{"no_passphrase":true}` | Keychain status; tasks opened afterwards receive the keychain. A passphrase has at least 8 characters |
 | `keychain.unlock` | `{"passphrase":"…"}` | Keychain status; tasks opened afterwards receive the keychain. `""` opens a keychain without a passphrase. On a keychain that is `stale` it opens the keychain again in place, for the tasks that already hold it too |
 | `keychain.passphrase` | `{"current"?, "passphrase"?, "no_passphrase"?}` | Keychain status after setting, changing or (`no_passphrase`) removing the open keychain's passphrase; `current` is required when it has one, and a wrong one waits a second as `keychain.unlock` does |
-| `settings.read` | `{}` | `{config_file, control, models, servers, choices, keychain, docs, values, judge, judge_key?, judge_key_detail?, judge_host?, judge_model?, judge_published?, judges}` |
+| `settings.read` | `{}` | `{config_file, control, servers, choices, keychain, docs, values, judge_published?, judges}` |
 | `settings.control.write` | `{"name","effort"?}`, or `{"server","model","effort"?}` | Settings after replacing `[control]` in `config.toml` (the model and effort new tasks start on); the model it replaces stays in the list. Providers and their keys are saved by `settings.provider.write` first: this method takes neither a provider and url nor a key |
 | `settings.provider.write` | `{"name"?,"provider","url","dialect"?,"api_key"?,"credential"?}` | Settings after adding a provider (`[servers.NAME]`, named by `name`, else after its host) or changing the one `name` names; servers are keyed by name, so a second can share an address (an API key and a ChatGPT plan at api.openai.com), and without `name` the address picks the server only when one is at it; `provider` is `ollama`, `openai`, `anthropic` or `jev` (a dialect is for `openai` alone; a `jev` server answers the judge and carries no model, ADR 46); `credential` is a ChatGPT plan credential in place of a key (below); the key goes to the keychain, bound for `POST` and `GET` at the host where the provider reads it (a bearer header; Anthropic's `x-api-key`), and for `POST` alone for `jev` |
 | `settings.provider.remove` | `{"name"}` | Settings after removing a provider no model and not the judge is on |
 | `settings.model.write` | `{"name"?,"server","model","efforts"?,"effort"?,"labels"?,"settings"?}` | Settings after adding a model to the list (`[models.NAME]`) or changing its provider, id, efforts, starting effort, labels and settings; `labels` (lower-case words) left out keeps the entry's, `[]` clears them, and tasks already open see the new ones at once |
 | `settings.model.remove` | `{"name"}` | Settings after removing a model from the list; the default model is not removed |
-| `settings.docs.write` | `{"google_upload"}` | Settings after setting `[docs] google_upload` (`ask`, `allow` or `deny`) in `config.toml` |
+| `settings.docs.write` | `{"google_upload"}` | `settings.write` of `docs.google_upload` alone, under the name it had until 2026-12-23, for an iPhone app or a linked nodwyn from before then |
 | `settings.write` | `{"set": {"loop.shell_timeout": "20m", "judge.timeout": null, …}}` | Settings after changing those settings in `config.toml` together |
 
 `settings.provider.write.credential` is a stored OpenAI OAuth2 credential id,
@@ -814,32 +814,25 @@ one, so no old key is left bound for the host. Every method that writes
 -32000, and a value it refuses with -32602. Passphrases, keys and client secrets are
 `writeOnly` in the schema and never echoed. `docs` in the settings is `{google, google_upload}`:
 whether a Google credential class is configured, and the upload setting as
-`config.toml` has it now (`""` until the first upload or `settings.docs.write`
-sets it). `settings.docs.write` keeps every other line of the file, takes the
-lock sessions take when they save the same answer, and writes it 0600.
+`config.toml` has it now (`""` until the first upload or `settings.write`
+sets it).
 
 `values` in the settings maps each setting `settings.write` may change, by
 dotted name, to `{value, default, set}`: the value tasks opened now get
 (`null` for an optional one left unset, such as `judge.price_input`), its
-default, and whether `config.toml` sets it. `judge` says whether a judge can
-answer confirms now: `judge.server` names a provider, `judge.content` is not
-`none` and `judge_key` is `ready` (ADR 46). `judge_key` is what the keychain
-and the binding table say of the key of the judge's server, as a
-provider's `key` says of its own: `ready` (stored, unlocked and allowed for
-the judge's host), or `needs_key`, `locked` or `unbound`, with
-`judge_key_detail` saying what to do; absent with no judge. Nothing is asked
-of the judge's service. `judge_host` is that server's host, `judge_model`
-the model the judge asks (`judge.model`, else its provider's: `jev-latest`
-for Jev, `gpt-6-luna` for OpenAI), and `judge_published` what its provider
-publishes as the price of its questions, `{price_input, price_output}`,
+default, and whether `config.toml` sets it. `judge_published` is what the default judge's
+provider publishes as the price of its questions, `{price_input, price_output}`,
 which prices its requests when `[judge]` sets no prices; absent when nodwyn
-does not know it (ADR 41, amended 2026-10-05). `judge_key` is `plan` for a
-ChatGPT plan's sign-in, which no judge question reaches. `judges` are the
+does not know it (ADR 41, amended 2026-10-05). `judges` are the
 judges a task may ask (ADR 47), for the pickers: each Jev server and each
 OpenAI server at `api.openai.com` with a credential, and the server
 `[judge]` names wherever it is, as `{name, provider, host, model,
 provider_model, price_input?, price_output?, state, detail?, default?}`,
-`state` being `ready`, `needs_key`, `locked`, `unbound` or `plan`.
+`state` being what the keychain and the binding table say of the key, as a
+provider's `key` says of its own: `ready` (stored, unlocked and allowed for
+the judge's host), or `needs_key`, `locked` or `unbound`, with `detail`
+saying what to do, or `plan` for a ChatGPT plan's sign-in, which no judge
+question reaches. Nothing is asked of the judge's service.
 `settings.write` takes `set`, from those names to new
 values; `null` removes a key so its default applies. It accepts only
 `approval.writes` (what a task does without asking, ADR 35), `approval.dont_ask` (`true` or `false`: whether tasks offer "don't
@@ -848,7 +841,9 @@ and `loop.shell_timeout`, the `window.*` marks, `judge.server` (one of the
 configured providers, a `jev` server or an `openai` one with a key, never a
 ChatGPT plan's sign-in),
 `judge.content`, `judge.timeout`, `judge.model`,
-the judge prices and `mcp.runtime`, `box.hosts` (the hosts every
+the judge prices and `mcp.runtime`, `docs.google_upload` (`ask`, `allow` or
+`deny`: how an upload to Google Docs is handled, which a session saves too when
+its question is answered), `box.hosts` (the hosts every
 project's boxed commands reach without asking, ADR 65) and `browser.sites`
 (the sites a task's browser may use, ADR 62), each a list of strings, a host
 or `host:port`, written as one TOML array (an empty list removes it, as
@@ -1053,7 +1048,7 @@ unless the host's console was started with `--no-link-settings`. A
 error saying so, and
 `settings.provider.write` and `settings.provider.remove` are not offered it
 in `hello` (ADR 54, amended 2026-10-23 and 2026-10-30: the approvals and a
-`settings.docs.write` of `"allow"` are the link's). It never holds a touch, whatever it has changed; and any
+`docs.google_upload` of `"allow"` are the link's). It never holds a touch, whatever it has changed; and any
 device may ask `devices.leave
 {}` to be revoked itself. Owner access comes from a terminal owner invitation or an invitation made
 with a registered passkey. The former is `owner: true` in the bridge's daemon

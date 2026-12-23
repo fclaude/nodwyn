@@ -547,12 +547,11 @@ check(async () => {
   await page.click("[id='set-docs.google_upload-allow']");
   await page.click(".save-bar .btn.accent");
   await shows(page, ".save-bar", "Let tasks on workshop offer Don't ask in every task, and upload to Google Docs without asking?");
-  assert.strictEqual(of(sent.workshop, "settings.write").length + of(sent.workshop, "settings.docs.write").length, 0, "a loosening was sent before it was confirmed");
+  assert.strictEqual(of(sent.workshop, "settings.write").length, 0, "a loosening was sent before it was confirmed");
   await page.click(".save-bar .btn.accent");
   await until("workshop's approval to be saved", () => of(sent.workshop, "settings.write").length === 1);
-  assert.deepStrictEqual(of(sent.workshop, "settings.write")[0], { set: { "approval.dont_ask": true } }, "the approval went to workshop");
-  assert.deepStrictEqual(of(sent.workshop, "settings.docs.write"), [{ google_upload: "allow" }], "the upload answer went to workshop");
-  assert.strictEqual(of(sent.local, "settings.write").length + of(sent.local, "settings.docs.write").length, 0, "workshop's approvals went to the laptop");
+  assert.deepStrictEqual(of(sent.workshop, "settings.write")[0], { set: { "approval.dont_ask": true, "docs.google_upload": "allow" } }, "the approval and the upload answer went to workshop");
+  assert.strictEqual(of(sent.local, "settings.write").length, 0, "workshop's approvals went to the laptop");
   await until("the save bar gone", async () => await page.locator(".save-bar").isHidden());
   const configOf = (w) => fs.readFileSync(`${w.root}/config/nodwyn/config.toml`, "utf8");
   assert.match(configOf(workshop), /\[docs\][^[]*google_upload = "allow"/, "workshop's config.toml does not upload without asking");

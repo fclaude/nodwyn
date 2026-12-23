@@ -10587,21 +10587,6 @@
         "docs": {
           "$ref": "#/$defs/rpc.docsSettings"
         },
-        "judge": {
-          "type": "boolean"
-        },
-        "judge_host": {
-          "type": "string"
-        },
-        "judge_key": {
-          "type": "string"
-        },
-        "judge_key_detail": {
-          "type": "string"
-        },
-        "judge_model": {
-          "type": "string"
-        },
         "judge_published": {
           "anyOf": [
             {
@@ -10623,15 +10608,6 @@
         },
         "keychain": {
           "$ref": "#/$defs/rpc.keychainStatus"
-        },
-        "models": {
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
         },
         "servers": {
           "items": {
@@ -10655,13 +10631,11 @@
       "required": [
         "config_file",
         "control",
-        "models",
         "servers",
         "choices",
         "keychain",
         "docs",
         "values",
-        "judge",
         "judges"
       ],
       "type": "object"

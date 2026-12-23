@@ -1,8 +1,6 @@
 package rpc
 
 import (
-	"encoding/json"
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -24,13 +22,12 @@ func TestJevIsAProviderTheJudgeIsOn(t *testing.T) {
 	c := connect(t, path)
 	c.hello()
 	c.ok("keychain.create", map[string]any{"no_passphrase": true})
-	current := func() map[string]any {
-		var settings map[string]any
+	current := func() (settings settingsResult) {
 		into(t, c.ok("settings.read", map[string]any{}), &settings)
 		return settings
 	}
-	if s := current(); s["judge"] != false || s["judge_key"] != nil || s["judge_host"] != nil {
-		t.Fatalf("a judge before one is chosen: %v %v %v", s["judge"], s["judge_key"], s["judge_host"])
+	if s := current(); len(s.Judges) != 0 || s.JudgePublished != nil {
+		t.Fatalf("a judge before one is chosen: %+v %+v", s.Judges, s.JudgePublished)
 	}
 	c.ok("settings.provider.write", map[string]any{"name": "jev", "provider": "jev", "url": "https://api.typesafe.ai", "api_key": "sk-judge-canary-0001"})
 	var list credentialsResult
@@ -46,13 +43,13 @@ func TestJevIsAProviderTheJudgeIsOn(t *testing.T) {
 	if !strings.Contains(read(t, o.Paths.ConfigFile), "[judge]\nserver = \"jev\"") {
 		t.Fatalf("config.toml:\n%s", read(t, o.Paths.ConfigFile))
 	}
-	s := current()
-	published, _ := s["judge_published"].(map[string]any)
-	if s["judge"] != true || s["judge_key"] != "ready" || s["judge_host"] != "api.typesafe.ai" || s["judge_model"] != "jev-latest" || published["price_input"] != 0.042 || published["price_output"] != 0.0 {
-		t.Fatalf("the judge on Jev: judge %v key %v host %v model %v published %v", s["judge"], s["judge_key"], s["judge_host"], s["judge_model"], published)
+	settings := current()
+	if len(settings.Judges) != 1 {
+		t.Fatalf("judges: %+v", settings.Judges)
 	}
-	var settings settingsResult
-	into(t, c.ok("settings.read", map[string]any{}), &settings)
+	if j := settings.Judges[0]; !j.Default || j.State != "ready" || j.Host != "api.typesafe.ai" || j.Model != "jev-latest" || *j.PriceInput != 0.042 || *j.PriceOutput != 0 || *settings.JudgePublished.PriceInput != 0.042 {
+		t.Fatalf("the judge on Jev: %+v, published %+v", j, settings.JudgePublished)
+	}
 	if len(settings.Servers) != 1 || !settings.Servers[0].Judge || settings.Servers[0].Provider != "jev" {
 		t.Fatalf("the provider list: %+v", settings.Servers)
 	}
@@ -86,8 +83,7 @@ func TestJevIsAProviderTheJudgeIsOn(t *testing.T) {
 // its models, and is ready only once the key is allowed for the server's
 // host, as Jev's was: a key allowed elsewhere is refused by the guard on the
 // judge's first request. It asks gpt-6-luna and is priced at the Decisions
-// API's input price, with no output price. The settings are read as JSON,
-// as the console reads them.
+// API's input price, with no output price.
 func TestTheJudgeOnOpenAIUsesItsServersKey(t *testing.T) {
 	o := options(t)
 	raw := "[servers.openai-api]\nprovider = \"openai\"\nurl = \"https://api.openai.com/v1\"\ncredential = \"model-api-openai-com\"\n\n[judge]\nserver = \"openai-api\"\n"
@@ -105,27 +101,28 @@ func TestTheJudgeOnOpenAIUsesItsServersKey(t *testing.T) {
 	c := connect(t, path)
 	c.hello()
 	c.ok("keychain.create", map[string]any{"no_passphrase": true})
-	current := func() map[string]any {
-		var settings map[string]any
-		if err := json.Unmarshal(c.ok("settings.read", map[string]any{}), &settings); err != nil {
-			t.Fatal(err)
+	// judge is the one judge listed, and says so when it is not the default.
+	judge := func() judgeChoice {
+		t.Helper()
+		var settings settingsResult
+		into(t, c.ok("settings.read", map[string]any{}), &settings)
+		if len(settings.Judges) != 1 || !settings.Judges[0].Default {
+			t.Fatalf("judges: %+v", settings.Judges)
 		}
-		return settings
+		return settings.Judges[0]
 	}
-	if s := current(); s["judge"] != false || s["judge_key"] != "needs_key" {
-		t.Fatalf("no key: judge %v, judge_key %v", s["judge"], s["judge_key"])
+	if j := judge(); j.State != "needs_key" {
+		t.Fatalf("no key: %+v", j)
 	}
 	var stored credentialsResult
 	into(t, c.ok("credentials.add", map[string]any{"class": "model-api-openai-com", "value": "sk-openai-judge-0002",
 		"dest": "elsewhere.example", "methods": []string{"POST"}, "position": "header:Authorization:Bearer"}), &stored)
-	if s := current(); s["judge"] != false || s["judge_key"] != "unbound" || !strings.Contains(fmt.Sprint(s["judge_key_detail"]), "api.openai.com") {
-		t.Fatalf("a key for another host: judge %v, judge_key %v (%v)", s["judge"], s["judge_key"], s["judge_key_detail"])
+	if j := judge(); j.State != "unbound" || !strings.Contains(j.Detail, "api.openai.com") {
+		t.Fatalf("a key for another host: %+v", j)
 	}
 	c.ok("credentials.bind", map[string]any{"id": stored.Credentials[0].ID, "dest": "api.openai.com", "methods": []string{"POST"}, "position": "header:Authorization:Bearer"})
-	s := current()
-	published, _ := s["judge_published"].(map[string]any)
-	if s["judge"] != true || s["judge_key"] != "ready" || s["judge_host"] != "api.openai.com" || s["judge_model"] != "gpt-6-luna" || published["price_input"] != 0.1 || published["price_output"] != 0.0 {
-		t.Fatalf("the judge on OpenAI: judge %v key %v host %v model %v published %v", s["judge"], s["judge_key"], s["judge_host"], s["judge_model"], published)
+	if j := judge(); j.State != "ready" || j.Host != "api.openai.com" || j.Model != "gpt-6-luna" || *j.PriceInput != 0.1 || *j.PriceOutput != 0 {
+		t.Fatalf("the judge on OpenAI: %+v", j)
 	}
 	var list credentialsResult
 	into(t, c.ok("credentials.list", map[string]any{}), &list)

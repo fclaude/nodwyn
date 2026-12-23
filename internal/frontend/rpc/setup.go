@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net"
@@ -17,7 +18,6 @@ import (
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/keychain"
-	"github.com/fclaude/nodwyn/internal/prim"
 )
 
 // The methods in this file let a person set nodwyn up without a terminal
@@ -223,7 +223,6 @@ func (s *server) lockedKeyRefusal(choice core.ModelChoice) string {
 type settingsResult struct {
 	ConfigFile string       `json:"config_file"`
 	Control    config.Model `json:"control"`
-	Models     []string     `json:"models"`
 	// Servers are the model providers config.toml names, by name, and the
 	// addresses models name inline: the main model may be any model one of
 	// them offers (settings.control.write with server, models.offered).
@@ -236,23 +235,6 @@ type settingsResult struct {
 	Docs     docsSettings   `json:"docs"`
 	// Values are the settings settings.write may change, by dotted name.
 	Values map[string]settingValue `json:"values"`
-	// Judge says a judge can answer a run's confirms now: judge.server
-	// names a provider, judge.content is not "none" and JudgeKey is ready.
-	Judge bool `json:"judge"`
-	// JudgeKey is what the keychain and the binding table say of the key of
-	// the judge's server, as a provider's Key says of its own: ready, or
-	// needs_key, locked or unbound, with JudgeKeyDetail saying what to do;
-	// empty when there is no judge. Nothing is asked of the judge's service,
-	// so ready says the key can be sent, not that the service accepts it.
-	JudgeKey       string `json:"judge_key,omitempty"`
-	JudgeKeyDetail string `json:"judge_key_detail,omitempty"`
-	// JudgeHost is the host of the judge's server: where its questions go.
-	// Empty when there is no judge.
-	JudgeHost string `json:"judge_host,omitempty"`
-	// JudgeModel is the model the judge asks: judge.model, else its
-	// provider's judge model (config.JudgeModels), which Settings shows as
-	// the field's placeholder.
-	JudgeModel string `json:"judge_model,omitempty"`
 	// JudgePublished is what the judge's provider publishes as the price of
 	// its questions, which prices its requests when [judge] sets none;
 	// absent when nodwyn does not know it.
@@ -347,51 +329,27 @@ type modelChoice struct {
 }
 
 func (s *server) settings() settingsResult {
-	names := make([]string, 0, len(s.options.Config.Models))
-	for name := range s.options.Config.Models {
-		names = append(names, name)
-	}
 	// The upload setting is read from config.toml as it is now: a session
 	// that asked the question saved the answer there.
-	docs := s.options.Config.Docs
 	if cfg, err := config.Load(s.options.Paths.ConfigFile); err == nil {
-		docs = cfg.Docs
+		s.options.Config.Docs.GoogleUpload = cfg.Docs.GoogleUpload
 	}
-	result := settingsResult{ConfigFile: s.options.Paths.ConfigFile, Control: s.options.Config.Control, Models: names, Servers: s.providers(), Choices: s.choices(), Keychain: s.keychainStatus(),
+	docs := s.options.Config.Docs
+	return settingsResult{ConfigFile: s.options.Paths.ConfigFile, Control: s.options.Config.Control, Servers: s.providers(), Choices: s.choices(), Keychain: s.keychainStatus(),
 		Docs: docsSettings{Google: docs.GoogleCredential != "", GoogleUpload: docs.GoogleUpload}, Values: s.values(),
-		JudgeModel: s.options.Config.JudgeModel(), JudgePublished: judgePublished(s.options.Config), Judges: s.judges()}
-	// A key stored but not allowed for the judge's host is refused by the
-	// guard on the judge's first request, so it is not ready.
-	if srv, ok := s.options.Config.JudgeServer(); ok {
-		result.JudgeHost = prim.JudgeHost(prim.JudgeOptions{URL: srv.URL})
-		result.JudgeKey, result.JudgeKeyDetail = s.judgeKeyCheck(s.options.Config.Judge.Server, srv.Credential, result.JudgeHost)
-		result.Judge = result.JudgeKey == stateReady
-	}
-	return result
+		JudgePublished: judgePublished(s.options.Config), Judges: s.judges()}
 }
 
-// docsWrite answers settings.docs.write: it saves how an upload to
-// Google Docs is handled, in config.toml under the lock sessions use when
-// they save the same answer.
-func (s *server) docsWrite(p docsParams, _ *peer) (any, *rpcError) {
-	switch p.GoogleUpload {
-	case config.UploadAsk, config.UploadAllow, config.UploadDeny:
-	default:
-		return nil, failure(-32602, `google_upload must be "ask", "allow" or "deny"`)
+// docsWrite answers settings.docs.write, settings.write for docs.google_upload
+// alone, under the name it had before: an iPhone app or a linked nodwyn from
+// before 2026-12-23 calls it, and asks for it to know that it may change
+// settings.
+func (s *server) docsWrite(p docsParams, client *peer) (any, *rpcError) {
+	value, err := json.Marshal(p.GoogleUpload)
+	if err != nil {
+		return nil, failure(-32602, err.Error())
 	}
-	var cfg config.Config
-	if rerr := s.updateConfig(func(raw []byte) ([]byte, *rpcError) {
-		out, parsed, err := config.SetKey(raw, "docs", "google_upload", p.GoogleUpload)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		cfg = parsed
-		return out, nil
-	}); rerr != nil {
-		return nil, rerr
-	}
-	s.options.Config.Docs.GoogleUpload = cfg.Docs.GoogleUpload
-	return s.settings(), nil
+	return s.settingsWrite(settingsWriteParams{Set: map[string]json.RawMessage{"docs.google_upload": value}}, client)
 }
 
 func (s *server) settingsRead(_ struct{}, _ *peer) (any, *rpcError) { return s.settings(), nil }

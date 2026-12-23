@@ -137,7 +137,7 @@ struct AskCard: View {
             Text(p["Title"].str).font(Face.sans(20, .semibold)).foregroundStyle(Ink.ink)
             reasons(p["Reasons"])
             if enabled {
-                let here = methods.contains("settings.docs.write")
+                let here = methods.contains("settings.write")
                 ForEach(Array(p["Choices"].array.enumerated()), id: \.offset) { i, o in
                     if !o["Local"].bool || here {
                         Button(o["Label"].str) { reply("session.answer", ["reply": o["Key"]]) }
@@ -233,10 +233,10 @@ struct AskCard: View {
             }
             if kind == "prompt.choice" && enabled {
                 ForEach(Array(p["Choices"].array.enumerated()), id: \.offset) { _, o in
-                    if !o["Local"].bool || methods.contains("settings.docs.write") { fineLine("\(o["Label"].str): \(o["Detail"].str)") }
+                    if !o["Local"].bool || methods.contains("settings.write") { fineLine("\(o["Label"].str): \(o["Detail"].str)") }
                 }
                 let local = p["Choices"].array.filter { $0["Local"].bool }.map { $0["Label"].str }
-                if !methods.contains("settings.docs.write") && !local.isEmpty { fineLine("\(local.joined(separator: ", ")) can be chosen only on the computer nodwyn runs on.") }
+                if !methods.contains("settings.write") && !local.isEmpty { fineLine("\(local.joined(separator: ", ")) can be chosen only on the computer nodwyn runs on.") }
             }
             if kind == "prompt.secret" && !enabled && methods.contains("session.answer") {
                 fineLine("A key is typed on the computer nodwyn runs on: answer this there.")

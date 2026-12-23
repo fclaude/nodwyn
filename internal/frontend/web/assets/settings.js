@@ -65,6 +65,7 @@ export function applyThinking(shown) {
 // What a task does without asking: [approval] in config.toml (ADR 35).
 const writeChoices = [["allow", "Without asking"], ["ask", "Ask me"]];
 const dontAskChoices = [[false, "Not offered"], [true, "Offered in each task"]];
+const uploadChoices = Object.entries(uploadLabels).map(([value, label]) => [value, label.replace(/^./, (c) => c.toUpperCase())]);
 const notifyChoices = [[false, "Off"], [true, "When no nodwyn window is open"]];
 
 function writesHint(writes) {
@@ -80,6 +81,7 @@ const specs = {
   "policy.allow_insecure_http": { kind: "choice", label: "Credentials over remote HTTP" },
   "approval.writes": { kind: "choice", label: "Writing files" },
   "approval.dont_ask": { kind: "choice", label: "Don't ask in tasks" },
+  "docs.google_upload": { kind: "choice", label: "Google Docs uploads" },
   "notify.desktop": { kind: "choice", label: "Desktop notices from the daemon" },
   "loop.request_timeout": { kind: "duration", label: "A model reply" },
   "loop.shell_timeout": { kind: "duration", label: "A command" },
@@ -144,18 +146,12 @@ function parse(kind, text) {
   return { value: text.trim() };
 }
 
-// The Google Docs upload answer is not a config.toml setting: it has its own
-// method, and its edit waits in the same map under this name.
-const docsUpload = "docs.google_upload";
-
 // changes is what the edits would change: set, as settings.write takes it;
-// docs, the upload answer for settings.docs.write (undefined when it does not
-// change); and control, the default model and effort the Models tab staged,
+// and control, the default model and effort the Models tab staged,
 // for settings.control.write. count is how many there are in all.
 function changes(desk) {
   const set = {};
   const errors = [];
-  const docs = edits.has(docsUpload) && edits.get(docsUpload) !== (desk.settings?.docs?.google_upload || "") ? edits.get(docsUpload) : undefined;
   const control = stagedDefault(desk);
   for (const [name, edit] of edits) {
     const v = values(desk)[name];
@@ -175,7 +171,7 @@ function changes(desk) {
     if (parsed.error) errors.push(`${spec.label} takes ${parsed.error}.`);
     else if (!same(parsed.value, v.value) || !v.set) set[name] = parsed.value;
   }
-  return { set, errors, docs, control, count: Object.keys(set).length + (docs === undefined ? 0 : 1) + (control ? 1 : 0) };
+  return { set, errors, control, count: Object.keys(set).length + (control ? 1 : 0) };
 }
 
 // ---------- fields ----------
@@ -435,26 +431,25 @@ function hostRefusal(ctx) {
 // before sending them; the check is this console's and guards a misclick, not
 // a stolen link.
 let confirming = false;
-function loosening(set, docs) {
+function loosening(set) {
   const out = [];
   if (set["approval.writes"] === "allow") out.push("write files without asking");
   if (set["approval.dont_ask"] === true) out.push("offer Don't ask in every task");
-  if (docs === "allow") out.push("upload to Google Docs without asking");
+  if (set["docs.google_upload"] === "allow") out.push("upload to Google Docs without asking");
   return out;
 }
 
 // drawBar shows the unsaved edits and saves them together. The config.toml
 // settings go in one settings.write, so changes that only make sense together
-// are judged together; the default
-// model and the Docs upload answer have methods of their own, and each is
-// forgotten once saved, so a refusal of a later one leaves only what failed.
+// are judged together; the default model has a method of its own, and is
+// forgotten once saved, so a refusal of the settings leaves only them.
 function drawBar(bar, ctx, redraw) {
   const { conn, desk } = ctx;
-  const { set, errors, docs, control, count } = changes(desk);
+  const { set, errors, control, count } = changes(desk);
   bar.hidden = !editable(conn) || (count === 0 && errors.length === 0 && !saveError);
   if (bar.hidden) return;
   const now = "approval.dont_ask" in set ? ", but follow Don't ask at once" : "";
-  const risky = ctx.host ? loosening(set, docs) : [];
+  const risky = ctx.host ? loosening(set) : [];
   if (!risky.length) confirming = false;
   const asked = risky.length > 1 ? `${risky.slice(0, -1).join(", ")}, and ${risky.at(-1)}` : risky[0];
   const message = confirming ? `Let tasks on ${ctx.host} ${asked}? It is saved there now, with no touch of your passkey.` : saveError || errors[0] || `${count} unsaved change${count === 1 ? "" : "s"}. Tasks you start afterwards use them; open tasks keep theirs${now}.`;
@@ -487,10 +482,6 @@ function drawBar(bar, ctx, redraw) {
                 desk.settings = await conn.call("settings.control.write", { name: control.name, effort: control.effort });
                 discardDefault();
                 await desk.refreshModels();
-              }
-              if (docs !== undefined) {
-                desk.settings = await conn.call("settings.docs.write", { google_upload: docs });
-                edits.delete(docsUpload);
               }
               if (Object.keys(set).length) desk.settings = await conn.call("settings.write", { set });
               edits.clear();
@@ -531,43 +522,24 @@ function approvalSection(ctx, redraw) {
 }
 
 // docsRow is the answer to a task's upload to Google Docs: asked each time,
-// always allowed or never. It is staged like the settings, and only drawn once
-// there is a Google credential or an answer to show.
+// always allowed or never. It is only drawn once there is a Google credential
+// or an answer to show.
 function docsRow(ctx, redraw) {
   const { conn, desk } = ctx;
-  const docs = desk.settings?.docs;
-  if (!docs || !(docs.google || docs.google_upload)) return [];
-  const editableDocs = conn.has("settings.docs.write");
-  const current = edits.has(docsUpload) ? edits.get(docsUpload) : docs.google_upload || "";
-  const chip = (value) =>
-    h(
-      "button",
-      {
-        type: "button",
-        class: "chip",
-        id: `set-${docsUpload}-${value}`,
-        "aria-pressed": String(current === value),
-        // On a linked host never asking is chosen here too, after the save
-        // bar's second click (loosening).
-        disabled: !editableDocs,
-        onclick: () => {
-          edits.set(docsUpload, value);
-          saveError = "";
-          redraw();
-        },
-      },
-      uploadLabels[value].replace(/^./, (c) => c.toUpperCase()),
-    );
+  const google = desk.settings?.docs?.google;
+  const current = picked(desk, "docs.google_upload");
+  const chips = choice(ctx, "docs.google_upload", uploadChoices, redraw);
+  if (!chips || !(google || current)) return [];
   return row(
     "Google Docs uploads",
-    h("div", { class: "row-actions", role: "group", "aria-label": "Google Docs uploads" }, chip("ask"), chip("allow"), chip("deny")),
+    chips,
     h(
       "p",
       { class: "hint" },
       current ? "" : "Not set yet: the first upload asks. ",
       { ask: "Each upload waits for your own answer: under Don't ask, or unattended, a task never uploads.", allow: "Uploads ask nothing, wherever the Google credential is allowed.", deny: "No task uploads." }[current] || "",
-      docs.google ? "" : " No Google credential is stored, so no task can upload.",
-      editableDocs ? "" : " Only the computer nodwyn runs on can change this.",
+      google ? "" : " No Google credential is stored, so no task can upload.",
+      editable(conn) ? "" : " Only the computer nodwyn runs on can change this.",
     ),
   );
 }

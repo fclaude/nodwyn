@@ -110,12 +110,15 @@ func TestSettingsDocsWrite(t *testing.T) {
 	if settings.Docs.GoogleUpload != "" || !settings.Docs.Google {
 		t.Fatalf("unset: %+v", settings.Docs)
 	}
-	if r := c.call("settings.docs.write", map[string]any{"google_upload": "sometimes"}); r.Error == nil {
-		t.Fatal("accepted an unknown setting")
+	set := func(value any) map[string]any {
+		return map[string]any{"set": map[string]any{"docs.google_upload": value}}
 	}
-	json.Unmarshal(c.ok("settings.docs.write", map[string]any{"google_upload": "deny"}), &settings)
-	if settings.Docs.GoogleUpload != "deny" {
-		t.Fatalf("written: %+v", settings.Docs)
+	if r := c.call("settings.write", set("sometimes")); r.Error == nil || r.Error.Code != -32602 {
+		t.Fatalf("an unknown answer: %+v", r)
+	}
+	into(t, c.ok("settings.write", set("deny")), &settings)
+	if v := settings.Values["docs.google_upload"]; settings.Docs.GoogleUpload != "deny" || v.Value != "deny" || !v.Set {
+		t.Fatalf("written: %+v, %+v", settings.Docs, v)
 	}
 	raw, _ := os.ReadFile(o.Paths.ConfigFile)
 	if !strings.Contains(string(raw), "# mine") || !strings.Contains(string(raw), "[docs]\ngoogle_upload = \"deny\"") {
@@ -126,8 +129,8 @@ func TestSettingsDocsWrite(t *testing.T) {
 	}
 	// A session that saved its answer: the next read sees it.
 	os.WriteFile(o.Paths.ConfigFile, []byte("[docs]\ngoogle_upload = \"allow\"\n"), 0o600)
-	json.Unmarshal(c.ok("settings.read", map[string]any{}), &settings)
-	if settings.Docs.GoogleUpload != "allow" {
+	into(t, c.ok("settings.read", map[string]any{}), &settings)
+	if settings.Docs.GoogleUpload != "allow" || settings.Values["docs.google_upload"].Value != "allow" {
 		t.Fatalf("fresh read: %+v", settings.Docs)
 	}
 }

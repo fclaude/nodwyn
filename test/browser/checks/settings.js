@@ -56,7 +56,7 @@ check(async () => {
   await go("#/settings/general");
   await page.waitForSelector("[id='set-docs.google_upload-allow']");
   await page.click("[id='set-docs.google_upload-allow']");
-  assert.strictEqual(sent.of("settings.docs.write").length, 0, "the upload answer was written before the bar saved it");
+  assert.strictEqual(sent.of("settings.write").length, 0, "the upload answer was written before the bar saved it");
   assert.match(await barText(), /1 unsaved change/);
   await page.click(".save-bar button:text-is('Discard')");
   assert.strictEqual(await page.getAttribute("[id='set-docs.google_upload-allow']", "aria-pressed"), "false", "Discard kept the choice");
@@ -66,9 +66,8 @@ check(async () => {
   assert.match(await barText(), /2 unsaved changes/);
   await page.screenshot({ path: `${out}/settings-bar.png` });
   await page.click(".save-bar button:text-is('Save')");
-  await until("both saved", async () => sent.of("settings.docs.write").length === 1 && sent.of("settings.write").length === 1 && (await barText()) === "");
-  assert.deepStrictEqual(sent.of("settings.docs.write"), [{ google_upload: "allow" }]);
-  assert.deepStrictEqual(sent.of("settings.write"), [{ set: { "approval.writes": "ask" } }]);
+  await until("both saved", async () => sent.of("settings.write").length === 1 && (await barText()) === "");
+  assert.deepStrictEqual(sent.of("settings.write"), [{ set: { "docs.google_upload": "allow", "approval.writes": "ask" } }]);
   await page.reload();
   await page.waitForSelector("[id='set-docs.google_upload-allow'][aria-pressed=true]");
   await page.waitForSelector("[id='set-approval.writes-ask'][aria-pressed=true]");

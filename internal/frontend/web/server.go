@@ -1005,7 +1005,7 @@ var settingsMethods = map[string]bool{
 // a task's model (session.model.set); so is the default judge (linkMay).
 // A provider's address and key
 // (settings.provider.write, .remove) are not, and settings.write is limited
-// by linkWidens. The answer to an upload to Google Docs (settings.docs.write)
+// by linkWidens. The answer to an upload to Google Docs (docs.google_upload)
 // is the link's, never asking included, as the approvals are (ADR 54,
 // amended 2026-10-30): an upload still needs the host's own credential and
 // its binding table.

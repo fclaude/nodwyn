@@ -256,8 +256,8 @@ func TestALinkedHostIsReachedThroughThisComputersDaemon(t *testing.T) {
 	}
 	// Never asking about an upload to Google Docs is the link's to choose, as
 	// the approvals are, and is saved on workshop.
-	if err := call(conn, "settings.docs.write", map[string]any{"google_upload": "allow"}, &settings); err != nil {
-		t.Errorf("the vouched link's settings.docs.write allow: %v", err)
+	if err := call(conn, "settings.write", map[string]any{"set": map[string]any{"docs.google_upload": "allow"}}, &settings); err != nil {
+		t.Errorf("the vouched link allowing uploads: %v", err)
 	}
 	if written, err := os.ReadFile(remotePaths.ConfigFile); err != nil || !bytes.Contains(written, []byte(`google_upload = "allow"`)) {
 		t.Errorf("workshop's config.toml after the link allowed uploads: %s %v", written, err)
@@ -571,9 +571,9 @@ func TestLinkWidens(t *testing.T) {
 		{"the box's hosts emptied", "settings.write", `{"set":{"notify.desktop":true,"box.hosts":null}}`, "box.hosts"},
 		{"the browser's sites", "settings.write", `{"set":{"browser.sites":["go.dev"]}}`, "browser.sites"},
 		{"unreadable", "settings.write", `[]`, "its settings could not be read"},
-		{"uploads asked", "settings.docs.write", `{"google_upload":"ask"}`, ""},
-		{"uploads refused", "settings.docs.write", `{"google_upload":"deny"}`, ""},
-		{"uploads allowed", "settings.docs.write", `{"google_upload":"allow"}`, ""},
+		{"uploads refused", "settings.write", `{"set":{"docs.google_upload":"deny"}}`, ""},
+		{"uploads allowed", "settings.write", `{"set":{"docs.google_upload":"allow"}}`, ""},
+		{"uploads allowed, as before 2026-12-23", "settings.docs.write", `{"google_upload":"allow"}`, ""},
 		{"a model", "settings.model.write", `{"server":"p","model":"m"}`, ""},
 		// The daemon refuses Don't ask on to a device, not to a link that is
 		// the person's, which ADR 54 counted on.

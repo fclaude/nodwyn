@@ -503,16 +503,20 @@ url = "https://api.openai.com/v1"
 		if err != nil {
 			t.Fatalf("%s: %v", server, err)
 		}
-		if srv, ok := c.JudgeServer(); !ok || srv != c.Servers[server] || c.JudgeModel() != want {
-			t.Fatalf("%s: %+v %v %s", server, srv, ok, c.JudgeModel())
+		srv, ok := c.JudgeServer()
+		if judge, err := c.JudgeOn(server); !ok || srv != c.Servers[server] || err != nil || judge.Model != want {
+			t.Fatalf("%s: %+v %v, %+v %v", server, srv, ok, judge, err)
 		}
 	}
 	c, err := Parse([]byte(servers + "\n[judge]\nserver = \"openai-api\"\nmodel = \"gpt-6-luna-2\"\ncontent = \"none\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := c.JudgeServer(); ok || c.JudgeModel() != "gpt-6-luna-2" {
-		t.Fatalf("content none: judge on, or model %s", c.JudgeModel())
+	if judge, err := c.JudgeOn("openai-api"); err != nil || judge.Model != "gpt-6-luna-2" {
+		t.Fatalf("judge.model on its own server: %+v %v", judge, err)
+	}
+	if _, ok := c.JudgeServer(); ok {
+		t.Fatal("content none: judge on")
 	}
 	for name, tc := range map[string]struct{ body, says string }{
 		"the old table":     {"[jev]\nurl = \"https://api.typesafe.ai\"\n", "[jev] is now [judge]"},

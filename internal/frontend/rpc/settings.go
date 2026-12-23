@@ -58,6 +58,8 @@ var settable = map[string]settingKind{
 
 	"notify.desktop": boolean,
 
+	"docs.google_upload": text,
+
 	"box.hosts": list, "browser.sites": list,
 }
 
@@ -156,6 +158,8 @@ func splitSetting(name string) (table, key string) {
 // Tasks already open keep what they started with, except "Don't ask": a
 // person who takes the switch away takes it from every open task too, so
 // none goes on approving everything after Settings says nothing may.
+// The answer to an upload to Google Docs is a session's to save too, from the
+// question it asks (core's setUploadPolicy).
 func (s *server) settingsWrite(p settingsWriteParams, client *peer) (any, *rpcError) {
 	if len(p.Set) == 0 {
 		return nil, failure(-32602, "set must name at least one setting")
@@ -232,6 +236,8 @@ func withTables(held, parsed config.Config, tables map[string]bool) config.Confi
 			held.Box = parsed.Box
 		case "browser":
 			held.Browser = parsed.Browser
+		case "docs":
+			held.Docs = parsed.Docs
 		default:
 			panic("rpc: settable table without a copy: " + table)
 		}

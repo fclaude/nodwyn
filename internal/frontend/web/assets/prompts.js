@@ -223,7 +223,7 @@ export function askCard(event, { methods, reply, readOnly, since, who }) {
     // A question with named answers whose answer is saved as a setting. An
     // answer marked Local widens what nodwyn does without asking: only this
     // computer, which may change settings, is offered it.
-    const here = methods.has("settings.docs.write");
+    const here = methods.has("settings.write");
     card.append(h("div", { class: "stack" }, h("h2", {}, p.Title), p.Reasons?.length ? h("ul", { class: "reasons" }, p.Reasons.map((r) => h("li", {}, r))) : null));
     if (enabled) {
       const options = p.Choices || [];

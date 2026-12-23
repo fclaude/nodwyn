@@ -471,15 +471,6 @@ func (c Config) JudgeServer() (Server, bool) {
 	return s, ok
 }
 
-// JudgeModel is the model the default judge asks: judge.model, else its
-// server's provider's judge model.
-func (c Config) JudgeModel() string {
-	if c.Judge.Model != "" {
-		return c.Judge.Model
-	}
-	return JudgeModels[c.Servers[c.Judge.Server].Provider]
-}
-
 // JudgeSpec is a judge a task may ask (ADR 47): a [servers.NAME] whose
 // provider answers typed questions, the model its questions go to and their
 // prices, USD per million tokens (nil when unknown).
