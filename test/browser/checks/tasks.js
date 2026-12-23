@@ -4,7 +4,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { out, requests, openOptions, taskMenu, until, step, ready, desk, check } = require("../lib");
+const { out, requests, openOptions, taskMenu, until, step, ready, desk, openDetails, check } = require("../lib");
 
 check(async () => {
   const { url, repo: consoleRepo, ctx, page } = await desk();
@@ -119,7 +119,7 @@ check(async () => {
   step("ordered by last activity");
   // Totals are requested through the real bridge after the reply and survive
   // reopening. The turn count also proves this is the indexed response.
-  await page.click('#aside-tab-statistics');
+  await openDetails(page);
   const totalsTurns = () => page.locator('[data-totals] .kv').filter({ has: page.locator('span:text-is("Turns")') }).textContent();
   await until("indexed totals after the reply", async () => (await totalsTurns()) === "Turns2");
   assert.ok(sent.of("session.totals").some((p) => p.id === locationID(page.url())), "the console never requested session.totals");
@@ -127,7 +127,7 @@ check(async () => {
   await page.reload();
   await ready(page);
   await page.waitForSelector('.task[data-loaded]');
-  await page.click('#aside-tab-statistics');
+  await openDetails(page);
   assert.strictEqual(await page.locator('[data-totals]').textContent(), totalsBeforeReload, "reopening changed the indexed totals");
   await page.screenshot({ path: `${out}/tasks-indexed-totals.png` });
 
@@ -437,7 +437,7 @@ check(async () => {
   assert.deepStrictEqual(await page.locator('.transcript > .turn.user .you-text').allTextContents(), ["History request 8"], "the initial conversation includes an earlier run");
   const initialReads = sent.of("log.read").slice(begin);
   assert.ok(initialReads[0].latest_run && initialReads.slice(1).every((p) => p.after >= boundaries[7]), "initial log pages started before the latest run");
-  await page.click('#aside-tab-statistics');
+  await openDetails(page);
   assert.ok((await page.locator('[data-totals]').textContent()).includes("Turns8Runs8"), "whole-task totals were narrowed to the latest run");
   const beforeOlder = sent.of("log.read").length;
   await page.click('button.earlier-runs');
@@ -511,7 +511,7 @@ check(async () => {
   // The policy editor looks like the rest of the console (its buttons are
   // buttons of the house's style), and reloading the file, which throws a
   // draft away, asks first when there is one.
-  await page.click("#aside-tab-workspace");
+  await openDetails(page);
   await page.click(".links button:text-is('Policy')");
   await page.click("button:text-is('Edit shared bindings')");
   await page.waitForSelector("#policy-content");

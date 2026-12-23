@@ -14,7 +14,7 @@
 // idle and takes a message.
 const assert = require("assert");
 const fs = require("fs");
-const { out, tempDir, expectError, requests, shows, until, step, ready, desk, check } = require("../lib");
+const { out, tempDir, expectError, requests, shows, until, step, ready, desk, openDetails, closeDetails, check } = require("../lib");
 
 check(async () => {
   const { url, repo, page } = await desk();
@@ -154,9 +154,9 @@ check(async () => {
       const text = (name) => [...panel.querySelectorAll(".meter,.kv")].find((n) => n.firstElementChild?.textContent === name || n.querySelector(".meter-head span")?.textContent === name)?.textContent;
       return { spend: text("Total spend"), running: text("Total running time"), working: text("Total working time") };
     });
-  await page.click(".task-aside [role=tab]:has-text('Statistics')");
+  await openDetails(page);
   const held = await totals();
-  assert.match(held.spend, /^Total spendat least \$0\.0000$/, `the unpriced spend: ${held.spend}`);
+  assert.match(held.spend, /^Total spendunpriced$/, `the unpriced spend: ${held.spend}`);
   assert.match(held.running, /^Total running time\d/, `the running time: ${held.running}`);
   assert.match(held.working, /^Total working time\d/, `the working time: ${held.working}`);
   await new Promise((r) => setTimeout(r, 2300));
@@ -260,15 +260,15 @@ check(async () => {
   await until("the refused switch restored", async () => page.$eval(".dont-ask", (el) => el.querySelector("input").checked && el.classList.contains("on") && !el.querySelector("input").disabled));
   await page.screenshot({ path: `${out}/switch-refused.png` });
   // The panel ticks only while the turn runs, and a turn faster than a
-  // tick leaves it stale, so a tab away and back redraws it from the
+  // tick leaves it stale, so closing Details and opening it redraws it from the
   // settled log before the two lines are read. What must hold is that
   // the working time stays below the running one by the switch's wait,
   // where a wait folded into the work would make the two read the same,
   // as the report's session showed. The heads carry their labels, so the
   // values are what compare.
   const value = (head) => head.replace(/^Total (running|working) time/, "");
-  await page.click(".task-aside [role=tab]:has-text('Changes')");
-  await page.click(".task-aside [role=tab]:has-text('Statistics')");
+  await closeDetails(page);
+  await openDetails(page);
   const switched = await totals();
   assert.notStrictEqual(value(switched.working), value(switched.running), `the working time matched the running time once the switch answered: ${switched.running} / ${switched.working}`);
   // The same on the log the panel adds up: the switch's wait, read off
@@ -305,8 +305,7 @@ check(async () => {
   assert.strictEqual(ran.open, false, "the finished run is folded");
   assert.deepStrictEqual(ran.rows.map((r) => r.name.replace(/\s+/g, " ").trim()), ["wc -l app.js"]);
   assert.ok(ran.rows.every((r) => /^exit 0/.test(r.stat)), `the run's rows: ${JSON.stringify(ran.rows)}`);
-  // The changes are in their tab now; the plan below stays in the conversation.
-  await page.click(".task-aside [role=tab]:has-text('Changes')");
+  // The changes lead the side panel; the plan below stays in the conversation.
   const after = await page.evaluate(() => ({
     card: !!document.querySelector(".ask-card"),
     edit: [...document.querySelectorAll(".step")].map((s) => s.textContent.replace(/\s+/g, " ").trim()).find((t) => t.startsWith("Edit")),
@@ -322,8 +321,8 @@ check(async () => {
     await shows(page, ".change-inspector", "As it was allowed: the file may have changed since");
     assert.ok(await page.locator(".change-inspector .diff-line.add").count(), "recorded additions missing");
     assert.ok(await page.locator(".change-inspector .diff-line.del").count(), "recorded deletions missing");
-    await page.click(".task-aside [role=tab]:has-text('Statistics')");
-    await page.click(".task-aside [role=tab]:has-text('Changes')");
+    await openDetails(page);
+    await closeDetails(page);
     assert.strictEqual(await page.getAttribute(".change-toggle", "aria-expanded"), "true", "preview folded during redraw");
     await page.screenshot({ path: `${out}/changes-preview.png` });
   }
@@ -374,7 +373,7 @@ check(async () => {
   // The work since the first ask (the commands, the follow-up and the
   // rate-limited turn) moved both clocks on: the wait counted for running,
   // not for working, and the work after it counted for both.
-  await page.click(".task-aside [role=tab]:has-text('Statistics')");
+  await openDetails(page);
   const moved = await totals();
   assert.notStrictEqual(moved.running, held.running, `the running time did not move with the wait and the work: ${held.running}`);
   assert.notStrictEqual(moved.working, held.working, `the working time did not move with the work: ${held.working}`);

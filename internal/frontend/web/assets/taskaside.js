@@ -1,85 +1,53 @@
-// The task view's side panel: the monitor, the limits, the Review button and
-// the tabs (Changes, Statistics, Workspace) with the panels that have no
-// module of their own. Every event redraws it, so what is being typed or
+// The task view's side panel: the monitor, the limits, the Review button, what
+// the task changed, and one Details fold for the rest, with the panels that
+// have no module of their own. Every event redraws it, so what is being typed or
 // focused in it is carried across the redraw here. Its methods are
 // TaskView's (task.js mixes them in).
-import { h, shortPath, ago, toast, toastError, sizeOf } from "./dom.js";
+import { h, shortPath, ago, toast, toastError, sizeOf, unpressed } from "./dom.js";
 import { attachmentChip } from "./attach.js";
 import { limitsPanel, parseLimit } from "./limits.js";
 
+// Details opened stays open from one task to the next, until the page is
+// loaded again: someone who reads the figures reads them in every task.
+let detailsOpen = false;
+
 export const asideMethods = {
+  // aside draws the panel, or does once the press under way is over: every
+  // event of a working task draws it, and would lose the click between.
   aside(reviewOpening = false) {
+    unpressed("aside", () => this.drawAside(reviewOpening));
+  },
+  drawAside(reviewOpening) {
     if (!this.el || !this.item) return;
     const side = this.el.side;
-    // Each tab keeps its reading position through events and tab switches.
-    const previousBody = side.querySelector(".aside-panel");
-    if (previousBody) this.asideScroll.set(previousBody.dataset.tab, previousBody.scrollTop);
+    // The panel keeps its reading position through events.
+    const scrolled = side.querySelector(".aside-panel")?.scrollTop || 0;
     // A redraw replaces the project notes field being typed in: the new one
     // takes the focus and the caret, so typing carries on where it was.
     const typing = [...side.querySelectorAll("textarea[data-notes]")].find((field) => field === document.activeElement);
     const caret = typing ? [typing.selectionStart, typing.selectionEnd, typing.scrollTop] : null;
-    // A tab button the reader is on keeps the focus across the redraw, as
-    // the notes field keeps its caret; so does a control of the limits, the
-    // limit being typed with its caret.
-    const focusing = side.querySelector("[role=tab]:focus");
-    // So does any control that names itself to be kept (data-keep): a
+    // A control of the limits keeps the focus across the redraw, as the notes
+    // field keeps its caret, the limit being typed with its caret too. So does
+    // any control that names itself to be kept (data-keep): a
     // change's toggle, opened from the keyboard, lost the focus to an event
     // arriving between the Tab and the Enter, and the Enter went nowhere.
     const keeping = side.contains(document.activeElement) ? document.activeElement.dataset?.keep : undefined;
     const limitFocus = side.contains(document.activeElement) ? document.activeElement.dataset?.limitFocus : undefined;
     const limitCaret = limitFocus === "input" ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
-    const tabs = this.asideTabs();
-    this.tab ||= tabs[0].id;
-    let at = tabs.findIndex((t) => t.id === this.tab);
-    if (at < 0) {
-      at = 0;
-      this.tab = tabs[0].id;
-    }
-    const bar = h(
-      "div",
-      { class: "tabs aside-tabs", role: "tablist", "aria-label": "Task details" },
-      tabs.map((t, i) =>
-        h(
-          "button",
-          {
-            type: "button",
-            role: "tab",
-            id: `aside-tab-${t.id}`,
-            "aria-selected": String(i === at),
-            "aria-controls": "aside-panel",
-            tabindex: i === at ? 0 : -1,
-            onclick: () => {
-              this.tab = t.id;
-              // The index changes outside the task (another task's search,
-              // Forget on Workspaces): read it again when it is looked at.
-              if (t.id === "workspace") this.loadIndex();
-              this.aside();
-            },
-            onkeydown: (event) => this.tabKey(event),
-          },
-          t.label,
-        ),
-      ),
-    );
-    const shown = tabs[at].draw().filter(Boolean);
-    const body = h(
-      "div",
-      { class: "aside-panel", dataset: { tab: tabs[at].id }, role: "tabpanel", id: "aside-panel", "aria-labelledby": `aside-tab-${tabs[at].id}` },
-      ...(shown.length ? shown : [h("p", { class: "hint" }, tabs[at].empty)]),
-    );
+    const changed = [this.changesPanel(), this.documentsPanel(), this.attachmentsPanel()].filter(Boolean);
+    const body = h("div", { class: "aside-panel" }, ...(changed.length ? changed : [h("p", { class: "hint" }, "No files changed yet.")]), this.detailsFold());
     const review = this.reviewable()
       ? h("button", { type: "button", class: "btn small review-open", "aria-expanded": String(this.inspecting === "review"), "aria-controls": "task-inspector", onclick: () => this.openReview() }, this.reviewLabel())
       : null;
     const reviewFocused = side.querySelector(".review-open:focus");
-    side.replaceChildren(...[this.monitorPanel(), this.limitsSection(), review, bar, body].filter(Boolean));
+    side.replaceChildren(...[this.monitorPanel(), this.limitsSection(), review, body].filter(Boolean));
     if (limitFocus) {
       const node = side.querySelector(`[data-limit-focus="${limitFocus}"]`);
       node?.focus({ preventScroll: true });
       if (node && limitCaret) node.setSelectionRange(limitCaret[0], limitCaret[1]);
     }
     if (reviewFocused) review?.focus({ preventScroll: true });
-    body.scrollTop = this.asideScroll.get(tabs[at].id) || 0;
-    if (focusing) side.querySelector(`#${focusing.id}`)?.focus();
+    body.scrollTop = scrolled;
     if (keeping) [...side.querySelectorAll("[data-keep]")].find((node) => node.dataset.keep === keeping)?.focus({ preventScroll: true });
     const area = caret && side.querySelector(`textarea[data-notes="${typing.dataset.notes}"]`);
     if (area) {
@@ -90,30 +58,21 @@ export const asideMethods = {
     if (this.inspecting === "review") this.drawReview(reviewOpening);
   },
 
-  // The summary stays visible across tabs; diagnostic figures belong in
-  // Statistics, and retained notes belong with the workspace they describe.
-  asideTabs() {
-    const tabs = [
-      { id: "changes", label: "Changes", draw: () => [this.changesPanel(), this.documentsPanel(), this.attachmentsPanel()], empty: "No files changed yet." },
-      { id: "statistics", label: "Statistics", draw: () => [this.turnPanel(), this.totalsPanel()], empty: "Nothing has run yet." },
-      { id: "workspace", label: "Workspace", draw: () => [this.workspacePanel(), this.toolsPanel(), this.detailsPanel(), this.notesPanel()], empty: "Nothing to show." },
-    ];
-    return tabs;
-  },
-
-  // The tabs follow the arrow keys, the tab that takes focus being the one
-  // shown (roving tabindex).
-  tabKey(event) {
-    const step = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }[event.key];
-    if (step === undefined) return;
-    const tabs = [...(this.el?.side?.querySelectorAll("[role=tab]") || [])];
-    if (tabs.length < 2) return;
-    const at = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
-    const next = step === -Infinity ? 0 : step === Infinity ? tabs.length - 1 : Math.max(0, Math.min(tabs.length - 1, at + step));
-    if (next === at) return;
-    event.preventDefault();
-    tabs[next].click();
-    this.el.side.querySelector(`#${tabs[next].id}`)?.focus();
+  // detailsFold is everything about the task that is not its work: the
+  // figures, where it works, its tools, the folder's notes and its records.
+  // They are drawn only while it is open, and an event redraws the panel, so
+  // the summary sets what is drawn rather than the element opening itself.
+  detailsFold() {
+    const toggle = (event) => {
+      event.preventDefault();
+      detailsOpen = !detailsOpen;
+      // The index changes outside the task (another task's search, Forget on
+      // Workspaces): read it again when it is looked at.
+      if (detailsOpen) this.loadIndex();
+      this.aside();
+    };
+    const panels = detailsOpen ? [this.turnPanel(), this.totalsPanel(), this.workspacePanel(), this.toolsPanel(), this.notesPanel(), this.recordsPanel()] : [];
+    return h("details", { class: "aside-details", open: detailsOpen }, h("summary", { dataset: { keep: "details" }, onclick: toggle }, "Details"), ...panels);
   },
   // limitsSection is the task's limits on its panel (ADR 49, amended
   // 2026-10-27): none unless set here or on the command line, each one the
@@ -281,8 +240,8 @@ export const asideMethods = {
     const undo = this.info ? (this.info.git ? "A git repository: git is the undo for what it has committed, and nodwyn keeps the previous version of anything else before it writes. Restore it from Changes." : "Not a git repository, so nodwyn keeps the previous version of a file before it writes. Restore it from Changes.") : "";
     return h("section", { class: "panel" }, h("h2", {}, "Workspace"), rows, worktree ? h("p", { class: "hint" }, worktree) : null, undo ? h("p", { class: "hint" }, undo) : null);
   },
-  detailsPanel() {
+  recordsPanel() {
     const link = (label, kind) => h("button", { type: "button", class: "btn small", onclick: () => this.inspect(kind) }, label);
-    return h("section", { class: "panel" }, h("h2", {}, "Details"), h("div", { class: "links" }, link("Log", "log"), link("Plan record", "plan"), link("Budget", "budget"), link("Policy", "policy"), link("Tools", "tools")));
+    return h("section", { class: "panel" }, h("h2", {}, "Records"), h("div", { class: "links" }, link("Log", "log"), link("Plan record", "plan"), link("Budget", "budget"), link("Policy", "policy"), link("Tools", "tools")));
   },
 };

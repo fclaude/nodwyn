@@ -201,9 +201,9 @@ same log.
 |---|---|---|---|
 | Log records filtered by kind | Details › Log (latest run and inherited setup; earlier runs expand in Conversation) | `:log [n]` | `replay` |
 | Plan record, step marks | pinned under the conversation (the step being worked on spins), Details › Plan record | — | — |
-| Indexed whole-task totals and turn/run counts (`session.totals`, ADR 49) | yes, Statistics and Changes, including closed tasks | — | — |
-| Budget, spend, checkpoints | Statistics tab, Details › Budget | — | `replay` shows the records |
-| Live gauges (spend, time, context, cache hit, 90% warnings) | yes, the summary above the tabs; session totals from `session.totals` | — | — |
+| Indexed whole-task totals and turn/run counts (`session.totals`, ADR 49) | yes, Details › Totals and the files changed, including closed tasks | — | — |
+| Budget, spend, checkpoints | Details › This turn, Totals and Budget | — | `replay` shows the records |
+| Live gauges (spend, time, context, cache hit, 90% warnings) | yes, the summary at the top of the side panel; session totals from `session.totals` | — | — |
 | Tools offered, with schemas | Details › Tools | `:tools` | — |
 | Bindings and approvals in effect | Details › Policy | `:allow` | — |
 | A transcript replayed from the log | — (the conversation is it) | — | `nodwyn replay` |

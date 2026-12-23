@@ -1136,7 +1136,7 @@ After each reply the front-ends show its tokens, the share read from the
 provider's prompt cache and its cost, each only when known; a model's
 `price_input`, `price_cached_input` and `price_output` (USD per million
 tokens) estimate the cost when the provider does not report it. The console's
-Statistics tab shows the task's limits and the latest turn's spend.
+side panel, under Details, shows the task's limits and the latest turn's spend.
 
 A spend limit counts what the whole task's model requests cost, not one
 turn's: every turn of a session or a run, a resumed session's history
@@ -2791,7 +2791,7 @@ a quarter more for them) and a prompt past a provider's tier (OpenAI's past
 272,000 tokens) at their own rates while the entry types no price; once it
 types one, a cache write costs the input price and a long prompt no more
 than a short one. A reported cost always wins. Ollama reports neither, and its line reads as before; so does an older
-log. The console's Statistics tab adds the turn's spend over every model request (sub-agents'
+log. Under Details, the console's side panel adds the turn's spend over every model request (sub-agents'
 and compaction's included) and the judge's requests
 apart (priced by `[judge] price_*`, else its provider's, "The judge" above). The
 token budget counts a prompt token the provider read from its cache as a
@@ -2870,13 +2870,13 @@ context fullness. The three positions stay reserved even before a figure is
 known. Under them is the task's **Limits**: **None** in one line, or a chip
 for each limit set, with **Add a limit** ("A task's limits" above). This
 turn's tool calls, against the task's limit when it has one, are in
-Statistics' **This turn**, and the cache rate is Statistics' **Token cache
-rate** (Totals): raw prompt tokens read from cache divided by raw prompt tokens
+**This turn**, under Details, and the cache rate is **Token cache
+rate**, in Totals there: raw prompt tokens read from cache divided by raw prompt tokens
 across replies that report both, not the percentage of requests hitting cache.
 Missing or unreported usage stays out; no positive prompt total shows
 **unknown**, and reported zero cache reads give **0%**; it covers only retained
 history when the log was truncated, as Totals says. A task whose requests have
-no known price shows **unpriced** for spend. For the other
+no known price shows **unpriced** for spend, in Totals too. For the other
 figures, a dash means unknown, not zero. Context is a percentage of its
 recorded high water, or a token estimate if no high water is known. A
 reserved warning line flags tokens, time, tool calls, spend or context
@@ -2889,19 +2889,18 @@ step ticked as the model marks it and the step being worked on spinning
 while a response runs. A step folds to its title; clicking it shows the
 whole of it and the mark's note. An ask with no plan shows none.
 
-The tabs above the content are **Changes**, for the files the task
-changed, attachments and file recovery; **Statistics**, for all
-turn and task figures; and **Workspace**, for the folder, branch, access,
-tools, Details and retained project notes. A worktree task has a **Review**
+Under the limits are the files the task changed, with file recovery, its
+documents and its attachments. The rest is in one **Details** fold, closed until you open it:
+all turn and task figures; the folder, branch, access and tools; the project
+notes it kept; and **Records**, which opens the log, the plan record, the
+budget, the policy and the tools in the centre. Opened, it stays open from one
+task to the next until the page is loaded again. A worktree task has a **Review**
 button opening the same changes in the centre, to comment on. **Unified** is the default, with a
 **Side-by-side** option; **Close review** restores the conversation and reply
-form while retaining review drafts and reading position in this tab. Smaller
-labels and tighter spacing keep the three detail tabs on a single row at both
-desktop panel widths; keyboard focus remains visible.
-The summary stays visible across tabs. On desktop only the selected
-content scrolls: long notes or a long list of changes cannot displace the
-summary or navigation, and tabs keep their reading position across events
-and switches. Narrow screens use ordinary stacked sections and page
+form while retaining review drafts and reading position in this tab.
+The summary stays in place. On desktop only what is under it
+scrolls: long notes or a long list of changes cannot displace it, and the
+panel keeps its reading position across events. Narrow screens use ordinary stacked sections and page
 scrolling instead of a nested scroll area.
 
 On Home, describe the task and choose its folder, model, and, under
@@ -3023,7 +3022,7 @@ own limits apply to each run, none unless set on the task. Its spend limit
 counts the whole task, every run together. A schedule’s spend limit per run
 counts one run and its human follow-ups, and resets at the next scheduled or
 manual run. With both set, a turn stops at whichever it reaches first.
-Statistics keeps whole-task totals, against the task’s limit, and shows
+Totals, under Details, keeps the whole task's figures, against the task’s limit, and shows
 **This run** separately, against the run’s, for the loaded scheduled run. Unknown prices remain outside the limit.
 A scheduled task closes after 15 idle minutes with no pending answer, freeing
 its interpreter, MCP services and any clean worktree. It resumes when next due.
@@ -3059,13 +3058,13 @@ conversation view; older daemons without this feature do too.
 The Log and Plan record inspectors cover the loaded latest run and its inherited
 setup; their scope is labelled when earlier history is omitted. Earlier run
 contents stay separate from the current model, prompts and turn gauges.
-Statistics and Changes continue to cover the whole retained task, just as live
+The totals and the files changed continue to cover the whole retained task, just as live
 replies update them. A read-style tool wrapper can run a shell command; the
 transcript keeps the guard's recorded, redacted command on that tool's row
 and continues loading the history and its figures.
 
-The console's side panel reads "Totals" from the daemon's log index, in its
-Statistics tab. It includes the whole retained history, even when a resumed
+The console's side panel reads "Totals" from the daemon's log index, under
+Details. It includes the whole retained history, even when a resumed
 task holds only the end in memory. The index is rebuilt if missing or stale;
 it is safe to delete. Totals refresh after recorded events and when reopening
 an open or closed task. "Turns" counts submitted turns; "Runs" appears for
@@ -3725,7 +3724,7 @@ it is off and where you would turn it on, so it can ask you.
 
 The repository's index shows on the same page: a folder's row says how many
 files it holds, its size and when it last changed, with **Forget the
-index**, and a task's **Workspace** tab says the same for its folder. Forgetting loses nothing but the time
+index**, and a task's **Details** say the same for its folder. Forgetting loses nothing but the time
 the next search takes to build it again.
 
 ## Forgetting a folder in the console

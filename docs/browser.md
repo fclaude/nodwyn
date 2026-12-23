@@ -5,8 +5,9 @@
 The console is organized around tasks (ADR 21's design canvas): **Home** starts
 a task in a folder and lists what needs an answer, what is running and what
 finished; a **task** shows its conversation with its plan and the approval inline,
-and beside it a compact monitoring summary above three tabs. Worktree tasks
-also have a **Review** button which opens their changes in the centre panel.
+and beside it a compact monitoring summary, what the task changed, and one
+**Details** fold for the rest. Worktree tasks also have a **Review** button
+which opens their changes in the centre panel.
 
 The task's heading shows the one action for the state the task is in, **Stop**
 while it works (it is not there when there is nothing to stop) or **Resume**
@@ -24,8 +25,8 @@ need a message in the box.
 ## The monitoring summary
 
 The summary keeps total task spend, current turn
-time and context fullness in three fixed positions across tabs; the tool
-calls are in Statistics › This turn and the cache rate is Statistics →
+time and context fullness in three fixed positions; the tool
+calls are in Details › This turn and the cache rate is Details ›
 Totals' **Token cache rate**: the rounded, token-weighted share of raw prompt
 tokens read from cache across the session, not the percentage of requests
 hitting cache (missing or unreported usage is excluded; no positive prompt
@@ -33,28 +34,30 @@ total shows **unknown**, reported zero cache reads give **0%**; where no reply
 reports cache reads, as older Ollama servers do, the rate is estimated from each
 reply's prompt-eval time and shows marked **≈**; with truncated
 history it covers the log that remains). A task whose requests the log cannot
-price shows **unpriced** for spend, not "at least $0.0000". Other unknown
+price shows **unpriced** for spend, here and in Totals, not "at least $0.0000". Other unknown
 figures stay as a dash. Context shows a percentage against the recorded high
 water, or an estimate when no high water is known. A reserved warning line flags tokens, time, tool calls,
 spend or context at 90% of their displayed limit, and says when that limit
 has been reached. These are monitoring hints, not new enforcement rules.
 
-## The bottom tabs
+## What changed, and Details
 
-The latest ask's plan is pinned at the end of the conversation, not in a
-tab. **Statistics** holds this turn's budget and the
-task's totals; **Changes** holds the files the task changed, each file's
-kept versions and attachments; **Workspace** holds where it works,
-the tools it was offered, Details inspectors and retained project notes.
+The latest ask's plan is pinned at the end of the conversation, not in the
+panel. Under the summary and the limits the panel lists the files the task
+changed, with each file's kept versions, its documents and its attachments.
 **Review** replaces the centre conversation with the same changes at full
 width, to comment on; **Close review** restores the conversation and its
-reply draft. The three tabs sit above what they switch, at 12.5
-px on desktop and 44 px tall on a phone, on one row at both desktop panel
-widths, with visible keyboard focus. On desktop only
-the selected content scrolls, so long notes cannot move the
-summary or the tabs; each tab keeps its scroll position through
-redraws and tab switches. On narrow screens the summary, content and
-navigation stack with ordinary page scrolling.
+reply draft.
+
+Everything else about the task is in one fold under them, **Details**, closed
+until it is opened: this turn's budget, the task's totals, where it works, the
+tools it was offered, the project notes it kept, and **Records**, which opens
+the log, the plan record, the budget, the policy and the tools in the centre.
+Opened, it stays open through events and from one task to the next, until the
+page is loaded again. On desktop only what is under the summary scrolls, so
+long notes cannot move it, and the panel keeps its scroll position through
+redraws. On narrow screens the summary and the content stack with ordinary
+page scrolling, and Details is 44 px tall to touch.
 
 ## The plan
 
@@ -65,14 +68,14 @@ skipped, and the next. A step folds to its title, the clause up to its
 first dash, and the mark's note waits behind the fold too, so the plan
 reads at a glance; clicking a step shows the whole of it, the note with it.
 
-## Statistics
+## The figures
 
 After each reply the conversation shows its tokens,
 how much of the prompt came from the cache — the provider's report, or,
 where it reports none, an estimate from the reply's prompt-eval time, marked
 ≈ — and what it cost, when the model has prices (the manual, "Choosing models");
 over several requests, the largest single prompt too, since each request
-sends the whole prompt again. Statistics' Context meter shows how full
+sends the whole prompt again. Details' Context meter shows how full
 the context the model holds is against the window's high water, from the
 start of a task: while a sub-agent asks in a context of its own, the meter
 follows it and names it (*Context · reviewer*), and shows the conversation's again once it folds; what the
@@ -85,13 +88,13 @@ each request to a model from its sending to its reply, and "Tool time",
 each tool call from its start to its result, the wait for your approval
 left out. Only a figure with a limit behind it is a bar (Time, Tool calls,
 Tokens used and Context, and the total spend when a spend limit is set);
-the bars come first and the rest are plain rows under them. Statistics' **Totals**
+the bars come first and the rest are plain rows under them. Details' **Totals**
 includes a plain "Token cache rate" row (defined in [the manual](manual.md)).
 The totals' aggregation is
 kept in the daemon's derived log index (`session.totals`), together with spend,
 judge usage, speed, clocks, approved previews and attachment metadata. Recorded
 events refresh the snapshot; clock ticks extend only its open clocks while the
-task runs. Statistics also shows turn counts and, for CLI driver runs, run
+task runs. Totals also shows turn counts and, for CLI driver runs, run
 counts; their tooltips give the latest start time. Closed tasks need no resume
 to read these figures. Older daemons without this method retain the browser's
 whole-log calculation.
@@ -503,9 +506,9 @@ from each task's next call, open ones included, and a folder's row says when
 it is on. A folder whose repository index exists has a line saying what it
 holds (files, size, when it changed, how many working trees) with **Forget
 the index**, which deletes it until the next search builds it again; a
-paired device sees the line but not the button. A task's **Workspace** tab
-shows the same two things for its folder (**Search index**, **Earlier
-tasks**), and reads the index again each time the tab is opened. In the
+paired device sees the line but not the button. A task's **Details**
+show the same two things for its folder (**Search index**, **Earlier
+tasks**, under Workspace), and read the index again each time they are opened. In the
 conversation the model's searches, recalls and index updates fold with its
 other looks and say what they did in words; a build of the index is a line
 under the call that made it, and the build's own reads of files never mark
@@ -576,7 +579,7 @@ be a limit is said and not sent. Each limit set is a chip: its text opens
 the same field to change it, its cross removes it. A change is one
 `session.limits.set` with every limit the task then has, applies from the
 next turn, and is a line in the conversation; a turn stops at a limit
-without asking first. Statistics' **This turn** shows a bar against each
+without asking first. Details' **This turn** shows a bar against each
 limit set and "no limits" without any, and Details › Budget says "no
 limit" for each not set. During a run the chips are read only: a run keeps
 the limits it started with. A paired device may add a limit or lower one,
@@ -968,8 +971,8 @@ browser); shown, a reply that only thinks and calls tools puts its thinking
 in the group or run its calls join, between the calls, under the thought's
 first line. It reads a fixed log prefix in pages
 before applying live events, deduplicating durable sequence numbers. Reloading
-the page reads that prefix again. Statistics includes usage from the recorded
-replies in that history, just as it does for replies delivered live; nested
+the page reads that prefix again. The figures include usage from the recorded
+replies in that history, just as they do for replies delivered live; nested
 shell decisions inside read-style wrappers do not interrupt replay. Browser
 reload retains pairing through the session the page keeps (a device's
 through its cookie), and the address keeps the task, so the same task opens

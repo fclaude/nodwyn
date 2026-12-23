@@ -4,7 +4,7 @@
 // Workspace tab, and the Workspaces page's line for the index with its
 // Forget, and earlier tasks turned on there showing in the task.
 const assert = require("assert");
-const { out, line, requests, until, step, ready, desk, check } = require("../lib");
+const { out, line, requests, until, step, ready, desk, openDetails, closeDetails, check } = require("../lib");
 
 check(async () => {
   const { url, repo, page } = await desk();
@@ -49,19 +49,20 @@ check(async () => {
   assert.deepStrictEqual(fold.marked, [], "a read of the index build marked a call");
   step("the transcript says each search, the recall and the index update in words");
 
-  // The task's Workspace tab: the index the search built, earlier tasks off.
-  // The tab is read once it shows what is expected, or as it is when
+  // Workspace, under the task's Details: the index the search built, earlier tasks off.
+  // It is read once it shows what is expected, or as it is when
   // waiting for that runs out.
   const workspace = async (expected) => {
-    await page.click(".aside-tabs button:text-is('Workspace')");
+    await closeDetails(page);
+    await openDetails(page);
     const read = () => page.evaluate(() => [...document.querySelectorAll(".panel")].find((p) => p.querySelector("h2")?.textContent === "Workspace")?.innerText || "");
-    await until(`the Workspace tab to show ${expected}`, async () => expected.test(await read())).catch(() => {});
+    await until(`Workspace to show ${expected}`, async () => expected.test(await read())).catch(() => {});
     return read();
   };
   let panel = await workspace(/Search index\n\d+ files/);
   assert.match(panel, /Search index\n\d+ files · [\d.]+ kB · just now/, panel);
   assert.match(panel, /Earlier tasks\nnot searched/, panel);
-  step("the Workspace tab shows the index and that earlier tasks are not searched");
+  step("Details shows the index and that earlier tasks are not searched");
 
   // Workspaces: the folder's index line, and Forget, which the next search
   // undoes; then earlier tasks turned on, which the task then shows.

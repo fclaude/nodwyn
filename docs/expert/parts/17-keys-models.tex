@@ -414,10 +414,10 @@ Where you see it:
     sums a turn's requests on one such line;
   \item if you set a spend limit on the task, a stop on what the whole
     task has cost (Chapter~\ref{ch:first});
-  \item the console's side panel, ``Totals'' in its Statistics tab, reads the
+  \item the console's side panel, ``Totals'' under its Details, reads the
     daemon's derived log index, including for closed tasks. It shows turn and
     CLI driver and scheduled run counts, their latest start times in tooltips, and refreshes
-    after recorded events. Changes reads approved previews and attachment
+    after recorded events. The list of files reads approved previews and attachment
     metadata from the same index. A conversation with run records
     opens at the latest run, with Earlier runs paging five last-reply previews
     at a time and fetching their contents only on expansion. Older renderers
@@ -431,7 +431,7 @@ Where you see it:
     The open task adds This run and applies spend warnings to it, while
     Totals remain whole-task (\adr{49}). Its figures include the whole
     task's spend, the judge's priced cost counted in, ``at least'' when a
-    request had no known cost, how long the task's turns took all in, how
+    request had no known cost and ``unpriced'' when none had, how long the task's turns took all in, how
     long they took without the time it spent waiting for your answers, how
     much of that went waiting for a model's reply, and how long its tool
     calls ran with the wait for an approval left out; also ``Token cache
@@ -443,19 +443,18 @@ Where you see it:
     measures prompt-token share, not the percentage of requests hitting
     cache or the budget's discounted token count. If history was truncated,
     the Totals label ``from the log that remains'' applies to the rate too
-    (\adr{9}). A compact summary above every tab keeps three figures available:
+    (\adr{9}). A compact summary at the top keeps three figures available:
     total spend, turn time and context fullness; the tool calls and the
-    cache rate are in Statistics. The plan is pinned under the
-    conversation, Workspace includes retained project notes, and the three
-    tabs, above the content, stay on one
-    row at both desktop panel widths, retaining visible keyboard focus.
-    Navigation stays outside the desktop content's scroll area. A worktree
+    cache rate are under Details. The plan is pinned under the
+    conversation. Under the summary the panel lists what the task changed,
+    and one Details fold, closed until opened, holds the rest: the figures,
+    the workspace, the tools, retained project notes and the inspectors. A worktree
     task's Review button opens its actual branch diff in the centre; Home's
     Recently finished Review link does too. Unified is the default, with a
     Side-by-side option; Close review restores conversation/reply while
     retaining review drafts and reading position. Comments use current-file
     numbers in either layout, with whole-file comments for old-only deletions.
-    Changes' approval previews and recovery stay separate; narrow screens
+    The panel's approval previews and recovery stay separate; narrow screens
     stack normally, with split diffs scrolling inside their body rather than
     widening the page;
   \item in the log, \code{llm.resp}'s \code{usage} (Chapter~\ref{ch:log}),

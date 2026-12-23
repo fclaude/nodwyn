@@ -52,7 +52,6 @@ export class TaskView {
     this.limitMenu = false;
     this.notes = null;
     this.index = null; // index.status: the project's repository index, or null when unknown
-    this.asideScroll = new Map();
     // The project notes being edited, or null when they are not. Every
     // event redraws the side panel, so the field is drawn from here and
     // what was typed outlives the redraw.
@@ -138,7 +137,6 @@ export class TaskView {
     this.loadedOpen = !!item.open;
     this.loading = true;
     this.subscribed = false;
-    this.asideScroll.clear();
     this.failed = false;
     this.scroll = null;
     this.queued = [];
@@ -573,7 +571,7 @@ export class TaskView {
     if ((event.kind === "run.state" || event.kind === "run.turn") && !this.loading) this.desk.reload();
     // Limits set here or on another screen: the panel and the budget follow.
     if (event.kind === "session.limits" && !this.loading && this.item?.open) this.loadInfo();
-    // The repository's index built or refreshed: the Workspace tab says so.
+    // The repository's index built or refreshed: Details says so.
     if (event.kind === "index.update" && !this.loading) this.loadIndex();
     if (event.kind === "session.start" || event.kind === "session.resume" || event.kind === "session.model") this.noteModel(event.kind, p);
     if (event.kind === "user.msg") this.modelChanged = false;

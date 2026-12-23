@@ -2,7 +2,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { out, requests, openOptions, taskMenu, until, ready, desk, check } = require("../lib");
+const { out, requests, openOptions, taskMenu, until, ready, desk, openDetails, check } = require("../lib");
 check(async () => {
   const { url, repo, page } = await desk({ args: ["-pace=0"], timezoneId: "Pacific/Honolulu" });
   const sent = requests(page);
@@ -214,7 +214,7 @@ check(async () => {
   await until('scheduled file written', () => fs.existsSync(target) && fs.readFileSync(target, 'utf8').includes('Write scheduled-again'));
   await page.waitForFunction(() => document.querySelector('.task-head .pill')?.textContent === 'Idle');
   assert.ok((await page.locator('.transcript').textContent()).includes('Run now'), 'run marker missing');
-  await page.click('#aside-tab-statistics');
+  await openDetails(page);
   await until('per-run statistics', async () => (await page.locator('[data-totals]').textContent()).includes('This run'));
   const figures = await page.locator('[data-totals]').textContent();
   assert.match(figures, /Total spend.*\$5\.00/);

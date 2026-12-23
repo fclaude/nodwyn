@@ -6,7 +6,7 @@ leaves your machine is small, written in Go, and doesn't trust the model.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/task-dark.webp">
-  <img src="docs/images/task-light.webp" alt="The nodwyn console: a task waiting for an answer, with its plan beside it">
+  <img src="docs/images/task-light.webp" alt="The nodwyn console: a task waiting for an answer, with its plan above the question">
 </picture>
 
 The screenshot uses synthetic data. The task is waiting for permission to run

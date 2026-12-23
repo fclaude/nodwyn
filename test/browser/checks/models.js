@@ -44,7 +44,7 @@
 //   fails there, and nothing is ever asked of the other model.
 const assert = require("assert");
 const fs = require("fs");
-const { out, start, line, tempDir, runtimeDir, launch, watch, requests, openOptions, taskMenu, until, step, ready, check } = require("../lib");
+const { out, start, line, tempDir, runtimeDir, launch, watch, requests, openOptions, taskMenu, until, step, ready, openDetails, check } = require("../lib");
 const lib = require("../lib");
 
 check(async () => {
@@ -598,7 +598,7 @@ check(async () => {
   // settings do: the window is sized for 1,050,000 tokens less its
   // 128,000-token reply cap, as the form said, and the reply is priced (an
   // estimate, ≈).
-  await page.click(".task-aside [role=tab]:has-text('Statistics')");
+  await openDetails(page);
   await page.waitForFunction(() => document.body.textContent.includes("691,500"), null, { timeout: 10000 });
   assert.strictEqual(await page.$(".task-head .context-unknown"), null, "a task sized for its model's context says the context is not known");
   await page.waitForFunction(() => /≈\$\d/.test(document.querySelector(".transcript").textContent), null, { timeout: 10000 });

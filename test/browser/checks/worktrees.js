@@ -7,7 +7,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { out, watch, requests, shows, openOptions, taskMenu, until, step, ready, desk, check } = require("../lib");
+const { out, watch, requests, shows, openOptions, taskMenu, until, step, ready, desk, openDetails, closeDetails, check } = require("../lib");
 
 // Held replies make races and refusals deterministic without a real daemon
 // failure. The legacy opener also runs these guards on the unchanged code.
@@ -115,10 +115,7 @@ async function reviewSafeguards(page) {
     const task = new TaskView(conn, desk, () => {});
     document.querySelector("#view").replaceChildren(task.root);
     await task.open("review-check");
-    const open = () => {
-      if (task.openReview) task.openReview();
-      else { task.tab = "review"; task.aside(); }
-    };
+    const open = () => task.openReview();
     const settle = () => new Promise((resolve) => requestAnimationFrame(resolve));
     const answer = (changes) => ({ base: "1234567890", changes, omitted: 0 });
     const file = (name) => ({ path: `${name}.txt`, status: "A", diff: "--- /dev/null\n+++ file\n@@ -0,0 +1,90 @@\n" + Array.from({ length: 90 }, (_, i) => `+${name} ${i + 1}`).join("\n") + "\n" });
@@ -287,12 +284,12 @@ check(async () => {
   const folder = await folderReview(sandbox);
   assert.ok(!folder.before && folder.offered, `Review comes with a kept turn: ${JSON.stringify(folder)}`);
   assert.ok(folder.review.includes("since this task began") && folder.review.includes("Dear Grace") && !folder.land, `a folder's review: ${JSON.stringify(folder)}`);
-  assert.strictEqual(folder.unchanged, "No files changed yet.");
+  assert.match(folder.unchanged, /^No files changed yet\.\s+Details$/);
   for (const words of ["6 files", "letter.txt", "modified", "gone.txt", "deleted", "/tmp/elsewhere/a.txt", "written"]) assert.ok(folder.changes.includes(words), `Changes does not say "${words}": ${folder.changes}`);
   assert.ok(folder.diff.includes("Dear Grace"), `a file a command changed shows no diff: ${JSON.stringify(folder)}`);
   assert.deepEqual(folder.besides, [{ id: "folder-check", turn: 4 }], "Undo the last turn, beside the changes, asked something else");
   assert.ok(folder.wayBack.includes("Put the changes back") && !folder.wayBack.includes("letter.txt"), `an undo of everything left no way back: ${folder.wayBack}`);
-  assert.strictEqual(folder.after, "No files changed yet.", "a turn put back is still listed as changed");
+  assert.match(folder.after, /^No files changed yet\.\s+Details$/, "a turn put back is still listed as changed");
   assert.ok(folder.undone.includes("Undone.") && folder.undone.includes("Put the changes back") && folder.redone === "Undo this turn", `the undo and the way back: ${JSON.stringify(folder)}`);
   assert.deepEqual(folder.asked, [{ id: "folder-check", turn: 4 }, { id: "folder-check", turn: 4, redo: true }], "what was asked of the daemon");
   const safeguards = await reviewSafeguards(sandbox);
@@ -335,32 +332,26 @@ check(async () => {
     assert.strictEqual(fs.readFileSync(written, "utf8"), `Write ${name}\n`, `${written}`);
     assert.ok(!fs.existsSync(path.join(repo, "notes", `${name}.md`)), `${name}.md reached the repository's own checkout`);
   }
-  const tabsFit = async () => {
+  // The panel's own width, and nothing in it wider, with Details closed and open.
+  const panelFits = async () => {
     for (const [viewport, panel] of [[1440, 344], [1100, 300]]) {
       await page.setViewportSize({ width: viewport, height: 1000 });
-      const layout = await page.evaluate(() => {
-        const side = document.querySelector(".task-aside");
-        const bar = side.querySelector("[role=tablist]");
-        const bounds = bar.getBoundingClientRect();
-        return {
-          width: side.getBoundingClientRect().width,
-          tabs: [...bar.querySelectorAll("[role=tab]")].map((b) => ({ label: b.textContent, ...b.getBoundingClientRect().toJSON() })),
-          left: bounds.left,
-          right: bounds.right,
-          overflow: bar.scrollWidth > bar.clientWidth,
-        };
-      });
-      assert.strictEqual(layout.width, panel, `right panel width at ${viewport}px`);
-      assert.strictEqual(layout.tabs.length, 3, "all three task detail tabs are present");
+      for (const set of [openDetails, closeDetails]) {
+        await set(page);
+        const layout = await page.evaluate(() => {
+          const side = document.querySelector(".task-aside");
+          const body = side.querySelector(".aside-panel");
+          return { width: side.getBoundingClientRect().width, overflow: body.scrollWidth > body.clientWidth };
+        });
+        assert.deepStrictEqual(layout, { width: panel, overflow: false }, `the side panel at ${viewport}px`);
+      }
       assert.strictEqual(await page.locator(".task-aside .review-open").count(), 1, "worktree review has a separate opener");
-      assert.ok(layout.tabs.every((t) => t.top === layout.tabs[0].top && t.left >= layout.left && t.right <= layout.right + 1 && t.width > 0) && !layout.overflow, `Three tabs fit one row at ${panel}px: ${JSON.stringify(layout)}`);
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
   };
-  await tabsFit();
+  await panelFits();
   // Changes lists what the worktree holds that its base does not, with the
   // diff the review reads and its Land; so does Home, whoever wrote it.
-  await page.click(".task-aside [role=tab]:has-text('Changes')");
   await shows(page, ".task-aside .changes", "1 file", "notes/second.md", "added", "Land on main", "It asks you before it pushes");
   await page.click(".task-aside .change-toggle");
   await shows(page, ".change-inspector", "Since the task began", "Write second");
@@ -378,13 +369,13 @@ check(async () => {
   // nothing untracked, so nothing is said to be left behind.
   assert.ok(!fs.existsSync(path.join(repo, ".nodwyn", "workspace.toml")), "naming the folder wrote a workspace file into it");
   assert.ok(!(await page.innerText(".transcript")).includes("uncommitted"), "something was counted as left behind");
-  // The workspace's details live in the Workspace tab.
-  await page.click(".task-aside [role=tab]:has-text('Workspace')");
+  // The workspace's own lines are under Details.
+  await openDetails(page);
   await shows(page, ".task-aside", "Branch", branches[second], `Its changes stay on ${branches[second]} until it is merged into main`);
   await page.screenshot({ path: `${out}/worktree-task.png` });
   // Review opens in the centre, without losing the conversation's draft.
   await page.fill("#reply", "Conversation draft");
-  await page.click(".task-aside .review-open, .task-aside [role=tab]:has-text('Review')");
+  await page.click(".task-aside .review-open");
   await page.waitForFunction(() => document.querySelector(".review")?.innerText.includes("notes/second.md"), null, { timeout: 15000 });
   assert.strictEqual(await page.locator(".task-main .inspector-view .review").count(), 1, "review must open in the centre inspector, not in the sidebar");
   await shows(page, ".task-main .inspector-view .review", "Write second", "1 file changed since main at");
@@ -400,9 +391,9 @@ check(async () => {
   await page.click("button:text-is('Unified')");
   // The file's status is on show with its diff.
   assert.strictEqual(await page.locator(".review-file .badge").first().textContent(), "added");
-  // A redraw (an event does one) that leaves the focus where it was: a tab
+  // A redraw (an event does one) that leaves the focus where it was: Details
   // pressed by script does not take it.
-  const redraw = () => page.evaluate(() => document.querySelector(".task-aside [role=tab][aria-selected=true]").click());
+  const redraw = () => page.evaluate(() => document.querySelector(".aside-details > summary").click());
   const reviewed = page.locator(".review-file .diff-line", { hasText: "Write second" }).first();
   await reviewed.hover();
   await reviewed.locator(".add-comment").click();
@@ -438,7 +429,7 @@ check(async () => {
   await page.fill(".review-form textarea", "Name the file better");
   await page.click(".review-form button:text-is('Add comment')");
   await shows(page, ".task-aside .review-open", "Review (2)");
-  await tabsFit();
+  await panelFits();
   assert.strictEqual(sent.of("worktree.review").length, 0, "comments were sent before Send review");
   // A comment is taken back with Remove, and written again.
   await page.locator(".review-comment", { hasText: "Name the file better" }).locator("button:text-is('Remove')").click();

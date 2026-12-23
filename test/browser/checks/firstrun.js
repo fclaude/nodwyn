@@ -9,7 +9,7 @@
 // being edited keep what was typed through them.
 const assert = require("assert");
 const fs = require("fs");
-const { out, start, line, tempDir, runtimeDir, launch, watch, requests, shows, until, step, check } = require("../lib");
+const { out, start, line, tempDir, runtimeDir, launch, watch, requests, shows, until, step, openDetails, check } = require("../lib");
 
 check(async () => {
   const root = tempDir("nodwyn-first-");
@@ -267,9 +267,8 @@ check(async () => {
     await page.waitForSelector(".task-head .pill:has-text('Idle')", { timeout: 10000 });
   };
   await page.waitForSelector(".task-head .pill:has-text('Idle')", { timeout: 10000 });
-  // The Changes panel lives in its tab now; the tab stays chosen while the
-  // follow-up's events redraw the side.
-  await page.click(".task-aside [role=tab]:has-text('Changes')");
+  // The Changes panel leads the side, and stays through the redraws of the
+  // follow-up's events.
   await page.click(".file-row button:has-text('History')");
   await page.waitForSelector(".versions button:has-text('Restore')");
   let drawn = await page.$(".versions");
@@ -337,7 +336,7 @@ check(async () => {
   // through a follow-up's events, as those that come just after a turn
   // ends, with what was typed, and the field typed in keeps the focus.
   // Notes live with the workspace they describe.
-  await page.click(".task-aside [role=tab]:has-text('Workspace')");
+  await openDetails(page);
   const notesPanel = "section.panel:has(h2:has-text('What nodwyn knows here'))";
   const notes = `${notesPanel} textarea[aria-label='Project notes']`;
   const replies = () => page.evaluate(() => (document.querySelector(".transcript").innerText.match(/Glad that helps/g) || []).length);

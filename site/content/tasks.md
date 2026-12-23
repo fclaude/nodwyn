@@ -28,17 +28,13 @@ The task has no time limit of its own, so give it **Limits** first if you want o
 
 ## The panel on the right
 
-At the top, three numbers stay put across every tab: what the task has spent so far (it says *unpriced* when the provider gives no prices), how long the current turn has run, and how full the context window is. A warning line appears when any of them reaches 90% of its limit.
+At the top, three numbers stay put: what the task has spent so far (it says *unpriced* when the provider gives no prices), how long the current turn has run, and how full the context window is. A warning line appears when any of them reaches 90% of its limit.
 
-Under them are three tabs.
-
-**Changes** lists every file the task changed, whether the model wrote it or a command did. Click a file to see its diff with line numbers. **Undo the last turn** puts the folder back as it was before your last message, and a task in a worktree has **Land** beside it. With the work box off and no worktree, nodwyn has nothing to compare the folder with, so the list shows the writes it allowed and says so. **History** keeps the previous versions of a file, so you can compare an old version with the file as it is now and **Restore** the one you want. nodwyn keeps a version before it writes, unless git already has the file committed and unchanged.
+Under them is what the task changed: every file the task changed, whether the model wrote it or a command did. Click a file to see its diff with line numbers. **Undo the last turn** puts the folder back as it was before your last message, and a task in a worktree has **Land** beside it. With the work box off and no worktree, nodwyn has nothing to compare the folder with, so the list shows the writes it allowed and says so. **History** keeps the previous versions of a file, so you can compare an old version with the file as it is now and **Restore** the one you want. nodwyn keeps a version before it writes, unless git already has the file committed and unchanged.
 
 Under it, **Documents** lists the PDFs, Word files, spreadsheets and presentations the task read, wrote or was given. **Open** shows one beside the task: a PDF a page at a time, a spreadsheet as a table, the rest as text. nodwyn draws and reads them itself on the computer the task runs on, with nothing else to install, and your phone gets the picture and not the file.
 
-**Statistics** has this turn's budget (tool calls, time, tokens, actions, and spend if you set a limit) and the task's totals, including how much of the prompt the provider served from its cache.
-
-**Workspace** shows where the task works, the tools it was offered and the project notes it kept.
+The rest is folded under **Details**: this turn's budget (tool calls, time, tokens, actions, and spend if you set a limit) and the task's totals, including how much of the prompt the provider served from its cache; where the task works, the tools it was offered and the project notes it kept; and its records, such as the log and the policy, which open in the middle. Once you open it, it stays open as you go from task to task.
 
 ## Worktrees and review
 

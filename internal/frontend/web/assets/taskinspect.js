@@ -1,4 +1,4 @@
-// The inspectors under Details (U3): fixed snapshots of the log, the plan
+// The inspectors under Details › Records (U3): fixed snapshots of the log, the plan
 // record, the budget, the policy (with its editor) and the tools, drawn in
 // the centre in place of the conversation. Its methods are TaskView's
 // (task.js mixes them in).

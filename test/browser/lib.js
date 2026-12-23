@@ -232,6 +232,15 @@ async function openOptions(page) {
   if (!(await page.$eval("#new-task-options", (el) => el.open))) await page.click("#new-task-options > summary");
 }
 
+// openDetails opens the Details fold of a task's side panel, which holds its
+// figures, workspace, tools, notes and records; closeDetails closes it.
+async function openDetails(page) {
+  if (!(await page.$eval(".aside-details", (el) => el.open))) await page.click(".aside-details > summary");
+}
+async function closeDetails(page) {
+  if (await page.$eval(".aside-details", (el) => el.open)) await page.click(".aside-details > summary");
+}
+
 // openTaskMenu opens the task heading's menu of rarer actions (Search,
 // Schedule, Close, Archive, Delete) if it is closed; taskMenu then chooses an
 // entry of it.
@@ -306,4 +315,4 @@ function check(body) {
   })();
 }
 
-module.exports = { out, start, line, tempDir, runtimeDir, freePort, launch, watch, expectError, requests, step, ready, desk, shows, openOptions, openTaskMenu, taskMenu, until, check };
+module.exports = { out, start, line, tempDir, runtimeDir, freePort, launch, watch, expectError, requests, step, ready, desk, shows, openOptions, openDetails, closeDetails, openTaskMenu, taskMenu, until, check };

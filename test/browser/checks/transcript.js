@@ -35,6 +35,13 @@ check(async () => {
       document.body.replaceChildren(root);
       return { root, t: new Transcript(root) };
     };
+    // details opens or closes the side panel's Details as a person does, and
+    // draws the panel again when it was so already.
+    const details = (task, open) => {
+      const fold = task.el.side.querySelector(".aside-details");
+      if (fold.open === open) task.aside();
+      else fold.querySelector("summary").click();
+    };
     let n = 0;
     const call = (t, name, args) => { const id = `c${++n}`; t.render({ kind: "tool.call", payload: { id, name, args } }); return id; };
     const done = (t, id, name, value, ms, ok = true) => t.render({ kind: "tool.result", payload: ok ? { id, name, ok, value, ms } : { id, name, ok, error: value, ms } });
@@ -130,7 +137,7 @@ check(async () => {
 
     // A read-style wrapper can run a shell primitive: newer logs retain its
     // redacted arguments, but its disclosure has no step node. Replay must
-    // reach the replies after it, so Statistics includes their usage too.
+    // reach the replies after it, so the figures include their usage too.
     async function newerSessionReplayLoadsHistoryAndStatistics() {
       const { TaskView } = await import("/task.js");
       const { Desk } = await import("/desk.js");
@@ -190,7 +197,7 @@ check(async () => {
         await task.open("newer");
         if (delivery === "live") for (const event of history) { emit(event); emit(event); }
         const figures = () => {
-          task.el.side.querySelector("#aside-tab-statistics").click();
+          details(task, true);
           const panel = task.el.side.querySelector("[data-totals]");
           const rows = Object.fromEntries([...(panel?.querySelectorAll(".kv") || [])].map((row) => [row.firstElementChild.textContent, row.lastElementChild.textContent]));
           return {
@@ -747,49 +754,37 @@ check(async () => {
       const emit = (kind, payload, seq = 0) => {
         for (const fn of listeners) fn({ method: "session.event", params: { id: "tabs", kind, payload, seq } });
       };
-      const bar = () => task.el.side.querySelector("[role=tablist]");
-      const chosen = () => bar().querySelector("[aria-selected=true]")?.textContent;
-      const shown = () => {
-        const body = task.el.side.querySelector("[role=tabpanel]");
-        const panels = [...body.querySelectorAll(".panel h2")];
-        return panels.length ? panels.map((h2) => h2.childNodes[0].textContent) : body.firstElementChild.textContent;
-      };
-      const pick = (label) => [...bar().querySelectorAll("[role=tab]")].find((b) => b.textContent === label).click();
-      const tabs = {};
-      tabs.names = [...bar().querySelectorAll("[role=tab]")].map((b) => b.textContent);
-      tabs.first = chosen();
-      tabs.live = shown();
-      pick("Changes");
-      tabs.changes = { chosen: chosen(), shown: shown() };
-      // A recorded event redraws the side; the tab it chose stands.
+      details(task, false);
+      const fold = () => task.el.side.querySelector(".aside-details");
+      const shown = () => [...fold().querySelectorAll(".panel h2")].map((h2) => h2.childNodes[0].textContent);
+      const said = () => task.el.side.querySelector(".aside-panel").firstElementChild.textContent;
+      const tabs = { tabs: task.el.side.querySelectorAll("[role=tab]").length, said: said(), closed: [fold().open, shown()] };
+      // From the keyboard, the summary keeps the focus through the redraw,
+      // and a recorded event's redraw leaves the fold open.
+      fold().querySelector("summary").focus();
+      document.activeElement.click();
+      tabs.opened = { open: fold().open, shown: shown(), focused: document.activeElement.textContent };
       emit("llm.resp", { content: "Working" }, 2);
-      tabs.afterEvent = { chosen: chosen(), shown: shown() };
-      pick("Workspace");
-      tabs.workspace = { chosen: chosen(), shown: shown() };
-      // Details offers what any project has.
-      tabs.detailLinks = [...task.el.side.querySelectorAll("[role=tabpanel] .panel .links button")].map((b) => b.textContent);
+      tabs.afterEvent = { open: fold().open, focused: document.activeElement.textContent, said: said() };
+      tabs.recordLinks = [...fold().querySelectorAll(".links button")].map((b) => b.textContent);
       task.notes = "Project knowledge";
       task.aside();
-      tabs.notes = { chosen: chosen(), shown: shown() };
-      pick("Statistics");
-      tabs.statistics = { chosen: chosen(), shown: shown() };
-      pick("Workspace");
-      // The arrows move both the choice and the focus, from wherever the
-      // reader is, Home jumping to the first tab.
-      const press = (key) => {
-        const at = [...bar().querySelectorAll("[role=tab]")].find((b) => b.textContent === chosen());
-        at.focus();
-        at.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-        return { chosen: chosen(), focused: document.activeElement.textContent };
-      };
-      tabs.left = press("ArrowLeft");
-      tabs.leftTwice = press("ArrowLeft");
-      tabs.end = press("End");
-      tabs.home = press("Home");
-      press("End");
-      tabs.edge = press("ArrowRight");
-      tabs.focusVisible = !!bar().querySelector(":focus-visible");
-      pick("Changes");
+      tabs.notes = shown();
+      // An event between a press and its release leaves the node pressed in
+      // place, so its click arrives; the panel is drawn after it.
+      const held = fold().querySelector("summary");
+      held.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      task.aside();
+      const kept = held.isConnected;
+      held.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      await sleep(120);
+      tabs.pressed = [kept, !held.isConnected];
+      // It stays open for the next task shown, in a view of its own.
+      const other = new TaskView(conn, desk, () => {});
+      await other.open("tabs");
+      tabs.kept = other.el.side.querySelector(".aside-details").open;
+      other.dispose();
+      details(task, false);
       emit("guard.decision", { prim: "fs-write", path: "old.txt", decision: "confirm", answer: "yes" }, 3);
       const toggle = task.el.side.querySelector(".change-toggle");
       toggle.focus();
@@ -941,8 +936,7 @@ check(async () => {
       const task = new TaskView(conn, desk, () => {});
       document.body.replaceChildren(task.root);
       await task.open("clocks");
-      task.tab = "statistics";
-      task.aside();
+      details(task, true);
       const totals = task.el.side.querySelector("[data-totals]");
       out.clocks = {
         model: totals?.querySelector("[data-model]")?.textContent,
@@ -1014,8 +1008,7 @@ check(async () => {
       const task = new TaskView(conn, desk, () => {});
       document.body.replaceChildren(task.root);
       await task.open("speed");
-      task.tab = "statistics";
-      task.aside();
+      details(task, true);
       const panel = [...task.el.side.querySelectorAll(".panel")].find((p) => p.querySelector("h2")?.childNodes[0].textContent === "Totals");
       const row = (name) => {
         const m = [...(panel?.querySelectorAll(".meter,.kv") || [])].find((n) => n.firstElementChild?.textContent === name || n.querySelector(".meter-head span")?.textContent === name);
@@ -1045,8 +1038,7 @@ check(async () => {
       const older = new TaskView(conn, desk, () => {});
       document.body.replaceChildren(older.root);
       await older.open("old");
-      older.tab = "statistics";
-      older.aside();
+      details(older, true);
       const unlimited = [...older.el.side.querySelectorAll("[data-meters] > *")].find((n) => n.textContent.startsWith("Context"));
       out.noHighWater = { class: unlimited?.className, text: unlimited?.textContent };
       older.dispose();
@@ -1058,8 +1050,7 @@ check(async () => {
         const view = new TaskView(conn, desk, () => {});
         document.body.replaceChildren(view.root);
         await view.open(id);
-        view.tab = "statistics";
-        view.aside();
+        details(view, true);
         const found = {};
         for (const m of view.el.side.querySelectorAll("[data-meters] .meter")) {
           const label = m.querySelector(".meter-head span").textContent;
@@ -1115,8 +1106,7 @@ check(async () => {
       document.body.replaceChildren(task.root);
       const figure = () => {
         // The summary keeps spend, time and context; the cache rate is Totals'.
-        task.tab = "statistics";
-        task.aside();
+        details(task, true);
         const panel = task.el.side.querySelector("[data-totals]");
         const row = [...(panel?.querySelectorAll(".kv") || [])].find((n) => n.firstElementChild.textContent === "Token cache rate");
         return { value: row?.lastElementChild.textContent ?? null, title: row?.title, scope: panel?.querySelector("h2").textContent, inSummary: !!task.el.side.querySelector('[data-monitor="cache"]') };
@@ -1139,7 +1129,7 @@ check(async () => {
       task.dispose();
     }
     // Long notes must not displace monitoring or navigation. Real events
-    // update the summary even while Statistics or Changes is selected.
+    // update the summary whether Details is open or closed.
     {
       const { TaskView } = await import("/task.js");
       const { Desk } = await import("/desk.js");
@@ -1171,21 +1161,18 @@ check(async () => {
       const geometry = () => {
         const summary = task.el.side.querySelector(".task-monitor");
         const body = task.el.side.querySelector(".aside-panel");
-        const bar = task.el.side.querySelector(".aside-tabs");
-        return { summary: summary?.getBoundingClientRect().toJSON(), slots: [...summary.querySelectorAll(".monitor-stat")].map((s) => s.getBoundingClientRect().toJSON()), body: body.getBoundingClientRect().toJSON(), bar: bar.getBoundingClientRect().toJSON(), scroll: body.scrollTop, overflow: body.scrollHeight > body.clientHeight, sideScroll: task.el.side.scrollTop };
+        return { summary: summary?.getBoundingClientRect().toJSON(), slots: [...summary.querySelectorAll(".monitor-stat")].map((s) => s.getBoundingClientRect().toJSON()), body: body.getBoundingClientRect().toJSON(), scroll: body.scrollTop, overflow: body.scrollHeight > body.clientHeight, sideScroll: task.el.side.scrollTop };
       };
       const initial = values();
       emit("user.msg", { text: "Work through this" });
       task.notes = Array.from({ length: 40 }, (_, i) => `Note ${i + 1}: ${"Detailed explanation. ".repeat(20)}`).join("\n\n");
-      task.tab = "workspace";
-      task.aside();
+      details(task, true);
       const before = geometry();
       const body = task.el.side.querySelector(".aside-panel");
       body.scrollTop = 160;
       emit("llm.resp", { content: "Reading" });
       const redrawn = geometry();
-      task.tab = "statistics";
-      task.aside();
+      details(task, true);
       emit("session.model", { context: { high_water: 100 } });
       emit("llm.req", { est_tokens: 50 });
       emit("llm.resp", { usage: { prompt_tokens: 900, cached_tokens: 0, output_tokens: 50, cost: 0.42 } });
@@ -1203,11 +1190,9 @@ check(async () => {
       const ticked = task.el.side.querySelector('[data-monitor="time"]')?.textContent !== oldTime;
       const reused = task.tallied === tallied && task.el.side.querySelector('[data-monitor="spend"]') === spendNode && spendNode?.textContent.includes("0.42");
       task.busy = false;
-      task.tab = "changes";
-      task.aside();
+      details(task, false);
       const workspace = values();
-      task.tab = "workspace";
-      task.aside();
+      details(task, true);
       out.monitor = { initial, before, redrawn, updated, ticked, reused, workspace, returned: geometry(), warning: task.el.side.querySelector(".monitor-warning")?.textContent };
       window.monitorFixture = task;
     }
@@ -1245,12 +1230,12 @@ check(async () => {
       const task = new TaskView(conn, desk, () => {});
       document.body.replaceChildren(task.root);
       await task.open("indexed");
-      task.tab = "statistics"; task.aside();
+      details(task, true);
       const text = () => task.root.querySelector('[data-totals]')?.textContent || "";
       const initial = text();
-      task.tab = "changes"; task.aside();
+      details(task, false);
       const changes = task.root.querySelector('.aside-panel').textContent;
-      task.tab = "statistics"; task.aside();
+      details(task, true);
       snapshot.cost = 2; snapshot.turns = 9; snapshot.through = 51;
       for (const fn of listeners) fn({ method: "session.event", params: { id: "indexed", seq: 51, kind: "turn.end", payload: { outcome: "completed" } } });
       await sleep(100);
@@ -1317,8 +1302,8 @@ check(async () => {
   results.monitor.mobile = await page.evaluate(() => {
     const task = window.monitorFixture;
     const body = task.el.side.querySelector(".aside-panel");
-    const bar = task.el.side.querySelector(".aside-tabs");
-    const result = { overflow: getComputedStyle(body).overflowY, tabHeight: bar.querySelector("[role=tab]").getBoundingClientRect().height, body: body.getBoundingClientRect().toJSON(), bar: bar.getBoundingClientRect().toJSON(), width: task.el.side.getBoundingClientRect().width, sideways: document.documentElement.scrollWidth > window.innerWidth };
+    const summary = task.el.side.querySelector(".aside-details > summary");
+    const result = { overflow: getComputedStyle(body).overflowY, detailsHeight: summary.getBoundingClientRect().height, monitor: task.el.side.querySelector(".task-monitor").getBoundingClientRect().toJSON(), body: body.getBoundingClientRect().toJSON(), width: task.el.side.getBoundingClientRect().width, sideways: document.documentElement.scrollWidth > window.innerWidth };
     task.dispose();
     delete window.monitorFixture;
     return result;
@@ -1334,7 +1319,7 @@ check(async () => {
     want(r.rows["Total spend"] === "$0.080" && r.rows["Total running time"] === "11 s" && r.rows["Total working time"] === "10 s" && r.rows["Model wait"] === "2.0 s" && r.rows["Tool time"] === "3.0 s" && r.rows["Model speed"] === "100.0 tok/s · 2 requests" && r.rows["Token cache rate"] === "25%", `newerSessionReplayLoadsHistoryAndStatistics ${state}: independently calculated Statistics: ${JSON.stringify(r.rows)}`);
     want(r.requests.length === 2 && r.requests[0].method === (state === "open" ? "session.subscribe" : "log.read") && r.requests[1].method === "log.read" && r.requests[1].params.after === 5 && r.requests[1].params.through === 12, `newerSessionReplayLoadsHistoryAndStatistics ${state}: fixed watermark paging: ${JSON.stringify(r.requests)}`);
   }
-  want(replay.empty.loaded && !replay.empty.failed && replay.empty.empty === "Nothing has run yet." && Object.keys(replay.empty.rows).length === 0, `newerSessionReplayLoadsHistoryAndStatistics: genuinely empty history stays empty: ${JSON.stringify(replay.empty)}`);
+  want(replay.empty.loaded && !replay.empty.failed && replay.empty.empty.startsWith("No files changed yet.") && Object.keys(replay.empty.rows).length === 0, `newerSessionReplayLoadsHistoryAndStatistics: genuinely empty history stays empty: ${JSON.stringify(replay.empty)}`);
   const browserLines = results.browserEgress;
   want(browserLines.length === 2 && browserLines[0] === "audit bad | The browser was refused tracker.example.net:443 | tracker.example.net:443 is not on the sites the browser may reach" && browserLines[1].startsWith("audit bad | The browser: 7 more requests and connections were not recorded"), `the browser's refused page request and the count left out are lines, its proxy's connections are not: ${JSON.stringify(browserLines)}`);
   const undo = results.undoTurn;
@@ -1413,7 +1398,7 @@ check(async () => {
   want(s.closed && s.closedOnce, "session closure lost or duplicated its queued text, or left the reply enabled");
   const cache = results.sessionCacheRate;
   for (const [id, rate] of Object.entries(cache)) {
-    want(!rate.inSummary, `the cache rate is in Statistics, not the summary, for ${id}`);
+    want(!rate.inSummary, `the cache rate is under Details, not in the summary, for ${id}`);
     want(/share of raw prompt tokens/.test(rate.title) && /not the share of requests hitting cache/.test(rate.title) && /unreported usage/.test(rate.title), `Totals' cache rate explains its denominator for ${id}: ${rate.title}`);
   }
   want(/from the log that remains/.test(cache.retained.scope), `Totals identifies truncated history: ${cache.retained.scope}`);
@@ -1439,13 +1424,13 @@ check(async () => {
   want(early.folded.tokens?.text === "Tokens used922 / 2,000,000", `tokens used counts prompts, replies and cached tokens at a tenth: ${JSON.stringify(early.folded)}`);
   const m = results.monitor;
   want(m.initial.join() === "—,—,—", `monitor reserves three slots: spend, time and context: ${JSON.stringify(m.initial)}`);
-  want(m.before.overflow && m.before.summary?.bottom <= m.before.bar.top && m.before.bar.bottom <= m.before.body.top, `monitor and the tabs above it sit over the scrollable notes: ${JSON.stringify(m.before)}`);
-  want(m.redrawn.scroll === 160 && m.redrawn.sideScroll === 0 && m.redrawn.bar.top === m.before.bar.top, `redraw keeps content scroll and fixed navigation: ${JSON.stringify(m.redrawn)}`);
+  want(m.before.overflow && m.before.summary?.bottom <= m.before.body.top, `the monitor sits over the scrollable details: ${JSON.stringify(m.before)}`);
+  want(m.redrawn.scroll === 160 && m.redrawn.sideScroll === 0 && m.redrawn.summary.top === m.before.summary.top, `redraw keeps content scroll and the monitor in place: ${JSON.stringify(m.redrawn)}`);
   want(m.before.slots.length === 3 && m.before.slots.every((s) => s.top >= m.before.summary.top && s.bottom <= m.before.summary.bottom && s.left >= m.before.summary.left && s.right <= m.before.summary.right), "all three monitoring slots stay inside the summary");
-  want(m.updated[0]?.includes("0.42") && m.updated[2] === "50%" && m.ticked && m.reused, `summary updates on events and clock ticks outside Workspace: ${JSON.stringify(m)}`);
-  want(m.workspace.join() === m.updated.join() || (m.workspace[0] === m.updated[0] && m.workspace[2] === m.updated[2]), "summary stays visible in Changes");
-  want(m.returned.scroll === 160 && m.warning?.includes("Tokens"), `tab return preserves scroll and warns about near token limit: ${JSON.stringify(m.returned)} ${m.warning}`);
-  want(m.mobile.overflow === "visible" && m.mobile.bar.bottom <= m.mobile.body.top && m.mobile.tabHeight >= 44 && m.mobile.width <= 390 && !m.mobile.sideways, `phone stacks content without nested scrolling: ${JSON.stringify(m.mobile)}`);
+  want(m.updated[0]?.includes("0.42") && m.updated[2] === "50%" && m.ticked && m.reused, `summary updates on events and clock ticks: ${JSON.stringify(m)}`);
+  want(m.workspace.join() === m.updated.join() || (m.workspace[0] === m.updated[0] && m.workspace[2] === m.updated[2]), "summary stays with Details closed");
+  want(m.warning?.includes("Tokens"), `warns about near token limit: ${JSON.stringify(m.returned)} ${m.warning}`);
+  want(m.mobile.overflow === "visible" && m.mobile.monitor.bottom <= m.mobile.body.top && m.mobile.detailsHeight >= 44 && m.mobile.width <= 390 && !m.mobile.sideways, `phone stacks content without nested scrolling: ${JSON.stringify(m.mobile)}`);
   const ip = results.inlinePlan;
   want(ip.loaded?.last && !ip.loaded.inSide && ip.loaded.head === "Planscored 0.90 by the judge" && ip.loaded.items.join() === "next fold alt,,", `the plan pinned under a loaded conversation: ${JSON.stringify(ip.loaded)}`);
   want(ip.afterReply?.last && ip.afterReply.spinning === "plan-spin", `the plan stays last as the reply grows, its step spinning: ${JSON.stringify(ip.afterReply)}`);
@@ -1456,16 +1441,13 @@ check(async () => {
   want(ip.attached.merged && !ip.attached.stray, `files attached under the plan go with the message: ${JSON.stringify(ip.attached)}`);
   want(ip.newAsk === null && ip.proceed === null, `a new ask with no plan shows none: ${JSON.stringify([ip.newAsk, ip.proceed])}`);
   const tb = results.tabs;
-  want(tb.names.join() === "Changes,Statistics,Workspace" && tb.first === "Changes", `aside tabs: ${JSON.stringify(tb.names)} first ${tb.first}`);
-  want(tb.live === "No files changed yet.", `the first tab before any change: ${JSON.stringify(tb.live)}`);
-  want(tb.changes.chosen === "Changes" && tb.changes.shown === "No files changed yet.", `Changes tab: ${JSON.stringify(tb.changes)}`);
-  want(tb.afterEvent.chosen === "Changes" && tb.afterEvent.shown === "No files changed yet.", `the tab kept through an event's redraw: ${JSON.stringify(tb.afterEvent)}`);
-  want(tb.workspace.chosen === "Workspace" && tb.workspace.shown.join() === "Workspace,Details", `Workspace tab: ${JSON.stringify(tb.workspace)}`);
-  want(tb.detailLinks.join() === "Log,Plan record,Budget,Policy,Tools", `Details entries: ${JSON.stringify(tb.detailLinks)}`);
-  want(tb.notes.chosen === "Workspace" && tb.notes.shown.join() === "Workspace,Details,What nodwyn knows here", `Workspace notes: ${JSON.stringify(tb.notes)}`);
-  want(tb.statistics.chosen === "Statistics" && tb.statistics.shown.join() === "This turn,Totals", `Statistics panels: ${JSON.stringify(tb.statistics)}`);
-  want(tb.left.chosen === "Statistics" && tb.left.focused === "Statistics" && tb.leftTwice.chosen === "Changes" && tb.leftTwice.focused === "Changes" && tb.home.chosen === "Changes" && tb.home.focused === "Changes", `the tabs' arrow keys: ${JSON.stringify({ left: tb.left, leftTwice: tb.leftTwice, home: tb.home })}`);
-  want(tb.end.chosen === "Workspace" && tb.end.focused === "Workspace" && tb.edge.chosen === "Workspace" && tb.edge.focused === "Workspace" && tb.focusVisible, `tab End, right edge and visible keyboard focus: ${JSON.stringify(tb)}`);
+  want(tb.tabs === 0 && tb.said === "No files changed yet." && !tb.closed[0] && tb.closed[1].length === 0, `the side panel says what changed, over Details closed: ${JSON.stringify(tb)}`);
+  want(tb.opened.open && tb.opened.shown.join() === "This turn,Totals,Workspace,Records" && tb.opened.focused === "Details", `Details opened from the keyboard: ${JSON.stringify(tb.opened)}`);
+  want(tb.afterEvent.open && tb.afterEvent.focused === "Details" && tb.afterEvent.said === "No files changed yet.", `Details kept through an event's redraw: ${JSON.stringify(tb.afterEvent)}`);
+  want(tb.recordLinks.join() === "Log,Plan record,Budget,Policy,Tools", `Records' entries: ${JSON.stringify(tb.recordLinks)}`);
+  want(tb.notes.includes("What nodwyn knows here") && tb.notes.at(-1) === "Records", `the notes are under Details: ${JSON.stringify(tb.notes)}`);
+  want(tb.pressed.every(Boolean), `an event redraws the panel after a press, not during it: ${JSON.stringify(tb.pressed)}`);
+  want(tb.kept, "Details closes when another task is shown");
   want(Object.values(tb.inspector).every(Boolean), `change inspector states and stale replies: ${JSON.stringify(tb.inspector)}`);
   want(Object.values(results.runHistoryFailures).every(Boolean), `history retry and task-switch states: ${JSON.stringify(results.runHistoryFailures)}`);
   const indexed = results.indexedTotals;

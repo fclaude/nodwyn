@@ -8,7 +8,7 @@ import { usd, contextGauge, judgeTally, spanWords } from "./transcript.js";
 export const statsMethods = {
   // Three fixed slots keep monitoring independent of the plan's length: what
   // a task costs, how long the turn has run and how full the context is. The
-  // tool calls and the cache rate are in Statistics. Unknown values stay
+  // tool calls and the cache rate are under Details. Unknown values stay
   // unknown, and context is fullness, not token usage.
   monitorPanel() {
     const panel = h("section", { class: "task-monitor", "aria-label": "Task monitoring" });
@@ -24,9 +24,7 @@ export const statsMethods = {
     const budgets = this.info?.budgets;
     const context = contextGauge(this.events());
     const values = {
-      // A model nothing prices has spent nothing the log can show, which
-      // "at least $0.0000" said in the first slot of every task.
-      spend: totals ? (totals.unpriced && !totals.cost ? "unpriced" : `${totals.unpriced ? "at least " : ""}${usd(totals.cost, totals.estimated)}`) : "—",
+      spend: totals ? spendWords(totals) : "—",
       time: "—",
       context: context.est ? (context.high ? `${Math.round(100 * context.est / context.high)}%` : `~${context.est.toLocaleString()}`) : "—",
     };
@@ -186,7 +184,7 @@ export const statsMethods = {
     const runSpend = this.runSpend(t);
     // A scheduled run's limit is its own; the task's holds beside it.
     const taskLimit = runSpend === undefined ? limit : this.info?.limits?.cost || 0;
-    const spend = `${t.unpriced ? "at least " : ""}${usd(t.cost, t.estimated)}`;
+    const spend = spendWords(t);
     const spendHint = "What the task's model and judge requests cost, as far as the log prices them and as a spend limit counts them; a request without a known cost makes this a lower bound";
     // A share the provider reported wins over any estimate; only then does
     // the estimate from each reply's prompt-eval time show, marked ≈. The
@@ -294,6 +292,11 @@ export const statsMethods = {
     if (tooled) tooled.textContent = spanWords(t.tools);
   },
 };
+
+// spendWords is what a task spent, said alike in the monitor and in Totals. A
+// model nothing prices has spent nothing the log can show, which "at least
+// $0.0000" is a poor way to say.
+const spendWords = (t) => (t.unpriced && !t.cost ? "unpriced" : `${t.unpriced ? "at least " : ""}${usd(t.cost, t.estimated)}`);
 
 // Two shapes of figure fill the side panels. A meterBar is counted against a
 // limit: its label, how far it has got, and a track filling towards the

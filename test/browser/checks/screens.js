@@ -254,7 +254,7 @@ check(async () => {
         head: box(document.querySelector(".task-head")).height,
         top: box(document.querySelector(".topbar")).height,
         menu: box(document.querySelector(".task-actions .more > summary")).height,
-        tab: box(document.querySelector(".aside-tabs [role=tab]")).height,
+        details: box(document.querySelector(".aside-details > summary")).height,
         stop: !![...document.querySelectorAll(".task-actions > button")].find((b) => b.textContent.trim() === "Stop"),
         cardBottom: card.bottom,
         height: innerHeight,
@@ -262,7 +262,7 @@ check(async () => {
     });
     assert.strictEqual(layout.reply, "none", "the dead reply box takes the phone's room while a request waits");
     assert.ok(layout.head + layout.top <= 200, `the heading takes ${layout.head + layout.top} px of the phone`);
-    assert.ok(layout.menu >= 44 && layout.tab >= 44, `a control is smaller than 44 px: ${JSON.stringify(layout)}`);
+    assert.ok(layout.menu >= 44 && layout.details >= 44, `a control is smaller than 44 px: ${JSON.stringify(layout)}`);
     assert.ok(layout.stop, "Stop is not offered while the task waits for an answer");
     assert.ok(layout.cardBottom <= layout.height, `the request card runs off the phone: ${JSON.stringify(layout)}`);
   });
@@ -287,7 +287,6 @@ check(async () => {
   };
   const inspector = async (page) => {
     await task(page);
-    await page.click(".task-aside [role=tab]:has-text('Changes')");
     await page.focus(".change-toggle");
     // The list read again redraws the task's side panel: the change's
     // toggle keeps the focus through it, so the Enter still opens it.
@@ -346,7 +345,7 @@ check(async () => {
       window.reviewFixture = view;
     });
     await page.fill("#reply", "Kept conversation draft");
-    await page.click(".task-aside .review-open, .task-aside [role=tab]:has-text('Review')");
+    await page.click(".task-aside .review-open");
     await page.waitForFunction(() => document.querySelector(".review")?.textContent.includes("new heading"));
     assert.strictEqual(await page.locator(".task-main .inspector-view .review").count(), 1, "review is not in the centre inspector");
     const bounds = async () => {
