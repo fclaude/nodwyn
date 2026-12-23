@@ -12,6 +12,7 @@ import { ModelPicker, defaultSelection, choicesOf, choiceNamed, carries, blocked
 import { hostState } from "./hosts.js";
 import { usd } from "./transcript.js";
 import { folderBrowser } from "./folders.js";
+import { noticeOffer } from "./notices.js";
 
 // The folder the next task starts in, for this tab. A tab that has not
 // picked yet starts in the folder picked last: this browser's, else the
@@ -471,6 +472,8 @@ export function renderHome(root, ctx, openTimetable = false) {
       ),
     );
   }
+
+  if (waiting.length) needs.append(noticeOffer() || "");
 
   const running = h("section", { class: "home-section", "aria-labelledby": "running" }, h("h2", { class: "eyebrow", id: "running" }, "Running"));
   const active = everyHost((d) => d.running()).sort(newest);

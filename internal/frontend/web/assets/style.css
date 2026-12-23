@@ -601,6 +601,9 @@ Edited group they folded into. */
 .ask-card .security { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--bad); }
 .ask-card .answers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ask-card .answers .danger { margin-left: auto; }
+.notice-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.notice-offer span { flex: 1 1 240px; }
+.ask-card .notice-offer { padding-top: 12px; border-top: 1px solid var(--line); }
 .ask-card .fine { font-size: 12.5px; color: var(--faint); }
 .ask-card .fine p { margin: 0 0 4px; }
 .ask-card form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }

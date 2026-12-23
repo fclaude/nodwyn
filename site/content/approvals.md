@@ -24,7 +24,7 @@ Settings › General › Approvals sets **Writing files**: *Without asking* or *
 
 ## The approval card
 
-An approval shows up in the conversation, on Home under **Needs you**, and on your phone as a notice if you've allowed notices. It says which tool wants to run, why it's asking, and the exact call. For a write it shows the diff.
+An approval shows up in the conversation, on Home under **Needs you**, and on your phone as a notice if you've allowed notices. The first time something waits, the card offers them: **Tell me when a task needs me**. It says which tool wants to run, why it's asking, and the exact call. For a write it shows the diff.
 
 ![An approval waiting on a phone](shot:phone-task)
 

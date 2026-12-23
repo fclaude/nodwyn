@@ -15,7 +15,8 @@ import { modelsRows, resetModelsUi, stagedDefault, discardDefault } from "./mode
 import { judgeStateWords, judgeKinds, judgeLabel } from "./modelpicker.js";
 import { uploadLabels } from "./transcript.js";
 import { pairing, passkeysHere, assert } from "./passkey.js";
-import { canPush, turnOnPush, turnOffPush, tellFinished, wantsFinished } from "./push.js";
+import { canPush, turnOnPush, tellFinished, wantsFinished } from "./push.js";
+import { turnNotices } from "./notices.js";
 
 // ---------- theme (a per-browser convenience; dark unless chosen) ----------
 const themes = ["dark", "light", "system"];
@@ -1066,9 +1067,6 @@ function browserSection(ctx) {
     : typeof Notification !== "undefined" && Notification.permission === "denied"
       ? "Notifications are blocked for this page in the browser's settings."
       : "In fixed words, such as “nodwyn needs your answer”: never the task, the arguments or a diff. Kept in this browser; the app has them on until you turn them off.";
-  // Turning notices on turns on the ones that come while nodwyn is closed
-  // too, where this browser can be sent them. One that cannot be set up now
-  // leaves the page's own.
   const act = async (work, what) => {
     try {
       await work();
@@ -1078,12 +1076,7 @@ function browserSection(ctx) {
     rerender();
   };
   const closed = "Notices while nodwyn is closed could not be set up";
-  const toggle = () =>
-    act(async () => {
-      if (await notifier.toggle()) {
-        if (canPush(conn, notifier)) await turnOnPush(conn, notifier);
-      } else await turnOffPush(conn, notifier);
-    }, notifier.enabled ? "This browser's notices while nodwyn is closed could not be turned off" : closed);
+  const toggle = () => act(() => turnNotices(conn, notifier), notifier.enabled ? "This browser's notices while nodwyn is closed could not be turned off" : closed);
   return section(
     "browser",
     "This browser",

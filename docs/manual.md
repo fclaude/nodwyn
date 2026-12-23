@@ -3758,8 +3758,9 @@ same server, so there is nothing to download or update but nodwyn itself. An
 iPhone keeps a Home Screen app's storage apart from Safari's: pair again in
 the app if it asks.
 
-Turn on Settings › This browser › Notifications in the app to be told when a
-task waits for an answer. The notice says only "nodwyn needs your answer",
+Choose **Tell me when a task needs me**, offered beside the first task that
+waits, or turn on Settings › This browser › Notifications in the app, to be
+told when a task waits for an answer. The notice says only "nodwyn needs your answer",
 and tapping it opens the task. It comes while the app is closed too: the
 daemon sends it through your phone's push service (Apple's or Google's),
 which learns that nodwyn told you something, and when, but nothing of the

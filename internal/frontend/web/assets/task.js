@@ -10,6 +10,7 @@
 import { h, icon, toast, toastError } from "./dom.js";
 import { Transcript } from "./transcript.js";
 import { askCard, shortcut } from "./prompts.js";
+import { noticeOffer } from "./notices.js";
 import { Attachments } from "./attach.js";
 import { ModelPicker } from "./modelpicker.js";
 import { drafts, views, fitReply, composerMethods } from "./taskcomposer.js";
@@ -662,6 +663,7 @@ export class TaskView {
       who: this.who(),
       reply: (method, params) => this.answer(id, method, params),
     });
+    card.append(noticeOffer() || "");
     view.append(card);
     // On a phone the card opens at its title; elsewhere the conversation
     // follows to its end, where the card is.

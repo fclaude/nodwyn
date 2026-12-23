@@ -12,7 +12,8 @@
 2. **The service worker handles no fetch and caches nothing.** No task, prompt or diff
    is kept in a cache, and every request reaches the bridge and its checks.
 3. **Notices are shown through the service worker**, in fixed words that never name a
-   task. A click opens the task.
+   task. A click opens the task. They are off in a browser until the person says so,
+   and offered once, beside the first task that waits: either answer ends the offer.
 4. **The app and its notices need a secure page**: https, or this computer's loopback.
    Over plain http to another address the console works, but neither installs nor
    notifies, and Settings says why.
@@ -36,6 +37,8 @@
   nodwyn updates it. People host nodwyn themselves, so nobody holds keys for them.
 - **A service worker is the only way a phone shows a notice.** Android's Chrome refuses
   a page's own, and an iPhone allows them only to an app on the Home Screen.
+- **The first task that waits is when a person learns they wanted notices.** Before the
+  offer they were found under Settings, by those who thought to look.
 - **A phone puts a page to sleep moments after it is put away**, so an open page's
   notices told it almost nothing.
 - **The address of a subscription is a stranger's word.** The page supplies it, and a

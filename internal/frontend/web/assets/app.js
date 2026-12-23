@@ -5,6 +5,7 @@ import { Connection, pair, takeTicket, takeInvite } from "./connection.js";
 import { pairing, passkeysHere, register, assert, confirmTouch } from "./passkey.js";
 import { Desk } from "./desk.js";
 import { keepPush } from "./push.js";
+import { offerNotices } from "./notices.js";
 import { renderSidebar } from "./sidebar.js";
 import { renderHome, startIn } from "./home.js";
 import { ConversationSearchView, ConversationContextView } from "./search.js";
@@ -427,6 +428,7 @@ window.addEventListener("error", (event) => {
 // A notice opens its task, on its host (ADR 54).
 const openTask = (id, host = "") => navigate((hosts.get(host)?.desk || desk).href(id));
 desk.notifier.onOpen = openTask;
+offerNotices(conn, desk.notifier);
 hosts.onOpen = openTask;
 hosts.onLive = (name) => {
   dropViews(name);

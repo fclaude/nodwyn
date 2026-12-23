@@ -377,22 +377,26 @@ class Notifier {
     this.open.clear();
   }
   async toggle() {
-    if (this.enabled) this.choice = "off";
-    else if (this.native) this.choice = "on";
+    if (this.enabled) this.choose("off");
+    else if (this.native) this.choose("on");
     else {
       try {
-        this.choice = (await Notification.requestPermission()) === "granted" ? "on" : "off";
+        this.choose((await Notification.requestPermission()) === "granted" ? "on" : "off");
       } catch {
-        this.choice = "off";
+        this.choose("off");
       }
     }
+    return this.enabled;
+  }
+  // choose keeps the person's choice, "on" or "off", in this browser.
+  choose(value) {
+    this.choice = value;
     try {
       localStorage.setItem(notifyKey, this.choice);
     } catch {
       /* a browser that refuses storage still has the choice for this tab */
     }
     if (!this.enabled) this.reset();
-    return this.enabled;
   }
   // clear takes back what the worker shows under tag.
   clear(tag) {

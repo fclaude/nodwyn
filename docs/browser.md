@@ -1109,7 +1109,7 @@ client for session data. There is no JavaScript build system, second history sto
 `app.js` is the entry point (pairing, router, shell); `connection.js` is a
 connection to the bridge, one per host; `desk.js` holds what every page reads
 (tasks, what needs you), one per host; `hosts.js` the hosts and their page; `sidebar.js`, `home.js`, `task.js`, `transcript.js` and `pages.js`
-draw the views; `task.js` keeps a task's conversation and applies its events, and the rest of the task view is in modules whose methods it mixes into `TaskView` (a name two of them define stops the console loading): `taskhead.js` the heading and its actions, `taskcomposer.js` the reply box, drafts, sending and the model picker, `taskaside.js` the side panel and its tabs, `taskchanges.js` Changes and kept versions, `taskstats.js` the monitor, This turn and Totals, `taskplan.js` the pinned plan, `taskreview.js` the worktree review `taskdocument.js` a task's documents and `taskinspect.js` the inspectors under Details; `prompts.js` renders review choices; `setup.js` the keychain
+draw the views; `task.js` keeps a task's conversation and applies its events, and the rest of the task view is in modules whose methods it mixes into `TaskView` (a name two of them define stops the console loading): `taskhead.js` the heading and its actions, `taskcomposer.js` the reply box, drafts, sending and the model picker, `taskaside.js` the side panel and its tabs, `taskchanges.js` Changes and kept versions, `taskstats.js` the monitor, This turn and Totals, `taskplan.js` the pinned plan, `taskreview.js` the worktree review `taskdocument.js` a task's documents and `taskinspect.js` the inspectors under Details; `prompts.js` renders review choices; `notices.js` offers notices beside the first of them; `setup.js` the keychain
 forms; `modelpicker.js` the model and effort picker of the New task window, a conversation and Settings; `models.js` Settings › Models, whose provider and model forms the first run draws too; `credentials.js` Connections › Credentials; `attach.js` attachments; `dropdown.js` the list every select opens, drawn in the console's colours instead of the system's white popup (the select keeps its value and events; a pointer at rest where the list opens does not take a row from the keyboard, only one that moves does; a phone keeps the system's picker); `markdown.js` model replies;
 `inspectors.js` fixed snapshots from the same redacted records; `policy.js`
 policy drafts and review controls; `dom.js` the helpers that keep every string
@@ -1293,7 +1293,11 @@ its reasons, destination and diff are on the task's card. On a phone, where
 the sidebar is a drawer, the topbar's "N needs you" pill is a link: to the
 task when one waits, to Home when several do.
 
-Notifications are optional. In Settings › This browser › Notifications,
+Notifications are optional. The first time a task waits, its card and Home's
+**Needs you** offer them: **Tell me when a task needs me** asks the browser and
+turns them on, **No thanks** leaves them off, and either ends the offer in this
+browser. A browser that blocks or lacks notifications, and the app window,
+are not asked. In Settings › This browser › Notifications,
 **Turn on** asks this browser for permission; the choice is
 kept in this browser (`nodwyn-notify` in local storage), so it holds across
 reloads, and counts only while the browser still allows them: a permission
