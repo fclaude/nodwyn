@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/fclaude/nodwyn/internal/config"
-	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/loop"
 )
 
@@ -55,18 +54,3 @@ func keepConfigured(c config.Config, names []string) []string {
 
 // Delegates are the models the task may hand work to, sorted.
 func (s *Session) Delegates() []string { return slices.Clone(s.delegates) }
-
-// lastDelegates is the delegates the log chose for this task, if it chose
-// any: the choice outlives the process, as the task does.
-func lastDelegates(events []log.Event) (rec log.SessionDelegates, found bool) {
-	for i := len(events) - 1; i >= 0; i-- {
-		if events[i].Kind != log.KindSessionDelegates {
-			continue
-		}
-		if err := events[i].Decode(&rec); err != nil {
-			return log.SessionDelegates{}, false
-		}
-		return rec, true
-	}
-	return log.SessionDelegates{}, false
-}

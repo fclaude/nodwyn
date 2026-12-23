@@ -139,9 +139,10 @@ type Session struct {
 	// Whether a turn has said the spend limit cannot see a request's cost
 	// (spend.go). Under mu.
 	spendNoted bool
-	// spendBefore is what the requests a resumed session does not hold in
-	// memory cost (knownSpend); fixed when it resumes.
-	spendBefore     float64
+	// spent is what the task's requests have cost, as far as known: what the
+	// log's index says when a session resumes, and each request's cost added
+	// as it is recorded, so in the order the log has them. evmu guards it.
+	spent           float64
 	judgeSpendNoted bool
 	prompts         map[string]pendingConfirmation
 	promptMu        sync.Mutex

@@ -67,10 +67,8 @@ type logIndex struct {
 	Schedule ScheduleInfo `json:"schedule"`
 	Turns    []indexMark  `json:"turns,omitempty"`
 	Runs     []indexMark  `json:"runs,omitempty"`
-	// Marks[k] is where the line of event k*markEvery+1 starts, and
-	// MarkSpend[k] what the requests before it cost, as knownSpend adds it.
-	Marks     []int64   `json:"marks"`
-	MarkSpend []float64 `json:"mark_spend"`
+	// Marks[k] is where the line of event k*markEvery+1 starts.
+	Marks []int64 `json:"marks"`
 }
 
 // resumeFold is what a resumed session needs from the part of its log it
@@ -95,15 +93,28 @@ type resumeFold struct {
 	// Summaries says the log has a summary, which replaces spans a window's
 	// start does not know of: such a log is held whole.
 	Summaries bool `json:"summaries,omitempty"`
-	// Spend is what the requests so far cost, as knownSpend adds it.
+	// Spend is what the requests so far cost, which a resumed session goes
+	// on adding to (Session.spent).
 	Spend float64 `json:"spend,omitempty"`
 	// Latest are the latest records of the choices a resumed task keeps,
-	// wherever they are in the log: its model, judge, helpers, limits and who answers its commands.
+	// wherever they are in the log (keptChoice).
 	Latest map[log.Kind]log.Event `json:"latest,omitempty"`
 }
 
 // keptChoices are the kinds whose latest record resumeFold keeps.
-var keptChoices = []log.Kind{log.KindSessionTitle, log.KindSessionModel, log.KindSessionJudge, log.KindSessionDelegates, log.KindSessionLabels, log.KindSessionLimits, log.KindSessionCommands, log.KindSessionSchedule, log.KindScheduleRun, log.KindContextHandover}
+var keptChoices = []log.Kind{log.KindSessionTitle, log.KindSessionModel, log.KindSessionJudge, log.KindSessionDelegates, log.KindSessionLabels, log.KindSessionLimits, log.KindSessionSchedule, log.KindScheduleRun, log.KindContextHandover}
+
+// keptChoice is the latest record of kind, one of keptChoices, in the log r
+// was folded from: what a person chose outlives the process, as the task
+// does. found is false when there is none, or it does not read as a T.
+func keptChoice[T any](r resumeFold, kind log.Kind) (rec T, found bool) {
+	ev, ok := r.Latest[kind]
+	if !ok || ev.Decode(&rec) != nil {
+		var none T
+		return none, false
+	}
+	return rec, true
+}
 
 // observe folds one event in.
 func (r *resumeFold) observe(ev log.Event) {
@@ -162,17 +173,6 @@ func (r resumeFold) base() uint64 {
 		b = min(b, r.RunStart)
 	}
 	return max(b, 1)
-}
-
-// choices are the latest choice records, oldest first, for the readers that
-// take the latest of a kind from a list of events.
-func (r resumeFold) choices() []log.Event {
-	var out []log.Event
-	for _, ev := range r.Latest {
-		out = append(out, ev)
-	}
-	slices.SortFunc(out, func(a, b log.Event) int { return cmp.Compare(a.Seq, b.Seq) })
-	return out
 }
 
 // compactRequest is compact.scm's compact-request?: a message that is a
@@ -240,7 +240,6 @@ func extendIndex(f *os.File, id string, idx logIndex) (logIndex, bool, error) {
 		previous = end
 		if (ev.Seq-1)%markEvery == 0 {
 			idx.Marks = append(idx.Marks, start)
-			idx.MarkSpend = append(idx.MarkSpend, idx.Resume.Spend)
 		}
 		if err := idx.Fold.observe(id, ev); err != nil {
 			return err
@@ -269,7 +268,7 @@ func loadIndex(path string, f *os.File) (logIndex, bool) {
 	}
 	var idx logIndex
 	if json.Unmarshal(raw, &idx) != nil || idx.Version != indexVersion || idx.Seq == 0 || idx.Start < 0 || idx.End <= idx.Start ||
-		uint64(len(idx.Marks)) != (idx.Seq-1)/markEvery+1 || len(idx.MarkSpend) != len(idx.Marks) || idx.Marks[0] != 0 {
+		uint64(len(idx.Marks)) != (idx.Seq-1)/markEvery+1 || idx.Marks[0] != 0 {
 		return logIndex{}, false
 	}
 	if !lineMatches(f, idx.Seq, idx.Start, idx.End, idx.Hash) {
@@ -396,38 +395,36 @@ func (s Store) readPage(id string, idx logIndex, page *LogPage, after, through u
 }
 
 // suffix reads the events a resumed session holds (resumeFold.base), from
-// the mark at or before the first of them to the end of the log, and what
-// the requests before them cost. A mark that is not where its event's line
-// starts is an index that is not this log's: it is removed, and the whole
-// log is read instead.
-func (s Store) suffix(id string, idx logIndex) ([]log.Event, float64, error) {
+// the mark at or before the first of them to the end of the log. A mark that
+// is not where its event's line starts is an index that is not this log's: it
+// is removed, and the caller reads again.
+func (s Store) suffix(id string, idx logIndex) ([]log.Event, error) {
 	k := (idx.Resume.base() - 1) / markEvery
 	path, err := s.path(id)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, 0, fmt.Errorf("log: %w", err)
+		return nil, fmt.Errorf("log: %w", err)
 	}
 	defer f.Close()
 	if _, err := f.Seek(idx.Marks[k], io.SeekStart); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	var events []log.Event
 	err = log.ReplayFrom(f, k*markEvery+1, func(ev log.Event, _ []byte, _ int64) error {
 		events = append(events, ev)
 		return nil
 	})
-	if err != nil && !errors.Is(err, log.ErrTruncated) {
-		if len(events) > 0 {
-			return nil, 0, err
-		}
-		os.Remove(indexPath(s.Dir, id))
-		_, all, err := s.read(id)
-		return all, 0, err
+	if err == nil || errors.Is(err, log.ErrTruncated) {
+		return events, nil
 	}
-	return events, idx.MarkSpend[k], nil
+	if len(events) > 0 {
+		return nil, err
+	}
+	os.Remove(indexPath(s.Dir, id))
+	return nil, errStaleIndex
 }
 
 // errStaleIndex says an index's mark did not match its log.

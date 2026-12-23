@@ -250,18 +250,3 @@ func (s *Session) holdIdle() (done func(), err error) {
 	}
 	return s.holdSwitching(), nil
 }
-
-// lastJudgeChoice is the judge the log last chose for this task, if it
-// chose one: the person's choice outlives the process, as the task does.
-func lastJudgeChoice(events []log.Event) (rec log.SessionJudge, found bool) {
-	for i := len(events) - 1; i >= 0; i-- {
-		if events[i].Kind != log.KindSessionJudge {
-			continue
-		}
-		if err := events[i].Decode(&rec); err != nil {
-			return log.SessionJudge{}, false
-		}
-		return rec, true
-	}
-	return log.SessionJudge{}, false
-}

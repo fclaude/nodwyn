@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/event"
@@ -54,15 +53,17 @@ func Resume(o Options, id string) (_ *Session, err error) {
 			return nil, err
 		}
 	}
-	info := idx.Fold.Info
-	history, spendBefore, err := store.suffix(id, idx)
+	history, err := store.suffix(id, idx)
+	if errors.Is(err, errStaleIndex) {
+		// The index was removed: the next one is built from the log.
+		if idx, _, err = store.index(id); err == nil {
+			history, err = store.suffix(id, idx)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
-	// The choices a task keeps are the latest records of their kinds,
-	// wherever they are in the log: the index keeps those the session does
-	// not hold, and they come first, as earlier events.
-	choices := append(idx.Resume.choices(), history...)
+	info := idx.Fold.Info
 	if o.Repo != "" {
 		requested, e := filepath.Abs(o.Repo)
 		if e != nil {
@@ -79,7 +80,7 @@ func Resume(o Options, id string) (_ *Session, err error) {
 	// another model either: the session is built on [control] only to be read
 	// and to be chosen for, and asks no turn until a model is chosen (gone).
 	gone := ""
-	if c, label := lastModelChoice(choices); c != (ModelChoice{}) {
+	if c, label := lastModelChoice(idx.Resume); c != (ModelChoice{}) {
 		if _, _, err := resolveChoice(o.Config, c); err != nil {
 			gone = fmt.Sprintf("%s: %s", label, err)
 		} else {
@@ -122,30 +123,30 @@ func Resume(o Options, id string) (_ *Session, err error) {
 	// offers is not swapped for [judge]'s: the task has none until a judge
 	// is chosen, so its plans and commands go nowhere nobody chose.
 	judge, judgeGone := initialJudge(o), ""
-	if rec, found := lastJudgeChoice(choices); found {
+	if rec, found := keptChoice[log.SessionJudge](idx.Resume, log.KindSessionJudge); found {
 		judge = rec.Server
 		if err := CheckJudge(o.Config, o.Keychain, rec.Server); err != nil {
 			judge, judgeGone = "", fmt.Sprintf("%s: %s", rec.Server, err)
 		}
 	}
 	delegates := initialDelegates(o)
-	if rec, found := lastDelegates(choices); found {
+	if rec, found := keptChoice[log.SessionDelegates](idx.Resume, log.KindSessionDelegates); found {
 		delegates = keepConfigured(o.Config, rec.Models)
 	}
-	s = &Session{opts: o, id: id, logw: writer, out: make(chan event.Event, o.EventBuffer+len(pending)+5), prompts: map[string]pendingConfirmation{}, secrets: map[string]pendingSecret{}, worktree: info.Worktree, modelLost: gone, judge: judge, delegates: delegates, spendBefore: spendBefore}
+	s = &Session{opts: o, id: id, logw: writer, out: make(chan event.Event, o.EventBuffer+len(pending)+5), prompts: map[string]pendingConfirmation{}, secrets: map[string]pendingSecret{}, worktree: info.Worktree, modelLost: gone, judge: judge, delegates: delegates, spent: idx.Resume.Spend}
 	// It keeps the labels it was under too, whatever its folder's are now.
 	s.resumed = true
-	kept := lastLabels(choices)
-	s.adoptLabels(kept)
+	labels, _ := keptChoice[log.SessionLabels](idx.Resume, log.KindSessionLabels)
+	s.adoptLabels(labels.Labels)
 	// A task keeps its limits as they were left (ADR 49): a scheduled task
 	// is resumed for every run.
-	for _, ev := range choices {
+	for _, ev := range idx.Resume.Latest {
 		s.noteSchedule(ev)
 	}
-	if rec, found := lastLimits(choices); found {
+	if rec, found := keptChoice[log.SessionLimits](idx.Resume, log.KindSessionLimits); found && rec.Validate() == nil {
 		s.taskLimits, s.limitsActor = rec.Task, rec.Actor
 	}
-	s.titled = slices.ContainsFunc(choices, func(ev log.Event) bool { return ev.Kind == log.KindSessionTitle })
+	_, s.titled = idx.Resume.Latest[log.KindSessionTitle]
 	if err = s.restoreHistory(history); err != nil {
 		return nil, err
 	}
@@ -160,7 +161,7 @@ func Resume(o Options, id string) (_ *Session, err error) {
 	if _, err = s.Record(log.KindSessionResume, log.SessionStart{Context: s.loop.WindowContext(), Version: o.Version, Repo: o.Repo, Provider: s.opts.Provider.Name(), Model: s.model.Model, URL: s.model.URL, Tools: len(s.loop.Tools()), Worktree: s.worktree, Moved: o.Moved}); err != nil {
 		return nil, err
 	}
-	if len(s.Labels()) > len(kept) {
+	if len(s.Labels()) > len(labels.Labels) {
 		if err = s.recordLabels(); err != nil {
 			return nil, err
 		}
@@ -212,30 +213,24 @@ func Resume(o Options, id string) (_ *Session, err error) {
 // the conversation does. The zero choice means no switch is recorded. label
 // names it as the person knows it, by its model id and where it was, which is
 // all the log keeps of a model config.toml no longer offers.
-func lastModelChoice(events []log.Event) (c ModelChoice, label string) {
-	for i := len(events) - 1; i >= 0; i-- {
-		if events[i].Kind != log.KindSessionModel {
-			continue
-		}
-		var rec log.SessionModel
-		if err := events[i].Decode(&rec); err != nil {
-			return ModelChoice{}, ""
-		}
-		label = rec.Model
-		if rec.Server != "" {
-			label += " on " + rec.Server
-		}
-		if rec.Effort != "" {
-			label += ", effort " + rec.Effort
-		}
-		// A named choice is restored by its name, and a model chosen on a
-		// server by that pair: a choice is one or the other.
-		if rec.Name != "" {
-			return ModelChoice{Name: rec.Name, Effort: rec.Effort}, label
-		}
-		return ModelChoice{Server: rec.Server, Model: rec.Model, Effort: rec.Effort}, label
+func lastModelChoice(r resumeFold) (c ModelChoice, label string) {
+	rec, found := keptChoice[log.SessionModel](r, log.KindSessionModel)
+	if !found {
+		return ModelChoice{}, ""
 	}
-	return ModelChoice{}, ""
+	label = rec.Model
+	if rec.Server != "" {
+		label += " on " + rec.Server
+	}
+	if rec.Effort != "" {
+		label += ", effort " + rec.Effort
+	}
+	// A named choice is restored by its name, and a model chosen on a
+	// server by that pair: a choice is one or the other.
+	if rec.Name != "" {
+		return ModelChoice{Name: rec.Name, Effort: rec.Effort}, label
+	}
+	return ModelChoice{Server: rec.Server, Model: rec.Model, Effort: rec.Effort}, label
 }
 
 func unfinishedTools(events []log.Event) ([]log.ToolCall, error) {

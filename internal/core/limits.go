@@ -51,19 +51,3 @@ func (s *Session) SetLimits(limits budget.Task, actor string) error {
 	s.mu.Unlock()
 	return nil
 }
-
-// lastLimits is the latest session.limits record, if the log has one. One
-// written before a task's limits were its own held only on or off, and
-// reads as none.
-func lastLimits(events []log.Event) (rec log.SessionLimits, found bool) {
-	for i := len(events) - 1; i >= 0; i-- {
-		if events[i].Kind != log.KindSessionLimits {
-			continue
-		}
-		if err := events[i].Decode(&rec); err != nil || rec.Validate() != nil {
-			return log.SessionLimits{}, false
-		}
-		return rec, true
-	}
-	return log.SessionLimits{}, false
-}

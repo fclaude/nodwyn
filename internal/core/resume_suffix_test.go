@@ -193,3 +193,48 @@ func TestAResumedTaskKeepsAPersonsName(t *testing.T) {
 		t.Errorf("a resumed task named by a person was renamed by the model: %q %v", answer, err)
 	}
 }
+
+// An index whose mark is not where its event's line starts is not the log's:
+// a resume builds another from the log, and the task has what it had, its
+// choices and its spend included.
+func TestResumeWithAStaleIndexReadsTheLogAgain(t *testing.T) {
+	t.Parallel()
+	o := diskOptions(t)
+	o.Provider = waitingProvider{}
+	id := "20260901T070000Z-0000eeee"
+	longLog(t, o, id, 400, 395, nil)
+	o.Repo = ""
+	store := Store{Dir: o.Paths.SessionsDir}
+	idx, _, err := store.index(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, first := idx.Resume.Spend, idx.Resume.base()
+	for i := range idx.Marks {
+		if i > 0 {
+			idx.Marks[i] += 7
+		}
+	}
+	if err := saveIndex(store.Dir, id, idx); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Resume(o, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if held := s.EventsSoFar()[0].Seq; held > first || held <= 1 {
+		t.Errorf("the task holds its log from seq %d, and needs it from %d", held, first)
+	}
+	if limits, actor := s.TaskLimits(); s.lifetimeSpend() != want || limits.Wall != int64(time.Hour) || actor != "desk" {
+		t.Errorf("spent %v, want %v; limits %+v by %q", s.lifetimeSpend(), want, limits, actor)
+	}
+	// A request made now is added to what the log's have cost.
+	cost := 0.25
+	if _, err := s.Record(log.KindLLMResp, log.LLMResp{Content: "ok", Usage: log.Usage{Cost: &cost}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.lifetimeSpend(); got != want+cost {
+		t.Errorf("after another request: spent %v, want %v", got, want+cost)
+	}
+}

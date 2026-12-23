@@ -191,8 +191,9 @@ func TestTaskLimitsOutliveResume(t *testing.T) {
 func TestAnOldLimitsRecordReadsAsNone(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{`{"actor":"desk","on":true}`, `{"on":false}`} {
-		events := []log.Event{{Kind: log.KindSessionLimits, Payload: json.RawMessage(raw)}}
-		rec, found := lastLimits(events)
+		var r resumeFold
+		r.observe(log.Event{Kind: log.KindSessionLimits, Payload: json.RawMessage(raw)})
+		rec, found := keptChoice[log.SessionLimits](r, log.KindSessionLimits)
 		if !found || rec.Task != (budget.Task{}) {
 			t.Fatalf("%s read as %+v (found %v)", raw, rec, found)
 		}

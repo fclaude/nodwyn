@@ -85,17 +85,6 @@ func (s *Session) recordLabels() error {
 	return err
 }
 
-// lastLabels are the labels the log last recorded for this task.
-func lastLabels(events []log.Event) []string {
-	for i := len(events) - 1; i >= 0; i-- {
-		var rec log.SessionLabels
-		if events[i].Kind == log.KindSessionLabels && events[i].Decode(&rec) == nil {
-			return rec.Labels
-		}
-	}
-	return nil
-}
-
 // labelsOf are the labels of the model m, resolved, that this task knows by
 // name: as config.toml gave them when it opened, or as Settings has edited
 // them since.

@@ -39,6 +39,7 @@ func (s *Session) recordInOrder(kind log.Kind, payload any) (log.Event, error) {
 	}
 	s.notePlan(kind, payload)
 	s.noteSchedule(ev)
+	s.noteCost(ev)
 	s.remember(ev)
 	s.Emit(event.FromLog(ev, payload))
 	return ev, nil

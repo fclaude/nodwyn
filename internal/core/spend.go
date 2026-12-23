@@ -14,9 +14,7 @@ import (
 // whole task, a resumed one's history and every turn of a run included.
 
 // knownSpend is what the task's model and judge requests have cost so far,
-// as far as known: a resumed session's requests it does not hold in memory
-// (spendBefore, from the log's index) and those it holds, added in the order
-// the log has them, as adding up the whole log would.
+// as far as known; in a scheduled task, what its latest run's have.
 func (s *Session) knownSpend() float64 {
 	total := s.lifetimeSpend()
 	if run := s.scheduledRun.Load(); run != nil {
@@ -52,14 +50,20 @@ func (s *Session) costLimit(run *log.ScheduleRun) (limit int64, spent float64) {
 	return runs, spent
 }
 
+// noteCost adds what an event just recorded cost to what the task has spent.
+// Those a resumed session restores are in it already.
+func (s *Session) noteCost(ev log.Event) {
+	cost, _ := knownCost(ev)
+	s.evmu.Lock()
+	s.spent += cost
+	s.evmu.Unlock()
+}
+
+// lifetimeSpend is what every request of the task has cost, as far as known.
 func (s *Session) lifetimeSpend() float64 {
-	total := s.spendBefore
-	for _, ev := range s.EventsSoFar() {
-		if cost, ok := knownCost(ev); ok {
-			total += cost
-		}
-	}
-	return total
+	s.evmu.Lock()
+	defer s.evmu.Unlock()
+	return s.spent
 }
 
 // knownCost is what one model or judge request cost, when it is known.
