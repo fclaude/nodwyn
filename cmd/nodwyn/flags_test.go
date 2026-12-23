@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/fclaude/nodwyn/test/fakes/must"
 )
 
 // One rule places the flags: the shared ones go before the command, and a
@@ -82,5 +84,93 @@ func TestHelpVersionAndAMisplacedRunFlagAnswerAsTheySay(t *testing.T) {
 	}
 	if out, err := run("version"); err != nil || !strings.Contains(out, "nodwyn ") {
 		t.Errorf("version: %v\n%s", err, out)
+	}
+}
+
+// Every command is in the overview and has a page of its own, by help and by
+// its --help, and no page is of a command that is gone: the one usage text
+// listed a removed command, nodwyn help was unknown, and --help was refused
+// or taken for an argument by most commands.
+func TestEveryCommandHasItsHelp(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) (string, error) {
+		cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestCLIHelper$", "--"}, args...)...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "NODWYN_TEST_CLI=1", quickExit, "XDG_CONFIG_HOME="+filepath.Join(dir, "config"), "XDG_DATA_HOME="+filepath.Join(dir, "data"))
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	all, err := run("help")
+	if err != nil {
+		t.Fatalf("help: %v\n%s", err, all)
+	}
+	known := map[string]bool{"version": true, "licenses": true}
+	for name := range commands {
+		if name != "" {
+			known[name] = true
+		}
+	}
+	for _, p := range pages {
+		if p.name == "" {
+			continue
+		}
+		if !known[p.name] {
+			t.Errorf("help lists %s, which is no command", p.name)
+		}
+		delete(known, p.name)
+		if !strings.Contains(all, "\n  "+p.name+" ") {
+			t.Errorf("the overview leaves out %s", p.name)
+		}
+		for _, args := range [][]string{{"help", p.name}, {p.name, "--help"}, {p.name, "-h"}} {
+			out, err := run(args...)
+			if err != nil || !strings.HasPrefix(out, "nodwyn "+p.name+": "+p.brief) {
+				t.Errorf("%v: %v\n%s", args, err, out)
+			}
+			if p.ownFlags != strings.Contains(out, "Usage of ") {
+				t.Errorf("%v: its flags are not as the page says\n%s", args, out)
+			}
+		}
+	}
+	for name := range known {
+		t.Errorf("%s has no page", name)
+	}
+	if out, _ := run("help", "chat"); !strings.Contains(out, "-resume") {
+		t.Errorf("help chat leaves out the flags that go before a command:\n%s", out)
+	}
+	for args, want := range map[string]string{"help nothing": "unknown command", "nothing": "nodwyn help lists them", "help run app": "help takes one command"} {
+		if out, err := run(strings.Fields(args)...); err == nil || !strings.Contains(out, want) {
+			t.Errorf("%s: %v\n%s", args, err, out)
+		}
+	}
+	if out, err := run("fix the tests"); err == nil || !strings.Contains(out, `nodwyn run "fix the tests"`) {
+		t.Errorf("a message in a command's place: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data")); !os.IsNotExist(err) {
+		t.Errorf("asking for help made nodwyn's data directory: %v", err)
+	}
+}
+
+// A run's message is one argument or a file, never a guess between them.
+func TestRunMessage(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "task.md")
+	must.WriteFile(t, file, []byte("from the file"), 0o600)
+	for _, c := range []struct {
+		args       []string
+		task, want string
+		err        string
+	}{
+		{args: []string{"fix the tests"}, want: "fix the tests"},
+		{task: file, want: "from the file"},
+		{args: []string{"fix"}, task: file, err: "not both"},
+		{args: []string{"fix", "the", "tests"}, err: "in quotes"},
+		{args: []string{"fix the tests", "--yolo"}, err: "put --yolo before the message"},
+		{args: []string{" "}, err: "empty"},
+		{args: []string{strings.Repeat("x", 64<<10+1)}, err: "64 KiB"},
+		{err: "run requires a message"},
+	} {
+		got, err := runMessage(c.args, c.task)
+		if got != c.want || (err == nil) != (c.err == "") || err != nil && !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%.40v --task %q: %q, %v", c.args, c.task, got, err)
+		}
 	}
 }

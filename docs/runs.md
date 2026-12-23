@@ -12,6 +12,7 @@ interface.
 nodwyn daemon
 # In another terminal:
 nodwyn run --task task.txt --repo . --budget-wall 2h --max-turns 20
+nodwyn run "Fix the failing test in internal/log"   # the task as a message
 # nodwyn run start ... is the same command, spelled out
 nodwyn ui
 ```
@@ -32,7 +33,8 @@ Each turn sends the message `(run-turn-prompt task complete-line turn
 max-turns)` makes, a Scheme prompt a project may redefine
 ([docs/scheme.md](scheme.md) §9.1); the turn must plan before it acts (§9.5).
 
-The task is UTF-8 text, at most 64 KiB. A run's limits are optional, as a
+The task is UTF-8 text, at most 64 KiB: one message, in quotes and after the
+flags, or the file `--task` names. A run's limits are optional, as a
 task's are (ADR 49, amended 2026-10-27): with none, it goes on until the
 model reports the task complete, a turn stops it, or you do. `--max-turns`
 (`run.start {max_turns}`) is 1–10000 when given. `--budget-wall`

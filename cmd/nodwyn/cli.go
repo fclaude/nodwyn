@@ -76,7 +76,7 @@ func newCLI(args []string) *cli {
 	// setting is now (ADR 30, amended 2026-10-17).
 	c.fs.String("url", "", "no longer taken: name the server in config.toml")
 	c.fs.Bool("plain", true, "deprecated and ignored: line mode is the default, as nodwyn chat")
-	c.fs.Usage = func() { fmt.Fprint(c.fs.Output(), usage); c.fs.PrintDefaults() }
+	c.fs.Usage = func() { overview(c.fs.Output()) }
 	_ = c.fs.Parse(args)
 	return c
 }
@@ -137,11 +137,15 @@ func (c *cli) afterCommand(command string) error {
 	return nil
 }
 
-// run dispatches. version and licenses answer before configuration is
+// run dispatches. help, version and licenses answer before configuration is
 // resolved, so they work even where nodwyn has no home directory.
 func (c *cli) run() error {
 	name := c.fs.Arg(0)
 	switch {
+	case name == "help":
+		return c.help(c.rest())
+	case c.fs.NArg() > 1 && isHelp(c.rest()[0]):
+		return c.help([]string{name})
 	case c.showVersion || name == "version":
 		// It reads nothing else, so anything else is refused rather than
 		// passed over: nodwyn version --x said the version.
@@ -156,7 +160,7 @@ func (c *cli) run() error {
 	}
 	handler, ok := commands[name]
 	if !ok {
-		return fmt.Errorf("unknown command %q", name)
+		return unknown(name)
 	}
 	paths, err := defaultPaths()
 	if err != nil {

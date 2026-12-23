@@ -110,6 +110,7 @@ it can see the thing but not change it.
 |---|---|---|---|
 | See the model and its efforts | yes, the picker | the banner names the model | — |
 | Move the conversation to a configured model | yes | not built | — |
+| Set up the first model | yes, Home's first screen | yes, in a terminal: the provider, its key and the model, saved with the console's methods; not a ChatGPT plan | `nodwyn run`: the daemon's, or an error saying what to add |
 | Choose a model as a task opens | yes, New task's picker; the next task starts on the model, effort and judge chosen last, kept by the daemon (`newtask.last`, ADR 41, amended 2026-10-27) | `--model NAME`: a `[models.NAME]`, or a model on `[control]`'s server (with `--resume`, moves the task to it); `--url` is refused | `nodwyn run`: not built |
 | A model on a server with no `[models.NAME]` entry (`server` + `model`) | not offered: the picker lists names | — | — |
 | A choice while a turn runs is queued | yes | — | — |

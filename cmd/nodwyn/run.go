@@ -16,6 +16,43 @@ import (
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
 )
 
+// runMessage is what a new run is asked to do: the one argument, or the file
+// --task names.
+func runMessage(args []string, task string) (string, error) {
+	const most = 64 << 10
+	switch {
+	case len(args) > 0 && task != "":
+		return "", errors.New("run takes a message or --task FILE, not both")
+	case len(args) > 1 && strings.HasPrefix(args[1], "-"):
+		return "", fmt.Errorf("run: put %s before the message", args[1])
+	case len(args) > 1:
+		return "", errors.New("run takes one message: put it in quotes")
+	case len(args) == 1:
+		if strings.TrimSpace(args[0]) == "" {
+			return "", errors.New("run: the message is empty")
+		}
+		if len(args[0]) > most {
+			return "", errors.New("run message exceeds 64 KiB")
+		}
+		return args[0], nil
+	case task == "":
+		return "", errors.New(`run requires a message (nodwyn run "MESSAGE") or --task FILE`)
+	}
+	file, err := os.Open(task)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, most+1))
+	if err != nil {
+		return "", err
+	}
+	if len(data) > most {
+		return "", errors.New("run task exceeds 64 KiB")
+	}
+	return string(data), nil
+}
+
 func runTask(args []string) error {
 	// "nodwyn run --task ..." and "nodwyn run start --task ..." both start a run.
 	command := "start"
@@ -26,7 +63,7 @@ func runTask(args []string) error {
 	flags := flag.NewFlagSet("nodwyn run "+command, flag.ContinueOnError)
 	socket := flags.String("socket", "", "daemon socket")
 	repo := flags.String("repo", ".", "repository directory")
-	task := flags.String("task", "", "UTF-8 task file (at most 64 KiB)")
+	task := flags.String("task", "", "UTF-8 task file (at most 64 KiB), in place of a message")
 	wall := flags.String("budget-wall", "", "the whole run's deadline, e.g. 2h (none unless given)")
 	turns := flags.Int("max-turns", 0, "the most turns the run may take (none unless given)")
 	limits := addLimitFlags(flags, "turn-wall")
@@ -44,8 +81,9 @@ func runTask(args []string) error {
 	}
 	var params any
 	if command == "start" {
-		if flags.NArg() != 0 || *task == "" {
-			return errors.New("run requires --task FILE")
+		message, err := runMessage(flags.Args(), *task)
+		if err != nil {
+			return err
 		}
 		// A run's own limits are optional, as a task's are (ADR 49, amended
 		// 2026-10-27).
@@ -61,23 +99,11 @@ func runTask(args []string) error {
 		if err != nil {
 			return err
 		}
-		file, err := os.Open(*task)
-		if err != nil {
-			return err
-		}
-		data, err := io.ReadAll(io.LimitReader(file, (64<<10)+1))
-		file.Close()
-		if err != nil {
-			return err
-		}
-		if len(data) > 64<<10 {
-			return errors.New("run task exceeds 64 KiB")
-		}
 		root, err := filepath.Abs(*repo)
 		if err != nil {
 			return err
 		}
-		params = map[string]any{"repo": root, "task": string(data), "auto_approve": *yolo, "unattended": *unattended}
+		params = map[string]any{"repo": root, "task": message, "auto_approve": *yolo, "unattended": *unattended}
 		if *wall != "" {
 			params.(map[string]any)["wall"] = *wall
 		}
@@ -137,7 +163,7 @@ func runTask(args []string) error {
 	defer cancel()
 	client, err := rpc.Dial(ctx, *socket)
 	if err != nil {
-		return fmt.Errorf("run requires a running nodwyn daemon: %w", err)
+		return fmt.Errorf("run requires a running nodwyn daemon (nodwyn daemon serves one here, nodwyn startup on keeps one running): %w", err)
 	}
 	defer client.Close()
 	method := command

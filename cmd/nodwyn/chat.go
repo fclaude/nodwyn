@@ -82,9 +82,66 @@ func (c *cli) modelChoice(cfg config.Config) (core.ModelChoice, error) {
 // process when none answers, and runs the line-mode front-end over it until
 // the reader quits.
 func (c *cli) session(cfg config.Config, choice core.ModelChoice) error {
+	socket, err := rpc.DefaultSocket()
+	if err != nil {
+		return err
+	}
+	// A daemon this process starts lives as long as line mode does. It is
+	// started once the model is known to answer, or to set one up.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var started bool
+	var daemonDone <-chan error
+	start := func() error {
+		if started {
+			return nil
+		}
+		owned, done, err := ensureDaemon(ctx, c.paths, socket, "chat")
+		if err != nil {
+			return err
+		}
+		started, daemonDone = true, done
+		if owned {
+			fmt.Fprintln(os.Stderr, "chat: serving tasks in this process on", socket+"; quitting ends them")
+		} else {
+			fmt.Fprintln(os.Stderr, "chat: using the daemon already running on", socket)
+		}
+		return nil
+	}
+	var once sync.Once
+	var stopErr error
+	stop := func() error {
+		once.Do(func() {
+			cancel()
+			if daemonDone != nil {
+				stopErr = <-daemonDone
+			}
+		})
+		return stopErr
+	}
+	return errors.Join(c.serve(ctx, cfg, choice, socket, start, stop), stop())
+}
+
+// serve sees that there is a model to talk to, asking for one where a person
+// is at the terminal, and runs the task.
+func (c *cli) serve(ctx context.Context, cfg config.Config, choice core.ModelChoice, socket string, start, stop func() error) error {
 	m, _, err := core.Choose(cfg, choice)
 	if err != nil {
 		return fmt.Errorf("chat: %w", err)
+	}
+	if missing := m.URL == "" || m.Model == ""; missing && term.IsTerminal(int(os.Stdin.Fd())) {
+		if err := start(); err != nil {
+			return err
+		}
+		if err := setUpModel(ctx, socket, terminalPrompter()); err != nil {
+			return fmt.Errorf("chat: no model was set up: %w", err)
+		}
+		if cfg, err = config.Load(c.paths.ConfigFile); err != nil {
+			return err
+		}
+		if m, _, err = core.Choose(cfg, choice); err != nil {
+			return fmt.Errorf("chat: %w", err)
+		}
 	}
 	if m.URL == "" || m.Model == "" {
 		return config.MissingControl(c.paths.ConfigFile)
@@ -105,35 +162,10 @@ func (c *cli) session(cfg config.Config, choice core.ModelChoice) error {
 		fmt.Fprintf(os.Stderr, "%s: %s %s (%s)\n", label, m.URL, m.Model, m.Provider)
 	}
 
-	socket, err := rpc.DefaultSocket()
-	if err != nil {
+	if err := start(); err != nil {
 		return err
 	}
-	// A daemon this process starts lives as long as line mode does.
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	owned, daemonDone, err := ensureDaemon(ctx, c.paths, socket, "chat")
-	if err != nil {
-		return err
-	}
-	if owned {
-		fmt.Fprintln(os.Stderr, "chat: serving tasks in this process on", socket+"; quitting ends them")
-	} else {
-		fmt.Fprintln(os.Stderr, "chat: using the daemon already running on", socket)
-	}
-	var once sync.Once
-	var stopErr error
-	stop := func() error {
-		once.Do(func() {
-			cancel()
-			if daemonDone != nil {
-				stopErr = <-daemonDone
-			}
-		})
-		return stopErr
-	}
-	err = c.attach(ctx, socket, choice, stop)
-	return errors.Join(err, stop())
+	return c.attach(ctx, socket, choice, stop)
 }
 
 // attach unlocks the daemon's keychain if it is locked, opens the task and

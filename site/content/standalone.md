@@ -15,6 +15,8 @@ What it does depends on what it finds:
 - If a daemon is already running, for example one started at login, the app attaches to it. Closing the window leaves its tasks running.
 - If there's none, the app serves tasks itself on the standard socket. Closing it ends those tasks. Their conversations are kept, and they resume later like any task after a shutdown.
 
+In a terminal, `nodwyn` alone starts a task in the current folder; with no model set up it asks for one first. `nodwyn help` lists the other commands.
+
 While the app runs, line mode and `nodwyn ui` can attach to it, since it listens on the same socket a daemon would.
 
 The page the app opens pairs itself with a one-time ticket carried in the address after the `#`. It never goes to a server, it's removed from the address bar at once, and it's valid for a minute. On a computer other people log in to, pair with the code the app prints to its log instead, using `nodwyn ui --no-open`, because another user could read the ticket in the process list for the moment the browser starts.

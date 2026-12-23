@@ -84,8 +84,11 @@ If you'd rather stay in the terminal:
 nodwyn              # plain chat in the current repository
 ```
 
-For line mode, set a control model in `~/.config/nodwyn/config.toml`.
-This example needs Ollama running locally with `qwen3:8b` already pulled:
+The first time, it asks for the same provider and model, and offers what your
+Ollama has pulled. For a script, `nodwyn run "MESSAGE"` hands a task to a running
+daemon. `nodwyn help` lists the commands, and `nodwyn help run` says more about
+one. The choice is kept in `~/.config/nodwyn/config.toml`, which you can also
+write by hand:
 
 ```toml
 [control]

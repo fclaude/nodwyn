@@ -315,8 +315,9 @@ checking need no model, key or passphrase. Using nodwyn needs a model to talk to
 `[control]` table in `config.toml` (`bin/nodwyn paths` shows where it lives;
 everything else has defaults in
 [internal/config/config.go](../internal/config/config.go)). There is no
-built-in model; without one, nodwyn prints the table to add. See "Choosing
-models".
+built-in model: `nodwyn` in a terminal asks for one the first time, as the
+console does ("Commands at a glance"), and a script is shown the table to add.
+See "Choosing models".
 
 ### Commands at a glance
 
@@ -440,6 +441,21 @@ daemon's keychain passphrase on the terminal even when input is a script).
 `--url`, which set a server for one session while line mode ran it itself,
 is refused, saying where its setting is now: a task in the daemon has
 config.toml's servers, whichever client opened it.
+
+#### The first model, and help
+
+`nodwyn` in a terminal with no model set up asks for one: where it is (Ollama,
+Anthropic, OpenAI, OpenRouter, or the address of another chat-completions
+server), its key where one is taken, and which of the models it lists. The key
+is typed unseen and kept in the keychain, which is made on the way with a
+passphrase you choose; a key the server does not accept is asked for again.
+The model becomes the default for new tasks, and the task starts. A script,
+whose input is no terminal, is asked nothing and gets the `[control]` table to
+add. A ChatGPT plan is signed in to from the console.
+
+`nodwyn help` lists the commands, a line each. `nodwyn help COMMAND`, or
+`nodwyn COMMAND --help`, gives its forms and its flags; `nodwyn help chat` has
+the flags that go before a command.
 
 #### A task's limits
 
@@ -3405,7 +3421,7 @@ and nothing is sent after that. The retries are not configurable.
 
 | Symptom | Look at |
 |---|---|
-| `no control model is configured` | add the `[control]` table it prints to `config.toml` ("Choosing models") |
+| `no control model is configured` | start `nodwyn` in a terminal, or `nodwyn app`, which ask for one; or add the `[control]` table it prints to `config.toml` ("Choosing models") |
 | `control model … unreachable` | is the `[control]` URL right and the server up? For Ollama, `curl <url>/api/version` |
 | first turn takes 10–60 s | another client holds the model server's slot, or the prefix is cold; later turns are sub-second |
 | every request takes 30–50 s | the prefix cache is missing: check `:log` for `llm.req` — a trim (elided count jumped) or a new user turn re-prefills once; if it is every request, another client is evicting the server's slot between your requests (a single-slot Ollama, for example) |

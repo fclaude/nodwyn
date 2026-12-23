@@ -1414,7 +1414,7 @@ func MissingControl(configFile string) error {
 	if configFile != "" {
 		where = configFile
 	}
-	return fmt.Errorf(`no control model is configured; add a [control] table to %s, for example:
+	return fmt.Errorf(`no control model is configured. nodwyn in a terminal, or nodwyn app, asks for one; or add a [control] table to %s, for example:
 
 [control]
 provider = "ollama"               # or "openai" for any chat-completions server, or "anthropic"
