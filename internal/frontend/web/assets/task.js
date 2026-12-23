@@ -71,6 +71,7 @@ export class TaskView {
     this.document = null; // the document open in the centre (taskdocument.js)
     this.operations = new Map(); // guarded operation id -> handler
     this.early = new Map(); // results that arrived before their id
+    this.arrived = []; // results whose work has not ended yet
     this.busy = false;
     this.acting = false;
     this.renaming = false; // the heading is a field for the task's name
@@ -180,6 +181,7 @@ export class TaskView {
     this.logModel = null;
     this.operations.clear();
     this.early.clear();
+    this.arrived = [];
     this.busy = !!item.busy;
     this.build();
     this.el.reply.value = drafts.get(id) || "";
@@ -497,6 +499,7 @@ export class TaskView {
       this.prompts.clear();
       this.held = [];
       this.drawHeld();
+      this.deliver();
       this.scheduleTotals();
       this.refreshAll();
       if (this.root.isConnected) toast("This task was closed. Its conversation is kept.");
@@ -608,16 +611,18 @@ export class TaskView {
           if (this.review?.files && !this.loading && this.item?.open) this.loadReview();
         } else this.busy = true;
         this.statusDetail = p.Detail ?? p.detail ?? "";
+        this.deliver();
         break;
       }
       case "user.msg":
       case "eval.req":
         if (!this.loading) this.busy = true;
+        this.deliver();
         if (event.kind === "user.msg") this.releaseHeld(p.text);
         this.transcript.render(event);
         break;
       case "policy.result":
-        this.operationResult(p);
+        this.arrived.push(p);
         break;
       case "prompt.closed":
         this.resolve(p.ID);
@@ -840,6 +845,15 @@ export class TaskView {
       this.early.delete(id);
       handler(early);
     } else this.operations.set(id, handler);
+  }
+  // deliver hands over the results that arrived, once the work that made
+  // them has ended. An operation is a turn of the session's, and its result
+  // comes before that turn's end: shown at once, it offered buttons (Reload
+  // file, Put the changes back) that were refused until the task was idle. A
+  // message waiting behind the operation starts the next turn with no idle
+  // between, so that turn's first event delivers too.
+  deliver() {
+    for (const result of this.arrived.splice(0)) this.operationResult(result);
   }
   operationResult(result) {
     const handler = this.operations.get(result.ID);

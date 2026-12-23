@@ -9,6 +9,21 @@ const { out, requests, openOptions, taskMenu, until, step, ready, desk, openDeta
 check(async () => {
   const { url, repo: consoleRepo, ctx, page } = await desk();
   const repos = { console: consoleRepo, receipts: consoleRepo.replace(/\/console$/, "/receipts") };
+  // With endsHeld a list, the messages from a turn's end on are kept in it,
+  // as a slow connection keeps them: an operation's result has come and the
+  // turn that made it has not ended.
+  let endsHeld = null;
+  let toPage = null;
+  await page.routeWebSocket("**/socket", (ws) => {
+    const server = ws.connectToServer();
+    toPage = (message) => ws.send(message);
+    ws.onMessage((message) => server.send(message));
+    server.onMessage((message) => {
+      const frame = JSON.parse(message);
+      if (endsHeld && (endsHeld.length || frame.params?.kind === "turn.end")) endsHeld.push(message);
+      else ws.send(message);
+    });
+  });
   const sent = requests(page);
   const fail = (why) => {
     throw new Error(why);
@@ -513,7 +528,16 @@ check(async () => {
   // draft away, asks first when there is one.
   await openDetails(page);
   await page.click(".links button:text-is('Policy')");
+  // The file's text comes before the read, a turn of the task's, has ended.
+  // The editor shown then had buttons that were refused, so it waits.
+  endsHeld = [];
   await page.click("button:text-is('Edit shared bindings')");
+  await until("the read's end to be held", async () => endsHeld.length > 0);
+  await page.waitForTimeout(300);
+  assert.strictEqual(await page.locator("#policy-content").count(), 0, "the editor is offered while its file's read still holds the task");
+  const ends = endsHeld;
+  endsHeld = null;
+  ends.forEach(toPage);
   await page.waitForSelector("#policy-content");
   const plain = await page.$$eval(".inspector-view button", (bs) => bs.filter((b) => !b.classList.contains("btn")).map((b) => b.textContent));
   assert.deepStrictEqual(plain, [], `buttons outside the house style: ${plain}`);
