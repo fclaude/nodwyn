@@ -44,17 +44,6 @@ var boxedEnv = []string{"PATH", "HOME", "LANG", "LC_ALL", "USER"}
 // does where no box can run.
 var openServerBox = sandbox.Open
 
-// boxedStart is how one boxed server is started: by a session, or for
-// inspection from Connections.
-type boxedStart struct {
-	paths   config.Paths
-	repo    string // the workspace its mounts are in
-	project string // whose caches it uses
-	id      string // the session's id, or the inspection's
-	inject  func(*exec.Cmd) error
-	egress  *egressRecorder // nil records nothing
-}
-
 // boxedServer is a running boxed server.
 type boxedServer struct {
 	box     *sandbox.Box
@@ -87,7 +76,7 @@ func mcpBoxCache(project, name string) string {
 
 // startBoxed opens the server's box, starts its program in it and opens
 // its MCP conversation on the program's standard input and output.
-func startBoxed(ctx context.Context, server config.MCPServer, o boxedStart) (_ *boxedServer, _ *mcp.Client, err error) {
+func startBoxed(ctx context.Context, server config.MCPServer, o localStart) (_ *boxedServer, _ *mcp.Client, err error) {
 	resolved, err := workspaceMounts(o.repo, server)
 	if err != nil {
 		return nil, nil, err
@@ -118,11 +107,7 @@ func startBoxed(ctx context.Context, server config.MCPServer, o boxedStart) (_ *
 	// No network list, no proxy: a box without one reaches nothing.
 	var proxy http.Handler
 	if len(server.Network) > 0 {
-		report := func(egress.Report) {}
-		if o.egress != nil {
-			report = o.egress.report
-		}
-		p, err := egress.New(server.Network, report)
+		p, err := egress.New(server.Network, o.egress.report)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -220,7 +205,5 @@ func (b *boxedServer) close() {
 		}
 	}
 	removeScratch(b.tmp)
-	if b.egress != nil {
-		b.egress.close()
-	}
+	b.egress.close()
 }

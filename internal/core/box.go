@@ -9,6 +9,7 @@ package core
 // project's list.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -42,10 +43,6 @@ var registries = []string{
 	"repo.maven.apache.org", "repo1.maven.org",
 }
 
-// boxEgressLimit bounds the box.egress records of a session, as the
-// browser's are bounded.
-const boxEgressLimit = 200
-
 // openBox opens the session's work box, unless the box is off: in sandbox
 // mode (ADR 55), where the machine is the box, or by box.mode or
 // NODWYN_BOX; a task that stays local has one all the same, since the box is
@@ -61,14 +58,13 @@ func (s *Session) openBox() {
 		s.boxErr = err
 		return
 	}
-	proxy, err := egress.New(hosts.global, hosts.report)
+	proxy, err := egress.New(hosts.global, hosts.rec.report)
 	if err != nil {
 		s.boxErr = err
 		return
 	}
 	proxy.List = "this project's hosts"
 	proxy.Ask, proxy.Refuse = hosts.ask, s.refuseHost
-	proxy.Dial = boxDial
 	var mounts []sandbox.Mount
 	for _, m := range s.workspace.Mounts {
 		mounts = append(mounts, sandbox.Mount{Path: m.Path, Write: m.Access == "write"})
@@ -102,6 +98,7 @@ func (s *Session) containerBox(hosts *hostAsker) (*sandbox.ContainerOptions, err
 	if err != nil {
 		return nil, err
 	}
+	sweepOrphans(rt)
 	egressBin, err := EgressBinary(s.opts.Config.MCP)
 	if err != nil {
 		return nil, err
@@ -126,16 +123,8 @@ func (s *Session) containerBox(hosts *hostAsker) (*sandbox.ContainerOptions, err
 	}
 	return &sandbox.ContainerOptions{
 		Runtime: rt, Image: s.opts.Config.Box.Image, Hosts: reach,
-		Egress: egressBin, EgressDir: egressDir, Report: hosts.report,
+		Egress: egressBin, EgressDir: egressDir, Report: hosts.rec.report,
 	}, nil
-}
-
-// boxDial connects the box's proxy to a host. A name that resolves to this
-// computer or to a link-local address is refused, as the browser's and a
-// contained server's proxies refuse it.
-func boxDial(ctx context.Context, network, address string) (net.Conn, error) {
-	dialer := net.Dialer{Timeout: 10 * time.Second, Control: egress.RefuseLocal}
-	return dialer.DialContext(ctx, network, address)
 }
 
 // boxCache is the project's caches for its box: Go's, npm's, pip's and
@@ -157,7 +146,7 @@ func (s *Session) closeBox() {
 		s.box.Close()
 	}
 	if s.hosts != nil {
-		s.hosts.close()
+		s.hosts.rec.close()
 	}
 }
 
@@ -178,14 +167,12 @@ type hostAsker struct {
 	s      *Session
 	file   string   // the project's hosts, "" for none
 	global []string // registries and box.hosts
+	rec    *egressRecorder
 
 	mu      sync.Mutex
 	project map[string]bool   // host:port, as egress.Allow keys them
 	refused map[string]string // host:port: why, for the rest of the session
 	waiting map[string]*hostWait
-	records int
-	dropped int
-	reached map[string]bool // hosts whose first connection was recorded
 }
 
 type hostWait struct {
@@ -206,7 +193,8 @@ type projectHost struct {
 }
 
 func newHostAsker(s *Session) (*hostAsker, error) {
-	h := &hostAsker{s: s, project: map[string]bool{}, refused: map[string]string{}, waiting: map[string]*hostWait{}, reached: map[string]bool{}}
+	h := &hostAsker{s: s, project: map[string]bool{}, refused: map[string]string{}, waiting: map[string]*hostWait{}}
+	h.rec = &egressRecorder{s: s, kind: log.KindBoxEgress, limit: boxEgressLimit, first: true}
 	h.global = append(slices.Clone(registries), s.opts.Config.Box.Hosts...)
 	h.file = ProjectHostsFile(s.opts.Paths, s.project())
 	list, err := readProjectHosts(h.file)
@@ -384,16 +372,9 @@ func (h *hostAsker) decide(ctx context.Context, host string, port int) (bool, st
 	if err := h.add(name, approval.Actor); err != nil {
 		h.note(fmt.Sprintf("network: %s was allowed but the project's list could not be written: %v", name, err))
 	} else {
-		h.note(fmt.Sprintf("network: %s was allowed for this project by %s", name, cmpOr(approval.Actor, "the person")))
+		h.note(fmt.Sprintf("network: %s was allowed for this project by %s", name, cmp.Or(approval.Actor, "the person")))
 	}
 	return true, ""
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 func (h *hostAsker) refuse(key, why string) {
@@ -430,45 +411,3 @@ func (h *hostAsker) add(name, actor string) error {
 }
 
 func (h *hostAsker) note(text string) { _, _ = h.s.Record(log.KindNote, log.Note{Text: text}) }
-
-// report records the proxy's refusals and the first connection to each
-// host and port, as box.egress, up to boxEgressLimit records: an install
-// connects to its registry hundreds of times.
-func (h *hostAsker) report(rep egress.Report) {
-	if rep.Listening != "" {
-		return
-	}
-	h.mu.Lock()
-	key := net.JoinHostPort(rep.Host, strconv.Itoa(rep.Port))
-	if rep.Allowed && h.reached[key] {
-		h.mu.Unlock()
-		return
-	}
-	if rep.Allowed {
-		h.reached[key] = true
-	}
-	h.records++
-	over := h.records > boxEgressLimit
-	if over {
-		h.dropped++
-	}
-	h.mu.Unlock()
-	if over {
-		return
-	}
-	host := rep.Host
-	if len(host) > 255 {
-		host = host[:255] + "…"
-	}
-	_, _ = h.s.Record(log.KindBoxEgress, log.BrowserEgress{Method: rep.Method, Host: host, Port: rep.Port, Allowed: rep.Allowed, Proxy: true, Reason: rep.Reason})
-}
-
-func (h *hostAsker) close() {
-	h.mu.Lock()
-	dropped := h.dropped
-	h.dropped = 0
-	h.mu.Unlock()
-	if dropped > 0 {
-		_, _ = h.s.Record(log.KindBoxEgress, log.BrowserEgress{Dropped: dropped, Reason: fmt.Sprintf("%d more were not recorded", dropped)})
-	}
-}

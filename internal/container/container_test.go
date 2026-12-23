@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,9 @@ func TestMain(m *testing.M) {
 
 const image = "ghcr.io/example/mcp-notes@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
+// owner is the label a sweep finds what this process made by.
+var owner = "--label=nodwyn.pid=" + strconv.Itoa(os.Getpid())
+
 func spec(network ...string) Spec {
 	return Spec{
 		Name: "nodwyn-notes-s1", Image: image, Command: "/usr/bin/notes-mcp", Args: []string{"--stdio", "--root", "/workspace/docs"},
@@ -37,7 +41,7 @@ func spec(network ...string) Spec {
 func TestServerArgs(t *testing.T) {
 	podman := Runtime{Kind: "podman", Path: "podman"}
 	got := podman.serverArgs(spec(), "")
-	want := []string{"run", "-i", "--name=nodwyn-notes-s1", "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1",
+	want := []string{"run", "-i", "--name=nodwyn-notes-s1", owner, "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1",
 		"--rm", "--pull=never", "--log-driver=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--memory=1g", "--pids-limit=256", "--http-proxy=false",
 		"--tmpfs=/tmp:rw,nosuid,nodev,size=64m", "--network=none", "--env=NOTES_TOKEN",
 		"--volume=/home/me/work/docs:/workspace/docs:ro,z", "--volume=/home/me/work/out:/workspace/out:rw,z",
@@ -47,7 +51,7 @@ func TestServerArgs(t *testing.T) {
 	}
 	docker := Runtime{Kind: "docker", Path: "docker"}
 	got = docker.serverArgs(spec("api.example.com"), "http://10.89.0.2:3128")
-	want = []string{"run", "-i", "--name=nodwyn-notes-s1", "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1",
+	want = []string{"run", "-i", "--name=nodwyn-notes-s1", owner, "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1",
 		"--rm", "--pull=never", "--log-driver=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--memory=1g", "--pids-limit=256",
 		"--tmpfs=/tmp:rw,nosuid,nodev,size=64m", "--network=nodwyn-notes-s1-in",
 		"--env=HTTP_PROXY=http://10.89.0.2:3128", "--env=HTTPS_PROXY=http://10.89.0.2:3128", "--env=http_proxy=http://10.89.0.2:3128", "--env=https_proxy=http://10.89.0.2:3128",
@@ -70,7 +74,7 @@ func TestSidecarAndNetworkArgs(t *testing.T) {
 	podman := Runtime{Kind: "podman", Path: "podman"}
 	s := spec("api.example.com", "uploads.example.com:8443")
 	got := podman.sidecarArgs(s, "/data/egress/nodwyn-egress-abc")
-	want := []string{"run", "-i", "--name=nodwyn-notes-s1-egress", "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1",
+	want := []string{"run", "-i", "--name=nodwyn-notes-s1-egress", owner, "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1",
 		"--rm", "--pull=never", "--log-driver=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--memory=64m", "--pids-limit=64", "--http-proxy=false",
 		"--network=nodwyn-notes-s1-in", "--network=nodwyn-notes-s1-out", "--user=65534:65534",
 		"--volume=/data/egress/nodwyn-egress-abc:/nodwyn-egress:ro,z", "--entrypoint=/nodwyn-egress", image,
@@ -79,8 +83,8 @@ func TestSidecarAndNetworkArgs(t *testing.T) {
 		t.Fatalf("sidecar:\n got %q\nwant %q", got, want)
 	}
 	in, out := podman.networkArgs(s)
-	if !slices.Equal(in, []string{"network", "create", "--internal", "--disable-dns", "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1", "nodwyn-notes-s1-in"}) ||
-		!slices.Equal(out, []string{"network", "create", "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1", "nodwyn-notes-s1-out"}) {
+	if !slices.Equal(in, []string{"network", "create", "--internal", "--disable-dns", owner, "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1", "nodwyn-notes-s1-in"}) ||
+		!slices.Equal(out, []string{"network", "create", owner, "--label=nodwyn.mcp=notes", "--label=nodwyn.session=s1", "nodwyn-notes-s1-out"}) {
 		t.Fatalf("podman networks: %q %q", in, out)
 	}
 	in, _ = Runtime{Kind: "docker"}.networkArgs(s)

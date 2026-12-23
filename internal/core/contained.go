@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/container"
-	"github.com/fclaude/nodwyn/internal/egress"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/mcp"
 	"github.com/fclaude/nodwyn/internal/redact"
@@ -38,10 +36,6 @@ import (
 // containedStartTimeout bounds starting the containers and reading the
 // tool list: a cold start of a server's runtime can take a while.
 const containedStartTimeout = 60 * time.Second
-
-// maxEgressRecords is how many proxy reports a session records for one
-// server; the rest are counted.
-const maxEgressRecords = 1000
 
 // localDest is the destination a local server's tools send to, as the
 // guard names it: the server nodwyn runs, in its container or its box,
@@ -155,43 +149,71 @@ func workspaceMounts(repo string, server config.MCPServer) ([]workspaceMount, er
 	return out, nil
 }
 
-// containedStart is how one contained server is started: by a session, or
-// for inspection from Connections.
-type containedStart struct {
-	runtime container.Runtime
-	config  config.MCP
-	dataDir string
-	repo    string
-	name    string // the container's name
-	labels  map[string]string
+// localStart is how one local server is started: by a session, or for
+// inspection from Connections.
+type localStart struct {
+	runtime container.Runtime // a contained server's; localRuntime
+	paths   config.Paths
+	mcp     config.MCP
+	repo    string                // the workspace its mounts are in
+	project string                // whose caches a boxed one uses
+	id      string                // the session's id, or the inspection's
+	labels  map[string]string     // a container's, besides its owner and server
 	inject  func(*exec.Cmd) error // the credential, nil without one
-	report  func(egress.Report)
+	egress  *egressRecorder       // nil records nothing
 }
 
-// startContained runs the server and opens its MCP conversation. A
-// session's tool calls and the inspection's tools/list go over it.
-func startContained(ctx context.Context, server config.MCPServer, o containedStart) (*container.Server, *mcp.Client, error) {
+// localRuntime is the runtime a contained server runs with; a boxed one
+// needs none.
+func localRuntime(o Options, server config.MCPServer) (container.Runtime, error) {
+	if !server.Contained() {
+		return container.Runtime{}, nil
+	}
+	return ContainerRuntime(o)
+}
+
+// startLocal runs a local server, in its box or its container, and opens its
+// MCP conversation. A session's tool calls and an inspection's tools/list go
+// over it.
+func startLocal(ctx context.Context, server config.MCPServer, o localStart) (localServer, *mcp.Client, error) {
+	if server.Boxed() {
+		b, client, err := startBoxed(ctx, server, o)
+		if err != nil {
+			return nil, nil, err
+		}
+		return b, client, nil
+	}
+	c, client, err := startContained(ctx, server, o)
+	if err != nil {
+		return nil, nil, err
+	}
+	return containedServer{server: c, egress: o.egress}, client, nil
+}
+
+// startContained runs the server in its container and opens its MCP
+// conversation.
+func startContained(ctx context.Context, server config.MCPServer, o localStart) (*container.Server, *mcp.Client, error) {
 	mounts, err := containedMounts(o.repo, server)
 	if err != nil {
 		return nil, nil, err
 	}
 	sweepOrphans(o.runtime)
-	labels := map[string]string{container.OwnerLabel: strconv.Itoa(os.Getpid())}
+	labels := map[string]string{"nodwyn.mcp": server.Name}
 	for k, v := range o.labels {
 		labels[k] = v
 	}
 	opts := container.Options{
-		Spec: container.Spec{Name: o.name, Image: server.Image, Command: server.Command, Args: server.Args, Mounts: mounts,
+		Spec: container.Spec{Name: "nodwyn-" + server.Name + "-" + strings.ToLower(o.id), Image: server.Image, Command: server.Command, Args: server.Args, Mounts: mounts,
 			Network: server.Network, Labels: labels, SecretEnv: config.EnvName(server.Position)},
-		EgressDir: filepath.Join(o.dataDir, "egress"),
+		EgressDir: filepath.Join(o.paths.DataDir, "egress"),
 		Inject:    o.inject,
-		Report:    o.report,
+		Report:    o.egress.report,
 	}
 	if server.Credential == "" {
 		opts.SecretEnv = ""
 	}
 	if len(server.Network) > 0 {
-		if opts.Egress, err = EgressBinary(o.config); err != nil {
+		if opts.Egress, err = EgressBinary(o.mcp); err != nil {
 			return nil, nil, unavailable{err}
 		}
 	}
@@ -264,50 +286,10 @@ type containedServer struct {
 
 func (c containedServer) close() {
 	c.server.Close()
-	if c.egress != nil { // an inspection records nothing
-		c.egress.close()
-	}
+	c.egress.close()
 }
 
 func (c containedServer) stderr() string { return c.server.Stderr() }
-
-// egressRecorder records a server's proxy reports, up to a limit.
-type egressRecorder struct {
-	s       *Session
-	server  string
-	mu      sync.Mutex
-	n       int
-	dropped int
-}
-
-func (r *egressRecorder) report(rep egress.Report) {
-	r.mu.Lock()
-	r.n++
-	over := r.n > maxEgressRecords
-	if over {
-		r.dropped++
-	}
-	r.mu.Unlock()
-	if over {
-		return
-	}
-	host := rep.Host
-	if len(host) > 255 {
-		host = host[:255] + "…"
-	}
-	r.s.recordEarly(log.KindMCPEgress, log.MCPEgress{Server: r.server, Method: rep.Method, Host: host, Port: rep.Port, Allowed: rep.Allowed, Reason: rep.Reason})
-}
-
-// close records how many reports were left out, once the proxy is gone.
-func (r *egressRecorder) close() {
-	r.mu.Lock()
-	dropped := r.dropped
-	r.dropped = 0
-	r.mu.Unlock()
-	if dropped > 0 {
-		r.s.recordEarly(log.KindMCPEgress, log.MCPEgress{Server: r.server, Dropped: dropped, Reason: fmt.Sprintf("%d more attempts were not recorded", dropped)})
-	}
-}
 
 // connectLocal starts a local server for this session, in its container or
 // its box, and checks its manifest; the connection's register adds the tools
@@ -320,43 +302,23 @@ func (s *Session) connectLocal(server config.MCPServer) mcpConnection {
 		status.State, status.Detail = state, err.Error()
 		return mcpConnection{status: status}
 	}
-	var rt container.Runtime
-	if server.Contained() {
-		var err error
-		if rt, err = ContainerRuntime(s.opts); err != nil {
-			return fail("unavailable", err)
-		}
+	rt, err := localRuntime(s.opts, server)
+	if err != nil {
+		return fail("unavailable", err)
 	}
 	var inject func(*exec.Cmd) error
 	if server.Credential != "" {
-		var err error
 		if inject, err = s.containedCredential(server); err != nil {
 			return fail("error", err)
 		}
 	}
-	recorder := &egressRecorder{s: s, server: server.Name}
 	ctx, cancel := context.WithTimeout(context.Background(), containedStartTimeout)
 	defer cancel()
-	var running localServer
-	var client *mcp.Client
-	var err error
-	if server.Boxed() {
-		running, client, err = startBoxed(ctx, server, boxedStart{
-			paths: s.opts.Paths, repo: s.opts.Repo, project: s.project(), id: s.id,
-			inject: inject, egress: recorder,
-		})
-	} else {
-		var c *container.Server
-		c, client, err = startContained(ctx, server, containedStart{
-			runtime: rt, config: s.opts.Config.MCP, dataDir: s.opts.Paths.DataDir, repo: s.opts.Repo,
-			name:   "nodwyn-" + server.Name + "-" + strings.ToLower(s.id),
-			labels: map[string]string{"nodwyn.session": s.id, "nodwyn.mcp": server.Name},
-			inject: inject, report: recorder.report,
-		})
-		if err == nil {
-			running = containedServer{server: c, egress: recorder}
-		}
-	}
+	running, client, err := startLocal(ctx, server, localStart{
+		runtime: rt, paths: s.opts.Paths, mcp: s.opts.Config.MCP, repo: s.opts.Repo, project: s.project(), id: s.id,
+		labels: map[string]string{"nodwyn.session": s.id}, inject: inject,
+		egress: &egressRecorder{s: s, kind: log.KindMCPEgress, server: server.Name, limit: maxEgressRecords},
+	})
 	if err != nil {
 		state := "error"
 		if errors.As(err, new(unavailable)) {
@@ -451,12 +413,9 @@ func (s *Session) closeMCP() {
 // server can reach; no check and no proxy report is recorded (there is no
 // session log).
 func inspectLocal(o Options, server config.MCPServer) ([]mcp.Tool, string, error) {
-	var rt container.Runtime
-	if server.Contained() {
-		var err error
-		if rt, err = ContainerRuntime(o); err != nil {
-			return nil, "", err
-		}
+	rt, err := localRuntime(o, server)
+	if err != nil {
+		return nil, "", err
 	}
 	var inject func(*exec.Cmd) error
 	if server.Credential != "" {
@@ -473,26 +432,10 @@ func inspectLocal(o Options, server config.MCPServer) ([]mcp.Tool, string, error
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), containedStartTimeout)
 	defer cancel()
-	inspection := "inspect-" + strings.ToLower(rand.Text()[:8])
-	var running localServer
-	var client *mcp.Client
-	var err error
-	if server.Boxed() {
-		running, client, err = startBoxed(ctx, server, boxedStart{
-			paths: o.Paths, repo: inspectionRoot(server), project: inspectionRoot(server), id: inspection, inject: inject,
-		})
-	} else {
-		var c *container.Server
-		c, client, err = startContained(ctx, server, containedStart{
-			runtime: rt, config: o.Config.MCP, dataDir: o.Paths.DataDir, repo: inspectionRoot(server),
-			name:   "nodwyn-" + server.Name + "-" + inspection,
-			labels: map[string]string{"nodwyn.mcp": server.Name, "nodwyn.inspect": "true"},
-			inject: inject,
-		})
-		if err == nil {
-			running = containedServer{server: c}
-		}
-	}
+	running, client, err := startLocal(ctx, server, localStart{
+		runtime: rt, paths: o.Paths, mcp: o.Config.MCP, repo: inspectionRoot(server), project: inspectionRoot(server),
+		id: "inspect-" + strings.ToLower(rand.Text()[:8]), labels: map[string]string{"nodwyn.inspect": "true"}, inject: inject,
+	})
 	if err != nil {
 		return nil, "", err
 	}

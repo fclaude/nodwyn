@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -66,14 +67,15 @@ func (s Spec) proxyURL(ip string) string {
 	return "http://" + net.JoinHostPort(ip, proxyPort)
 }
 
-// labels are the --label arguments, sorted.
+// labels are the --label arguments, sorted, with the owner every container
+// and network nodwyn makes is swept by.
 func (s Spec) labels() []string {
+	out := []string{"--label=" + OwnerLabel + "=" + strconv.Itoa(os.Getpid())}
 	keys := make([]string, 0, len(s.Labels))
 	for k := range s.Labels {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	out := make([]string, 0, len(keys))
 	for _, k := range keys {
 		out = append(out, "--label="+k+"="+s.Labels[k])
 	}

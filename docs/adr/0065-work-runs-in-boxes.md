@@ -101,7 +101,8 @@
 - **Linux:** a read-only path that does not exist when the box opens can be created.
   There is no Landlock or seccomp layer.
 - **Container:** its hosts are fixed at the start and it asks about none. The browser
-  does not reach its servers.
+  does not reach its servers. One that a killed nodwyn left runs until the next contained
+  server or container box starts (ADR 23).
 - A command can move any branch of the repository, `main` included.
 - An allowed host can receive the whole workspace; the proxy sees only its name.
 - Turns in a folder without git over 2 GB or 50,000 files cannot be undone.

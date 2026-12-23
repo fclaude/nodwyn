@@ -121,7 +121,7 @@ var browserArgs = []string{
 type taskBrowser struct {
 	sites []string
 	allow map[string]bool
-	rec   *browserRecorder
+	rec   *egressRecorder
 	// box is the session's work box and hosts its hosts, when the box is
 	// on (ADR 65): localhost is then the work box's, a page may open a host
 	// the project was allowed, and a navigation to another waits while
@@ -157,7 +157,7 @@ func (s *Session) registerBrowser() error {
 			hosts = append(hosts, host)
 		}
 	}
-	b := &taskBrowser{sites: sites, allow: allow, rec: &browserRecorder{s: s}, box: s.box, hosts: s.hosts, scratch: s.scratch, root: s.opts.Repo}
+	b := &taskBrowser{sites: sites, allow: allow, rec: &egressRecorder{s: s, kind: log.KindBrowserEgress, limit: maxEgressRecords}, box: s.box, hosts: s.hosts, scratch: s.scratch, root: s.opts.Repo}
 	for _, tool := range browser.Catalogue() {
 		use, ok := browserTools[tool.Name]
 		if !ok {
@@ -379,7 +379,7 @@ func (b *taskBrowser) open() (*browser.Session, error) {
 	if b.session != nil {
 		return b.session, nil
 	}
-	proxy, err := egress.New(b.sites, func(rep egress.Report) { b.rec.report(rep, true) })
+	proxy, err := egress.New(b.sites, b.rec.report)
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +515,7 @@ func loopbackName(host string) bool {
 // with the page and the element in the confirm.
 type browserGuard struct {
 	allow map[string]bool
-	rec   *browserRecorder
+	rec   *egressRecorder
 	b     *taskBrowser
 }
 
@@ -552,7 +552,7 @@ func (g browserGuard) CheckURL(ctx context.Context, r browser.Request) error {
 	}
 	if g.b != nil {
 		if why := g.b.refuse(host); why != "" {
-			g.rec.report(egress.Report{Method: r.Method, Host: host, Port: port, Reason: why}, false)
+			g.rec.record(egress.Report{Method: r.Method, Host: host, Port: port, Reason: why}, false)
 			return errors.New(why)
 		}
 	}
@@ -573,54 +573,13 @@ func (g browserGuard) CheckURL(ctx context.Context, r browser.Request) error {
 			if ok {
 				return nil
 			}
-			g.rec.report(egress.Report{Method: r.Method, Host: host, Port: port, Reason: why}, false)
+			g.rec.record(egress.Report{Method: r.Method, Host: host, Port: port, Reason: why}, false)
 			return errors.New(why)
 		}
 	}
 	reason := fmt.Sprintf("%s is not on the sites the browser may reach ([browser] sites in config.toml)", net.JoinHostPort(host, strconv.Itoa(port)))
-	g.rec.report(egress.Report{Method: r.Method, Host: host, Port: port, Reason: reason}, false)
+	g.rec.record(egress.Report{Method: r.Method, Host: host, Port: port, Reason: reason}, false)
 	return errors.New(reason)
 }
 
 func (browserGuard) CheckAction(context.Context, browser.Action) error { return nil }
-
-// browserRecorder records the browser's refused requests and its proxy's
-// reports as browser.egress, up to maxEgressRecords, and then how many more
-// there were. proxy says which of the two a report is.
-type browserRecorder struct {
-	s       *Session
-	mu      sync.Mutex
-	n       int
-	dropped int
-}
-
-func (r *browserRecorder) report(rep egress.Report, proxy bool) {
-	if rep.Listening != "" {
-		return
-	}
-	r.mu.Lock()
-	r.n++
-	over := r.n > maxEgressRecords
-	if over {
-		r.dropped++
-	}
-	r.mu.Unlock()
-	if over {
-		return
-	}
-	host := rep.Host
-	if len(host) > 255 {
-		host = host[:255] + "…"
-	}
-	_, _ = r.s.Record(log.KindBrowserEgress, log.BrowserEgress{Method: rep.Method, Host: host, Port: rep.Port, Allowed: rep.Allowed, Proxy: proxy, Reason: rep.Reason})
-}
-
-func (r *browserRecorder) close() {
-	r.mu.Lock()
-	dropped := r.dropped
-	r.dropped = 0
-	r.mu.Unlock()
-	if dropped > 0 {
-		_, _ = r.s.Record(log.KindBrowserEgress, log.BrowserEgress{Dropped: dropped, Reason: fmt.Sprintf("%d more were not recorded", dropped)})
-	}
-}

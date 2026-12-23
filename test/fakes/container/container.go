@@ -258,6 +258,12 @@ func runContainer(dir string, args []string, tools []fakemcp.Tool) int {
 	}
 	_ = os.WriteFile(filepath.Join(dir, "containers", name), []byte(strings.Join(networks, " ")), 0o600)
 	setLabels(dir, "labels", name, args)
+	if slices.Contains(args, "-d") {
+		// A work box runs detached: nothing of it is this process's.
+		_ = os.WriteFile(filepath.Join(dir, "running", name), []byte("0"), 0o600)
+		fmt.Println(name)
+		return 0
+	}
 	_ = os.WriteFile(filepath.Join(dir, "running", name), []byte(strconv.Itoa(os.Getpid())), 0o600)
 	defer os.Remove(filepath.Join(dir, "running", name))
 	signals := make(chan os.Signal, 1)
@@ -403,7 +409,8 @@ func stop(dir, name string) {
 	if pid > 0 {
 		_ = syscall.Kill(pid, syscall.SIGTERM)
 	} else {
-		// An orphan (AddOrphan) has no process to end.
+		// An orphan (AddOrphan) or a detached container has no process to
+		// end.
 		_ = os.Remove(filepath.Join(dir, "running", name))
 	}
 	for range 100 {

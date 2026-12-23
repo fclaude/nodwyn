@@ -78,9 +78,10 @@ even contacted, since connecting tells it that a task began
   the system, and a server could read all of it and send it to its own hosts. A list of
   names to hide cannot know where people keep files, so every top-level directory that
   is not the system's is hidden.
-- What a killed nodwyn left is removed before the next contained server starts. Docker
-  has about thirty networks to give, and after a few crashes no networked server could
-  start. Only what belongs to a dead process is removed.
+- What a killed nodwyn left, a work box that is a container included, is removed before
+  the next contained server or container box starts. Docker has about thirty networks to
+  give, and after a few crashes no networked server could start. Only what belongs to a
+  dead process is removed.
 
 ## Tried and dropped
 
