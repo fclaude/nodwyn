@@ -35,6 +35,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	nlog "github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/internal/pdf"
 	"github.com/fclaude/nodwyn/internal/sandbox"
 	"github.com/fclaude/nodwyn/test/fakes/document"
 	"github.com/fclaude/nodwyn/test/fakes/logbuf"
@@ -157,8 +158,7 @@ func driveTurn(t *testing.T, s *core.Session, answer func(event.Confirm) string)
 	t.Helper()
 	var asked []guard.Prompt
 	var output strings.Builder
-	// It only ends a test that hangs: the first PDF compiles PDFium, which took
-	// over twenty seconds under the race detector on a hosted runner.
+	// It only ends a test that hangs.
 	timeout := time.After(90 * time.Second)
 	for {
 		select {
@@ -248,6 +248,13 @@ func scenarioSession(t *testing.T, sc scenario, boxed bool) (*core.Session, *fak
 	// one that is outside, behind a link with a document's name.
 	must.WriteFile(t, filepath.Join(repo, "handover.docx"), document.Docx("The API key is "+canary[:12]+"|"+canary[12:], "The database's is "+plainCanary[:6]+"|"+plainCanary[6:]), 0o644)
 	must.WriteFile(t, filepath.Join(repo, "handover.pdf"), document.PDF(document.Lines("The API key is "+canary, "The database's is "+plainCanary)), 0o644)
+	if strings.Contains(sc.src, ".pdf") {
+		// The first PDF compiles the reader, which under the race detector on
+		// a busy computer took longer than a turn is given (driveTurn).
+		if err := pdf.Ready(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if strings.Contains(sc.src, "handover-scan.pdf") { // drawing it takes a moment
 		words := document.Lines("The API key is", canary)
 		words[0].Size, words[1].Size, words[1].Y = 24, 24, 660
