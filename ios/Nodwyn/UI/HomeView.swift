@@ -123,9 +123,14 @@ struct HomeView: View {
     // and approvals (ADR 30).
     private var canChoose: Bool { conn.live && conn.has("session.model.set") && !choices.isEmpty }
     private var canJudge: Bool { canChoose && conn.has("session.judge.set") }
-    private var worktreeDefault: Bool { desk.workspace(folder)?["git"].bool ?? false }
-    private var notGit: Bool { desk.workspace(folder).map { !$0["git"].bool } ?? false }
-    private var inWorktree: Bool { conn.has("worktree.open") && !notGit && (worktree ?? worktreeDefault) }
+    private var worktreeDefault: Bool { noWorktree == nil && desk.workspace(folder)?["git"].bool ?? false }
+    /// Why the folder cannot have a worktree, where the daemon said so.
+    private var noWorktree: String? {
+        guard let named = desk.workspace(folder) else { return nil }
+        if !named["git"].bool { return "Only a git repository can have worktrees, and this folder is not one." }
+        return named["no_commit"].bool ? "A worktree starts from a commit, and this repository has none yet." : nil
+    }
+    private var inWorktree: Bool { conn.has("worktree.open") && noWorktree == nil && (worktree ?? worktreeDefault) }
 
     private var unready: String? {
         if starting { return "A task is starting." }
@@ -159,10 +164,10 @@ struct HomeView: View {
                 Toggle(isOn: Binding(get: { inWorktree }, set: { worktree = $0 })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("In a worktree").font(Face.sans(15, .medium)).foregroundStyle(Ink.ink2)
-                        Text(notGit ? "Only a git repository can have worktrees, and this folder is not one." : "On a branch of its own: it does not touch the files you or other tasks are working on.").font(Face.sans(13)).foregroundStyle(Ink.faint)
+                        Text(noWorktree ?? "On a branch of its own: it does not touch the files you or other tasks are working on.").font(Face.sans(13)).foregroundStyle(Ink.faint)
                     }
                 }
-                .disabled(notGit)
+                .disabled(noWorktree != nil)
             }
             if conn.has("session.run") {
                 Toggle(isOn: $unattended) {

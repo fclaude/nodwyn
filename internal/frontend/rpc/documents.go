@@ -109,7 +109,7 @@ func (s *server) documentPath(repo, path string) (string, string, *rpcError) {
 		return "", "", failure(-32602, reason)
 	}
 	for _, folder := range folders {
-		if within(folder, abs) && within(evalOr(folder), evalOr(abs)) && s.rootRefusal(folder) == "" {
+		if within(folder, abs) && within(evalOr(folder), evalOr(abs)) && RootRefusal(s.options.Paths, folder) == "" {
 			rel, err := filepath.Rel(folder, abs)
 			if err == nil && rel != "." {
 				return folder, rel, nil

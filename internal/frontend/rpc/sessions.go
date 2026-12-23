@@ -307,6 +307,7 @@ var methodTable = map[string]handler{
 	"settings.write":               (*server).settingsWrite,
 	"workspace.list":               (*server).workspaces,
 	"workspace.forgotten":          (*server).workspaces,
+	"folder.list":                  (*server).folderList,
 	"workspace.active":             (*server).workspaces,
 	"newtask.last":                 (*server).newTaskLast,
 	"workspace.save":               (*server).workspaces,

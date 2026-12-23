@@ -1,7 +1,8 @@
 // The pages that are not tasks: Connections and Workspaces (Settings is
 // settings.js). They show what the daemon reports; where it reports nothing
 // yet, they say so.
-import { h, icon, repoName, shortPath, ago, toast, sizeOf, tablist, removal, labelBadge } from "./dom.js";
+import { h, icon, repoName, shortPath, ago, toast, sizeOf, tablist, removal, labelBadge, basename } from "./dom.js";
+import { folderBrowser } from "./folders.js";
 import { chooseFolder, forgetFolder } from "./home.js";
 import { renderCredentials } from "./credentials.js";
 import { choicesOf, carries } from "./modelpicker.js";
@@ -209,6 +210,11 @@ export function renderWorkspaces(root, ctx) {
       pathInput.value = p;
       if (!name.value) name.value = p.replace(/\/+$/, "").split("/").pop();
     };
+    // A folder opened in the browser names the workspace until a name is typed.
+    const browser = !folder && !ctx.pickFolder && conn.has("folder.list") ? folderBrowser(conn, () => pathInput.value.trim(), (p) => {
+      if (name.value === basename(pathInput.value)) name.value = "";
+      setPath(p);
+    }) : null;
     const error = h("p", { class: "error", role: "alert" });
     const list = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
     const drawMounts = () =>
@@ -313,7 +319,7 @@ export function renderWorkspaces(root, ctx) {
           }
         },
       },
-      folder ? null : h("div", { class: "field" }, h("label", { for: "ws-path" }, "Folder"), h("div", { class: "row-actions" }, pathInput, ctx.pickFolder ? h("button", { type: "button", class: "btn", onclick: async () => { try { const p = await ctx.pickFolder(); if (p) setPath(p); } catch (e) { error.textContent = String(e?.message || e); } } }, "Choose…") : null)),
+      folder ? null : h("div", { class: "field" }, h("label", { for: "ws-path" }, "Folder"), h("div", { class: "row-actions" }, pathInput, ctx.pickFolder ? h("button", { type: "button", class: "btn", onclick: async () => { try { const p = await ctx.pickFolder(); if (p) setPath(p); } catch (e) { error.textContent = String(e?.message || e); } } }, "Choose…") : null, browser?.button), browser?.box),
       h("div", { class: "field" }, h("label", { for: "ws-name" }, "Name"), name),
       h("div", { class: "field" }, h("label", { for: "ws-label" }, "Label"), label, h("datalist", { id: "ws-labels" }, words.map((w) => h("option", { value: w }))), meaning, models),
       h("div", { class: "field" }, h("label", {}, "Other folders nodwyn may use here"), list, h("div", { class: "row-actions" }, mountPath, ctx.pickFolder ? h("button", { type: "button", class: "btn small", onclick: async () => { const p = await ctx.pickFolder(); if (p) mountPath.value = p; } }, "Choose…") : null, h("button", { type: "button", class: "btn small", onclick: () => { const p = mountPath.value.trim(); if (p) { mounts.push({ path: p, access: "read" }); mountPath.value = ""; drawMounts(); } } }, "Add"))),

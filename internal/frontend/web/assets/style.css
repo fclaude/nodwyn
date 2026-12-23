@@ -367,6 +367,11 @@ textarea.input { height: auto; padding: 10px 12px; line-height: 1.5; resize: ver
 .add-folder { gap: 14px; max-width: 640px; }
 .add-folder .input { width: min(460px, 100%); }
 .add-folder #add-path { font-family: var(--mono); font-size: 13px; }
+.folder-browser { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.folder-browser[hidden] { display: none; }
+.folder-browser .mono { flex: 1; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.folder-list .btn { width: 100%; justify-content: flex-start; }
 .home-grid { width: min(880px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
 .home-grid > div { display: flex; flex-direction: column; gap: 28px; }
 .home-section { display: flex; flex-direction: column; gap: 12px; }

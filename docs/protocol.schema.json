@@ -4026,6 +4026,9 @@
           "$ref": "#/$defs/request.document.preview"
         },
         {
+          "$ref": "#/$defs/request.folder.list"
+        },
+        {
           "$ref": "#/$defs/request.hello"
         },
         {
@@ -4634,6 +4637,37 @@
           "allOf": [
             {
               "$ref": "#/$defs/rpc.documentPreviewParams"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    "request.folder.list": {
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "folder.list"
+        },
+        "params": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/rpc.folderListParams"
             }
           ],
           "unevaluatedProperties": false
@@ -7593,6 +7627,9 @@
     "result.document.preview": {
       "$ref": "#/$defs/rpc.documentPreview"
     },
+    "result.folder.list": {
+      "$ref": "#/$defs/rpc.folderListResult"
+    },
     "result.hello": {
       "$ref": "#/$defs/rpc.helloResult"
     },
@@ -8668,6 +8705,52 @@
       "required": [
         "id",
         "source"
+      ],
+      "type": "object"
+    },
+    "rpc.folderListParams": {
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "rpc.folderListResult": {
+      "properties": {
+        "folders": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "git": {
+          "type": "boolean"
+        },
+        "omitted": {
+          "type": "integer"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "refused": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "parent",
+        "git",
+        "refused",
+        "folders",
+        "omitted"
       ],
       "type": "object"
     },
@@ -11032,6 +11115,9 @@
         "name": {
           "type": "string"
         },
+        "no_commit": {
+          "type": "boolean"
+        },
         "path": {
           "type": "string"
         }
@@ -11041,6 +11127,7 @@
         "path",
         "mounts",
         "git",
+        "no_commit",
         "earlier_tasks",
         "label",
         "labels"

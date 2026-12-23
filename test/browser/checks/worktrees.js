@@ -679,6 +679,8 @@ check(async () => {
   fs.mkdirSync(plain);
   fs.mkdirSync(vanished);
   execFileSync("git", ["init", "-q", vanished]);
+  // With a commit: one without has no worktree to offer (firsttask).
+  execFileSync("git", ["-C", vanished, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "first"]);
   await page.evaluate(() => (location.hash = "#/"));
   for (const dir of [plain, vanished]) {
     await page.click("button.chip.dashed");

@@ -24,11 +24,11 @@ Your API key goes into the keychain and never into `config.toml`. A binding row 
 
 ## A first task
 
-Home asks "What should we get done?". Under the box, **Work in** lists your folders, and **Add a folder** points nodwyn at a new one. A task reads and writes inside its folder and any folders you've mounted there. [Workspaces](setup.html#workspaces) explains how those are set up.
+Home asks "What should we get done?". Under the box, **Work in** lists your folders, and **Add a folder** points nodwyn at a new one: type its path, or **Browse…** for it. Run `nodwyn app` inside a git repository and that repository is already chosen. A task reads and writes inside its folder and any folders you've mounted there. [Workspaces](setup.html#workspaces) explains how those are set up.
 
 ![Home: the ask box, the folders, and what needs you](shot:home)
 
-If the folder is a git repository, **In a worktree** is ticked by default under **Options**. The task then works on a branch of its own, `nodwyn/<id>`, in a copy of the repository under `.nodwyn/worktrees`, so two tasks on one repository don't step on each other and your checkout stays as it was.
+If the folder is a git repository, **In a worktree** is ticked by default under **Options**, once the repository has a commit to start from. The task then works on a branch of its own, `nodwyn/<id>`, in a copy of the repository under `.nodwyn/worktrees`, so two tasks on one repository don't step on each other and your checkout stays as it was.
 
 Type what you want and press Enter. Shift+Enter starts a new line. The task opens, the model starts working, and the sidebar groups what's happening: **Needs you** on top, then your folders with their tasks.
 

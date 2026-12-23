@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -84,6 +85,10 @@ func runApp(paths config.Paths, socket string, forceBrowser, noOpen bool, remote
 		return err
 	}
 	base := "http://" + listener.Addr().String()
+	open := base + "/#ticket=" + ticket
+	if folder := launchFolder(paths); folder != "" {
+		open += "&folder=" + url.QueryEscape(folder)
+	}
 	if remote.shared() {
 		shared, options, err := remote.listener(paths, webui.Options{Socket: socket, PairingCode: code})
 		if err != nil {
@@ -101,10 +106,10 @@ func runApp(paths config.Paths, socket string, forceBrowser, noOpen bool, remote
 	// app, and with it the tasks this process owns (their logs remain).
 	var windowErr error
 	if noOpen {
-		fmt.Fprintln(os.Stderr, "app: open", base+"/#ticket="+ticket)
+		fmt.Fprintln(os.Stderr, "app: open", open)
 		<-ctx.Done()
 	} else {
-		windowErr = openWindow(ctx, base+"/#ticket="+ticket, forceBrowser, socket)
+		windowErr = openWindow(ctx, open, forceBrowser, socket)
 	}
 	stopWeb()
 	stop()
@@ -113,6 +118,30 @@ func runApp(paths config.Paths, socket string, forceBrowser, noOpen bool, remote
 		err = errors.Join(err, <-daemonDone)
 	}
 	return err
+}
+
+// launchFolder is the git repository nodwyn app was started in, which the
+// console preselects for the next task, or "" where there is none a task may
+// work in: started in a project, it offered only the folders of before, or
+// none. A folder outside git is not taken, since most are only where a
+// terminal happened to be.
+func launchFolder(paths config.Paths) string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for dir = config.CanonicalPath(dir); ; dir = filepath.Dir(dir) {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			break
+		}
+		if dir == filepath.Dir(dir) {
+			return ""
+		}
+	}
+	if rpc.RootRefusal(paths, dir) != "" {
+		return ""
+	}
+	return dir
 }
 
 // ensureDaemon attaches to a daemon that answers on socket, or starts one
@@ -171,13 +200,13 @@ func ensureDaemon(ctx context.Context, paths config.Paths, socket, command strin
 	return true, done, nil
 }
 
-// openBrowser shows url in the default browser.
-func openBrowser(ctx context.Context, url string) error {
+// openBrowser shows address in the default browser.
+func openBrowser(ctx context.Context, address string) error {
 	command := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		command = "open"
 	}
-	launcher := exec.CommandContext(ctx, command, url)
+	launcher := exec.CommandContext(ctx, command, address)
 	if err := launcher.Start(); err != nil {
 		return err
 	}

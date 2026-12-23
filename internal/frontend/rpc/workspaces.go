@@ -28,6 +28,9 @@ type workspaceInfo struct {
 	Path   string         `json:"path"`
 	Mounts []config.Mount `json:"mounts"`
 	Git    bool           `json:"git"`
+	// NoCommit: the repository has no commit yet, so no worktree starts from
+	// it, and a client does not default to one.
+	NoCommit bool `json:"no_commit"`
 	// EarlierTasks: the model may search this folder's other tasks (ADR 50).
 	EarlierTasks bool `json:"earlier_tasks"`
 	// Label is the folder's own, "" for none; Labels are those every model a
@@ -99,11 +102,44 @@ type undoTurnParams struct {
 	Redo bool `json:"redo,omitempty"`
 }
 
+// noCommitYet reports whether a repository's HEAD is a branch nothing was
+// committed to, from its files alone: the list of workspaces is read often,
+// and a git process for each would be felt. What it cannot tell, a .git that
+// is a file (a worktree, which has a commit) or refs kept another way, counts
+// as committed to, and worktree.open says so when it is not.
+func noCommitYet(dir string) bool {
+	head, err := os.ReadFile(filepath.Join(dir, "HEAD"))
+	if err != nil {
+		return false
+	}
+	ref, onBranch := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: ")
+	if !onBranch || !filepath.IsLocal(ref) {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(dir, "reftable")); err == nil {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(dir, ref)); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	packed, err := os.ReadFile(filepath.Join(dir, "packed-refs"))
+	if err != nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	for line := range strings.Lines(string(packed)) {
+		if _, name, _ := strings.Cut(strings.TrimSpace(line), " "); name == ref {
+			return false
+		}
+	}
+	return true
+}
+
 func describeWorkspace(list []config.Registered, r config.Registered) workspaceInfo {
 	info := workspaceInfo{Name: r.Name, Path: r.Path, Mounts: []config.Mount{}, EarlierTasks: r.EarlierTasks,
 		Label: r.Label, Labels: orEmpty(config.LabelsWithin(list, r.Path, r.Mounts))}
 	_, err := os.Stat(filepath.Join(r.Path, ".git"))
 	info.Git = err == nil
+	info.NoCommit = info.Git && noCommitYet(filepath.Join(r.Path, ".git"))
 	if r.Mounts != nil {
 		info.Mounts = r.Mounts
 	}
@@ -296,7 +332,7 @@ func (s *server) versions(req request, client *peer) (any, *rpcError) {
 		if !filepath.IsAbs(p.Repo) || !known {
 			return nil, failure(-32602, "repo must be a folder nodwyn works in")
 		}
-		if reason := s.rootRefusal(root); reason != "" {
+		if reason := RootRefusal(s.options.Paths, root); reason != "" {
 			return nil, failure(-32602, reason)
 		}
 		abs := p.Path
@@ -355,7 +391,7 @@ func (s *server) versionDiff(req request) (any, *rpcError) {
 	if !filepath.IsAbs(p.Repo) || !known {
 		return nil, failure(-32602, "repo must be a folder nodwyn works in")
 	}
-	if reason := s.rootRefusal(root); reason != "" {
+	if reason := RootRefusal(s.options.Paths, root); reason != "" {
 		return nil, failure(-32602, reason)
 	}
 	abs := p.Path
@@ -622,7 +658,7 @@ func absolute(name, path string) *rpcError {
 }
 
 // folder is the check every method makes of a folder it is to work in: an
-// absolute path to an existing directory that rootRefusal does not forbid.
+// absolute path to an existing directory that RootRefusal does not forbid.
 func (s *server) folder(name, path string) *rpcError {
 	if err := absolute(name, path); err != nil {
 		return err
@@ -630,7 +666,7 @@ func (s *server) folder(name, path string) *rpcError {
 	if info, err := os.Stat(path); err != nil || !info.IsDir() {
 		return failure(-32602, name+" must be an existing folder")
 	}
-	if why := s.rootRefusal(path); why != "" {
+	if why := RootRefusal(s.options.Paths, path); why != "" {
 		return failure(-32602, why)
 	}
 	return nil
@@ -648,23 +684,23 @@ func (s *server) sandboxFolder(name, path string) *rpcError {
 	if info, err := os.Stat(path); err != nil || !info.IsDir() {
 		return failure(-32602, name+" must be an existing folder")
 	}
-	if why := s.rootRefusalIn(path, true); why != "" {
+	if why := rootRefusalIn(s.options.Paths, path, true); why != "" {
 		return failure(-32602, why)
 	}
 	return nil
 }
 
-// rootRefusal says why a folder cannot be a task's root, or "". A root is
+// RootRefusal says why a folder cannot be a task's root, or "". A root is
 // where every relative path points and what a task may write: never the
 // whole disk, the home directory itself, nodwyn's own configuration and data
 // (config, keys, bindings, logs) or the credential directories the guard
 // denies, nor a folder that contains any of them.
-func (s *server) rootRefusal(root string) string { return s.rootRefusalIn(root, false) }
+func RootRefusal(paths config.Paths, root string) string { return rootRefusalIn(paths, root, false) }
 
-// rootRefusalIn is rootRefusal, or with sandbox the refusal of a sandbox
+// rootRefusalIn is RootRefusal, or with sandbox the refusal of a sandbox
 // run's folder: only nodwyn's and the denylist's directories and the
 // folders inside them.
-func (s *server) rootRefusalIn(root string, sandbox bool) string {
+func rootRefusalIn(paths config.Paths, root string, sandbox bool) string {
 	real, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return "the folder does not exist"
@@ -673,12 +709,7 @@ func (s *server) rootRefusalIn(root string, sandbox bool) string {
 	if !sandbox && (real == "/" || (home != "" && real == evalOr(home))) {
 		return "choose a folder inside your home directory, not the whole of it"
 	}
-	protected := append([]string{s.options.Paths.ConfigDir, s.options.Paths.DataDir}, guard.DefaultDenylist().Dirs...)
-	for _, dir := range protected {
-		dir = evalOr(dir)
-		if dir == "" {
-			continue
-		}
+	for _, dir := range protectedDirs(paths) {
 		holds := strings.HasPrefix(dir, real+string(filepath.Separator))
 		if real == dir || strings.HasPrefix(real, dir+string(filepath.Separator)) || holds && !sandbox {
 			return "that folder holds (or is inside) " + dir + ", which nodwyn never works in"

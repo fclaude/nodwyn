@@ -255,7 +255,7 @@ the bridge grants the device it paired as; it offers a control only when
 | Pair | yes: an invitation (typed, or an invitation link pasted) and a name; a loopback console's pairing code in the simulator. Several consoles, one shown at a time |
 | Sign in with a passkey: make one with an invitation, sign in with one already made, the touch before a setup change | yes, where the console names the app (`--apple-app`) and the app is built for its host (ADR 64 §7); otherwise it pairs as a device that answers |
 | Home: Needs you (Review; Allow once for a plain command or write, as the console), start a task in a folder, in a worktree when offered, the model and effort, the judge and who answers commands when the bridge offers them, running and finished tasks | yes |
-| Add a folder by its path | yes, as the console: the next task starts there, which lists it; named as a workspace (`workspace.save`) when the bridge offers that (this computer's) |
+| Add a folder by its path (the console also browses for one: `folder.list` in a browser, the system's chooser in the app window) | by its path only, as the console otherwise: the next task starts there, which lists it; named as a workspace (`workspace.save`) when the bridge offers that (this computer's) |
 | Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
 | A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes; it opens on the latest 30 entries, and **Show earlier messages** gives the ones before; the work box's connections (`box.egress`) as the console says them |
 | Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |

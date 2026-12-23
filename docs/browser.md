@@ -460,7 +460,14 @@ says "The task did not start: …" and leaves the message in the box; only a
 lost connection or a timeout, which may have started one, sends the person
 to the task list. On a phone only **Needs you** comes above the composer;
 Running, Scheduled and Recently finished follow it. **Add a folder** names one
-and, in the app window, opens the system's folder chooser. Workspaces lists
+and, in the app window, opens the system's folder chooser; in a browser,
+**Browse…** lists the folders of this computer, one level at a time, for who
+may add one (`folder.list`). With a message written and no folder chosen, the
+line under it says **Choose a folder first.**, and Enter opens that form.
+`nodwyn app` started inside a git repository starts with it chosen: the launch
+address carries it beside the ticket, and the tab forgets it unless a task is
+started or the folder picked. A repository with no commit yet is not offered a
+worktree, which would be refused. Workspaces lists
 named folders and **Folders tasks used**. **Add a workspace** names another;
 **Edit** changes its name and **mounted folders** (other folders a task may
 read, or read and write, by absolute path). **Forget**, on both kinds

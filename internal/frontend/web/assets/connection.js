@@ -314,10 +314,12 @@ export function takeInvite() {
   return match[1];
 }
 
-// takeTicket removes a launch ticket from the address bar and returns it.
+// takeTicket removes a launch ticket from the address bar and returns it,
+// with the folder nodwyn app was started in, if it names one.
 export function takeTicket() {
   const match = /(?:^#|&)ticket=([A-Za-z0-9_-]+)/.exec(location.hash);
-  if (!match) return "";
+  if (!match) return { ticket: "", folder: "" };
+  const folder = new URLSearchParams(location.hash.slice(1)).get("folder") || "";
   history.replaceState(null, "", location.pathname + "#/");
-  return match[1];
+  return { ticket: match[1], folder };
 }

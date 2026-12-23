@@ -334,7 +334,8 @@ make selfcheck  # the candidate proves itself (ADR 13)
 
 ```
 bin/nodwyn daemon               # local sessions, turns and event delivery
-bin/nodwyn app                  # the whole thing in one program: a window, and a daemon if none runs
+bin/nodwyn app                  # the whole thing in one program: a window, and a daemon if none runs;
+                                # run in a git repository, the next task starts there
 bin/nodwyn ui                   # the browser console for a running daemon
 bin/nodwyn ui --listen IP:7777  # also for other devices, which pair with `nodwyn devices invite`
 make app                      # bin/Nodwyn.app for macOS (to share with people who never open a terminal)
@@ -622,7 +623,8 @@ task's edit shows up in another's test run. In the console, **In a
 worktree** beside a git workspace on Home is checked by default, starting a task
 in a git worktree of its own (ADR 34):
 `<repo>/.nodwyn/worktrees/<id>` on a new branch `nodwyn/<id>`, from the
-repository's `HEAD`. Uncheck it to start in the folder itself; this choice
+repository's `HEAD`; a repository with no commit yet has none to start from,
+and its tasks start in the folder. Uncheck it to start in the folder itself; this choice
 is kept per git workspace for its next task, by nodwyn, in every window. The task's tools, commands and
 `.nodwyn/` settings are the worktree's, exactly as if you had checked the
 branch out there; the notes, MCP servers and session history are the

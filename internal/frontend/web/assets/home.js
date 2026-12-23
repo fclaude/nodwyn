@@ -11,6 +11,7 @@ import { keepDraft } from "./taskcomposer.js";
 import { ModelPicker, defaultSelection, choicesOf, choiceNamed, carries, blocked, defaultJudge, judgesOf } from "./modelpicker.js";
 import { hostState } from "./hosts.js";
 import { usd } from "./transcript.js";
+import { folderBrowser } from "./folders.js";
 
 // The folder the next task starts in, for this tab. A tab that has not
 // picked yet starts in the folder picked last: this browser's, else the
@@ -246,6 +247,12 @@ function changedWords(item, folder) {
   const more = Math.max(item.changed || 0, names.length) - 1;
   if (names.length) return [icon("file", 14), h("span", { class: "mono" }, basename(names[0])), h("span", {}, `${more > 0 ? ` and ${more} more` : ""} · ${folder}`)];
   return [icon("folder", 14), h("span", {}, item.changed === 0 ? `No files changed · ${folder}` : folder)];
+}
+
+// startIn preselects, in this tab, the folder nodwyn app was started in. It is
+// not kept as the folder picked last: nobody picked it.
+export function startIn(folder) {
+  stateOf("").chosen = folder;
 }
 
 // chooseFolder preselects the folder the next task starts in.
@@ -571,6 +578,7 @@ export function renderHome(root, ctx, openTimetable = false) {
     }
     const hintLine = main.querySelector(".ask-hint");
     if (hintLine) {
+      hintLine.dataset.hint = hint;
       hintLine.textContent = hint;
       hintLine.id = away ? "host-away-why" : "";
     }
@@ -609,6 +617,11 @@ export function renderHome(root, ctx, openTimetable = false) {
   // sync draws what depends on whether a task can start now.
   const sync = () => {
     submit.disabled = !ready();
+    // With a message written, what keeps Send from working is said under it.
+    const line = form.querySelector(".ask-hint");
+    const why = task.value.trim() && !starting ? unready() : "";
+    line.textContent = why || line.dataset.hint;
+    line.classList.toggle("warn", !!why);
     if (scheduleButton) {
       const why = unready();
       scheduleButton.disabled = !!why;
@@ -622,16 +635,17 @@ export function renderHome(root, ctx, openTimetable = false) {
   // one you work in. Only a daemon that offers worktree.open, and a bridge
   // that lets it through, shows the choice; only known git workspaces default
   // to it because other folders cannot be opened as worktrees.
-  const worktreeDefault = () => !!desk.workspace(st.chosen)?.git;
   // A named workspace says whether it is a git repository; a folder a task
   // merely used does not, so it is left to the daemon, which refuses.
-  const notGit = !!desk.workspace(st.chosen) && !desk.workspace(st.chosen).git;
+  const named = desk.workspace(st.chosen);
+  const noWorktree = named && !named.git ? "Only a git repository can have worktrees, and this folder is not one." : named?.no_commit ? "A worktree starts from a commit, and this repository has none yet." : "";
+  const worktreeDefault = () => !!named?.git && !noWorktree;
   // A choice made for this folder before is kept for the next task there.
   const worktreeChoice = () => {
     const list = choicesFor(target.name).worktree;
     return Array.isArray(list) ? list.find((w) => w.folder === st.chosen) : undefined;
   };
-  const worktree = () => conn.has("worktree.open") && !notGit && (worktreeChoice() ? !!worktreeChoice().on : worktreeDefault());
+  const worktree = () => conn.has("worktree.open") && !noWorktree && (worktreeChoice() ? !!worktreeChoice().on : worktreeDefault());
   const keepWorktree = (on) =>
     keep(target.name, (e) => {
       const rest = (Array.isArray(e.worktree) ? e.worktree : []).filter((w) => w.folder !== st.chosen);
@@ -641,8 +655,8 @@ export function renderHome(root, ctx, openTimetable = false) {
   const worktreeBox = conn.has("worktree.open") && st.chosen
     ? h(
         "label",
-        { class: "worktree-toggle", title: notGit ? "Only a git repository can have worktrees, and this folder is not one." : "Start this task in a new git worktree of the folder, on a branch of its own: it does not touch the files you or other tasks are working on. Its changes stay on that branch until it is merged." },
-        h("input", { type: "checkbox", disabled: notGit, checked: worktree(), onchange: (event) => { keepWorktree(event.target.checked); count(); } }),
+        { class: "worktree-toggle", title: noWorktree || "Start this task in a new git worktree of the folder, on a branch of its own: it does not touch the files you or other tasks are working on. Its changes stay on that branch until it is merged." },
+        h("input", { type: "checkbox", disabled: !!noWorktree, checked: worktree(), onchange: (event) => { keepWorktree(event.target.checked); count(); } }),
         h("span", {}, "In a worktree"),
       )
     : null;
@@ -669,7 +683,7 @@ export function renderHome(root, ctx, openTimetable = false) {
     : null;
   const optionsCount = h("span", { class: "count", hidden: true });
   const count = () => {
-    const changed = (unattendedBox && unattended ? 1 : 0) + (worktreeBox && !notGit && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && !labels().length && helpersOf(desk, selection()?.name).length ? 1 : 0);
+    const changed = (unattendedBox && unattended ? 1 : 0) + (worktreeBox && !noWorktree && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && !labels().length && helpersOf(desk, selection()?.name).length ? 1 : 0);
     optionsCount.textContent = String(changed);
     optionsCount.hidden = !changed;
   };
@@ -710,7 +724,7 @@ export function renderHome(root, ctx, openTimetable = false) {
     h(
       "div",
       { class: "options-pop stack-md" },
-      option(worktreeBox, notGit ? "Only a git repository can have worktrees, and this folder is not one." : "Work on a branch of its own, so nothing you or other tasks are editing is touched."),
+      option(worktreeBox, noWorktree || "Work on a branch of its own, so nothing you or other tasks are editing is touched."),
       option(unattendedBox, "It keeps going until the work is done or a turn changes nothing. Any question is answered no."),
       helpersSlot,
       option(scheduleButton, "Run this task later, or on a repeat, instead of now."),
@@ -755,7 +769,10 @@ export function renderHome(root, ctx, openTimetable = false) {
           const why = unready();
           if (why) throw new Error(why);
           if (!canStart) throw new Error("This view cannot start tasks.");
-        } else if (!ready()) return;
+        } else if (!ready()) {
+          if (task.value.trim() && unready() === needsFolder) askFolder();
+          return;
+        }
         const text = scheduling ? scheduling.definition.message : task.value;
         // The task's page is opened when the start gets there, which can be
         // after the person went elsewhere (an image's confirm waits, then is
@@ -884,7 +901,7 @@ export function renderHome(root, ctx, openTimetable = false) {
     ),
     // The files, the rare choices and Send: one row, Send at its end.
     h("div", { class: "ask-bar" }, attach, options, submit),
-    h("p", { class: "hint ask-hint", id: away ? "host-away-why" : null }, hint),
+    h("p", { class: "hint ask-hint", id: away ? "host-away-why" : null, role: "status", dataset: { hint } }, hint),
   );
   sync();
 
@@ -915,6 +932,12 @@ export function renderHome(root, ctx, openTimetable = false) {
   }
   // The rest are on Workspaces, each with New task here: this computer's.
   if (listed.length > 6 && !target.name) chips.append(h("a", { class: "chip", href: "#/workspaces", style: "text-decoration:none", title: "Every folder, on Workspaces" }, `${listed.length - 6} more`));
+  // askFolder opens the form for a folder, saying why.
+  const askFolder = () => {
+    addError.textContent = needsFolder;
+    adding.hidden = false;
+    pathInput.focus();
+  };
   // Adding a folder names it; where the console may save workspaces, the
   // folder joins the list for next time.
   let scheduleAfterFolder = false;
@@ -923,8 +946,15 @@ export function renderHome(root, ctx, openTimetable = false) {
   const nameInput = h("input", { class: "input", id: "add-name", placeholder: "for example Receipts 2026", autocomplete: "off" });
   const addError = h("p", { class: "error", role: "alert" });
   const canSave = conn.has("workspace.save");
+  // A folder chosen names itself, until the person types a name.
+  const chose = (path) => {
+    if (nameInput.value === basename(pathInput.value)) nameInput.value = basename(path);
+    pathInput.value = path;
+    addError.textContent = "";
+  };
+  const browser = !pickFolder && conn.has("folder.list") ? folderBrowser(conn, () => pathInput.value.trim(), chose) : null;
   adding.append(
-    h("div", { class: "field" }, h("label", { for: "add-path" }, "Folder"), h("div", { class: "row-actions" }, pathInput, pickFolder ? h("button", { type: "button", class: "btn", onclick: async () => { const p = await pickFolder(); if (p) { pathInput.value = p; if (!nameInput.value) nameInput.value = p.split("/").pop(); } } }, "Choose…") : null)),
+    h("div", { class: "field" }, h("label", { for: "add-path" }, "Folder"), h("div", { class: "row-actions" }, pathInput, pickFolder ? h("button", { type: "button", class: "btn", onclick: async () => { const p = await pickFolder(); if (p) { pathInput.value = p; if (!nameInput.value) nameInput.value = p.split("/").pop(); } } }, "Choose…") : null, browser?.button), browser?.box),
     canSave ? h("div", { class: "field" }, h("label", { for: "add-name" }, "Name"), nameInput) : null,
     canSave ? h("p", { class: "hint" }, "nodwyn reads, writes and organizes the files there and can run programs. Unless git has a file committed and unchanged, it keeps the previous version before changing it.") : null,
     addError,
@@ -1038,9 +1068,7 @@ export function renderHome(root, ctx, openTimetable = false) {
     const why = settingUp ? "Set up a model on Home first." : unready() || (!scheduleButton || !canStart ? "Choose a computer that can create schedules." : "");
     if (why === needsFolder && canStart) {
       scheduleAfterFolder = true;
-      addError.textContent = why;
-      adding.hidden = false;
-      pathInput.focus();
+      askFolder();
     } else if (why) toastError(why);
     else scheduleButton.click();
   }

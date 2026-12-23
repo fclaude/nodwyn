@@ -45,7 +45,7 @@ func (s *server) trustRoot(repo string) (string, *rpcError) {
 	if _, known := s.versionStore(root); !filepath.IsAbs(repo) || !known {
 		return "", failure(-32602, "repo must be a folder nodwyn works in")
 	}
-	if reason := s.rootRefusal(root); reason != "" {
+	if reason := RootRefusal(s.options.Paths, root); reason != "" {
 		return "", failure(-32602, reason)
 	}
 	return root, nil

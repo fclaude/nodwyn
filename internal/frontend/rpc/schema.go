@@ -111,6 +111,7 @@ func contracts() map[string]methodContract {
 		"settings.write":               {settingsWriteParams{}, settingsResult{}},
 		"workspace.list":               {struct{}{}, []workspaceInfo{}},
 		"workspace.forgotten":          {struct{}{}, []string{}},
+		"folder.list":                  {folderListParams{}, folderListResult{}},
 		"workspace.active":             {workspaceActiveParams{}, workspaceActiveResult{}},
 		"newtask.last":                 {newTaskLastParams{}, config.NewTaskChoices{}},
 		"workspace.save":               {workspaceSaveParams{}, workspaceInfo{}},

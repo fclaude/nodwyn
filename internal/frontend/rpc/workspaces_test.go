@@ -3,6 +3,7 @@ package rpc
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -392,6 +393,81 @@ func TestUnsafeRootsAreRefused(t *testing.T) {
 	}
 	if r := c.call("versions.list", map[string]any{"repo": t.TempDir(), "path": "a"}); r.Error == nil {
 		t.Error("listed versions of a folder nodwyn never worked in")
+	}
+}
+
+// A repository with nothing committed says so, since no worktree can start
+// from it, and stops saying so once there is a commit, packed or not.
+func TestAWorkspaceSaysItsRepositoryHasNoCommit(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	says := func() bool { return describeWorkspace(nil, config.Registered{Path: dir}).NoCommit }
+	if says() {
+		t.Fatal("a folder outside git has no commit to miss")
+	}
+	git("init", "-q", "-b", "main")
+	if !says() {
+		t.Fatal("a new repository did not say that it has no commit")
+	}
+	git("commit", "-q", "--allow-empty", "-m", "first")
+	if says() {
+		t.Fatal("still says so after a commit")
+	}
+	git("pack-refs", "--all")
+	if says() {
+		t.Fatal("says so once the branch is packed")
+	}
+	git("checkout", "-q", "--detach")
+	if says() {
+		t.Fatal("says so on a detached HEAD")
+	}
+}
+
+// The console's folder chooser lists folders and no file, says which one no
+// task may work in, and does not look into nodwyn's own directories.
+func TestFolderListNamesFoldersOnly(t *testing.T) {
+	o := options(t)
+	must.MkdirAll(t, o.Paths.ConfigDir, 0o700)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"beta/.git", "Alpha/inner", ".hidden"} {
+		must.MkdirAll(t, filepath.Join(home, "projects", dir), 0o755)
+	}
+	must.WriteFile(t, filepath.Join(home, "projects", "secret.txt"), []byte("x"), 0o600)
+	path, _ := start(t, o)
+	c := connect(t, path)
+	c.hello()
+	list := func(params map[string]any) (got folderListResult) {
+		t.Helper()
+		if err := json.Unmarshal(c.ok("folder.list", params), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := list(map[string]any{}); got.Path != config.CanonicalPath(home) || got.Refused == "" || !slices.Contains(got.Folders, "projects") {
+		t.Fatalf("the home directory: %+v", got)
+	}
+	projects := list(map[string]any{"path": filepath.Join(home, "projects")})
+	if !slices.Equal(projects.Folders, []string{"Alpha", "beta"}) || projects.Refused != "" || projects.Git || projects.Parent != config.CanonicalPath(home) {
+		t.Fatalf("a folder of folders: %+v", projects)
+	}
+	if got := list(map[string]any{"path": filepath.Join(projects.Path, "beta")}); !got.Git || len(got.Folders) != 0 {
+		t.Fatalf("a repository: %+v", got)
+	}
+	if got := list(map[string]any{"path": "/"}); got.Parent != "" || got.Refused == "" {
+		t.Fatalf("the whole disk: %+v", got)
+	}
+	for _, bad := range []string{"projects", filepath.Join(home, "missing"), filepath.Join(projects.Path, "secret.txt"), o.Paths.ConfigDir} {
+		if r := c.call("folder.list", map[string]any{"path": bad}); r.Error == nil {
+			t.Errorf("listed %s", bad)
+		}
 	}
 }
 

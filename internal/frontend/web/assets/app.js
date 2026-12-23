@@ -6,7 +6,7 @@ import { pairing, passkeysHere, register, assert, confirmTouch } from "./passkey
 import { Desk } from "./desk.js";
 import { keepPush } from "./push.js";
 import { renderSidebar } from "./sidebar.js";
-import { renderHome } from "./home.js";
+import { renderHome, startIn } from "./home.js";
 import { ConversationSearchView, ConversationContextView } from "./search.js";
 import { TaskView } from "./task.js";
 import { renderWorkspaces, renderConnections } from "./pages.js";
@@ -612,10 +612,12 @@ conn.confirmTouch = confirmTouch;
 // invitation's link fills in the pairing page.
 (async () => {
   invited = takeInvite();
-  const ticket = takeTicket();
+  const { ticket, folder } = takeTicket();
   if (ticket) {
     try {
       await pair({ ticket });
+      // Only an address with a ticket that was good says where to start.
+      if (folder) startIn(folder);
     } catch {
       /* an expired or used ticket falls back to the pairing code */
     }

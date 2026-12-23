@@ -956,7 +956,7 @@ func (b *bridge) tierOf(method string) tier {
 		return tierPasskey
 	// A log is the record of what a session did, devices included (ADR 39).
 	case "session.delete", "session.binding.create", "session.policy.write", "keychain.create", "keychain.passphrase",
-		"workspace.save", "workspace.remove", "index.forget", "hosts.project.remove", "mcp.inspect", "mcp.save", "mcp.approve", "mcp.remove", "mcp.pull",
+		"workspace.save", "workspace.remove", "folder.list", "index.forget", "hosts.project.remove", "mcp.inspect", "mcp.save", "mcp.approve", "mcp.remove", "mcp.pull",
 		"credentials.add", "credentials.replace", "credentials.remove", "credentials.bind", "credentials.unbind", "credentials.authorize", "credentials.authorize.finish",
 		// What starts at this computer's login is its setup (ADR 30, ADR 53),
 		// and so are the other nodwyns it is linked to (ADR 54).
