@@ -796,6 +796,9 @@ export function renderHome(root, ctx, openTimetable = false) {
           else await conn.call(unattendedBox && unattended ? "session.run" : "session.send", { id: opened, text });
           draft = "";
           optionsOpen = helpersOpen = unattended = false;
+          // The folds on the page close with them: one drawn open a moment ago
+          // has yet to be told so, and would say that it is open after this.
+          for (const fold of document.querySelectorAll("#new-task-options, #new-task-helpers")) fold.open = false;
           // What was chosen stays for the next task (ADR 41, amended
           // 2026-10-27).
           if (scheduling) await desk.reload();

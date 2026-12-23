@@ -18,6 +18,25 @@ check(async () => {
   const transcript = () => page.textContent(".transcript");
   const read = (file) => fs.readFileSync(`${repo}/${file}`, "utf8");
 
+  // Home is drawn again as the daemon says that the run started: the Options
+  // drawn open then was told so after the start had closed it, and was open
+  // over the folders the next time Home was shown.
+  await page.addInitScript(() => {
+    const Socket = WebSocket;
+    window.WebSocket = class extends Socket {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener("message", (message) => {
+          if (JSON.parse(message.data).id === this.starting) dispatchEvent(new HashChangeEvent("hashchange"));
+        });
+      }
+      send(data) {
+        const frame = JSON.parse(data);
+        if (frame.method === "session.run" && location.hash.length < 3) this.starting = frame.id;
+        super.send(data);
+      }
+    };
+  });
   await page.goto(url);
   await ready(page);
   await page.click("text=Add a folder");
@@ -77,6 +96,12 @@ check(async () => {
   await until("the box to be unticked", async () => (await page.isVisible("#reply-unattended")) && !(await page.isChecked("#reply-unattended input")));
   await shows(page, ".task-head", "Grow the README by two lines");
   step("a reply starts one, which stops when a turn changes nothing");
+
+  await page.evaluate(() => (location.hash = "#/"));
+  await page.waitForSelector("#new-task-options");
+  assert.ok(!(await page.$eval("#new-task-options", (el) => el.open)), "Options is open for the next task, over what is under it");
+  await page.evaluate((task) => (location.hash = `#/task/${task}`), id);
+  await page.waitForSelector(".task[data-loaded]");
 
   // ---------- a chat again ----------
   await page.fill("#reply", "Hold this.");
