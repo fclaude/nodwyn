@@ -426,7 +426,7 @@ check(async () => {
     settings: { num_ctx: 1050000, max_output: 128000, price_input: 5, price_cached_input: 0.5, price_output: 40, cache_control: "ephemeral" },
   });
   const reasonerBlock = block("models.127-0-0-1-reasoner");
-  for (const line of ["num_ctx = 1050000", "max_output = 128000", 'cache_control = "ephemeral"', "price_input = 5", "price_cached_input = 0.5", "price_output = 40"]) {
+  for (const line of ["num_ctx = 1050000", "max_output = 128000", 'cache_control = "ephemeral"', "price_input = 5.0", "price_cached_input = 0.5", "price_output = 40.0"]) {
     assert.ok(reasonerBlock.includes(line + "\n"), `the model's entry lacks ${line}:\n` + config());
   }
   assert.ok(!/num_ctx|max_output|price_|cache_control|vision/.test(block("control")), "[control] holds a copy of the model's settings:\n" + config());

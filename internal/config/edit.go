@@ -26,7 +26,7 @@ var tableHeader = regexp.MustCompile(`^\s*\[\[?\s*([A-Za-z0-9_."-]+)\s*\]\]?\s*(
 // would refuse to load. A model that names a server is written with the
 // server's name, not the provider, dialect, URL and credential Parse copied from it.
 func SetControl(raw []byte, m Model) ([]byte, Config, error) {
-	return setTable(raw, "control", modelBlock("control", m))
+	return setTable(raw, "control", tableBlock("control", m))
 }
 
 // SetModel returns raw with its [models.NAME] table replaced by m, as
@@ -36,7 +36,7 @@ func SetModel(raw []byte, name string, m Model) ([]byte, Config, error) {
 	if !keyName.MatchString(name) {
 		return nil, Config{}, fmt.Errorf("config: %q is not a model name: use letters, digits, - and _", name)
 	}
-	return setTable(raw, "models."+name, modelBlock("models."+name, m))
+	return setTable(raw, "models."+name, tableBlock("models."+name, m))
 }
 
 // RemoveModel returns raw without its [models.NAME] table, and every other
@@ -65,15 +65,7 @@ func SetServer(raw []byte, name string, s Server) ([]byte, Config, error) {
 	if !keyName.MatchString(name) {
 		return nil, Config{}, fmt.Errorf("config: %q is not a server name: use letters, digits, - and _", name)
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "[servers.%s]\n", name)
-	for _, f := range []struct{ key, value string }{{"provider", s.Provider}, {"dialect", string(s.Dialect)}, {"url", s.URL}, {"credential", s.Credential}} {
-		if f.value != "" {
-			fmt.Fprintf(&b, "%s = %s\n", f.key, quote(f.value))
-		}
-	}
-	b.WriteString("\n")
-	return setTable(raw, "servers."+name, b.String())
+	return setTable(raw, "servers."+name, tableBlock("servers."+name, s))
 }
 
 // setTable replaces table, and any table under it, with block; an empty
@@ -340,6 +332,12 @@ func (c Config) Value(table, key string) (value any, ok bool) {
 		}
 		v = field
 	}
+	return plain(v)
+}
+
+// plain is the value of a setting's field, as literal writes it; nil for an
+// optional one left unset, and not ok for a table.
+func plain(v reflect.Value) (value any, ok bool) {
 	if v.Kind() == reflect.Pointer {
 		if v.IsNil() {
 			return nil, true
@@ -372,70 +370,28 @@ func tomlField(v reflect.Value, name string) (reflect.Value, bool) {
 	return reflect.Value{}, false
 }
 
-// modelBlock is the table named table (control, or models.NAME) holding m.
-func modelBlock(table string, m Model) string {
+// tableBlock is the table named table holding v, a Model or a Server: each
+// field that is set, by its toml name, in the order the type lists them. A
+// model that names a server has nothing written of what Parse copied from it.
+func tableBlock(table string, v any) string {
+	if m, ok := v.(Model); ok && m.Server != "" {
+		m.Provider, m.Dialect, m.URL, m.Credential = "", "", "", ""
+		v = m
+	}
 	var b strings.Builder
-	b.WriteString("[" + table + "]\n")
-	field := func(name, value string) {
-		if value != "" {
-			fmt.Fprintf(&b, "%s = %s\n", name, quote(value))
+	fmt.Fprintf(&b, "[%s]\n", table)
+	fields := reflect.ValueOf(v)
+	for i := range fields.NumField() {
+		field := fields.Field(i)
+		if field.IsZero() || field.Kind() == reflect.Slice && field.Len() == 0 {
+			continue
 		}
-	}
-	if m.Server != "" {
-		field("server", m.Server)
-	} else {
-		field("provider", m.Provider)
-		field("dialect", string(m.Dialect))
-		field("url", m.URL)
-	}
-	field("model", m.Model)
-	if m.NumCtx > 0 {
-		fmt.Fprintf(&b, "num_ctx = %d\n", m.NumCtx)
-	}
-	field("keep_alive", m.KeepAlive)
-	if m.Server == "" {
-		field("credential", m.Credential)
-	}
-	if m.MaxOutput > 0 {
-		fmt.Fprintf(&b, "max_output = %d\n", m.MaxOutput)
-	}
-	field("output_field", m.OutputField)
-	if m.Temperature != nil {
-		fmt.Fprintf(&b, "temperature = %s\n", strconv.FormatFloat(*m.Temperature, 'f', -1, 64))
-	}
-	if m.Seed != nil {
-		fmt.Fprintf(&b, "seed = %d\n", *m.Seed)
-	}
-	if m.Vision != nil {
-		fmt.Fprintf(&b, "vision = %t\n", *m.Vision)
-	}
-	field("cache_key", m.CacheKey)
-	field("cache_control", m.CacheControl)
-	if m.KeepReasoning {
-		b.WriteString("keep_reasoning = true\n")
-	}
-	price := func(name string, p *float64) {
-		if p != nil {
-			fmt.Fprintf(&b, "%s = %s\n", name, strconv.FormatFloat(*p, 'f', -1, 64))
-		}
-	}
-	price("price_input", m.PriceInput)
-	price("price_cached_input", m.PriceCachedInput)
-	price("price_output", m.PriceOutput)
-	if len(m.Efforts) > 0 {
-		quoted := make([]string, len(m.Efforts))
-		for i, e := range m.Efforts {
-			quoted[i] = quote(e)
-		}
-		fmt.Fprintf(&b, "efforts = [%s]\n", strings.Join(quoted, ", "))
-	}
-	field("effort", m.Effort)
-	if len(m.Labels) > 0 {
-		quoted := make([]string, len(m.Labels))
-		for i, l := range m.Labels {
-			quoted[i] = quote(l)
-		}
-		fmt.Fprintf(&b, "labels = [%s]\n", strings.Join(quoted, ", "))
+		name, _, _ := strings.Cut(fields.Type().Field(i).Tag.Get("toml"), ",")
+		value, _ := plain(field)
+		// A number TOML cannot hold is written as nothing, which the parse of
+		// the result refuses.
+		text, _ := literal(value)
+		fmt.Fprintf(&b, "%s = %s\n", name, text)
 	}
 	b.WriteString("\n")
 	return b.String()

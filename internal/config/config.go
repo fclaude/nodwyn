@@ -272,7 +272,8 @@ const ControlModel = "control"
 // Anthropic); that is checked on every request.
 //
 // Each field of Model has a scope, which what is derived from a model reads
-// instead of a list of fields kept by hand (TestEveryModelFieldHasAScope fails
+// instead of a list of fields kept by hand, as what is written to config.toml
+// is each field that is set, in this order (TestEveryModelFieldHasAScope fails
 // for a new field until it has one): "identity" is which model it is and where
 // (Choice), "choice" the effort it starts at (Choice too), "setting" what
 // tunes it and is taken from its own entry when [control] leaves it unset
@@ -284,8 +285,8 @@ type Model struct {
 	// rest of nodwyn reads a model alone; a model that names a server sets none of
 	// these itself.
 	Server     string          `toml:"server" scope:"identity"`
-	Dialect    llm.ChatDialect `toml:"dialect" json:",omitempty" scope:"identity"` // Chat Completions dialect; inherited from Server when named.
 	Provider   string          `toml:"provider" scope:"identity"`                  // "ollama" (the default when unset), "openai" for any chat-completions server, or "anthropic" for Claude's Messages API
+	Dialect    llm.ChatDialect `toml:"dialect" json:",omitempty" scope:"identity"` // Chat Completions dialect; inherited from Server when named.
 	URL        string          `toml:"url" scope:"identity"`                       // base URL; for openai including the version, e.g. https://api.openai.com/v1
 	Model      string          `toml:"model" scope:"identity"`                     // model id as the provider names it
 	NumCtx     int             `toml:"num_ctx" scope:"setting"`                    // context length; sent to ollama; for [control] it also sizes the window (Window.Sized)
@@ -405,8 +406,8 @@ func (m Model) isZero() bool { return reflect.DeepEqual(m, Model{}) }
 // are reached with. A provider offers many models at one address under one
 // key, so the models on it name the server rather than repeat them.
 type Server struct {
-	Dialect    llm.ChatDialect `toml:"dialect"`    // Empty keeps the compatible dialect; never inferred from the URL.
 	Provider   string          `toml:"provider"`   // as Model.Provider, or "jev" for a server only the judge asks
+	Dialect    llm.ChatDialect `toml:"dialect"`    // Empty keeps the compatible dialect; never inferred from the URL.
 	URL        string          `toml:"url"`        // as Model.URL
 	Credential string          `toml:"credential"` // as Model.Credential
 }

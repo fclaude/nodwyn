@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -81,7 +82,8 @@ type modelWriteParams struct {
 // modelSettings are a model's own settings, as Settings › Models edits them
 // (ADR 41, amended 2026-10-05): each model has its own, and the default model
 // has those of its entry. One left out is unset: the server decides, the
-// window's defaults apply, or the model is not priced.
+// window's defaults apply, or the model is not priced. Each field is the one of
+// config.Model with its name (settingsOf, on).
 type modelSettings struct {
 	// NumCtx is how many tokens the model's context holds; it sizes the
 	// window. Unset, an OpenAI-compatible server's model list is asked
@@ -113,16 +115,20 @@ type modelSettings struct {
 }
 
 // settingsOf is m's settings as the wire carries them.
-func settingsOf(m config.Model) modelSettings {
-	return modelSettings{NumCtx: m.NumCtx, MaxOutput: m.MaxOutput, OutputField: m.OutputField, KeepAlive: m.KeepAlive, Temperature: m.Temperature, Seed: m.Seed,
-		Vision: m.Vision, CacheKey: m.CacheKey, CacheControl: m.CacheControl, PriceInput: m.PriceInput, PriceCachedInput: m.PriceCachedInput, PriceOutput: m.PriceOutput}
+func settingsOf(m config.Model) (p modelSettings) {
+	wire, model := reflect.ValueOf(&p).Elem(), reflect.ValueOf(m)
+	for i := range wire.NumField() {
+		wire.Field(i).Set(model.FieldByName(wire.Type().Field(i).Name))
+	}
+	return p
 }
 
 // on is m with these settings in place of its own.
 func (p modelSettings) on(m config.Model) config.Model {
-	m.NumCtx, m.MaxOutput, m.OutputField, m.KeepAlive, m.Temperature, m.Seed = p.NumCtx, p.MaxOutput, p.OutputField, p.KeepAlive, p.Temperature, p.Seed
-	m.Vision, m.CacheKey, m.CacheControl = p.Vision, p.CacheKey, p.CacheControl
-	m.PriceInput, m.PriceCachedInput, m.PriceOutput = p.PriceInput, p.PriceCachedInput, p.PriceOutput
+	wire, model := reflect.ValueOf(p), reflect.ValueOf(&m).Elem()
+	for i := range wire.NumField() {
+		model.FieldByName(wire.Type().Field(i).Name).Set(wire.Field(i))
+	}
 	return m
 }
 

@@ -566,3 +566,37 @@ func TestModelTestCarriesTheAskToCache(t *testing.T) {
 		t.Fatalf("a provider that refuses the ask: %+v", result)
 	}
 }
+
+// The settings the wire carries are config.Model's of the same names, all of
+// them but keep_reasoning, which is set in config.toml alone (ADR 9): a
+// setting added to a model is offered here or named here.
+func TestTheWireCarriesEveryModelSetting(t *testing.T) {
+	var full modelSettings
+	wire := reflect.ValueOf(&full).Elem()
+	carried := map[string]bool{}
+	for i := range wire.NumField() {
+		field := wire.Type().Field(i)
+		carried[field.Name] = true
+		switch v := wire.Field(i); v.Kind() {
+		case reflect.String:
+			v.SetString("x")
+		case reflect.Int:
+			v.SetInt(1)
+		case reflect.Pointer:
+			v.Set(reflect.New(v.Type().Elem()))
+		default:
+			t.Fatalf("modelSettings.%s is a %s: teach this test to fill one", field.Name, v.Kind())
+		}
+	}
+	model := reflect.TypeFor[config.Model]()
+	for i := range model.NumField() {
+		field := model.Field(i)
+		if setting := field.Tag.Get("scope") == "setting" && field.Name != "KeepReasoning"; setting != carried[field.Name] {
+			t.Errorf("config.Model.%s: a setting for the wire %v, carried %v", field.Name, setting, carried[field.Name])
+		}
+	}
+	on := full.on(config.Model{Model: "m", KeepReasoning: true})
+	if on.Model != "m" || !on.KeepReasoning || settingsOf(on) != full {
+		t.Errorf("settings lost on the way: %+v", on)
+	}
+}
