@@ -1112,13 +1112,14 @@ function closedRow({ conn, notifier, act, closed }) {
 
 function connectionSection(ctx) {
   const { conn } = ctx;
-  const peer = conn.hello?.peer || "";
+  const { peer = "", account, host } = conn.hello || {};
   return section(
     "connection",
     "This connection",
     "",
     ...row(
       "nodwyn",
+      h("div", { class: "kv" }, h("span", {}, "Connected to"), h("span", { class: "mono" }, account && host ? `${account}@${host}` : "—")),
       h("div", { class: "kv" }, h("span", {}, "Version"), h("span", { class: "mono" }, conn.hello?.version || "—")),
       h("div", { class: "kv" }, h("span", {}, "Answers are logged as"), h("span", { class: "mono", title: peer }, peer || "—")),
       h("div", { class: "kv" }, h("span", {}, "Mode"), h("span", {}, conn.has("session.send") ? "interactive" : "read-only")),

@@ -3861,9 +3861,10 @@ Credential-denied files are omitted, symlinks are not followed, and a listing
 over 16 MiB or file contents over 256 MiB leaves the state unknown. Deleting
 non-ignored generated files changes this strict content fingerprint too.
 
-The console header names the connected daemon as `account@host` and separately
-names the execution daemon while viewing a task, or the settings daemon
-while viewing linked settings. The new-task Runs on picker names its selected
+The window's title names the daemon the page shows as `account@host`, and
+Settings › This browser › This connection the one it is connected to. A bar
+over a linked host's task or settings names that host's daemon; a task of this
+computer has none. The new-task Runs on picker names its selected
 daemon separately. These names come
 from the daemon handshake, independently of the browser address. A linked
 host that cannot be read has no handshake to name it: its Runs on option,

@@ -310,11 +310,14 @@ function draw(routeChanged, what) {
     const hello = connection?.live && connection.hello;
     return hello?.account && hello?.host ? `${hello.account}@${hello.host}` : "identity unavailable";
   };
-  const connected = identity(conn);
-  const target = route.host ? identity(hosts.get(route.host)?.conn) : connected;
-  const onTask = ["task", "search", "history"].includes(route.name);
-  const targetLabel = onTask ? "Runs on" : route.name === "settings" && route.host ? "Settings on" : "";
-  $("daemon-identity").textContent = `Connected to ${connected}${targetLabel ? ` · ${targetLabel} ${target}${route.host ? ` (${route.host})` : ""}` : ""}`;
+  // The title names the daemon the page shows, so that two accounts on one
+  // computer are told apart. The bar is only for a linked host's task or
+  // settings (ADR 54), where the page is about another computer than the one
+  // connected to: on a local one it repeated the title above every page.
+  const target = identity(route.host ? hosts.get(route.host)?.conn : conn);
+  const about = !route.host ? "" : ["task", "search", "history"].includes(route.name) ? "Runs on" : route.name === "settings" ? "Settings on" : "";
+  $("daemon-identity").hidden = !about;
+  $("daemon-identity").textContent = about ? `${about} ${target} (${route.host})` : "";
   document.title = attention ? `(${attention}) nodwyn — ${target}` : `nodwyn — ${target}`;
   const view = $("view");
   const key = ["task", "search", "history"].includes(route.name) ? `${route.name}:${route.host}:${route.id}` : route.name === "settings" ? `settings:${route.host}` : route.name;

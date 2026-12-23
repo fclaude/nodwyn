@@ -321,9 +321,10 @@ task it opened there before any model is asked.
 - The console reads whole-task totals from the daemon's log index; its
   current-turn gauges still read the loaded conversation.
 
-The console header names the connected daemon as `account@host` and separately
-names the execution daemon while viewing a task, or the settings daemon
-while viewing linked settings. The new-task Runs on picker names its selected
+The window's title names the daemon the page shows as `account@host`, and
+Settings › This browser › This connection the one it is connected to. A bar
+over a linked host's task or settings names that host's daemon; a task of this
+computer has none. The new-task Runs on picker names its selected
 daemon separately. These names come
 from the daemon handshake, independently of the browser address. A linked
 host that cannot be read has no handshake to name it: its Runs on option,

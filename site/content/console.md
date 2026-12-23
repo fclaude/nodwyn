@@ -36,11 +36,11 @@ Settings has five tabs: General, Models, Judge, Keys & devices and This browser.
 
 The console starts dark. Settings › This browser chooses light, dark or whatever your system uses, and whether the model's thinking is shown. Both choices live in the browser, so your phone and your laptop can differ.
 
-The header names the connected daemon as `account@host`. In a linked host’s
-task or settings it separately names the execution daemon, so two accounts
-on the same computer remain distinguishable. The daemon supplies these names;
-the browser address and the link alias do not establish them. On Home, the
-Runs on picker names the selected execution daemon; the header names only
-the connection until a task opens. A linked host that cannot be reached is
+The window's title names the daemon as `account@host`, so two accounts on the
+same computer remain distinguishable, and Settings › This browser shows it
+too. Over a linked host’s task or settings a bar names that host's daemon.
+The daemon supplies these names; the browser address and the link alias do not
+establish them. On Home, the Runs on picker names the selected execution
+daemon. A linked host that cannot be reached is
 offered with its state and the reason its link last closed with, which the
 line under the composer repeats when it is chosen.

@@ -24,8 +24,11 @@ check(async () => {
     const [ticket] = await line(demo, /TICKET (\S+)/, "stdout", from);
     await page.goto(`${base}/#ticket=${ticket}`);
     await ready(page);
-    await shows(page, "#daemon-identity", `Connected to ${require("os").userInfo().username}@${require("os").hostname()}`);
+    // The title says which daemon this is; no bar takes the page's top for it.
+    assert.ok((await page.title()).endsWith(`${require("os").userInfo().username}@${require("os").hostname()}`), `the title: ${await page.title()}`);
     await look(page, sent);
+    // Whatever page that was, it is this computer's.
+    assert.strictEqual(await page.isVisible("#daemon-identity"), false, `${name}: a bar names the computer the person is at`);
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     // "Match the system" takes the side of the system's scheme.
     const want = (theme === "system" ? scheme : theme) === "light" ? "rgb(245, 242, 234)" : "rgb(23, 22, 19)";
@@ -43,7 +46,6 @@ check(async () => {
   // folder, in the sidebar and on the page. The sidebar names no model: with
   // several hosts this one's default said nothing about a task on another.
   const home = async (page, sent) => {
-    assert.ok(!(await page.innerText("#daemon-identity")).includes("Runs on"), "Home claims an execution target before a task opens");
     await shows(page, "#sidebar", "NEEDS YOU", "Run ls -la · console", "receipts", "Summarize what is in this folder");
     assert.ok(!/\bready\b/.test(await page.innerText("#sidebar")), "the sidebar still names the model and its state");
     await shows(page, "#view", "What should we get done?", "Run ls -la", "Allow once", "RECENTLY FINISHED", "Summarize what is in this folder");
