@@ -47,6 +47,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/internal/pdf"
 	"github.com/fclaude/nodwyn/internal/schedule"
 	"github.com/fclaude/nodwyn/internal/startup"
 	fakechat "github.com/fclaude/nodwyn/test/fakes/chat"
@@ -134,6 +135,15 @@ func main() {
 		stop()
 		model.Close()
 		return
+	}
+	// The reader compiles at the first PDF, seconds on a busy computer: done
+	// before the address is printed, so a check that waits for the turn does
+	// not wait for that.
+	if documents {
+		if err := pdf.Ready(context.Background()); err != nil {
+			fmt.Fprintln(os.Stderr, "demo:", err)
+			os.Exit(1)
+		}
 	}
 	if err := run(*seed, *port, *docs, *locked, *dir); err != nil {
 		fmt.Fprintln(os.Stderr, "demo:", err)
