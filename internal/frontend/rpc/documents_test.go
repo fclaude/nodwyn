@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fclaude/nodwyn/internal/pdf"
 	"github.com/fclaude/nodwyn/test/fakes/document"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 )
@@ -24,6 +25,12 @@ func previewed(t *testing.T, c *client, repo, path string, page int) documentPre
 // A document of a task's folder is shown as a picture this daemon drew, a
 // table, or text, with the folder's own secrets hidden where they are text.
 func TestDocumentPreview(t *testing.T) {
+	// The first PDF of a process waits for its reader to be compiled, which
+	// under the race detector on a busy machine took longer than the client's
+	// deadline. The daemon leaves that out of the preview's time too.
+	if err := pdf.Ready(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	socket, _ := start(t, options(t))
 	c := connect(t, socket)
 	c.hello()
