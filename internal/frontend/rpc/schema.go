@@ -11,126 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fclaude/nodwyn/internal/budget"
-	"github.com/fclaude/nodwyn/internal/config"
-	"github.com/fclaude/nodwyn/internal/core"
 	"github.com/fclaude/nodwyn/internal/event"
-	"github.com/fclaude/nodwyn/internal/frontend/run"
-	"github.com/fclaude/nodwyn/internal/log"
-	"github.com/fclaude/nodwyn/internal/prim"
-	"github.com/fclaude/nodwyn/internal/schedule"
 )
-
-type methodContract struct{ params, result any }
-
-func contracts() map[string]methodContract {
-	return map[string]methodContract{
-		"schedule.next":                {schedule.Definition{}, scheduleState{}},
-		"schedule.read":                {idParams{}, scheduleState{}},
-		"schedule.set":                 {scheduleSetParams{}, scheduleState{}},
-		"schedule.pause":               {schedulePauseParams{}, scheduleState{}},
-		"schedule.run":                 {idParams{}, scheduleState{}},
-		"startup.read":                 {struct{}{}, startupState{}},
-		"startup.write":                {startupParams{}, startupState{}},
-		"host.list":                    {struct{}{}, []hostInfo{}},
-		"host.link":                    {hostLinkParams{}, hostInfo{}},
-		"host.unlink":                  {hostNameParams{}, hostUnlinkResult{}},
-		"host.connect":                 {hostNameParams{}, struct{}{}},
-		"host.attach":                  {hostAttachParams{}, json.RawMessage{}},
-		"run.start":                    {runParams{}, runResult{}},
-		"session.run":                  {sessionRunParams{}, runResult{}},
-		"run.info":                     {idParams{}, run.State{}},
-		"run.stop":                     {idParams{}, struct{}{}},
-		"run.resume":                   {resumeParams{}, runResult{}},
-		"session.watch":                {struct{}{}, []sessionState{}},
-		"session.showing":              {showingParams{}, struct{}{}},
-		"hello":                        {helloParams{}, helloResult{}},
-		"session.list":                 {struct{}{}, []sessionInfo{}},
-		"session.open":                 {openParams{}, sessionDetails{}},
-		"worktree.open":                {openParams{}, sessionDetails{}},
-		"worktree.diff":                {worktreeDiffParams{}, worktreeDiffResult{}},
-		"worktree.review":              {worktreeReviewParams{}, struct{}{}},
-		"session.resume":               {idParams{}, sessionDetails{}},
-		"session.model.set":            {modelSetParams{}, core.ModelState{}},
-		"session.judge.set":            {judgeSetParams{}, core.JudgeState{}},
-		"session.limits.set":           {limitsSetParams{}, budget.Task{}},
-		"session.info":                 {idParams{}, sessionDetails{}},
-		"session.totals":               {idParams{}, core.SessionTotals{}},
-		"spend.read":                   {spendParams{}, core.SpendSince{}},
-		"session.close":                {idParams{}, struct{}{}},
-		"session.rename":               {renameParams{}, struct{}{}},
-		"session.archive":              {archiveParams{}, struct{}{}},
-		"session.delete":               {idParams{}, struct{}{}},
-		"session.policy.read":          {policyReadParams{}, inspectionStarted{}},
-		"session.policy.write":         {policyWriteParams{}, inspectionStarted{}},
-		"session.eval":                 {evalParams{}, struct{}{}},
-		"session.send":                 {sendParams{}, struct{}{}},
-		"session.abort":                {idParams{}, struct{}{}},
-		"session.subscribe":            {subscribeParams{}, subscription{}},
-		"session.unsubscribe":          {idParams{}, struct{}{}},
-		"log.read":                     {readParams{}, core.LogPage{}},
-		"conversation.search":          {conversationSearchParams{}, core.ConversationSearch{}},
-		"log.context":                  {logContextParams{}, core.LogContext{}},
-		"log.runs":                     {runsParams{}, core.RunPage{}},
-		"session.answer":               {answerParams{}, struct{}{}},
-		"session.secret":               {secretParams{}, struct{}{}},
-		"session.binding.create":       {bindingParams{}, struct{}{}},
-		"session.approve_all":          {approveAllParams{}, struct{}{}},
-		"attention.list":               {struct{}{}, []attentionItem{}},
-		"notes.read":                   {notesParams{}, notesResult{}},
-		"index.status":                 {notesParams{}, core.IndexInfo{}},
-		"index.forget":                 {notesParams{}, struct{}{}},
-		"hosts.project.list":           {hostsParams{}, []string{}},
-		"hosts.project.remove":         {hostsParams{}, struct{}{}},
-		"trust.read":                   {trustParams{}, trustState{}},
-		"trust.set":                    {trustSetParams{}, trustState{}},
-		"session.notes.write":          {notesWriteParams{}, inspectionStarted{}},
-		"models.status":                {struct{}{}, []modelStatus{}},
-		"models.offered":               {offeredParams{}, []string{}},
-		"models.published":             {publishedParams{}, &publishedModel{}},
-		"keychain.status":              {struct{}{}, keychainStatus{}},
-		"keychain.create":              {keychainCreateParams{}, keychainStatus{}},
-		"keychain.unlock":              {passphraseParams{}, keychainStatus{}},
-		"keychain.passphrase":          {keychainPassphraseParams{}, keychainStatus{}},
-		"credentials.list":             {struct{}{}, credentialsResult{}},
-		"credentials.add":              {credentialAddParams{}, credentialsResult{}},
-		"credentials.replace":          {credentialReplaceParams{}, credentialsResult{}},
-		"credentials.remove":           {credentialRemoveParams{}, credentialRemoved{}},
-		"credentials.bind":             {credentialBindParams{}, credentialsResult{}},
-		"credentials.unbind":           {credentialUnbindParams{}, credentialsResult{}},
-		"credentials.authorize":        {credentialAuthorizeParams{}, authorizationInfo{}},
-		"credentials.authorize.finish": {credentialFinishParams{}, authorizationInfo{}},
-		"settings.read":                {struct{}{}, settingsResult{}},
-		"settings.control.write":       {controlParams{}, settingsResult{}},
-		"settings.provider.write":      {providerParams{}, settingsResult{}},
-		"settings.provider.remove":     {nameParams{}, settingsResult{}},
-		"settings.model.write":         {modelWriteParams{}, settingsResult{}},
-		"settings.model.remove":        {nameParams{}, settingsResult{}},
-		"models.test":                  {testParams{}, testResult{}},
-		"settings.docs.write":          {docsParams{}, settingsResult{}},
-		"settings.write":               {settingsWriteParams{}, settingsResult{}},
-		"workspace.list":               {struct{}{}, []workspaceInfo{}},
-		"workspace.forgotten":          {struct{}{}, []string{}},
-		"folder.list":                  {folderListParams{}, folderListResult{}},
-		"workspace.active":             {workspaceActiveParams{}, workspaceActiveResult{}},
-		"newtask.last":                 {newTaskLastParams{}, config.NewTaskChoices{}},
-		"workspace.save":               {workspaceSaveParams{}, workspaceInfo{}},
-		"workspace.remove":             {workspacePathParams{}, struct{}{}},
-		"versions.list":                {versionsParams{}, []prim.Version{}},
-		"versions.diff":                {versionDiffParams{}, versionDiffResult{}},
-		"document.preview":             {documentPreviewParams{}, documentPreview{}},
-		"session.restore":              {restoreParams{}, inspectionStarted{}},
-		"session.undo_turn":            {undoTurnParams{}, inspectionStarted{}},
-		"session.attach":               {attachParams{}, log.Attach{}},
-		"mcp.list":                     {struct{}{}, []config.MCPServer{}},
-		"mcp.inspect":                  {mcpNameParams{}, mcpInspection{}},
-		"mcp.save":                     {mcpSaveParams{}, config.MCPServer{}},
-		"mcp.approve":                  {mcpApproveParams{}, config.MCPServer{}},
-		"mcp.remove":                   {mcpNameParams{}, struct{}{}},
-		"mcp.runtime":                  {struct{}{}, mcpRuntime{}},
-		"mcp.pull":                     {mcpNameParams{}, mcpPulled{}},
-	}
-}
 
 // WireSchema generates JSON Schema from the actual wire and event payload
 // types. It describes shape, not policy: prompt validity, bindings and approval
@@ -139,21 +21,17 @@ func WireSchema() ([]byte, error) {
 	g := schemaBuilder{defs: map[string]any{}}
 	id := map[string]any{"type": []string{"string", "number", "null"}}
 	var requests []any
-	names := make([]string, 0, len(contracts()))
-	for name := range contracts() {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
-		contract := contracts()[name]
-		paramType := reflect.TypeOf(contract.params)
+	all := maps.Clone(methodTable)
+	all["hello"] = helloMethod
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		paramType := all[name].params
 		// Keep request strictness local: the same Go type may appear in an
 		// extensible response or notification.
 		paramSchema := map[string]any{
 			"allOf": []any{g.typ(paramType)}, "unevaluatedProperties": false,
 		}
 		required := []string{"jsonrpc", "method"}
-		if paramType.NumField() > 0 {
+		if len(g.object(paramType)["required"].([]string)) > 0 {
 			required = append(required, "params")
 		}
 		request := map[string]any{"type": "object", "properties": map[string]any{
@@ -162,7 +40,7 @@ func WireSchema() ([]byte, error) {
 		key := "request." + name
 		g.defs[key] = request
 		requests = append(requests, map[string]any{"$ref": "#/$defs/" + key})
-		g.defs["result."+name] = g.typ(reflect.TypeOf(contract.result))
+		g.defs["result."+name] = g.typ(all[name].result)
 	}
 	g.defs["request"] = map[string]any{"anyOf": requests}
 	g.defs["response"] = map[string]any{"type": "object", "properties": map[string]any{

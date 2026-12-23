@@ -261,168 +261,14 @@ func (s *server) idle(id, doing string) (ownedSession, *rpcError) {
 	return owned, nil
 }
 
-// handler is one RPC method. Every handler runs with s.mu held and with
-// the client already past hello, so none of them repeats those checks.
-type handler func(*server, request, *peer) (any, *rpcError)
-
-// methodTable is the dispatch. It is the one place a method name turns
-// into behaviour; protocol.methods advertises the same set, and a test
-// holds the two together.
-var methodTable = map[string]handler{
-	"run.start":                    (*server).run,
-	"run.info":                     (*server).run,
-	"run.stop":                     (*server).run,
-	"run.resume":                   (*server).run,
-	"session.policy.read":          (*server).policy,
-	"session.policy.write":         (*server).policy,
-	"session.answer":               (*server).answer,
-	"session.secret":               (*server).answer,
-	"session.binding.create":       (*server).answer,
-	"session.approve_all":          (*server).approveAll,
-	"session.watch":                (*server).subscribeState,
-	"session.showing":              (*server).showing,
-	"session.list":                 (*server).list,
-	"attention.list":               (*server).attentionList,
-	"notes.read":                   (*server).notesRead,
-	"index.status":                 (*server).indexStatus,
-	"index.forget":                 (*server).indexStatus,
-	"hosts.project.list":           (*server).projectHosts,
-	"hosts.project.remove":         (*server).projectHosts,
-	"trust.read":                   (*server).trustMethod,
-	"trust.set":                    (*server).trustMethod,
-	"session.notes.write":          (*server).notesWrite,
-	"models.status":                (*server).modelsStatus,
-	"models.offered":               (*server).modelsOffered,
-	"models.published":             (*server).modelsPublished,
-	"keychain.status":              (*server).keychain,
-	"keychain.create":              (*server).keychain,
-	"keychain.unlock":              (*server).keychain,
-	"keychain.passphrase":          (*server).keychain,
-	"credentials.list":             (*server).credentialsMethod,
-	"credentials.add":              (*server).credentialsMethod,
-	"credentials.replace":          (*server).credentialsMethod,
-	"credentials.remove":           (*server).credentialsMethod,
-	"credentials.bind":             (*server).credentialsMethod,
-	"credentials.unbind":           (*server).credentialsMethod,
-	"credentials.authorize":        (*server).credentialsMethod,
-	"credentials.authorize.finish": (*server).credentialsMethod,
-	"settings.read":                (*server).settingsMethod,
-	"settings.control.write":       (*server).settingsMethod,
-	"settings.provider.write":      (*server).providerWrite,
-	"settings.provider.remove":     (*server).providerRemove,
-	"settings.model.write":         (*server).modelWrite,
-	"settings.model.remove":        (*server).modelRemove,
-	"models.test":                  (*server).modelTest,
-	"settings.docs.write":          (*server).docsSettingsMethod,
-	"settings.write":               (*server).settingsWrite,
-	"workspace.list":               (*server).workspaces,
-	"workspace.forgotten":          (*server).workspaces,
-	"folder.list":                  (*server).folderList,
-	"workspace.active":             (*server).workspaces,
-	"newtask.last":                 (*server).newTaskLast,
-	"workspace.save":               (*server).workspaces,
-	"workspace.remove":             (*server).workspaces,
-	"versions.list":                (*server).versions,
-	"versions.diff":                (*server).versions,
-	"document.preview":             (*server).documentPreview,
-	"session.restore":              (*server).versions,
-	"session.undo_turn":            (*server).undoTurn,
-	"session.attach":               (*server).attach,
-	"mcp.list":                     (*server).mcpMethod,
-	"mcp.inspect":                  (*server).mcpMethod,
-	"mcp.save":                     (*server).mcpMethod,
-	"mcp.approve":                  (*server).mcpMethod,
-	"mcp.remove":                   (*server).mcpMethod,
-	"mcp.runtime":                  (*server).mcpMethod,
-	"mcp.pull":                     (*server).mcpMethod,
-	"session.open":                 (*server).open,
-	"worktree.open":                (*server).open,
-	"worktree.diff":                (*server).worktreeDiff,
-	"worktree.review":              (*server).worktreeReview,
-	"session.resume":               (*server).resume,
-	"session.model.set":            (*server).model,
-	"session.judge.set":            (*server).judge,
-	"session.limits.set":           (*server).limitsSet,
-	"session.info":                 (*server).info,
-	"session.totals":               (*server).totals,
-	"spend.read":                   (*server).spendRead,
-	"schedule.next":                (*server).nextSchedule,
-	"schedule.read":                (*server).readSchedule,
-	"schedule.set":                 (*server).setSchedule,
-	"schedule.pause":               (*server).pauseSchedule,
-	"schedule.run":                 (*server).runSchedule,
-	"startup.read":                 (*server).startupMethod,
-	"startup.write":                (*server).startupMethod,
-	"session.close":                (*server).closeSession,
-	"session.rename":               (*server).rename,
-	"session.archive":              (*server).archive,
-	"session.delete":               (*server).deleteSession,
-	"session.abort":                (*server).abort,
-	"session.unsubscribe":          (*server).unsubscribeSession,
-	"session.eval":                 (*server).eval,
-	"session.send":                 (*server).send,
-	"session.run":                  (*server).runSession,
-	"session.subscribe":            (*server).subscribe,
-	"log.read":                     (*server).readLog,
-	"conversation.search":          (*server).searchConversation,
-	"log.context":                  (*server).readContext,
-	"log.runs":                     (*server).readRuns,
-	"host.list":                    (*server).hostMethod,
-	"host.link":                    (*server).hostMethod,
-	"host.unlink":                  (*server).hostMethod,
-	"host.connect":                 (*server).hostMethod,
-	"host.attach":                  (*server).hostMethod,
-}
-
 func (s *server) dispatch(req request, client *peer) (any, *rpcError) {
 	if req.Method == "hello" {
-		var p helloParams
-		if err := params(req.Params, &p, "protocol", "via", "passkey", "owner"); err != nil {
-			return nil, err
-		}
-		if p.Protocol != ProtocolVersion {
-			return nil, failure(-32001, "Unsupported protocol version")
-		}
-		if p.Passkey != "" && (p.Via == "" || !passkeyName.MatchString(p.Passkey)) {
-			return nil, failure(-32602, "passkey names the passkey of a device given by via, such as laptop")
-		}
-		if p.Owner && (p.Via == "" || p.Passkey != "") {
-			return nil, failure(-32602, "owner requires via and is separate from passkey")
-		}
-		if p.Via != "" {
-			if client.ready || !viaName.MatchString(p.Via) {
-				return nil, failure(-32602, "via must be a short name such as web:phone, given once")
-			}
-			client.actor += " via " + p.Via
-			client.via = p.Via
-			// A device whose person proved themself with a passkey makes this
-			// computer's choices (ADR 30, amended 2026-10-17). The claim needs
-			// no proof here: a same-user client that claims nothing at all
-			// already has every method, so it raises nobody above that.
-			if p.Passkey != "" {
-				client.actor += " passkey:" + p.Passkey
-			} else if p.Owner {
-				client.actor += " owner:terminal"
-			} else {
-				client.device = true
-			}
-		}
-		// The handshake is immutable before asynchronous attachments begin.
-		// A repeated hello reads it without racing their readiness check.
-		if !client.ready {
-			client.ready = true
-		}
-		host, _ := os.Hostname()
-		account := fmt.Sprint(os.Geteuid())
-		if owner, err := user.LookupId(account); err == nil {
-			account = owner.Username
-		}
-		return helloResult{ProtocolVersion, s.options.Version, methods, client.actor, host, account}, nil
+		return helloMethod.call(s, req.Params, client)
 	}
 	if !client.ready {
 		return nil, failure(-32001, "hello required before session methods")
 	}
-	call, ok := methodTable[req.Method]
+	m, ok := methodTable[req.Method]
 	if !ok {
 		return nil, failure(-32601, "Method not found")
 	}
@@ -436,7 +282,49 @@ func (s *server) dispatch(req request, client *peer) (any, *rpcError) {
 		}
 		s.attend(id)
 	}
-	return call(s, req, client)
+	return m.call(s, req.Params, client)
+}
+
+// hello checks that the client speaks this protocol, and settles who it is.
+func (s *server) hello(p helloParams, client *peer) (any, *rpcError) {
+	if p.Protocol != ProtocolVersion {
+		return nil, failure(-32001, "Unsupported protocol version")
+	}
+	if p.Passkey != "" && (p.Via == "" || !passkeyName.MatchString(p.Passkey)) {
+		return nil, failure(-32602, "passkey names the passkey of a device given by via, such as laptop")
+	}
+	if p.Owner && (p.Via == "" || p.Passkey != "") {
+		return nil, failure(-32602, "owner requires via and is separate from passkey")
+	}
+	if p.Via != "" {
+		if client.ready || !viaName.MatchString(p.Via) {
+			return nil, failure(-32602, "via must be a short name such as web:phone, given once")
+		}
+		client.actor += " via " + p.Via
+		client.via = p.Via
+		// A device whose person proved themself with a passkey makes this
+		// computer's choices (ADR 30, amended 2026-10-17). The claim needs
+		// no proof here: a same-user client that claims nothing at all
+		// already has every method, so it raises nobody above that.
+		if p.Passkey != "" {
+			client.actor += " passkey:" + p.Passkey
+		} else if p.Owner {
+			client.actor += " owner:terminal"
+		} else {
+			client.device = true
+		}
+	}
+	// The handshake is immutable before asynchronous attachments begin.
+	// A repeated hello reads it without racing their readiness check.
+	if !client.ready {
+		client.ready = true
+	}
+	host, _ := os.Hostname()
+	account := fmt.Sprint(os.Geteuid())
+	if owner, err := user.LookupId(account); err == nil {
+		account = owner.Username
+	}
+	return helloResult{ProtocolVersion, s.options.Version, methods, client.actor, host, account}, nil
 }
 
 // taskOf is the task a request names, "" for none.
@@ -461,33 +349,23 @@ var passkeyName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
 // sessions this daemon does not have open.
 func (s *server) store() core.Store { return core.Store{Dir: s.options.Paths.SessionsDir} }
 
-// session decodes an id parameter and finds the open session it names.
-func (s *server) session(req request) (ownedSession, string, *rpcError) {
-	var p idParams
-	if err := params(req.Params, &p, "id"); err != nil {
-		return ownedSession{}, "", err
+// session finds the open session id names.
+func (s *server) session(id string) (ownedSession, *rpcError) {
+	if id == "" {
+		return ownedSession{}, failure(-32602, "id is required")
 	}
-	if p.ID == "" {
-		return ownedSession{}, "", failure(-32602, "id is required")
-	}
-	owned, open := s.sessions[p.ID]
+	owned, open := s.sessions[id]
 	if !open {
-		return ownedSession{}, p.ID, failure(-32002, "Session is not open in this daemon")
+		return ownedSession{}, failure(-32002, "Session is not open in this daemon")
 	}
-	return owned, p.ID, nil
+	return owned, nil
 }
 
-func (s *server) subscribeState(req request, client *peer) (any, *rpcError) {
-	if err := params(req.Params, &struct{}{}); err != nil {
-		return nil, err
-	}
+func (s *server) subscribeState(_ struct{}, client *peer) (any, *rpcError) {
 	return s.watch.subscribe(client), nil
 }
 
-func (s *server) list(req request, _ *peer) (any, *rpcError) {
-	if err := params(req.Params, &struct{}{}); err != nil {
-		return nil, err
-	}
+func (s *server) list(_ struct{}, _ *peer) (any, *rpcError) {
 	// One log that cannot be read leaves the other tasks listed.
 	infos, err := core.Readable(s.store().List())
 	if err != nil {
@@ -521,11 +399,15 @@ func (s *server) list(req request, _ *peer) (any, *rpcError) {
 // worktree.open in a new git worktree of it, on a branch of its own (ADR
 // 34), which core makes and refuses for a folder that is not a whole
 // repository with a commit. Both take the same model choice (ADR 40).
-func (s *server) open(req request, client *peer) (any, *rpcError) {
-	var p openParams
-	if err := params(req.Params, &p, "repo", "name", "server", "model", "effort", "judge", "delegates", "limits"); err != nil {
-		return nil, err
-	}
+func (s *server) openSession(p openParams, client *peer) (any, *rpcError) {
+	return s.open(p, client, false)
+}
+
+func (s *server) openWorktree(p openParams, client *peer) (any, *rpcError) {
+	return s.open(p, client, true)
+}
+
+func (s *server) open(p openParams, client *peer, worktree bool) (any, *rpcError) {
 	choice := core.ModelChoice{Name: p.Name, Server: p.Server, Model: p.Model, Effort: p.Effort, Actor: client.actor}
 	if why := deviceModelRefusal(client, choice); why != nil {
 		return nil, why
@@ -567,7 +449,7 @@ func (s *server) open(req request, client *peer) (any, *rpcError) {
 	options.Judge = judge
 	options.Delegates = delegates
 	options.Limits = limits
-	options.Worktree = req.Method == "worktree.open"
+	options.Worktree = worktree
 	var session *core.Session
 	var err error
 	s.slow("", func() { session, err = core.New(options) })
@@ -580,17 +462,17 @@ func (s *server) open(req request, client *peer) (any, *rpcError) {
 
 // resume opens a session that exists on disk; one already open is simply
 // described, so a client may call resume without checking first.
-func (s *server) resume(req request, _ *peer) (any, *rpcError) {
-	owned, id, err := s.session(req)
+func (s *server) resume(p idParams, _ *peer) (any, *rpcError) {
+	owned, err := s.session(p.ID)
 	// Another client is resuming it: wait for that, then describe what it
 	// opened, as for a task already open.
-	if err != nil && s.settled(id) {
-		owned, id, err = s.session(req)
+	if err != nil && s.settled(p.ID) {
+		owned, err = s.session(p.ID)
 	}
 	if err == nil {
 		return s.details(owned.session), nil
 	}
-	if id == "" {
+	if p.ID == "" {
 		return nil, err
 	}
 	if why := s.lockedKeyRefusal(core.ModelChoice{}); why != "" {
@@ -602,7 +484,7 @@ func (s *server) resume(req request, _ *peer) (any, *rpcError) {
 	// task's worktree again.
 	var session *core.Session
 	var resumeErr error
-	s.slow(id, func() { session, resumeErr = core.Resume(options, id) })
+	s.slow(p.ID, func() { session, resumeErr = core.Resume(options, p.ID) })
 	if resumeErr != nil {
 		return nil, failure(-32000, resumeErr.Error())
 	}
@@ -616,11 +498,7 @@ func (s *server) resume(req request, _ *peer) (any, *rpcError) {
 // change, and every request still checks its binding. It is this computer's
 // act: another device steers an open task but does not decide where its
 // content goes next (ADR 30).
-func (s *server) model(req request, client *peer) (any, *rpcError) {
-	var p modelSetParams
-	if err := params(req.Params, &p, "id", "name", "server", "model", "effort"); err != nil {
-		return nil, err
-	}
+func (s *server) model(p modelSetParams, client *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -646,11 +524,7 @@ func (s *server) model(req request, client *peer) (any, *rpcError) {
 // 47). The judge is shown the task's plan and commands, so where they go is
 // this computer's choice, as a model's is (ADR 30), and a run, whose judge
 // may be answering its confirms, keeps the one it started with.
-func (s *server) judge(req request, client *peer) (any, *rpcError) {
-	var p judgeSetParams
-	if err := params(req.Params, &p, "id", "judge"); err != nil {
-		return nil, err
-	}
+func (s *server) judge(p judgeSetParams, client *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -675,11 +549,7 @@ func (s *server) judge(req request, client *peer) (any, *rpcError) {
 // stops a turn sooner, and nothing else: raising or removing one lets a
 // turn run longer with nobody stopping it, and that is this computer's
 // choice (ADR 30).
-func (s *server) limitsSet(req request, client *peer) (any, *rpcError) {
-	var p limitsSetParams
-	if err := params(req.Params, &p, "id", "limits"); err != nil {
-		return nil, err
-	}
+func (s *server) limitsSet(p limitsSetParams, client *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -713,8 +583,8 @@ func deviceModelRefusal(client *peer, c core.ModelChoice) *rpcError {
 	return client.refuseDevice("The model a task talks to is chosen on the computer nodwyn runs on, not from a paired device")
 }
 
-func (s *server) info(req request, _ *peer) (any, *rpcError) {
-	owned, _, err := s.session(req)
+func (s *server) info(p idParams, _ *peer) (any, *rpcError) {
+	owned, err := s.session(p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -734,11 +604,7 @@ const maxSpendDays = 31
 // spendRead answers spend.read: what every task's model and judge requests
 // cost by the hour from since, closed tasks included, from each log's index
 // (Store.Spend). It never resumes or executes a session.
-func (s *server) spendRead(req request, _ *peer) (any, *rpcError) {
-	var p spendParams
-	if err := params(req.Params, &p, "since"); err != nil {
-		return nil, err
-	}
+func (s *server) spendRead(p spendParams, _ *peer) (any, *rpcError) {
 	if p.Since.IsZero() || p.Since.After(time.Now()) || time.Since(p.Since) > maxSpendDays*24*time.Hour {
 		return nil, failure(-32602, fmt.Sprintf("since is a time in the last %d days", maxSpendDays))
 	}
@@ -750,11 +616,7 @@ func (s *server) spendRead(req request, _ *peer) (any, *rpcError) {
 }
 
 // totals also reads closed tasks; it never resumes or executes a session.
-func (s *server) totals(req request, _ *peer) (any, *rpcError) {
-	var p idParams
-	if err := params(req.Params, &p, "id"); err != nil {
-		return nil, err
-	}
+func (s *server) totals(p idParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -765,8 +627,8 @@ func (s *server) totals(req request, _ *peer) (any, *rpcError) {
 	return result, nil
 }
 
-func (s *server) abort(req request, _ *peer) (any, *rpcError) {
-	owned, _, err := s.session(req)
+func (s *server) abort(p idParams, _ *peer) (any, *rpcError) {
+	owned, err := s.session(p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -775,8 +637,8 @@ func (s *server) abort(req request, _ *peer) (any, *rpcError) {
 	return struct{}{}, nil
 }
 
-func (s *server) unsubscribeSession(req request, client *peer) (any, *rpcError) {
-	owned, _, err := s.session(req)
+func (s *server) unsubscribeSession(p idParams, client *peer) (any, *rpcError) {
+	owned, err := s.session(p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -786,16 +648,16 @@ func (s *server) unsubscribeSession(req request, client *peer) (any, *rpcError) 
 	return struct{}{}, nil
 }
 
-func (s *server) closeSession(req request, _ *peer) (any, *rpcError) {
-	owned, id, err := s.session(req)
+func (s *server) closeSession(p idParams, _ *peer) (any, *rpcError) {
+	owned, err := s.session(p.ID)
 	if err != nil {
 		return nil, err
 	}
 	// The session leaves the list at once; winding it down waits for its turn,
 	// which no other client should wait for.
-	delete(s.sessions, id)
+	delete(s.sessions, p.ID)
 	var closeErr error
-	s.slow(id, func() { closeErr = s.wind(owned) })
+	s.slow(p.ID, func() { closeErr = s.wind(owned) })
 	if closeErr != nil {
 		return nil, failure(-32000, closeErr.Error())
 	}
@@ -808,11 +670,7 @@ const maxName = 120
 // rename names a session (ADR 39). An open session records the name in its
 // own log, so a console showing it hears of it; a closed one is named
 // through the store, whose lock refuses a session another process has open.
-func (s *server) rename(req request, client *peer) (any, *rpcError) {
-	var p renameParams
-	if err := params(req.Params, &p, "id", "title"); err != nil {
-		return nil, err
-	}
+func (s *server) rename(p renameParams, client *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -834,11 +692,7 @@ func (s *server) rename(req request, client *peer) (any, *rpcError) {
 
 // archive puts a closed session away or brings it back (ADR 39). An open
 // one is refused: a task that can ask for an answer is never hidden.
-func (s *server) archive(req request, client *peer) (any, *rpcError) {
-	var p archiveParams
-	if err := params(req.Params, &p, "id", "archived"); err != nil {
-		return nil, err
-	}
+func (s *server) archive(p archiveParams, client *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -865,11 +719,7 @@ func (s *server) archive(req request, client *peer) (any, *rpcError) {
 }
 
 // deleteSession removes a closed session's log for good (ADR 39).
-func (s *server) deleteSession(req request, _ *peer) (any, *rpcError) {
-	var p idParams
-	if err := params(req.Params, &p, "id"); err != nil {
-		return nil, err
-	}
+func (s *server) deleteSession(p idParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -882,11 +732,7 @@ func (s *server) deleteSession(req request, _ *peer) (any, *rpcError) {
 	return struct{}{}, nil
 }
 
-func (s *server) eval(req request, client *peer) (any, *rpcError) {
-	var p evalParams
-	if err := params(req.Params, &p, "id", "source"); err != nil {
-		return nil, err
-	}
+func (s *server) eval(p evalParams, client *peer) (any, *rpcError) {
 	if p.ID == "" || p.Source == "" {
 		return nil, failure(-32602, "id and nonempty source are required")
 	}
@@ -900,11 +746,7 @@ func (s *server) eval(req request, client *peer) (any, *rpcError) {
 	return struct{}{}, nil
 }
 
-func (s *server) send(req request, _ *peer) (any, *rpcError) {
-	var p sendParams
-	if err := params(req.Params, &p, "id", "text", "mode"); err != nil {
-		return nil, err
-	}
+func (s *server) send(p sendParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" || p.Text == "" {
 		return nil, failure(-32602, "id and nonempty text are required")
 	}
@@ -928,34 +770,26 @@ func (s *server) send(req request, _ *peer) (any, *rpcError) {
 	return struct{}{}, nil
 }
 
-// readRange decodes the paging parameters shared by log.read and
-// session.subscribe. through belongs only to log.read.
-func readRange(req request, withThrough bool) (readParams, *rpcError) {
-	var p readParams
-	names := []string{"id", "after", "limit", "latest_run"}
-	if withThrough {
-		names = append(names, "through")
+// pageSize checks where a page of a task's log starts, for log.read and
+// session.subscribe, and is how many events it holds: 100 unless limit says.
+func pageSize(id string, after uint64, latestRun bool, limit int) (int, *rpcError) {
+	if id == "" {
+		return 0, failure(-32602, "id is required")
 	}
-	if err := params(req.Params, &p, names...); err != nil {
-		return p, err
+	if latestRun && after != 0 {
+		return 0, failure(-32602, "latest_run cannot be combined with after")
 	}
-	if p.ID == "" {
-		return p, failure(-32602, "id is required")
+	if limit == 0 {
+		limit = 100
 	}
-	if p.LatestRun && p.After != 0 {
-		return p, failure(-32602, "latest_run cannot be combined with after")
+	if limit < 1 || limit > 1000 {
+		return 0, failure(-32602, "limit must be between 1 and 1000")
 	}
-	if p.Limit == 0 {
-		p.Limit = 100
-	}
-	if p.Limit < 1 || p.Limit > 1000 {
-		return p, failure(-32602, "limit must be between 1 and 1000")
-	}
-	return p, nil
+	return limit, nil
 }
 
-func (s *server) subscribe(req request, client *peer) (any, *rpcError) {
-	p, err := readRange(req, false)
+func (s *server) subscribe(p subscribeParams, client *peer) (any, *rpcError) {
+	limit, err := pageSize(p.ID, p.After, p.LatestRun, p.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -963,7 +797,7 @@ func (s *server) subscribe(req request, client *peer) (any, *rpcError) {
 	if !ok {
 		return nil, failure(-32002, "Session is not open in this daemon")
 	}
-	result, subErr := owned.stream.subscribe(client, s.store(), p.After, p.Limit, p.LatestRun)
+	result, subErr := owned.stream.subscribe(client, s.store(), p.After, limit, p.LatestRun)
 	if subErr != nil {
 		return nil, failure(-32000, subErr.Error())
 	}
@@ -971,17 +805,17 @@ func (s *server) subscribe(req request, client *peer) (any, *rpcError) {
 	return result, nil
 }
 
-func (s *server) readLog(req request, _ *peer) (any, *rpcError) {
-	p, err := readRange(req, true)
+func (s *server) readLog(p readParams, _ *peer) (any, *rpcError) {
+	limit, err := pageSize(p.ID, p.After, p.LatestRun, p.Limit)
 	if err != nil {
 		return nil, err
 	}
 	var page core.LogPage
 	var readErr error
 	if p.LatestRun {
-		page, readErr = s.store().ReadLatestRun(p.ID, p.Through, p.Limit)
+		page, readErr = s.store().ReadLatestRun(p.ID, p.Through, limit)
 	} else {
-		page, readErr = s.store().ReadLog(p.ID, p.After, p.Through, p.Limit)
+		page, readErr = s.store().ReadLog(p.ID, p.After, p.Through, limit)
 	}
 	if readErr != nil {
 		return nil, failure(-32000, readErr.Error())
@@ -989,11 +823,7 @@ func (s *server) readLog(req request, _ *peer) (any, *rpcError) {
 	return page, nil
 }
 
-func (s *server) readRuns(req request, _ *peer) (any, *rpcError) {
-	var p runsParams
-	if err := params(req.Params, &p, "id", "before", "through", "limit"); err != nil {
-		return nil, err
-	}
+func (s *server) readRuns(p runsParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}

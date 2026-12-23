@@ -38,11 +38,7 @@ const maxListedFolders = 500
 // the credential directories are not looked into. Nothing in a folder listed
 // is read, its .git among it: on a Mac that alone asks the person about their
 // Desktop, Documents and Downloads as soon as the home directory is shown.
-func (s *server) folderList(req request, _ *peer) (any, *rpcError) {
-	var p folderListParams
-	if err := params(req.Params, &p, "path"); err != nil {
-		return nil, err
-	}
+func (s *server) folderList(p folderListParams, _ *peer) (any, *rpcError) {
 	if p.Path == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {

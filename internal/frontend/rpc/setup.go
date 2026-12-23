@@ -80,67 +80,63 @@ func (s *server) wrongPassphrase(message string) *rpcError {
 	return failure(-32000, message)
 }
 
-func (s *server) keychain(req request, _ *peer) (any, *rpcError) {
-	switch req.Method {
-	case "keychain.status":
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		return s.keychainStatus(), nil
-	case "keychain.passphrase":
-		return s.keychainPassphrase(req)
-	}
+func (s *server) keychainInfo(_ struct{}, _ *peer) (any, *rpcError) { return s.keychainStatus(), nil }
+
+func (s *server) keychainCreate(p keychainCreateParams, _ *peer) (any, *rpcError) {
 	if s.options.Keychain != nil {
-		if req.Method != "keychain.unlock" || !s.options.Keychain.Stale() {
-			return nil, failure(-32000, "The keychain is already unlocked")
-		}
-		return s.keychainReopen(req)
+		return nil, failure(-32000, "The keychain is already unlocked")
 	}
-	path := s.options.Paths.Keychain
+	pass := []byte(p.Passphrase)
+	defer clear(pass)
+	switch {
+	case p.NoPassphrase && len(pass) > 0:
+		return nil, failure(-32602, "Give a passphrase or ask for none, not both")
+	case !p.NoPassphrase && len(pass) == 0:
+		return nil, failure(-32602, "A passphrase is required")
+	case !p.NoPassphrase && len(pass) < minPassphrase:
+		return nil, failure(-32602, "Use a passphrase of at least 8 characters")
+	}
+	if _, statErr := os.Stat(s.options.Paths.Keychain); statErr == nil {
+		return nil, failure(-32000, "A keychain already exists; unlock it instead")
+	}
+	if err := os.MkdirAll(filepath.Dir(s.options.Paths.Keychain), 0o700); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
 	var store *keychain.Store
 	var err error
-	if req.Method == "keychain.create" {
-		var p keychainCreateParams
-		if err := params(req.Params, &p, "passphrase", "no_passphrase"); err != nil {
-			return nil, err
-		}
-		pass := []byte(p.Passphrase)
-		defer clear(pass)
-		switch {
-		case p.NoPassphrase && len(pass) > 0:
-			return nil, failure(-32602, "Give a passphrase or ask for none, not both")
-		case !p.NoPassphrase && len(pass) == 0:
-			return nil, failure(-32602, "A passphrase is required")
-		case !p.NoPassphrase && len(pass) < minPassphrase:
-			return nil, failure(-32602, "Use a passphrase of at least 8 characters")
-		}
-		if _, statErr := os.Stat(path); statErr == nil {
-			return nil, failure(-32000, "A keychain already exists; unlock it instead")
-		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		// Deriving the key takes a moment: not under the lifecycle lock.
-		s.slow("", func() { store, err = keychain.Create(path, keychain.DefaultKDF, pass) })
-	} else {
-		var p passphraseParams
-		if err := params(req.Params, &p, "passphrase"); err != nil {
-			return nil, err
-		}
-		pass := []byte(p.Passphrase)
-		defer clear(pass)
-		// An empty passphrase opens a keychain that has none.
-		s.slow("", func() { store, err = keychain.Open(path, pass) })
-		if err != nil {
-			if _, statErr := os.Stat(path); statErr != nil {
-				return nil, failure(-32000, "There is no keychain yet; create one")
-			}
-			return nil, s.wrongPassphrase("That passphrase does not open the keychain")
-		}
-	}
+	// Deriving the key takes a moment: not under the lifecycle lock.
+	s.slow("", func() { store, err = keychain.Create(s.options.Paths.Keychain, keychain.DefaultKDF, pass) })
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}
+	return s.useKeychain(store)
+}
+
+func (s *server) keychainUnlock(p passphraseParams, _ *peer) (any, *rpcError) {
+	pass := []byte(p.Passphrase)
+	defer clear(pass)
+	if s.options.Keychain != nil {
+		if !s.options.Keychain.Stale() {
+			return nil, failure(-32000, "The keychain is already unlocked")
+		}
+		return s.keychainReopen(pass)
+	}
+	var store *keychain.Store
+	var err error
+	// An empty passphrase opens a keychain that has none.
+	s.slow("", func() { store, err = keychain.Open(s.options.Paths.Keychain, pass) })
+	if err != nil {
+		if _, statErr := os.Stat(s.options.Paths.Keychain); statErr != nil {
+			return nil, failure(-32000, "There is no keychain yet; create one")
+		}
+		return nil, s.wrongPassphrase("That passphrase does not open the keychain")
+	}
+	return s.useKeychain(store)
+}
+
+// useKeychain makes a keychain just created or opened, without the lifecycle
+// lock, the daemon's, with the bindings its credentials are sent under.
+func (s *server) useKeychain(store *keychain.Store) (any, *rpcError) {
 	if s.options.Keychain != nil {
 		return nil, failure(-32000, "The keychain is already unlocked")
 	}
@@ -154,13 +150,7 @@ func (s *server) keychain(req request, _ *peer) (any, *rpcError) {
 
 // keychainReopen unlocks the open keychain again after its passphrase was
 // changed elsewhere, in place, so the sessions that share it carry on.
-func (s *server) keychainReopen(req request) (any, *rpcError) {
-	var p passphraseParams
-	if err := params(req.Params, &p, "passphrase"); err != nil {
-		return nil, err
-	}
-	pass := []byte(p.Passphrase)
-	defer clear(pass)
+func (s *server) keychainReopen(pass []byte) (any, *rpcError) {
 	var err error
 	s.slow("", func() { err = s.options.Keychain.Reopen(pass) })
 	if err != nil {
@@ -173,11 +163,7 @@ func (s *server) keychainReopen(req request) (any, *rpcError) {
 // keychain. A keychain that has one asks for it first: being at the
 // console lets a person use the keys, and removing the passphrase would
 // let them read every key from the file.
-func (s *server) keychainPassphrase(req request) (any, *rpcError) {
-	var p keychainPassphraseParams
-	if err := params(req.Params, &p, "current", "passphrase", "no_passphrase"); err != nil {
-		return nil, err
-	}
+func (s *server) keychainPassphrase(p keychainPassphraseParams, _ *peer) (any, *rpcError) {
 	current, pass := []byte(p.Current), []byte(p.Passphrase)
 	defer clear(current)
 	defer clear(pass)
@@ -384,14 +370,10 @@ func (s *server) settings() settingsResult {
 	return result
 }
 
-// docsSettingsMethod answers settings.docs.write: it saves how an upload to
+// docsWrite answers settings.docs.write: it saves how an upload to
 // Google Docs is handled, in config.toml under the lock sessions use when
 // they save the same answer.
-func (s *server) docsSettingsMethod(req request, _ *peer) (any, *rpcError) {
-	var p docsParams
-	if err := params(req.Params, &p, "google_upload"); err != nil {
-		return nil, err
-	}
+func (s *server) docsWrite(p docsParams, _ *peer) (any, *rpcError) {
 	switch p.GoogleUpload {
 	case config.UploadAsk, config.UploadAllow, config.UploadDeny:
 	default:
@@ -412,17 +394,10 @@ func (s *server) docsSettingsMethod(req request, _ *peer) (any, *rpcError) {
 	return s.settings(), nil
 }
 
-func (s *server) settingsMethod(req request, _ *peer) (any, *rpcError) {
-	if req.Method == "settings.read" {
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		return s.settings(), nil
-	}
-	var p controlParams
-	if err := params(req.Params, &p, "name", "server", "model", "effort"); err != nil {
-		return nil, err
-	}
+func (s *server) settingsRead(_ struct{}, _ *peer) (any, *rpcError) { return s.settings(), nil }
+
+// controlWrite answers settings.control.write: it chooses the default model.
+func (s *server) controlWrite(p controlParams, _ *peer) (any, *rpcError) {
 	model := strings.TrimSpace(p.Model)
 	switch {
 	case p.Name != "" && (p.Server != "" || model != ""):

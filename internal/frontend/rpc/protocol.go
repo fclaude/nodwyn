@@ -5,8 +5,8 @@ package rpc
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"reflect"
 	"runtime/debug"
@@ -21,10 +21,6 @@ import (
 const ProtocolVersion = 1
 
 const maxFrame = 1 << 20 // bytes per JSON-RPC frame, either direction
-
-// methods are the names hello advertises: the dispatch table's, so a method
-// cannot be implemented and not advertised, or the reverse.
-var methods = slices.Sorted(maps.Keys(methodTable))
 
 type request struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -45,9 +41,16 @@ type rpcError struct {
 
 func failure(code int, message string) *rpcError { return &rpcError{code, message} }
 
-// Named parameters keep requests readable. Unknown parameters are errors so a
-// typo cannot silently select a default repository or session.
-func params(raw json.RawMessage, dst any, names ...string) *rpcError {
+// badParam is why a parameter's own decoding refused it, said to the caller.
+type badParam string
+
+func (b badParam) Error() string { return string(b) }
+
+// params reads a request's parameters into the struct dst points at, whose
+// json tags are the names it takes. Named parameters keep requests readable.
+// Unknown parameters are errors so a typo cannot silently select a default
+// repository or session.
+func params(raw json.RawMessage, dst any) *rpcError {
 	if len(raw) == 0 {
 		raw = json.RawMessage(`{}`)
 	}
@@ -58,21 +61,26 @@ func params(raw json.RawMessage, dst any, names ...string) *rpcError {
 	if json.Unmarshal(raw, &fields) != nil {
 		return failure(-32602, "Invalid params")
 	}
+	t := reflect.TypeOf(dst).Elem()
+	tags := make([][]string, t.NumField())
+	for i := range tags {
+		tags[i] = strings.Split(t.Field(i).Tag.Get("json"), ",")
+	}
 	for name := range fields {
-		if !slices.Contains(names, name) {
+		if !slices.ContainsFunc(tags, func(tag []string) bool { return tag[0] == name }) {
 			return failure(-32602, "Unknown parameter: "+name)
 		}
 	}
-	t := reflect.TypeOf(dst).Elem()
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		tag := strings.Split(field.Tag.Get("json"), ",")
+	for _, tag := range tags {
 		value, exists := fields[tag[0]]
 		if (!exists && !slices.Contains(tag, "omitempty")) || (exists && bytes.Equal(value, []byte("null"))) {
 			return failure(-32602, "Missing or null parameter: "+tag[0])
 		}
 	}
-	if json.Unmarshal(raw, dst) != nil {
+	if err := json.Unmarshal(raw, dst); err != nil {
+		if bad := badParam(""); errors.As(err, &bad) {
+			return failure(-32602, bad.Error())
+		}
 		return failure(-32602, "Invalid params")
 	}
 	return nil

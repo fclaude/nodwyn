@@ -56,74 +56,9 @@ type runResult struct {
 	State run.State `json:"state"`
 }
 
-func (s *server) run(req request, client *peer) (any, *rpcError) {
-	if req.Method == "run.start" {
-		var p runParams
-		if err := params(req.Params, &p, "repo", "task", "wall", "max_turns", "auto_approve", "unattended", "limits", "sandbox"); err != nil {
-			return nil, err
-		}
-		sandbox, bad := sandboxMode(p.Sandbox)
-		if bad != nil {
-			return nil, bad
-		}
-		if sandbox {
-			p.AutoApprove, p.Unattended = true, true
-		}
-		if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended); err != nil {
-			return nil, err
-		}
-		check := s.folder
-		if sandbox {
-			check = s.sandboxFolder
-		}
-		if err := check("repo", p.Repo); err != nil {
-			return nil, err
-		}
-		if why := s.lockedKeyRefusal(core.ModelChoice{}); why != "" {
-			return nil, failure(-32000, why)
-		}
-		var deadline time.Time
-		if p.Wall != "" {
-			wall, err := time.ParseDuration(p.Wall)
-			if err != nil || wall <= 0 {
-				return nil, failure(-32602, "wall must be a positive duration, or left out for none")
-			}
-			deadline = time.Now().Add(wall)
-		}
-		state := run.State{Task: p.Task, Deadline: deadline, MaxTurns: p.MaxTurns, Unattended: p.Unattended, AutoApprove: p.AutoApprove, Sandbox: sandbox}
-		if err := state.Validate(); err != nil {
-			return nil, failure(-32602, err.Error())
-		}
-		options := s.options
-		if p.Limits != nil {
-			if err := p.Limits.Validate(); err != nil {
-				return nil, failure(-32602, "limits: "+err.Error())
-			}
-			options.Limits = &core.LimitsChoice{Limits: *p.Limits, Actor: client.actor}
-		}
-		options.Repo = p.Repo
-		options.NoConfirm = false
-		// Without this a run stops at the first write and waits for a client
-		// that may not exist, until its budget kills it.
-		options.AutoApprove = p.AutoApprove
-		options.Unattended = p.Unattended
-		options.Sandbox = sandbox
-		var session *core.Session
-		var err error
-		s.slow("", func() { session, err = core.New(options) })
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return s.startRun(session, state, client.actor, &eventStream{session: session, subscribers: make(map[*peer]uint64)})
-	}
-	var p resumeParams
-	allowed := []string{"id"}
-	if req.Method == "run.resume" {
-		allowed = append(allowed, "auto_approve", "unattended", "sandbox")
-	}
-	if err := params(req.Params, &p, allowed...); err != nil {
-		return nil, err
-	}
+// runStart answers run.start: a new task that works by itself, turn after turn
+// (ADR 18 §5).
+func (s *server) runStart(p runParams, client *peer) (any, *rpcError) {
 	sandbox, bad := sandboxMode(p.Sandbox)
 	if bad != nil {
 		return nil, bad
@@ -134,51 +69,126 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 	if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended); err != nil {
 		return nil, err
 	}
-	// A run that just ended may be on its way to being a chat again.
-	s.settled(p.ID)
-	owned, open := s.sessions[p.ID]
-	if req.Method == "run.stop" {
-		if !open || owned.driver == nil {
-			return nil, failure(-32002, "Run is not open in this daemon")
+	check := s.folder
+	if sandbox {
+		check = s.sandboxFolder
+	}
+	if err := check("repo", p.Repo); err != nil {
+		return nil, err
+	}
+	if why := s.lockedKeyRefusal(core.ModelChoice{}); why != "" {
+		return nil, failure(-32000, why)
+	}
+	var deadline time.Time
+	if p.Wall != "" {
+		wall, err := time.ParseDuration(p.Wall)
+		if err != nil || wall <= 0 {
+			return nil, failure(-32602, "wall must be a positive duration, or left out for none")
 		}
-		owned.driver.Stop()
-		return struct{}{}, nil
+		deadline = time.Now().Add(wall)
 	}
-	if req.Method == "run.info" && open && owned.driver != nil {
-		return owned.driver.Info(), nil
+	state := run.State{Task: p.Task, Deadline: deadline, MaxTurns: p.MaxTurns, Unattended: p.Unattended, AutoApprove: p.AutoApprove, Sandbox: sandbox}
+	if err := state.Validate(); err != nil {
+		return nil, failure(-32602, err.Error())
 	}
-	if req.Method == "run.resume" && open && (owned.session.Busy() || owned.driver.Active()) {
-		return nil, failure(-32000, "Stop the running session before resuming")
+	options := s.options
+	if p.Limits != nil {
+		if err := p.Limits.Validate(); err != nil {
+			return nil, failure(-32602, "limits: "+err.Error())
+		}
+		options.Limits = &core.LimitsChoice{Limits: *p.Limits, Actor: client.actor}
 	}
+	options.Repo = p.Repo
+	options.NoConfirm = false
+	// Without this a run stops at the first write and waits for a client
+	// that may not exist, until its budget kills it.
+	options.AutoApprove = p.AutoApprove
+	options.Unattended = p.Unattended
+	options.Sandbox = sandbox
+	var session *core.Session
+	var err error
+	s.slow("", func() { session, err = core.New(options) })
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return s.startRun(session, state, client.actor, &eventStream{session: session, subscribers: make(map[*peer]uint64)})
+}
+
+// runHistory is the log of the task a run is asked about, open or not, and the
+// run as its records leave it.
+func (s *server) runHistory(id string) ([]log.Event, run.State, *rpcError) {
 	var history []log.Event
-	if open {
+	if owned, open := s.sessions[id]; open {
 		history = owned.session.EventsSoFar()
 	} else {
 		var err error
-		history, err = readRunHistory(s.options.Paths.SessionsDir, p.ID)
+		history, err = readRunHistory(s.options.Paths.SessionsDir, id)
 		if err != nil {
-			return nil, failure(-32000, err.Error())
+			return nil, run.State{}, failure(-32000, err.Error())
 		}
 	}
 	state, err := run.Restore(history)
 	if err != nil {
-		return nil, failure(-32000, err.Error())
+		return nil, run.State{}, failure(-32000, err.Error())
 	}
-	if req.Method == "run.info" {
-		if state.Status == "running" {
-			state.Status = "paused"
-		}
-		// How it ran is the record's to say; only a resume must not read it.
-		for i := len(history) - 1; i >= 0; i-- {
-			if history[i].Kind == log.KindRunState {
-				var last log.RunState
-				if history[i].Decode(&last) == nil {
-					state.Unattended, state.AutoApprove, state.Sandbox = last.Unattended, last.AutoApprove, last.Sandbox
-				}
-				break
+	return history, state, nil
+}
+
+func (s *server) runStop(p idParams, _ *peer) (any, *rpcError) {
+	// A run that just ended may be on its way to being a chat again.
+	s.settled(p.ID)
+	owned, open := s.sessions[p.ID]
+	if !open || owned.driver == nil {
+		return nil, failure(-32002, "Run is not open in this daemon")
+	}
+	owned.driver.Stop()
+	return struct{}{}, nil
+}
+
+func (s *server) runInfo(p idParams, _ *peer) (any, *rpcError) {
+	s.settled(p.ID)
+	if owned, open := s.sessions[p.ID]; open && owned.driver != nil {
+		return owned.driver.Info(), nil
+	}
+	history, state, rerr := s.runHistory(p.ID)
+	if rerr != nil {
+		return nil, rerr
+	}
+	if state.Status == "running" {
+		state.Status = "paused"
+	}
+	// How it ran is the record's to say; only a resume must not read it.
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Kind == log.KindRunState {
+			var last log.RunState
+			if history[i].Decode(&last) == nil {
+				state.Unattended, state.AutoApprove, state.Sandbox = last.Unattended, last.AutoApprove, last.Sandbox
 			}
+			break
 		}
-		return state, nil
+	}
+	return state, nil
+}
+
+func (s *server) runResume(p resumeParams, client *peer) (any, *rpcError) {
+	sandbox, bad := sandboxMode(p.Sandbox)
+	if bad != nil {
+		return nil, bad
+	}
+	if sandbox {
+		p.AutoApprove, p.Unattended = true, true
+	}
+	if err := unwatchedRefusal(client, p.AutoApprove, p.Unattended); err != nil {
+		return nil, err
+	}
+	s.settled(p.ID)
+	owned, open := s.sessions[p.ID]
+	if open && (owned.session.Busy() || owned.driver.Active()) {
+		return nil, failure(-32000, "Stop the running session before resuming")
+	}
+	_, state, rerr := s.runHistory(p.ID)
+	if rerr != nil {
+		return nil, rerr
 	}
 	if state.Status == "completed" {
 		return nil, failure(-32000, "Run already reported completion")
@@ -200,6 +210,7 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 	options.Repo = ""
 	options.NoConfirm = false
 	var session *core.Session
+	var err error
 	s.slow(p.ID, func() { session, err = core.Resume(options, p.ID) })
 	if err != nil {
 		return nil, failure(-32000, err.Error())
@@ -213,11 +224,7 @@ func (s *server) run(req request, client *peer) (any, *rpcError) {
 // label and its worktree are its own. Its questions are answered no, or, where
 // a person turned the task's Don't ask on, the ordinary ones yes, which that
 // already does; so this asks for neither, and offers no sandbox.
-func (s *server) runSession(req request, client *peer) (any, *rpcError) {
-	var p sessionRunParams
-	if err := params(req.Params, &p, "id", "text"); err != nil {
-		return nil, err
-	}
+func (s *server) runSession(p sessionRunParams, client *peer) (any, *rpcError) {
 	if err := unwatchedRefusal(client, false, true); err != nil {
 		return nil, err
 	}

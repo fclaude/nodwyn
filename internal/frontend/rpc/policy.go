@@ -1,5 +1,7 @@
 package rpc
 
+import "github.com/fclaude/nodwyn/internal/core"
+
 type policyReadParams struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -11,28 +13,24 @@ type policyWriteParams struct {
 	Content  string `json:"content"`
 }
 
-func (s *server) policy(req request, client *peer) (any, *rpcError) {
-	var p policyWriteParams
-	if req.Method == "session.policy.read" {
-		var r policyReadParams
-		if err := params(req.Params, &r, "id", "name"); err != nil {
-			return nil, err
-		}
-		p.ID, p.Name = r.ID, r.Name
-	} else if err := params(req.Params, &p, "id", "name", "revision", "content"); err != nil {
-		return nil, err
-	}
-	owned, rerr := s.idle(p.ID, "editing policy")
+func (s *server) policyRead(p policyReadParams, client *peer) (any, *rpcError) {
+	return s.policy(p.ID, func(session *core.Session) (string, error) { return session.ReadPolicy(p.Name, client.actor) })
+}
+
+func (s *server) policyWrite(p policyWriteParams, client *peer) (any, *rpcError) {
+	return s.policy(p.ID, func(session *core.Session) (string, error) {
+		return session.WritePolicy(p.Name, p.Revision, p.Content, client.actor)
+	})
+}
+
+// policy starts an operation on an idle session's policy files; the outcome is
+// a policy.result event.
+func (s *server) policy(id string, start func(*core.Session) (string, error)) (any, *rpcError) {
+	owned, rerr := s.idle(id, "editing policy")
 	if rerr != nil {
 		return nil, rerr
 	}
-	var operation string
-	var err error
-	if req.Method == "session.policy.read" {
-		operation, err = owned.session.ReadPolicy(p.Name, client.actor)
-	} else {
-		operation, err = owned.session.WritePolicy(p.Name, p.Revision, p.Content, client.actor)
-	}
+	operation, err := start(owned.session)
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}

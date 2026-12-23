@@ -3,7 +3,6 @@ package rpc
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -185,11 +184,7 @@ func (s *server) scheduleState(id string) (scheduleState, error) {
 	return result, nil
 }
 
-func (s *server) readSchedule(req request, _ *peer) (any, *rpcError) {
-	var p idParams
-	if err := params(req.Params, &p, "id"); err != nil {
-		return nil, err
-	}
+func (s *server) readSchedule(p idParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -213,13 +208,9 @@ func (s *server) writeSchedule(id string, rec log.SessionSchedule) error {
 	return s.store().SetSchedule(id, rec)
 }
 
-func (s *server) setSchedule(req request, client *peer) (any, *rpcError) {
+func (s *server) setSchedule(p scheduleSetParams, client *peer) (any, *rpcError) {
 	if why := client.refuseDevice("Schedules are created and changed on this computer, not from a paired device"); why != nil {
 		return nil, why
-	}
-	var p scheduleSetParams
-	if err := params(req.Params, &p, "id", "message", "program", "repeat", "at", "rule", "cost", "day_cost", "paused", "remove"); err != nil {
-		return nil, err
 	}
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
@@ -250,14 +241,10 @@ func (s *server) setSchedule(req request, client *peer) (any, *rpcError) {
 		return nil, failure(-32000, err.Error())
 	}
 	delete(s.scheduleSkips, p.ID)
-	return s.readSchedule(request{Params: mustID(p.ID)}, client)
+	return s.readSchedule(idParams{p.ID}, client)
 }
 
-func (s *server) pauseSchedule(req request, client *peer) (any, *rpcError) {
-	var p schedulePauseParams
-	if err := params(req.Params, &p, "id", "paused"); err != nil {
-		return nil, err
-	}
+func (s *server) pauseSchedule(p schedulePauseParams, client *peer) (any, *rpcError) {
 	if p.ID == "" || p.Paused == nil {
 		return nil, failure(-32602, "id and paused are required")
 	}
@@ -284,14 +271,10 @@ func (s *server) pauseSchedule(req request, client *peer) (any, *rpcError) {
 		return nil, failure(-32000, err.Error())
 	}
 	delete(s.scheduleSkips, p.ID)
-	return s.readSchedule(request{Params: mustID(p.ID)}, client)
+	return s.readSchedule(idParams{p.ID}, client)
 }
 
-func (s *server) runSchedule(req request, client *peer) (any, *rpcError) {
-	var p idParams
-	if err := params(req.Params, &p, "id"); err != nil {
-		return nil, err
-	}
+func (s *server) runSchedule(p idParams, client *peer) (any, *rpcError) {
 	state, err := s.store().Schedule(p.ID)
 	if err != nil {
 		return nil, failure(-32000, err.Error())
@@ -316,7 +299,7 @@ func (s *server) runSchedule(req request, client *peer) (any, *rpcError) {
 		}
 		return nil, failure(-32000, err.Error())
 	}
-	return s.readSchedule(request{Params: mustID(p.ID)}, client)
+	return s.readSchedule(idParams{p.ID}, client)
 }
 
 // ensureScheduler takes the data-directory lease, held for this daemon's
@@ -560,8 +543,6 @@ func (s *server) executeSchedule(id string, def log.SessionSchedule, sequence ui
 	return owned.session.SendScheduled(def.Message, run)
 }
 
-func mustID(id string) json.RawMessage { raw, _ := json.Marshal(idParams{ID: id}); return raw }
-
 // settle fills in what a definition leaves to the daemon, the first minute
 // of a rule (now), and checks it. A rule is kept in its normal form.
 func settle(d *schedule.Definition, now time.Time) error {
@@ -582,11 +563,7 @@ func settle(d *schedule.Definition, now time.Time) error {
 	return nil
 }
 
-func (s *server) nextSchedule(req request, _ *peer) (any, *rpcError) {
-	var d schedule.Definition
-	if err := params(req.Params, &d, "message", "program", "repeat", "at", "rule", "cost", "day_cost", "paused"); err != nil {
-		return nil, err
-	}
+func (s *server) nextSchedule(d schedule.Definition, _ *peer) (any, *rpcError) {
 	now := time.Now()
 	if err := settle(&d, now); err != nil {
 		return nil, failure(-32602, err.Error())

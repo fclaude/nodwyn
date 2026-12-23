@@ -75,101 +75,84 @@ func (s *server) mcpFind(name string) (config.MCPServer, *rpcError) {
 	return config.MCPServer{}, failure(-32602, "no server named "+name)
 }
 
-func (s *server) mcpMethod(req request, _ *peer) (any, *rpcError) {
-	path := config.MCPFile(s.options.Paths)
-	switch req.Method {
-	case "mcp.list":
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		list, err := config.LoadMCP(path)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		if list == nil {
-			list = []config.MCPServer{}
-		}
-		return list, nil
-	case "mcp.inspect":
-		var p mcpNameParams
-		if err := params(req.Params, &p, "name"); err != nil {
-			return nil, err
-		}
-		server, rerr := s.mcpFind(p.Name)
-		if rerr != nil {
-			return nil, rerr
-		}
-		tools, manifest, err := s.inspect(server)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return mcpInspection{Tools: tools, Manifest: manifest, Approved: server.Manifest, Changed: server.Manifest != "" && server.Manifest != manifest}, nil
-	case "mcp.approve":
-		var p mcpApproveParams
-		if err := params(req.Params, &p, "name", "manifest"); err != nil {
-			return nil, err
-		}
-		server, rerr := s.mcpFind(p.Name)
-		if rerr != nil {
-			return nil, rerr
-		}
-		// Approve what the person reviewed, and only if it is still what
-		// the server offers.
-		_, manifest, err := s.inspect(server)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		if manifest != p.Manifest {
-			return nil, failure(-32000, "the server's tools changed again since you reviewed them: review them once more")
-		}
-		server.Manifest = manifest
-		if err := config.SaveMCPServer(path, server); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return server, nil
-	case "mcp.remove":
-		var p mcpNameParams
-		if err := params(req.Params, &p, "name"); err != nil {
-			return nil, err
-		}
-		if err := config.RemoveMCPServer(path, p.Name); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return struct{}{}, nil
-	case "mcp.runtime":
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		list, err := config.LoadMCP(path)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return s.containerState(list), nil
-	case "mcp.pull":
-		var p mcpNameParams
-		if err := params(req.Params, &p, "name"); err != nil {
-			return nil, err
-		}
-		server, rerr := s.mcpFind(p.Name)
-		if rerr != nil {
-			return nil, rerr
-		}
-		if server.Boxed() {
-			return nil, failure(-32602, server.Name+" is a boxed server, a program of this computer: nothing to pull")
-		}
-		if !server.Contained() {
-			return nil, failure(-32602, server.Name+" is a remote server: nothing to pull")
-		}
-		present, err := s.pull(server)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return mcpPulled{Image: server.Image, Present: present}, nil
+func (s *server) mcpList(_ struct{}, _ *peer) (any, *rpcError) {
+	list, err := config.LoadMCP(config.MCPFile(s.options.Paths))
+	if err != nil {
+		return nil, failure(-32000, err.Error())
 	}
-	var p mcpSaveParams
-	if err := params(req.Params, &p, "server", "api_key"); err != nil {
-		return nil, err
+	if list == nil {
+		list = []config.MCPServer{}
 	}
+	return list, nil
+}
+
+func (s *server) mcpInspect(p mcpNameParams, _ *peer) (any, *rpcError) {
+	server, rerr := s.mcpFind(p.Name)
+	if rerr != nil {
+		return nil, rerr
+	}
+	tools, manifest, err := s.inspect(server)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return mcpInspection{Tools: tools, Manifest: manifest, Approved: server.Manifest, Changed: server.Manifest != "" && server.Manifest != manifest}, nil
+}
+
+func (s *server) mcpApprove(p mcpApproveParams, _ *peer) (any, *rpcError) {
+	server, rerr := s.mcpFind(p.Name)
+	if rerr != nil {
+		return nil, rerr
+	}
+	// Approve what the person reviewed, and only if it is still what
+	// the server offers.
+	_, manifest, err := s.inspect(server)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if manifest != p.Manifest {
+		return nil, failure(-32000, "the server's tools changed again since you reviewed them: review them once more")
+	}
+	server.Manifest = manifest
+	if err := config.SaveMCPServer(config.MCPFile(s.options.Paths), server); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return server, nil
+}
+
+func (s *server) mcpRemove(p mcpNameParams, _ *peer) (any, *rpcError) {
+	if err := config.RemoveMCPServer(config.MCPFile(s.options.Paths), p.Name); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return struct{}{}, nil
+}
+
+func (s *server) mcpRuntime(_ struct{}, _ *peer) (any, *rpcError) {
+	list, err := config.LoadMCP(config.MCPFile(s.options.Paths))
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return s.containerState(list), nil
+}
+
+func (s *server) mcpPull(p mcpNameParams, _ *peer) (any, *rpcError) {
+	server, rerr := s.mcpFind(p.Name)
+	if rerr != nil {
+		return nil, rerr
+	}
+	if server.Boxed() {
+		return nil, failure(-32602, server.Name+" is a boxed server, a program of this computer: nothing to pull")
+	}
+	if !server.Contained() {
+		return nil, failure(-32602, server.Name+" is a remote server: nothing to pull")
+	}
+	present, err := s.pull(server)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return mcpPulled{Image: server.Image, Present: present}, nil
+}
+
+func (s *server) mcpSave(p mcpSaveParams, _ *peer) (any, *rpcError) {
 	key := []byte(p.APIKey)
 	defer clear(key)
 	server := p.Server
@@ -239,7 +222,7 @@ func (s *server) mcpMethod(req request, _ *peer) (any, *rpcError) {
 			}
 		}
 	}
-	if err := config.SaveMCPServer(path, server); err != nil {
+	if err := config.SaveMCPServer(config.MCPFile(s.options.Paths), server); err != nil {
 		return nil, failure(-32602, err.Error())
 	}
 	return server, nil

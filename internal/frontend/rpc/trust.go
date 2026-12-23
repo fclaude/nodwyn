@@ -81,29 +81,23 @@ func (s *server) trustState(root string) (trustState, *rpcError) {
 	return state, nil
 }
 
-// trustMethod answers trust.read and trust.set: the review `nodwyn trust`
-// prints, and its accept and revoke, for the console of a person signed in
-// with a passkey (ADR 45, amended 2026-10-17). The files' author is whoever
-// can commit to the repository, so a grant names the revision the person
-// read, and TrustProject refuses it unless the files are still exactly that.
-func (s *server) trustMethod(req request, client *peer) (any, *rpcError) {
-	if req.Method == "trust.read" {
-		var p trustParams
-		if err := params(req.Params, &p, "repo"); err != nil {
-			return nil, err
-		}
-		root, rerr := s.trustRoot(p.Repo)
-		if rerr != nil {
-			return nil, rerr
-		}
-		return s.trustState(root)
+// trustRead answers trust.read: the review `nodwyn trust` prints.
+func (s *server) trustRead(p trustParams, _ *peer) (any, *rpcError) {
+	root, rerr := s.trustRoot(p.Repo)
+	if rerr != nil {
+		return nil, rerr
 	}
+	return s.trustState(root)
+}
+
+// trustSet answers trust.set: the accept and revoke of `nodwyn trust`, for the
+// console of a person signed in with a passkey (ADR 45, amended 2026-10-17).
+// The files' author is whoever can commit to the repository, so a grant names
+// the revision the person read, and TrustProject refuses it unless the files
+// are still exactly that.
+func (s *server) trustSet(p trustSetParams, client *peer) (any, *rpcError) {
 	if why := client.refuseDevice("Project trust is granted at a terminal, or from a device signed in with a passkey, not from a paired device"); why != nil {
 		return nil, why
-	}
-	var p trustSetParams
-	if err := params(req.Params, &p, "repo", "revision"); err != nil {
-		return nil, err
 	}
 	root, rerr := s.trustRoot(p.Repo)
 	if rerr != nil {

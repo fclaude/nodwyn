@@ -59,11 +59,7 @@ type documentPreview struct {
 	Cut bool `json:"cut,omitempty"`
 }
 
-func (s *server) documentPreview(req request, _ *peer) (any, *rpcError) {
-	var p documentPreviewParams
-	if err := params(req.Params, &p, "repo", "path", "page"); err != nil {
-		return nil, err
-	}
+func (s *server) documentPreview(p documentPreviewParams, _ *peer) (any, *rpcError) {
 	if p.Page < 0 {
 		return nil, failure(-32602, "page counts from 1")
 	}

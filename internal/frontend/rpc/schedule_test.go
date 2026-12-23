@@ -33,12 +33,9 @@ func TestScheduledSchemeProgramsUseTheHarnessAndResume(t *testing.T) {
 	const program = `(add-message "Only this program asked the model.") (model-turn "control" '((tools . #f)))`
 	set := func(source string) {
 		t.Helper()
-		raw, err := json.Marshal(map[string]any{"id": id, "program": source, "repeat": "hourly", "at": now.Format(schedule.Layout), "cost": 1})
-		if err != nil {
-			t.Fatal(err)
-		}
+		p := scheduleSetParams{ID: id, Program: source, Repeat: "hourly", At: now.Format(schedule.Layout), Cost: 1}
 		s.mu.Lock()
-		_, rerr := s.setSchedule(request{Params: raw}, &peer{actor: "test"})
+		_, rerr := s.setSchedule(p, &peer{actor: "test"})
 		s.mu.Unlock()
 		if rerr != nil {
 			t.Fatal(rerr.Message)
@@ -53,7 +50,7 @@ func TestScheduledSchemeProgramsUseTheHarnessAndResume(t *testing.T) {
 	set(`(display "Program output") (+ 20 22)`)
 	s.mu.Lock()
 	s.closeIdle(id, s.sessions[id])
-	_, rerr := s.runSchedule(request{Params: mustID(id)}, &peer{actor: "test"})
+	_, rerr := s.runSchedule(idParams{id}, &peer{actor: "test"})
 	s.mu.Unlock()
 	if rerr != nil {
 		t.Fatal(rerr.Message)
@@ -90,12 +87,9 @@ func TestScheduledSchemeRejectsBadDefinitionsBeforeRecording(t *testing.T) {
 	now := time.Now().Truncate(time.Minute)
 	id := scheduledTask(t, s, now)
 	for _, source := range []string{"(", "; only a comment", "   ", strings.Repeat("x", 1<<20+1)} {
-		raw, err := json.Marshal(map[string]any{"id": id, "program": source, "repeat": "hourly", "at": now.Format(schedule.Layout)})
-		if err != nil {
-			t.Fatal(err)
-		}
+		p := scheduleSetParams{ID: id, Program: source, Repeat: "hourly", At: now.Format(schedule.Layout)}
 		s.mu.Lock()
-		_, rerr := s.setSchedule(request{Params: raw}, &peer{actor: "test"})
+		_, rerr := s.setSchedule(p, &peer{actor: "test"})
 		s.mu.Unlock()
 		if rerr == nil || rerr.Code != -32602 || !strings.Contains(rerr.Message, "Scheme") {
 			t.Fatalf("invalid program accepted or not explained: %+v", rerr)
@@ -117,14 +111,11 @@ func TestScheduledSchemeStillAsksAndStops(t *testing.T) {
 	id := scheduledTask(t, s, now)
 	start := func(program string) {
 		t.Helper()
-		raw, err := json.Marshal(map[string]any{"id": id, "program": program, "repeat": "hourly", "at": now.Format(schedule.Layout)})
-		if err != nil {
-			t.Fatal(err)
-		}
+		p := scheduleSetParams{ID: id, Program: program, Repeat: "hourly", At: now.Format(schedule.Layout)}
 		s.mu.Lock()
-		_, rerr := s.setSchedule(request{Params: raw}, &peer{actor: "test"})
+		_, rerr := s.setSchedule(p, &peer{actor: "test"})
 		if rerr == nil {
-			_, rerr = s.runSchedule(request{Params: mustID(id)}, &peer{actor: "test"})
+			_, rerr = s.runSchedule(idParams{id}, &peer{actor: "test"})
 		}
 		s.mu.Unlock()
 		if rerr != nil {

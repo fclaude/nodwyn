@@ -27,9 +27,6 @@ func TestWireSchemaMatchesContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	defs := doc["$defs"].(map[string]any)
-	if len(contracts()) != len(methods)+1 {
-		t.Fatal("schema and hello method sets differ")
-	}
 	for _, method := range methods {
 		if _, ok := defs["request."+method]; !ok {
 			t.Fatal("missing method schema", method)

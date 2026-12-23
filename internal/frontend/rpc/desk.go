@@ -35,10 +35,7 @@ type attentionItem struct {
 // that has one: the same descriptors session.subscribe returns, so a home
 // page can say what each waiting session asks without subscribing to its
 // transcript. They grant no authority; answers still name a live prompt ID.
-func (s *server) attentionList(req request, _ *peer) (any, *rpcError) {
-	if err := params(req.Params, &struct{}{}); err != nil {
-		return nil, err
-	}
+func (s *server) attentionList(_ struct{}, _ *peer) (any, *rpcError) {
 	result := []attentionItem{}
 	for id, owned := range s.sessions {
 		pending, err := owned.session.PendingPrompts()
@@ -71,11 +68,7 @@ type notesWriteParams struct {
 
 // notesRead returns a repository's project notes: nodwyn's own data, the text
 // every session there is shown, so reading needs no session.
-func (s *server) notesRead(req request, _ *peer) (any, *rpcError) {
-	var p notesParams
-	if err := params(req.Params, &p, "repo"); err != nil {
-		return nil, err
-	}
+func (s *server) notesRead(p notesParams, _ *peer) (any, *rpcError) {
 	if err := absolute("repo", p.Repo); err != nil {
 		return nil, err
 	}
@@ -88,26 +81,26 @@ func (s *server) notesRead(req request, _ *peer) (any, *rpcError) {
 
 // indexStatus describes a project's repository index (ADR 50), nodwyn's own
 // derived data, as notes.read reads its notes: no session needed.
-// indexForget deletes it; the next search builds it again.
-func (s *server) indexStatus(req request, _ *peer) (any, *rpcError) {
-	var p notesParams
-	if err := params(req.Params, &p, "repo"); err != nil {
-		return nil, err
-	}
+func (s *server) indexStatus(p notesParams, _ *peer) (any, *rpcError) {
 	if err := absolute("repo", p.Repo); err != nil {
 		return nil, err
-	}
-	if req.Method == "index.forget" {
-		if err := core.ForgetProjectIndex(s.options.Paths.DataDir, p.Repo); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return struct{}{}, nil
 	}
 	info, err := core.ProjectIndex(s.options.Paths.DataDir, p.Repo)
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}
 	return info, nil
+}
+
+// indexForget deletes the index; the next search builds it again.
+func (s *server) indexForget(p notesParams, _ *peer) (any, *rpcError) {
+	if err := absolute("repo", p.Repo); err != nil {
+		return nil, err
+	}
+	if err := core.ForgetProjectIndex(s.options.Paths.DataDir, p.Repo); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return struct{}{}, nil
 }
 
 // hostsParams name a project and, to remove, one of its hosts.
@@ -117,27 +110,13 @@ type hostsParams struct {
 }
 
 // projectHosts lists the hosts a project's commands may reach from the work
-// box without asking, as people allowed them (ADR 65), and with
-// hosts.project.remove takes one off: no session needed, as for the index.
-func (s *server) projectHosts(req request, _ *peer) (any, *rpcError) {
-	var p hostsParams
-	if err := params(req.Params, &p, "repo", "host"); err != nil {
-		return nil, err
-	}
+// box without asking, as people allowed them (ADR 65): no session needed, as
+// for the index.
+func (s *server) projectHosts(p hostsParams, _ *peer) (any, *rpcError) {
 	if err := absolute("repo", p.Repo); err != nil {
 		return nil, err
 	}
-	root := config.CanonicalPath(p.Repo)
-	if req.Method == "hosts.project.remove" {
-		if p.Host == "" {
-			return nil, failure(-32602, "Missing or null parameter: host")
-		}
-		if err := core.RemoveProjectHost(s.options.Paths, root, p.Host); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return struct{}{}, nil
-	}
-	list, err := core.ProjectHosts(s.options.Paths, root)
+	list, err := core.ProjectHosts(s.options.Paths, config.CanonicalPath(p.Repo))
 	if err != nil {
 		return nil, failure(-32000, err.Error())
 	}
@@ -147,13 +126,23 @@ func (s *server) projectHosts(req request, _ *peer) (any, *rpcError) {
 	return list, nil
 }
 
-// notesWrite replaces them through the session's guard, on the caller's
-// behalf; the outcome is a policy.result event named "notes".
-func (s *server) notesWrite(req request, client *peer) (any, *rpcError) {
-	var p notesWriteParams
-	if err := params(req.Params, &p, "id", "text"); err != nil {
+// removeProjectHost takes one of them off.
+func (s *server) removeProjectHost(p hostsParams, _ *peer) (any, *rpcError) {
+	if err := absolute("repo", p.Repo); err != nil {
 		return nil, err
 	}
+	if p.Host == "" {
+		return nil, failure(-32602, "Missing or null parameter: host")
+	}
+	if err := core.RemoveProjectHost(s.options.Paths, config.CanonicalPath(p.Repo), p.Host); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return struct{}{}, nil
+}
+
+// notesWrite replaces them through the session's guard, on the caller's
+// behalf; the outcome is a policy.result event named "notes".
+func (s *server) notesWrite(p notesWriteParams, client *peer) (any, *rpcError) {
 	owned, rerr := s.idle(p.ID, "editing notes")
 	if rerr != nil {
 		return nil, rerr
@@ -262,11 +251,7 @@ type modelsStatusParams struct {
 	Fresh bool `json:"fresh,omitempty"`
 }
 
-func (s *server) modelsStatus(req request, _ *peer) (any, *rpcError) {
-	var p modelsStatusParams
-	if err := params(req.Params, &p, "fresh"); err != nil {
-		return nil, err
-	}
+func (s *server) modelsStatus(p modelsStatusParams, _ *peer) (any, *rpcError) {
 	if p.Fresh {
 		forgetProbes()
 	}
@@ -461,11 +446,7 @@ var listClient = &http.Client{Timeout: 10 * time.Second, Transport: probeClient.
 // key, after the binding check a model's requests have (authorizer), since
 // OpenAI and Cerebras list their models only to one; a server that wants a
 // key and has none says so, and the model's name is typed instead.
-func (s *server) modelsOffered(req request, _ *peer) (any, *rpcError) {
-	var p offeredParams
-	if err := params(req.Params, &p, "server"); err != nil {
-		return nil, err
-	}
+func (s *server) modelsOffered(p offeredParams, _ *peer) (any, *rpcError) {
 	srv, ok := s.options.Config.Servers[p.Server]
 	if !ok {
 		return nil, failure(-32602, "No server "+strconv.Quote(p.Server)+" is configured")

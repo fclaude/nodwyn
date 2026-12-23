@@ -268,11 +268,7 @@ type publishedParams struct {
 // modelsPublished answers models.published: what a model on a configured
 // server would have from its provider, for a form adding it; null when the
 // catalogue does not describe it.
-func (s *server) modelsPublished(req request, _ *peer) (any, *rpcError) {
-	var p publishedParams
-	if err := params(req.Params, &p, "server", "model"); err != nil {
-		return nil, err
-	}
+func (s *server) modelsPublished(p publishedParams, _ *peer) (any, *rpcError) {
 	cfg := s.options.Config
 	if _, ok := cfg.Servers[p.Server]; !ok {
 		return nil, failure(-32602, "No server "+strconv.Quote(p.Server)+" is configured")
@@ -343,11 +339,7 @@ func (s *server) rewriteConfig(change func(raw []byte, current config.Config) ([
 
 // providerWrite answers settings.provider.write: it adds a provider, or
 // changes one's address, dialect or key.
-func (s *server) providerWrite(req request, _ *peer) (any, *rpcError) {
-	var p providerParams
-	if err := params(req.Params, &p, "name", "provider", "url", "dialect", "api_key", "credential"); err != nil {
-		return nil, err
-	}
+func (s *server) providerWrite(p providerParams, _ *peer) (any, *rpcError) {
 	key := []byte(p.APIKey)
 	defer clear(key)
 	p.URL = strings.TrimRight(strings.TrimSpace(p.URL), "/")
@@ -561,11 +553,7 @@ func (s *server) bindModelLists() error {
 // providerRemove answers settings.provider.remove. A provider models are
 // still on is refused, with the names of the models: they would be left with
 // nowhere to go. Its key stays in the keychain, where Connections removes it.
-func (s *server) providerRemove(req request, _ *peer) (any, *rpcError) {
-	var p nameParams
-	if err := params(req.Params, &p, "name"); err != nil {
-		return nil, err
-	}
+func (s *server) providerRemove(p nameParams, _ *peer) (any, *rpcError) {
 	rerr := s.rewriteConfig(func(raw []byte, current config.Config) ([]byte, config.Config, *rpcError) {
 		if _, ok := current.Servers[p.Name]; !ok {
 			return nil, config.Config{}, failure(-32602, fmt.Sprintf("No provider named %q is configured", p.Name))
@@ -610,14 +598,7 @@ func modelName(server, model string) string {
 // unless it is another model now. The entry of the default model holds its
 // settings: [control] keeps only which model it is and its effort, and what it
 // held besides moves to the entry, so a change here is what the default gets.
-func (s *server) modelWrite(req request, _ *peer) (any, *rpcError) {
-	var p modelWriteParams
-	if err := params(req.Params, &p, "name", "server", "model", "efforts", "effort", "labels", "settings"); err != nil {
-		return nil, err
-	}
-	if err := knownSettings(req.Params); err != nil {
-		return nil, err
-	}
+func (s *server) modelWrite(p modelWriteParams, _ *peer) (any, *rpcError) {
 	p.Model = strings.TrimSpace(p.Model)
 	if p.Model == "" {
 		return nil, failure(-32602, "model is required")
@@ -691,30 +672,21 @@ func (s *server) modelWrite(req request, _ *peer) (any, *rpcError) {
 	return s.settings(), nil
 }
 
-// knownSettings refuses a setting settings.model.write does not know, which
+// UnmarshalJSON refuses a setting settings.model.write does not know, which
 // would otherwise be dropped without a word.
-func knownSettings(raw json.RawMessage) *rpcError {
-	var p struct {
-		Settings json.RawMessage `json:"settings"`
-	}
-	if json.Unmarshal(raw, &p) != nil || len(p.Settings) == 0 {
-		return nil
-	}
-	dec := json.NewDecoder(bytes.NewReader(p.Settings))
+func (m *modelSettings) UnmarshalJSON(raw []byte) error {
+	type settings modelSettings
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&modelSettings{}); err != nil {
-		return failure(-32602, "settings: "+err.Error())
+	if err := dec.Decode((*settings)(m)); err != nil {
+		return badParam("settings: " + err.Error())
 	}
 	return nil
 }
 
 // modelRemove answers settings.model.remove. The default model is not removed
 // from here: another is chosen first.
-func (s *server) modelRemove(req request, _ *peer) (any, *rpcError) {
-	var p nameParams
-	if err := params(req.Params, &p, "name"); err != nil {
-		return nil, err
-	}
+func (s *server) modelRemove(p nameParams, _ *peer) (any, *rpcError) {
 	if p.Name == config.ControlModel {
 		return nil, failure(-32602, "The default model is changed, not removed: choose another default first")
 	}
@@ -775,11 +747,7 @@ type testResult struct {
 // back. It is how a wrong key, a model the provider does not have and an
 // effort it refuses are found before a task meets them. It sends the words
 // "Reply with the single word ok." and nothing of any task.
-func (s *server) modelTest(req request, client *peer) (any, *rpcError) {
-	var p testParams
-	if err := params(req.Params, &p, "name", "server", "model", "effort"); err != nil {
-		return nil, err
-	}
+func (s *server) modelTest(p testParams, client *peer) (any, *rpcError) {
 	if why := client.refuseDevice("A model is tried from the computer nodwyn runs on, not from a paired device"); why != nil {
 		return nil, why
 	}

@@ -141,7 +141,8 @@ Start with the method and event shapes in
 \src{internal/frontend/rpc/types.go} and
 \src{internal/frontend/rpc/protocol.go}. Follow connection handling in
 \src{internal/frontend/rpc/server.go} to dispatch in
-\src{internal/frontend/rpc/sessions.go}, then the feature-specific handler:
+\src{internal/frontend/rpc/sessions.go} and the table of methods in
+\src{internal/frontend/rpc/methods.go}, then the feature-specific handler:
 sessions, workspaces, credentials, settings or runs. The daemon owns the
 session; the browser owns a view of it.
 

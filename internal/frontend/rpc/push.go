@@ -40,11 +40,7 @@ type showingParams struct {
 // says otherwise or disconnects. A console in a hidden tab, or on a phone
 // that is locked, keeps its connection and its subscriptions for a while, so
 // neither says that anybody is looking.
-func (s *server) showing(req request, client *peer) (any, *rpcError) {
-	var p showingParams
-	if err := params(req.Params, &p, "id", "visible"); err != nil {
-		return nil, err
-	}
+func (s *server) showing(p showingParams, client *peer) (any, *rpcError) {
 	s.watch.mu.Lock()
 	defer s.watch.mu.Unlock()
 	if s.watch.windows == nil {

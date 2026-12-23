@@ -146,93 +146,83 @@ func describeWorkspace(list []config.Registered, r config.Registered) workspaceI
 	return info
 }
 
-func (s *server) workspaces(req request, _ *peer) (any, *rpcError) {
-	registry := config.RegistryFile(s.options.Paths)
-	switch req.Method {
-	case "workspace.list":
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		list, err := config.LoadRegistry(registry)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		result := []workspaceInfo{}
-		for _, r := range list {
-			result = append(result, describeWorkspace(list, r))
-		}
-		return result, nil
-	case "workspace.forgotten":
-		// The folders the console leaves out of its suggestions, a method of
-		// its own so that workspace.list keeps one result type and a console
-		// on an older daemon, which lacks it, still lists its workspaces.
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		forgotten, err := config.LoadForgotten(registry)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		if forgotten == nil {
-			forgotten = []string{}
-		}
-		return forgotten, nil
-	case "workspace.active":
-		// The folder the console last picked for a new task, which a window
-		// or tab that has not picked yet starts in. The window's console is
-		// on a new loopback port every launch (ADR 30), so the browser's own
-		// memory cannot carry the pick across a restart; the daemon's can.
-		var p workspaceActiveParams
-		if err := params(req.Params, &p, "path"); err != nil {
-			return nil, err
-		}
-		last := config.LastWorkspaceFile(s.options.Paths)
-		if p.Path == "" {
-			folder, err := config.LoadLastWorkspace(last)
-			if err != nil {
-				return nil, failure(-32000, err.Error())
-			}
-			return workspaceActiveResult{Path: folder}, nil
-		}
-		if err := absolute("path", p.Path); err != nil {
-			return nil, err
-		}
-		p.Path = config.CanonicalPath(p.Path)
-		if info, err := os.Stat(p.Path); err != nil || !info.IsDir() {
-			return nil, failure(-32602, "path must be an existing folder")
-		}
-		if err := config.SaveLastWorkspace(last, p.Path); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return workspaceActiveResult(p), nil
-	case "workspace.remove":
-		var p workspacePathParams
-		if err := params(req.Params, &p, "path"); err != nil {
-			return nil, err
-		}
-		if err := absolute("path", p.Path); err != nil {
-			return nil, err
-		}
-		p.Path = config.CanonicalPath(p.Path)
-		last := config.LastWorkspaceFile(s.options.Paths)
+func (s *server) workspaceList(_ struct{}, _ *peer) (any, *rpcError) {
+	list, err := config.LoadRegistry(config.RegistryFile(s.options.Paths))
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	result := []workspaceInfo{}
+	for _, r := range list {
+		result = append(result, describeWorkspace(list, r))
+	}
+	return result, nil
+}
+
+// workspaceForgotten answers workspace.forgotten: the folders the console
+// leaves out of its suggestions, a method of its own so that workspace.list
+// keeps one result type and a console on an older daemon, which lacks it,
+// still lists its workspaces.
+func (s *server) workspaceForgotten(_ struct{}, _ *peer) (any, *rpcError) {
+	forgotten, err := config.LoadForgotten(config.RegistryFile(s.options.Paths))
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if forgotten == nil {
+		forgotten = []string{}
+	}
+	return forgotten, nil
+}
+
+// workspaceActive answers workspace.active: the folder the console last picked
+// for a new task, which a window or tab that has not picked yet starts in. The
+// window's console is on a new loopback port every launch (ADR 30), so the
+// browser's own memory cannot carry the pick across a restart; the daemon's
+// can.
+func (s *server) workspaceActive(p workspaceActiveParams, _ *peer) (any, *rpcError) {
+	last := config.LastWorkspaceFile(s.options.Paths)
+	if p.Path == "" {
 		folder, err := config.LoadLastWorkspace(last)
 		if err != nil {
 			return nil, failure(-32000, err.Error())
 		}
-		if folder == p.Path {
-			if err := config.SaveLastWorkspace(last, ""); err != nil {
-				return nil, failure(-32000, err.Error())
-			}
-		}
-		if err := config.RemoveRegistered(registry, p.Path); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return struct{}{}, nil
+		return workspaceActiveResult{Path: folder}, nil
 	}
-	var p workspaceSaveParams
-	if err := params(req.Params, &p, "path", "name", "mounts", "earlier_tasks", "label"); err != nil {
+	if err := absolute("path", p.Path); err != nil {
 		return nil, err
 	}
+	p.Path = config.CanonicalPath(p.Path)
+	if info, err := os.Stat(p.Path); err != nil || !info.IsDir() {
+		return nil, failure(-32602, "path must be an existing folder")
+	}
+	if err := config.SaveLastWorkspace(last, p.Path); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return workspaceActiveResult(p), nil
+}
+
+func (s *server) workspaceRemove(p workspacePathParams, _ *peer) (any, *rpcError) {
+	if err := absolute("path", p.Path); err != nil {
+		return nil, err
+	}
+	p.Path = config.CanonicalPath(p.Path)
+	last := config.LastWorkspaceFile(s.options.Paths)
+	folder, err := config.LoadLastWorkspace(last)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if folder == p.Path {
+		if err := config.SaveLastWorkspace(last, ""); err != nil {
+			return nil, failure(-32000, err.Error())
+		}
+	}
+	if err := config.RemoveRegistered(config.RegistryFile(s.options.Paths), p.Path); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return struct{}{}, nil
+}
+
+func (s *server) workspaceSave(p workspaceSaveParams, _ *peer) (any, *rpcError) {
+	registry := config.RegistryFile(s.options.Paths)
 	if err := s.folder("path", p.Path); err != nil {
 		return nil, err
 	}
@@ -280,11 +270,7 @@ func (s *server) workspaces(req request, _ *peer) (any, *rpcError) {
 // whatever browser and address it is in. It only preselects:
 // session.open checks each choice again, and refuses to a paired device the
 // ones that are this computer's, so a device does not keep them either.
-func (s *server) newTaskLast(req request, client *peer) (any, *rpcError) {
-	var p newTaskLastParams
-	if err := params(req.Params, &p, "choices"); err != nil {
-		return nil, err
-	}
+func (s *server) newTaskLast(p newTaskLastParams, client *peer) (any, *rpcError) {
 	file := config.NewTaskFile(s.options.Paths)
 	if p.Choices == nil {
 		choices, err := config.LoadNewTask(file)
@@ -318,40 +304,30 @@ func (s *server) newTaskLast(req request, client *peer) (any, *rpcError) {
 	return *p.Choices, nil
 }
 
-func (s *server) versions(req request, client *peer) (any, *rpcError) {
-	if req.Method == "versions.diff" {
-		return s.versionDiff(req)
+func (s *server) versionList(p versionsParams, _ *peer) (any, *rpcError) {
+	root := config.CanonicalPath(p.Repo)
+	store, known := s.versionStore(root)
+	if !filepath.IsAbs(p.Repo) || !known {
+		return nil, failure(-32602, "repo must be a folder nodwyn works in")
 	}
-	if req.Method == "versions.list" {
-		var p versionsParams
-		if err := params(req.Params, &p, "repo", "path"); err != nil {
-			return nil, err
-		}
-		root := config.CanonicalPath(p.Repo)
-		store, known := s.versionStore(root)
-		if !filepath.IsAbs(p.Repo) || !known {
-			return nil, failure(-32602, "repo must be a folder nodwyn works in")
-		}
-		if reason := RootRefusal(s.options.Paths, root); reason != "" {
-			return nil, failure(-32602, reason)
-		}
-		abs := p.Path
-		if !filepath.IsAbs(abs) {
-			abs = filepath.Join(p.Repo, abs)
-		}
-		list, err := prim.ListVersions(store, config.CanonicalPath(abs))
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		if list == nil {
-			list = []prim.Version{}
-		}
-		return list, nil
+	if reason := RootRefusal(s.options.Paths, root); reason != "" {
+		return nil, failure(-32602, reason)
 	}
-	var p restoreParams
-	if err := params(req.Params, &p, "id", "path", "hash"); err != nil {
-		return nil, err
+	abs := p.Path
+	if !filepath.IsAbs(abs) {
+		abs = filepath.Join(p.Repo, abs)
 	}
+	list, err := prim.ListVersions(store, config.CanonicalPath(abs))
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if list == nil {
+		list = []prim.Version{}
+	}
+	return list, nil
+}
+
+func (s *server) restore(p restoreParams, client *peer) (any, *rpcError) {
 	owned, rerr := s.idle(p.ID, "restoring a file")
 	if rerr != nil {
 		return nil, rerr
@@ -365,11 +341,7 @@ func (s *server) versions(req request, client *peer) (any, *rpcError) {
 
 // undoTurn puts a task's workspace back as it was before one of its turns
 // (ADR 65), as the person at the client asks.
-func (s *server) undoTurn(req request, client *peer) (any, *rpcError) {
-	var p undoTurnParams
-	if err := params(req.Params, &p, "id", "turn", "redo"); err != nil {
-		return nil, err
-	}
+func (s *server) undoTurn(p undoTurnParams, client *peer) (any, *rpcError) {
 	owned, rerr := s.idle(p.ID, "undoing a turn")
 	if rerr != nil {
 		return nil, rerr
@@ -381,11 +353,7 @@ func (s *server) undoTurn(req request, client *peer) (any, *rpcError) {
 	return inspectionStarted{operation}, nil
 }
 
-func (s *server) versionDiff(req request) (any, *rpcError) {
-	var p versionDiffParams
-	if err := params(req.Params, &p, "repo", "path", "hash"); err != nil {
-		return nil, err
-	}
+func (s *server) versionDiff(p versionDiffParams, _ *peer) (any, *rpcError) {
 	root := config.CanonicalPath(p.Repo)
 	store, known := s.versionStore(root)
 	if !filepath.IsAbs(p.Repo) || !known {
@@ -521,11 +489,7 @@ type worktreeReviewParams struct {
 // denylist keeps from the model. Git runs without the lifecycle lock, as it
 // does when a worktree is made, so a large branch does not hold every other
 // method.
-func (s *server) worktreeDiff(req request, _ *peer) (any, *rpcError) {
-	var p worktreeDiffParams
-	if err := params(req.Params, &p, "id"); err != nil {
-		return nil, err
-	}
+func (s *server) worktreeDiff(p worktreeDiffParams, _ *peer) (any, *rpcError) {
 	owned, ok := s.sessions[p.ID]
 	if !ok {
 		return nil, failure(-32002, "Session is not open in this daemon")
@@ -563,11 +527,7 @@ func (s *server) worktreeDiff(req request, _ *peer) (any, *rpcError) {
 // user sends that as a message. The comments are numbered in the order of the
 // file and line they are on, grouped under their file, whatever order they
 // were written in.
-func (s *server) worktreeReview(req request, _ *peer) (any, *rpcError) {
-	var p worktreeReviewParams
-	if err := params(req.Params, &p, "id", "comments", "note"); err != nil {
-		return nil, err
-	}
+func (s *server) worktreeReview(p worktreeReviewParams, _ *peer) (any, *rpcError) {
 	if len(p.Comments) == 0 {
 		return nil, failure(-32602, "comments must hold at least one comment")
 	}
@@ -622,11 +582,7 @@ type attachParams struct {
 // attach adds a local file to an idle session's conversation. The path is
 // read with the daemon's authority, which is the connecting user's; the
 // browser bridge never forwards a path a page chose (it stages uploads).
-func (s *server) attach(req request, client *peer) (any, *rpcError) {
-	var p attachParams
-	if err := params(req.Params, &p, "id", "path", "name"); err != nil {
-		return nil, err
-	}
+func (s *server) attach(p attachParams, client *peer) (any, *rpcError) {
 	if err := absolute("path", p.Path); err != nil {
 		return nil, err
 	}

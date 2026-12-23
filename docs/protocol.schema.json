@@ -4352,8 +4352,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -4601,8 +4600,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -4943,8 +4941,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -4974,8 +4971,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -5434,9 +5430,7 @@
         "params": {
           "allOf": [
             {
-              "properties": {},
-              "required": [],
-              "type": "object"
+              "$ref": "#/$defs/rpc.modelsStatusParams"
             }
           ],
           "unevaluatedProperties": false
@@ -5474,8 +5468,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -5505,8 +5498,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -6778,8 +6770,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -7245,8 +7236,7 @@
       },
       "required": [
         "jsonrpc",
-        "method",
-        "params"
+        "method"
       ],
       "type": "object"
     },
@@ -9492,6 +9482,15 @@
         "server",
         "model"
       ],
+      "type": "object"
+    },
+    "rpc.modelsStatusParams": {
+      "properties": {
+        "fresh": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
       "type": "object"
     },
     "rpc.nameParams": {

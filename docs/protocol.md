@@ -1109,7 +1109,8 @@ CI's per-commit acceptance job enforces the contract.
 
 `internal/frontend/rpc/socket.go` owns endpoint setup; `server.go` owns
 connections and shutdown; `protocol.go` decodes envelopes and preserves reply
-IDs; `sessions.go` serializes lifecycle operations and owns the session map.
+IDs; `methods.go` has every method with its handler, its parameters and its
+result; `sessions.go` serializes lifecycle operations and owns the session map.
 `peer.go` owns each bounded output queue and its sole socket writer. `events.go`
 owns live subscriptions, with a lock independent of lifecycle operations so
 closing a session can keep draining events. Prompt state is not duplicated in
@@ -1121,7 +1122,7 @@ including final event delivery, before closing the channel and writer.
 
 `identity*.go` reads platform peer credentials; `approvals.go` passes attributed
 replies to the core facade. It owns neither pending prompts nor policy changes.
-`schema.go` derives documentation from wire types. U2's local Unix transport is
+`schema.go` derives documentation from the table in `methods.go`. U2's local Unix transport is
 implemented; its clients are line mode, the browser console and app window
 (U3), the iPhone app, and `nodwyn run` (U4). Optional TCP remains future work.
 

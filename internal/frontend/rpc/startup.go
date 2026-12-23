@@ -59,21 +59,22 @@ func (s *server) startupState() startupState {
 	return state
 }
 
-// startupMethod answers startup.read and startup.write. Both are this
-// computer's: what starts at its login is its setup (ADR 30).
-func (s *server) startupMethod(req request, client *peer) (any, *rpcError) {
-	if why := client.refuseDevice("Starting at login is set on this computer, not from a paired device"); why != nil {
+// loginIsHere refuses startup.read and startup.write to a paired device: what
+// starts at this computer's login is its setup (ADR 30).
+func loginIsHere(client *peer) *rpcError {
+	return client.refuseDevice("Starting at login is set on this computer, not from a paired device")
+}
+
+func (s *server) startupRead(_ struct{}, client *peer) (any, *rpcError) {
+	if why := loginIsHere(client); why != nil {
 		return nil, why
 	}
-	if req.Method == "startup.read" {
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		return s.startupState(), nil
-	}
-	var p startupParams
-	if err := params(req.Params, &p, "on"); err != nil {
-		return nil, err
+	return s.startupState(), nil
+}
+
+func (s *server) startupWrite(p startupParams, client *peer) (any, *rpcError) {
+	if why := loginIsHere(client); why != nil {
+		return nil, why
 	}
 	if p.On == nil {
 		return nil, failure(-32602, "on is required")

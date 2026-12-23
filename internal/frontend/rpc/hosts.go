@@ -184,43 +184,36 @@ func hostOrigin(address string) (*url.URL, error) {
 	return &url.URL{Scheme: u.Scheme, Host: strings.ToLower(u.Host)}, nil
 }
 
-func (s *server) hostMethod(req request, client *peer) (any, *rpcError) {
-	// A link is this computer's authority on another host: a paired device
-	// that only answers here neither uses one nor makes one (ADR 54).
-	if why := client.refuseDevice("Other hosts are linked and reached from this computer, or from a device signed in with your passkey"); why != nil {
-		return nil, why
-	}
-	switch req.Method {
-	case "host.list":
-		hosts, err := s.readHosts()
-		if err != nil {
-			return nil, failure(-32000, err.Error())
+// fromHere is a handler for this computer alone. A link is its authority on
+// another host: a paired device that only answers here neither uses one nor
+// makes one (ADR 54).
+func fromHere[P any](handle handler[P]) handler[P] {
+	return func(s *server, p P, client *peer) (any, *rpcError) {
+		if why := client.refuseDevice("Other hosts are linked and reached from this computer, or from a device signed in with your passkey"); why != nil {
+			return nil, why
 		}
-		out := []hostInfo{}
-		for _, h := range hosts {
-			out = append(out, hostInfo{h, s.hostLocked(h.Name)})
-		}
-		return out, nil
-	case "host.link":
-		return s.hostLink(req)
-	case "host.unlink":
-		return s.hostUnlink(req)
-	case "host.connect":
-		return s.hostConnect(req, client)
-	case "host.attach":
-		return s.hostAttach(req)
+		return handle(s, p, client)
 	}
-	return nil, failure(-32601, "Method not found")
+}
+
+// hostList answers host.list: the linked hosts, and which of them wait for the
+// keychain.
+func (s *server) hostList(_ struct{}, _ *peer) (any, *rpcError) {
+	hosts, err := s.readHosts()
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	out := []hostInfo{}
+	for _, h := range hosts {
+		out = append(out, hostInfo{h, s.hostLocked(h.Name)})
+	}
+	return out, nil
 }
 
 // hostLink answers host.link: it pairs this computer with the host's console
 // as a device named as, with an invitation made there, and keeps the cookie
 // it sets in the keychain, bound to the host's name.
-func (s *server) hostLink(req request) (any, *rpcError) {
-	var p hostLinkParams
-	if err := params(req.Params, &p, "name", "address", "as", "invite"); err != nil {
-		return nil, err
-	}
+func (s *server) hostLink(p hostLinkParams, _ *peer) (any, *rpcError) {
 	switch {
 	case !linkName.MatchString(p.Name):
 		return nil, failure(-32602, "name the host with lower-case letters, digits, dots or dashes (at most 32), such as workshop")
@@ -408,11 +401,7 @@ const maxRelayed = 16 << 20
 
 // hostConnect answers host.connect: it dials the host, and after its reply
 // the connection relays the console's messages to it and its messages back.
-func (s *server) hostConnect(req request, client *peer) (any, *rpcError) {
-	var p hostNameParams
-	if err := params(req.Params, &p, "name"); err != nil {
-		return nil, err
-	}
+func (s *server) hostConnect(p hostNameParams, client *peer) (any, *rpcError) {
 	h, why := s.host(p.Name)
 	if why != nil {
 		return nil, why
@@ -476,11 +465,7 @@ func relayLink(ctx context.Context, ws *websocket.Conn, lines *bufio.Scanner, cl
 // hostUnlink answers host.unlink: it asks the host to forget this computer,
 // then forgets the link's token, its binding rows and its line in
 // hosts.toml.
-func (s *server) hostUnlink(req request) (any, *rpcError) {
-	var p hostNameParams
-	if err := params(req.Params, &p, "name"); err != nil {
-		return nil, err
-	}
+func (s *server) hostUnlink(p hostNameParams, _ *peer) (any, *rpcError) {
 	h, why := s.host(p.Name)
 	if why != nil {
 		return nil, why
@@ -565,11 +550,7 @@ const maxAttached = 20 << 20
 // hostAttach answers host.attach: it sends a file the console staged on this
 // computer to a task on the host, through the host's console, which attaches
 // it there as its own console would, and returns what that answered.
-func (s *server) hostAttach(req request) (any, *rpcError) {
-	var p hostAttachParams
-	if err := params(req.Params, &p, "name", "id", "path", "file"); err != nil {
-		return nil, err
-	}
+func (s *server) hostAttach(p hostAttachParams, _ *peer) (any, *rpcError) {
 	h, why := s.host(p.Name)
 	if why != nil {
 		return nil, why

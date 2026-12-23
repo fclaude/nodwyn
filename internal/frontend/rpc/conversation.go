@@ -11,11 +11,7 @@ type logContextParams struct {
 	Seq uint64 `json:"seq"`
 }
 
-func (s *server) searchConversation(req request, _ *peer) (any, *rpcError) {
-	var p conversationSearchParams
-	if err := params(req.Params, &p, "id", "query", "scope", "limit"); err != nil {
-		return nil, err
-	}
+func (s *server) searchConversation(p conversationSearchParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" {
 		return nil, failure(-32602, "id is required")
 	}
@@ -39,11 +35,7 @@ func (s *server) searchConversation(req request, _ *peer) (any, *rpcError) {
 	}
 	return result, nil
 }
-func (s *server) readContext(req request, _ *peer) (any, *rpcError) {
-	var p logContextParams
-	if err := params(req.Params, &p, "id", "seq"); err != nil {
-		return nil, err
-	}
+func (s *server) readContext(p logContextParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" || p.Seq == 0 {
 		return nil, failure(-32602, "id and seq are required")
 	}

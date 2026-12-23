@@ -153,161 +153,171 @@ type credentialAuthorizeParams struct {
 	RevokeURL    string   `json:"revoke_url,omitempty"`
 }
 
-func (s *server) credentialsMethod(req request, _ *peer) (any, *rpcError) {
-	switch req.Method {
-	case "credentials.list":
-		if err := params(req.Params, &struct{}{}); err != nil {
-			return nil, err
-		}
-		return s.credentials(), nil
-	case "credentials.authorize":
-		return s.authorize(req)
-	case "credentials.authorize.finish":
-		return s.finishAuthorization(req)
-	}
-	store := s.options.Keychain
-	if store == nil {
+// credentialList answers credentials.list.
+func (s *server) credentialList(_ struct{}, _ *peer) (any, *rpcError) { return s.credentials(), nil }
+
+// openKeychain is the open keychain, or why there is none.
+func (s *server) openKeychain() (*keychain.Store, *rpcError) {
+	if s.options.Keychain == nil {
 		return nil, failure(-32000, "Unlock or create the keychain first")
 	}
-	switch req.Method {
-	case "credentials.add":
-		var p credentialAddParams
-		if err := params(req.Params, &p, "class", "value", "dest", "methods", "position"); err != nil {
+	return s.options.Keychain, nil
+}
+
+// credentialAdd answers credentials.add: it stores a credential and, given a
+// destination, allows it there.
+func (s *server) credentialAdd(p credentialAddParams, _ *peer) (any, *rpcError) {
+	store, locked := s.openKeychain()
+	if locked != nil {
+		return nil, locked
+	}
+	value := []byte(p.Value)
+	defer clear(value)
+	if !keychain.ValidClass(p.Class) {
+		return nil, failure(-32602, keychain.BadClass)
+	}
+	if len(value) == 0 {
+		return nil, failure(-32602, "The value is empty")
+	}
+	var rows []binding.Binding
+	if p.Dest != "" || len(p.Methods) > 0 || p.Position != "" {
+		var err *rpcError
+		if rows, err = exactRows(p.Class, p.Dest, p.Methods, p.Position, nil); err != nil {
 			return nil, err
 		}
-		value := []byte(p.Value)
-		defer clear(value)
-		if !keychain.ValidClass(p.Class) {
-			return nil, failure(-32602, keychain.BadClass)
-		}
-		if len(value) == 0 {
-			return nil, failure(-32602, "The value is empty")
-		}
-		var rows []binding.Binding
-		if p.Dest != "" || len(p.Methods) > 0 || p.Position != "" {
-			var err *rpcError
-			if rows, err = exactRows(p.Class, p.Dest, p.Methods, p.Position, nil); err != nil {
-				return nil, err
-			}
-		}
-		// A change waits for the keychain's file lock, which a token refresh
-		// holds across its request to the provider: not under the lifecycle lock.
-		var h *scheme.Handle
+	}
+	// A change waits for the keychain's file lock, which a token refresh
+	// holds across its request to the provider: not under the lifecycle lock.
+	var h *scheme.Handle
+	var err error
+	s.slow("", func() { h, err = store.Add(p.Class, value) })
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if err := s.appendRows(rows); err != nil {
+		return nil, failure(-32000, fmt.Sprintf("Stored %s (%s), but did not allow it for %s: %v", p.Class, h.ID, p.Dest, err))
+	}
+	return s.credentials(), nil
+}
+
+// credentialReplace answers credentials.replace: the same credential, another
+// value.
+func (s *server) credentialReplace(p credentialReplaceParams, _ *peer) (any, *rpcError) {
+	store, locked := s.openKeychain()
+	if locked != nil {
+		return nil, locked
+	}
+	value := []byte(p.Value)
+	defer clear(value)
+	if len(value) == 0 {
+		return nil, failure(-32602, "The value is empty")
+	}
+	var err error
+	s.slow("", func() { err = store.Replace(p.ID, value) })
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return s.credentials(), nil
+}
+
+// credentialRemove answers credentials.remove, revoking the credential at its
+// provider first when asked to.
+func (s *server) credentialRemove(p credentialRemoveParams, _ *peer) (any, *rpcError) {
+	store, locked := s.openKeychain()
+	if locked != nil {
+		return nil, locked
+	}
+	in, err := store.Info(p.ID)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	revoked := false
+	if p.Revoke {
+		// The provider is asked without the lifecycle lock: it may take the
+		// whole timeout to answer.
 		var err error
-		s.slow("", func() { h, err = store.Add(p.Class, value) })
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		if err := s.appendRows(rows); err != nil {
-			return nil, failure(-32000, fmt.Sprintf("Stored %s (%s), but did not allow it for %s: %v", p.Class, h.ID, p.Dest, err))
-		}
-		return s.credentials(), nil
-	case "credentials.replace":
-		var p credentialReplaceParams
-		if err := params(req.Params, &p, "id", "value"); err != nil {
-			return nil, err
-		}
-		value := []byte(p.Value)
-		defer clear(value)
-		if len(value) == 0 {
-			return nil, failure(-32602, "The value is empty")
-		}
-		var err error
-		s.slow("", func() { err = store.Replace(p.ID, value) })
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return s.credentials(), nil
-	case "credentials.remove":
-		var p credentialRemoveParams
-		if err := params(req.Params, &p, "id", "revoke"); err != nil {
-			return nil, err
-		}
-		in, err := store.Info(p.ID)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		revoked := false
-		if p.Revoke {
-			// The provider is asked without the lifecycle lock: it may take the
-			// whole timeout to answer.
-			var err error
-			s.slow("", func() {
-				ctx, cancel := context.WithTimeout(s.base(), 15*time.Second)
-				defer cancel()
-				revoked, err = store.Revoke(ctx, p.ID)
-			})
-			if err != nil {
-				// The command line's way out is --local; here it is a
-				// removal without revoking.
-				msg := strings.Replace(err.Error(), "delete it with --local to drop it anyway", "remove it without revoking to drop it anyway", 1)
-				return nil, failure(-32000, msg)
-			}
-		} else {
-			var err error
-			s.slow("", func() { err = store.Delete(p.ID) })
-			if err != nil {
-				return nil, failure(-32000, err.Error())
-			}
-		}
-		// The class's rows go with its credential, so the next credential
-		// given the class does not inherit what this one was allowed; a
-		// keychain made before a class named one credential may still hold
-		// another, which keeps them.
-		if store.HandleForClass(in.Class) == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		s.slow("", func() {
+			ctx, cancel := context.WithTimeout(s.base(), 15*time.Second)
 			defer cancel()
-			if _, err := binding.RemoveClass(ctx, s.options.Paths.Bindings, in.Class); err != nil {
-				return nil, failure(-32000, "the credential is removed, but its rows in bindings.toml are not: "+err.Error())
-			}
-			if err := s.reloadBindings(); err != nil {
-				return nil, failure(-32000, err.Error())
-			}
+			revoked, err = store.Revoke(ctx, p.ID)
+		})
+		if err != nil {
+			// The command line's way out is --local; here it is a
+			// removal without revoking.
+			msg := strings.Replace(err.Error(), "delete it with --local to drop it anyway", "remove it without revoking to drop it anyway", 1)
+			return nil, failure(-32000, msg)
 		}
-		return credentialRemoved{Revoked: revoked, List: s.credentials()}, nil
-	case "credentials.bind":
-		var p credentialBindParams
-		if err := params(req.Params, &p, "id", "dest", "methods", "position"); err != nil {
-			return nil, err
-		}
-		in, err := store.Info(p.ID)
+	} else {
+		var err error
+		s.slow("", func() { err = store.Delete(p.ID) })
 		if err != nil {
 			return nil, failure(-32000, err.Error())
 		}
-		// An OAuth2 credential is allowed with the scopes it was granted, so
-		// a broader token for the same class is not.
-		rows, rpcErr := exactRows(in.Class, p.Dest, p.Methods, p.Position, in.Scopes)
-		if rpcErr != nil {
-			return nil, rpcErr
-		}
-		if err := s.appendRows(rows); err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		return s.credentials(), nil
-	case "credentials.unbind":
-		var p credentialUnbindParams
-		if err := params(req.Params, &p, "id", "dest", "positions", "scopes"); err != nil {
-			return nil, err
-		}
-		in, err := store.Info(p.ID)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
+	}
+	// The class's rows go with its credential, so the next credential
+	// given the class does not inherit what this one was allowed; a
+	// keychain made before a class named one credential may still hold
+	// another, which keeps them.
+	if store.HandleForClass(in.Class) == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		n, err := binding.RemoveExact(ctx, s.options.Paths.Bindings, in.Class, p.Dest, p.Positions, p.Scopes)
-		if err != nil {
-			return nil, failure(-32000, err.Error())
-		}
-		if n == 0 {
-			return nil, failure(-32000, fmt.Sprintf("bindings.toml has no row allowing %s at %s as %s: it may have changed since the page was drawn", in.Class, p.Dest, strings.Join(p.Positions, ", ")))
+		if _, err := binding.RemoveClass(ctx, s.options.Paths.Bindings, in.Class); err != nil {
+			return nil, failure(-32000, "the credential is removed, but its rows in bindings.toml are not: "+err.Error())
 		}
 		if err := s.reloadBindings(); err != nil {
 			return nil, failure(-32000, err.Error())
 		}
-		return s.credentials(), nil
 	}
-	return nil, failure(-32601, "Method not found")
+	return credentialRemoved{Revoked: revoked, List: s.credentials()}, nil
+}
+
+// credentialBind answers credentials.bind: it allows a credential at one more
+// host.
+func (s *server) credentialBind(p credentialBindParams, _ *peer) (any, *rpcError) {
+	store, locked := s.openKeychain()
+	if locked != nil {
+		return nil, locked
+	}
+	in, err := store.Info(p.ID)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	// An OAuth2 credential is allowed with the scopes it was granted, so
+	// a broader token for the same class is not.
+	rows, rpcErr := exactRows(in.Class, p.Dest, p.Methods, p.Position, in.Scopes)
+	if rpcErr != nil {
+		return nil, rpcErr
+	}
+	if err := s.appendRows(rows); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return s.credentials(), nil
+}
+
+// credentialUnbind answers credentials.unbind: it takes back what one row of
+// bindings.toml allows.
+func (s *server) credentialUnbind(p credentialUnbindParams, _ *peer) (any, *rpcError) {
+	store, locked := s.openKeychain()
+	if locked != nil {
+		return nil, locked
+	}
+	in, err := store.Info(p.ID)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	n, err := binding.RemoveExact(ctx, s.options.Paths.Bindings, in.Class, p.Dest, p.Positions, p.Scopes)
+	if err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	if n == 0 {
+		return nil, failure(-32000, fmt.Sprintf("bindings.toml has no row allowing %s at %s as %s: it may have changed since the page was drawn", in.Class, p.Dest, strings.Join(p.Positions, ", ")))
+	}
+	if err := s.reloadBindings(); err != nil {
+		return nil, failure(-32000, err.Error())
+	}
+	return s.credentials(), nil
 }
 
 // exactRows is one exact binding row per method, checked before anything
@@ -523,16 +533,12 @@ func (s *server) authorizationList() []authorizationInfo {
 // the outcome. Authorizing is a user action (ADR 24): this method is
 // offered to the console on this computer, and to a device with the person's
 // passkey after a touch, never to a tool.
-func (s *server) authorize(req request) (any, *rpcError) {
-	var p credentialAuthorizeParams
-	if err := params(req.Params, &p, "id", "class", "provider", "client_id", "client_secret", "scopes", "auth_url", "token_url", "revoke_url"); err != nil {
-		return nil, err
-	}
+func (s *server) authorize(p credentialAuthorizeParams, _ *peer) (any, *rpcError) {
 	secret := p.ClientSecret
 	p.ClientSecret = ""
-	store := s.options.Keychain
-	if store == nil {
-		return nil, failure(-32000, "Unlock or create the keychain first")
+	store, locked := s.openKeychain()
+	if locked != nil {
+		return nil, locked
 	}
 	waiting := 0
 	for _, a := range s.authorizations {
@@ -667,11 +673,7 @@ type credentialFinishParams struct {
 // authorization waiting, so a mistyped address can be pasted again. The
 // address carries the authorization code, which is useless without the
 // verifier that stays in the daemon; it is never logged.
-func (s *server) finishAuthorization(req request) (any, *rpcError) {
-	var p credentialFinishParams
-	if err := params(req.Params, &p, "id", "url"); err != nil {
-		return nil, err
-	}
+func (s *server) finishAuthorization(p credentialFinishParams, _ *peer) (any, *rpcError) {
 	a, ok := s.authorizations[p.ID]
 	if !ok || !a.ended.IsZero() {
 		return nil, failure(-32000, "That authorization is not waiting any more: start it again")

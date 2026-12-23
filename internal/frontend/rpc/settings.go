@@ -156,11 +156,7 @@ func splitSetting(name string) (table, key string) {
 // Tasks already open keep what they started with, except "Don't ask": a
 // person who takes the switch away takes it from every open task too, so
 // none goes on approving everything after Settings says nothing may.
-func (s *server) settingsWrite(req request, client *peer) (any, *rpcError) {
-	var p settingsWriteParams
-	if err := params(req.Params, &p, "set"); err != nil {
-		return nil, err
-	}
+func (s *server) settingsWrite(p settingsWriteParams, client *peer) (any, *rpcError) {
 	if len(p.Set) == 0 {
 		return nil, failure(-32602, "set must name at least one setting")
 	}
