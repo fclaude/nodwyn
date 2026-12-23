@@ -132,7 +132,6 @@
       "TestChangedOrMissingImageIsSaidSo": 2.09,
       "TestChangingTheEffortBetweenTurns": 2.53,
       "TestCheckScriptIsATestNotAChange": 2.99,
-      "TestCheckpointRedactsEventAndHistory": 2.23,
       "TestChoosingCommandsAnswersTheQuestionWaiting": 3.82,
       "TestChoosingTheJudgeAgainAsksIt": 1.35,
       "TestCleanNameCutsLongNames": 0.0,

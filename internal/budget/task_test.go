@@ -7,8 +7,7 @@ import (
 )
 
 // A task's limits are its own and none unless set (ADR 49, amended
-// 2026-10-27): each is one number, so a turn stops at it without a
-// checkpoint, and a change is within the old limits only when it adds or
+// 2026-10-27): each is one number, and a change is within the old limits only when it adds or
 // lowers one.
 func TestTaskLimits(t *testing.T) {
 	for _, bad := range []Task{{ToolCalls: -1}, {Tokens: -5}, {Actions: -1}, {Wall: -1}, {Cost: -1}, {Cost: math.NaN()}, {Cost: math.Inf(1)}, {Cost: 1e-9}} {
@@ -20,7 +19,7 @@ func TestTaskLimits(t *testing.T) {
 		t.Fatalf("no limits refused: %v", err)
 	}
 	limits := Task{ToolCalls: 3, Wall: int64(time.Minute), Cost: 2.5}.Limits()
-	want := Limits{ToolCalls: Limit{3, 3}, Wall: Limit{int64(time.Minute), int64(time.Minute)}, Cost: Limit{2_500_000, 2_500_000}}
+	want := Limits{ToolCalls: 3, Wall: int64(time.Minute), Cost: 2_500_000}
 	if limits != want {
 		t.Fatalf("limits %+v, want %+v", limits, want)
 	}

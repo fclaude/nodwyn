@@ -82,7 +82,7 @@ func (s *Session) startTurn(work func(context.Context) error) error {
     }
     limits, err := s.opts.Config.Budget.Limits(s.opts.Config.Loop.MaxToolCalls)
     // ...
-    ctx, _, cancel := budget.Start(context.Background(), limits, s.confirmBudget)
+    ctx, _, cancel := budget.Start(context.Background(), limits)
     s.busy = true
     s.turnCancel = cancel
     s.turns.Add(1)
@@ -205,7 +205,7 @@ func (l *Loop) Turn(ctx context.Context, request string) error {
         return surfaced(ctx, err)
     }
     if l.turn.budget != nil {
-        return l.turn.budget.Finish(ctx)
+        return l.turn.budget.Check(ctx)
     }
     return nil
 }
@@ -298,7 +298,7 @@ if ep, err := l.endpoint(name); err == nil {
 cost, _ := llm.Cost(resp.Usage, rates)
 if t.budget != nil {
     t.budget.AddTokens(resp.Usage.PromptTokens, resp.Usage.OutputTokens)
-    t.budget.AddSpend(cost, resp.Usage.CachedTokens)
+    t.budget.AddSpend(cost)
 }
 t.expect(resp.Message.ToolCalls)
 return replyValue(resp, cost), nil
@@ -625,9 +625,7 @@ func (g turnGate) Before(ctx context.Context, p *scheme.Prim, args []scheme.Valu
     if !p.Meta.Irreversible {
         return t.Check(ctx)
     }
-    path, _ := guard.WritePath(p, args)
-    command := strings.Join(guard.CommandArgs(p, args), " ")
-    return t.Action(ctx, path, command)
+    return t.Action(ctx)
 }
 \end{go}
 

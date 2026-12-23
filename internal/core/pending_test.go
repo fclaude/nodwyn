@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/guard"
 )
@@ -16,7 +15,7 @@ func TestPendingPromptsUseCurrentStateAndRedact(t *testing.T) {
 	const canary = "sk-ant-abcdefgh1234"
 	s := &Session{
 		prompts: map[string]pendingConfirmation{
-			"p2": {checkpoint: &pendingCheckpoint{info: budget.Checkpoint{Dimension: "actions", State: budget.State{Commands: []string{"echo " + canary}}}, reply: make(chan checkpointReply, 1)}},
+			"p2": {choice: &pendingChoice{title: "a choice", reasons: []string{"echo " + canary}, options: []event.ChoiceOption{{Key: "n"}}, reply: make(chan choiceReply, 1)}},
 			"p1": {prompt: guard.Prompt{Detail: "contains " + canary, Egress: &guard.EgressScope{Class: "service", Host: canary, Method: "POST", Position: "body"}}, reply: make(chan guard.Approval, 1)},
 		},
 		secrets: map[string]pendingSecret{"s3": {class: "test", reply: make(chan secretReply, 1)}},
@@ -25,7 +24,7 @@ func TestPendingPromptsUseCurrentStateAndRedact(t *testing.T) {
 	if err != nil || len(pending) != 3 {
 		t.Fatal(pending, err)
 	}
-	if pending[0].Kind != event.PromptConfirm || pending[1].Kind != event.PromptCheckpoint || pending[2].Kind != event.PromptSecret {
+	if pending[0].Kind != event.PromptConfirm || pending[1].Kind != event.PromptChoice || pending[2].Kind != event.PromptSecret {
 		t.Fatal("unstable prompt order", pending)
 	}
 	raw, err := json.Marshal(pending)
@@ -41,9 +40,9 @@ func TestPendingPromptsUseCurrentStateAndRedact(t *testing.T) {
 	if s.prompts["p1"].prompt.Egress.Class != "service" {
 		t.Fatal("snapshot mutated pending scope")
 	}
-	// Snapshots must not alias mutable budget slices in the core's pending state.
-	pending[1].Payload.(event.Checkpoint).Checkpoint.State.Commands[0] = "changed"
-	if s.prompts["p2"].checkpoint.info.State.Commands[0] != "echo "+canary {
+	// Snapshots must not alias mutable slices in the core's pending state.
+	pending[1].Payload.(event.Choice).Reasons[0] = "changed"
+	if s.prompts["p2"].choice.reasons[0] != "echo "+canary {
 		t.Fatal("snapshot mutated core")
 	}
 	if err := s.Answer("p1", "n"); err != nil {

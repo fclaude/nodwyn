@@ -416,7 +416,7 @@ func driveUnattendedIn(t *testing.T, repo string, cfg config.Config, max int, yo
 		for ev := range s.Events() {
 			d.Observe(ev)
 			switch ev.Kind {
-			case event.PromptConfirm, event.PromptCheckpoint, event.PromptSecret:
+			case event.PromptConfirm, event.PromptSecret:
 				t.Errorf("an unattended run asked a person: %s %+v", ev.Kind, ev.Payload)
 			}
 		}

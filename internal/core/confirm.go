@@ -6,26 +6,24 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/log"
 )
 
 type pendingConfirmation struct {
-	ctx        context.Context
-	checkpoint *pendingCheckpoint
-	choice     *pendingChoice
-	prompt     guard.Prompt
-	reply      chan guard.Approval
+	ctx    context.Context
+	choice *pendingChoice
+	prompt guard.Prompt
+	reply  chan guard.Approval
 }
 
-// Answer is a one-time answer (y or n) or a budget choice, with no actor
+// Answer is a one-time answer (y or n) or a question's choice, with no actor
 // recorded. Widening authority is always an explicit operation,
 // CreateBinding, never a longer answer.
 func (s *Session) Answer(id, reply string) error { return s.answer(id, reply, "", "") }
 
-// AnswerFrom accepts only a one-time answer or a budget choice. Actor is set by
+// AnswerFrom accepts only what Answer does. Actor is set by
 // the frontend's authenticated transport, never by the model or request body.
 func (s *Session) AnswerFrom(id, reply, actor string) error {
 	if actor == "" {
@@ -46,18 +44,6 @@ func (s *Session) answer(id, reply, actor, scope string) error {
 			return fmt.Errorf("core: a question's answer is one of its choices")
 		}
 		return s.answerChoice(id, pending, reply, actor)
-	}
-	if pending.checkpoint != nil {
-		if scope != "" {
-			return fmt.Errorf("core: a checkpoint cannot grant tool approval")
-		}
-		choice, err := budget.ParseChoice(reply, pending.checkpoint.info)
-		if err != nil {
-			return err
-		}
-		delete(s.prompts, id)
-		pending.checkpoint.reply <- checkpointReply{choice: choice, actor: actor}
-		return nil
 	}
 	r := strings.ToLower(strings.TrimSpace(reply))
 	p := pending.prompt
@@ -108,10 +94,9 @@ func (s *Session) SetApproveAll(on bool, actor string) error {
 		return nil
 	}
 	// What the switch would answer now: an ordinary write or command
-	// waiting for a person, never a checkpoint, a choice or a spent
-	// context.
+	// waiting for a person, never a choice or a spent context.
 	answers := func(p pendingConfirmation) bool {
-		return p.checkpoint == nil && p.choice == nil && p.reply != nil && p.prompt.Ordinary() &&
+		return p.choice == nil && p.reply != nil && p.prompt.Ordinary() &&
 			(p.ctx == nil || p.ctx.Err() == nil)
 	}
 	// The record names the question whose wait the switch ends, as every

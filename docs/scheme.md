@@ -885,9 +885,8 @@ after the turn changed something has the loop call `(keep-passing)`: the host
 keeps the repository's changes as they are. If a hard limit or the progress
 guard then stops the turn, which no strategy can catch, the core puts the
 files back to that state, saves what they held after it, and says so in the
-log and in the turn's end (ADR 18, amended 2026-10-06). A turn that changed
-nothing keeps nothing, and a chat, a person's own stop or a soft limit put
-nothing back.
+log and in the turn's end (ADR 18 §5). A turn that changed
+nothing keeps nothing, and a chat or a person's own stop puts nothing back.
 Where `git-status` exists, git says whether anything changed, edits made
 through the shell included: a tracked file's status differs from the start
 of the turn, or the file tools wrote a file git now lists as new or listed

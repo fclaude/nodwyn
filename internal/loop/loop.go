@@ -424,7 +424,7 @@ func (l *Loop) withTurn(ctx context.Context, request string, work func(context.C
 		return surfaced(ctx, err)
 	}
 	if l.turn.budget != nil {
-		return l.turn.budget.Finish(ctx)
+		return l.turn.budget.Check(ctx)
 	}
 	return nil
 }

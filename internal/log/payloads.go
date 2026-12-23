@@ -549,14 +549,30 @@ type SessionLimits struct {
 	budget.Task
 }
 
-// TurnCheckpoint records a budget decision, including cancellation and the
-// unchanged hard ceiling. Text is redacted by the ordinary Record boundary.
+// TurnCheckpoint is an older log's: until 2026-10-27 a limit could ask, before
+// it stopped a turn, whether to go on, and this is the question and its
+// answer. Nothing writes one now (ADR 18 §2).
 type TurnCheckpoint struct {
-	Actor      string            `json:"actor,omitempty"`
-	PromptID   string            `json:"prompt_id,omitempty"`
-	Checkpoint budget.Checkpoint `json:"checkpoint"`
-	Choice     budget.Choice     `json:"choice"`
-	Error      string            `json:"error,omitempty"`
+	Actor      string `json:"actor,omitempty"`
+	PromptID   string `json:"prompt_id,omitempty"`
+	Checkpoint struct {
+		Dimension string          `json:"dimension"`
+		Used      int64           `json:"used"`
+		Limit     SoftLimit       `json:"limit"`
+		State     json.RawMessage `json:"state"` // what the turn had used
+	} `json:"checkpoint"`
+	Choice struct {
+		Continue bool  `json:"continue"`
+		Soft     int64 `json:"soft"`
+	} `json:"choice"`
+	Error string `json:"error,omitempty"`
+}
+
+// SoftLimit is one dimension's limits in a TurnCheckpoint: the one it asked
+// at, and the one that stops.
+type SoftLimit struct {
+	Soft int64 `json:"soft"`
+	Hard int64 `json:"hard"`
 }
 
 // TurnSnapshot records the workspace as it was before the turn that began at

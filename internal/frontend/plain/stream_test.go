@@ -2,7 +2,7 @@ package plain
 
 import (
 	"bytes"
-	"github.com/fclaude/nodwyn/internal/budget"
+	"encoding/json"
 	"github.com/fclaude/nodwyn/internal/log"
 	"strings"
 	"testing"
@@ -44,10 +44,11 @@ func TestChatStreamsAreIndependent(t *testing.T) {
 	}
 }
 
-func TestCheckpointReplayDoesNotPrompt(t *testing.T) {
+func TestAnOlderLogsCheckpointIsShown(t *testing.T) {
 	var history bytes.Buffer
 	w := log.New(&history, "checkpoint")
-	_, err := w.Append(log.KindTurnCheckpoint, log.TurnCheckpoint{Checkpoint: budget.Checkpoint{Dimension: "tool_calls", Used: 50, Limit: budget.Limit{Soft: 50, Hard: 500}}, Choice: budget.Choice{Continue: true, Soft: 100}})
+	// As a log from before 2026-10-27 has it: nothing writes one now.
+	_, err := w.Append(log.KindTurnCheckpoint, json.RawMessage(`{"actor":"terminal","checkpoint":{"dimension":"tool_calls","used":50,"limit":{"soft":50,"hard":500},"state":{"tool_calls":50,"files":["a"]}},"choice":{"continue":true,"soft":100}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestCheckpointReplayDoesNotPrompt(t *testing.T) {
 	}
 	var out bytes.Buffer
 	Replay(events, &out, false)
-	if !strings.Contains(out.String(), "continue=true, soft=100") || strings.Contains(out.String(), "continue?") {
+	if !strings.Contains(out.String(), "[checkpoint tool_calls: continue=true, soft=100]") {
 		t.Fatal(out.String())
 	}
 }

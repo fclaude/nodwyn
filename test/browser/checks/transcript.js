@@ -332,6 +332,23 @@ check(async () => {
       const wherePlain = fresh();
       read(wherePlain.t, "a.go");
       wherePlain.t.render({ kind: "turn.end", payload: { outcome: "hard_budget", error: "tool_calls budget reached" } });
+      // Details › Budget: each limit once, and an older log's question about
+      // one, which nothing asks now, still shown as it was recorded.
+      const { renderInspector } = await import("/inspectors.js");
+      const budgetPage = document.createElement("div");
+      renderInspector(budgetPage, "budget", {
+        info: { budgets: { tool_calls: { soft: 40, hard: 40 }, wall_ns: { soft: 0, hard: 0 }, cost: { soft: 2.5e6, hard: 2.5e6 } } },
+        events: [
+          { seq: 1, kind: "user.msg", payload: { text: "go" } },
+          { seq: 2, kind: "turn.checkpoint", payload: { checkpoint: { dimension: "tool_calls", used: 20, limit: { soft: 20, hard: 40 } }, choice: { continue: true, soft: 40 } } },
+          { seq: 3, kind: "turn.end", payload: { outcome: "completed" } },
+        ],
+      });
+      const budgetSaid = {
+        rows: [...budgetPage.querySelectorAll("tr")].map((r) => [...r.children].map((c) => c.textContent).join("|")),
+        old: [...budgetPage.querySelectorAll("details summary")].map((s) => s.textContent),
+        ended: budgetPage.textContent.includes("Turn end is recorded."),
+      };
       const whereSaid = { shown: whereShown, absent: !wherePlain.root.textContent.includes("Where it stopped") };
       const w = fresh();
       w.t.render({ kind: "worktree.create", payload: { branch: "nodwyn/a", base: "main", base_commit: "abcdef0", uncommitted: 3 } });
@@ -357,7 +374,7 @@ check(async () => {
       lost.t.render({ kind: "tool.result", payload: { id: "x", name: "fs-read", ok: false, error: "disk full", ms: 0 } });
       const stray = { outside: lost.root.querySelectorAll(".turn.agent > .audit.bad").length, summary: lost.root.querySelector(".audit.bad summary")?.textContent };
       for (const { t } of [a, b, c, d, e, f, g, w, sk, lost]) t.end();
-      out.foldExceptions = { command, readFailure, write, asking, answered, audit, other, stopped, whereSaid, worktree, skipped, stray };
+      out.foldExceptions = { command, readFailure, write, asking, answered, audit, other, stopped, whereSaid, budgetSaid, worktree, skipped, stray };
     }
 
     // Reads and commands that alternate keep their order: each read ends a
@@ -996,7 +1013,7 @@ check(async () => {
             page: { events: logs[params.id], through: logs[params.id].at(-1).seq, more: false },
             busy: false,
           };
-          if (method === "session.info") return { budgets: { wall_ns: { soft: 4 * 3600e9, hard: 8 * 3600e9 }, tool_calls: { soft: 5000, hard: 5000 }, tokens: { soft: 2000000, hard: 2000000 } } };
+          if (method === "session.info") return { budgets: { wall_ns: { soft: 8 * 3600e9, hard: 8 * 3600e9 }, tool_calls: { soft: 5000, hard: 5000 }, tokens: { soft: 2000000, hard: 2000000 } } };
           if (method === "session.unsubscribe") return {};
           throw new Error(`unexpected request: ${method}`);
         },
@@ -1353,6 +1370,7 @@ check(async () => {
   want(fx.other.open === false && fx.other.failed === "1 failed", `a failed call is counted on the closed row: ${JSON.stringify(fx.other)}`);
   want(fx.asking.open === false && fx.asking.what.includes("Waiting for your answer") && fx.answered.open === false && fx.answered.failed === "", `a question leaves the row closed, before and after the answer: ${JSON.stringify({ asking: fx.asking, answered: fx.answered })}`);
   want(fx.audit && fx.stopped, `an error and a stop at a limit stay outside the row: ${JSON.stringify(fx)}`);
+  want(fx.budgetSaid.rows.join(";") === "Dimension|Limit;tool_calls|40;wall|no limit;spend (whole task)|$2.50" && fx.budgetSaid.old.join() === "#2 · turn.checkpoint" && fx.budgetSaid.ended, `Details › Budget: each limit once, and an older log's question: ${JSON.stringify(fx.budgetSaid)}`);
   want(fx.whereSaid.shown && fx.whereSaid.absent, `a stopped turn says where it stopped, in view, and one with no where says nothing: ${JSON.stringify(fx.whereSaid)}`);
   want(fx.skipped.failed === "" && fx.skipped.outside === 0 && fx.skipped.bad === 0 && fx.skipped.notes.join("; ") === "2 calls skipped: this agent is out of rounds | fs-read\nfs-find; fs-edit skipped: an earlier call in this batch failed | fs-edit", `skipped calls are notes behind the row, said with their reason and not a failure, those in a row for one reason as one note: ${JSON.stringify(fx.skipped)}`);
   want(fx.stray.outside === 1 && fx.stray.summary === "fs-read failed", `a result without its call that failed is still said outside the row: ${JSON.stringify(fx.stray)}`);

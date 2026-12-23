@@ -8,7 +8,6 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/config"
-	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/logbuf"
@@ -92,18 +91,13 @@ func grep(id, pattern string) fake.Turn {
 	return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "index-grep", Args: map[string]any{"path": ".", "pattern": pattern}}}}
 }
 
-// spendOf reads what the log says: requests made, checkpoints asked about
-// spend, the last turn's outcome, and the notes.
-func spendOf(s *Session) (requests, checkpoints int, outcome string, notes []string) {
+// spendOf reads what the log says: requests made, the last turn's outcome, and
+// the notes.
+func spendOf(s *Session) (requests int, outcome string, notes []string) {
 	for _, ev := range s.EventsSoFar() {
 		switch ev.Kind {
 		case log.KindLLMResp:
 			requests++
-		case log.KindTurnCheckpoint:
-			var p log.TurnCheckpoint
-			if ev.Decode(&p) == nil && p.Checkpoint.Dimension == "cost" {
-				checkpoints++
-			}
 		case log.KindTurnEnd:
 			var p log.TurnEnd
 			ev.Decode(&p)
@@ -117,21 +111,20 @@ func spendOf(s *Session) (requests, checkpoints int, outcome string, notes []str
 	return
 }
 
-// The spend limit stops the turn at it, without asking first (ADR 49,
-// amended 2026-10-27); the next turn starts past it and stops before it
+// The spend limit stops the turn at it (ADR 18 §2); the next turn starts past it and stops before it
 // asks the model anything.
 func TestSpendLimitStopsTheTask(t *testing.T) {
 	t.Parallel()
 	s, _, _ := spendRig(t, 2, true, grep("1", "a"), grep("2", "b"), grep("3", "c"), grep("4", "d"), fake.Turn{Content: "never"})
 	s.Send("look around")
-	followBudget(t, s, func(p event.Checkpoint) { t.Fatalf("asked: %+v", p) })
-	requests, checkpoints, outcome, _ := spendOf(s)
-	if requests != 4 || checkpoints != 0 || outcome != "spend_limit" {
-		t.Fatalf("requests %d, checkpoints %d, outcome %s", requests, checkpoints, outcome)
+	followBudget(t, s)
+	requests, outcome, _ := spendOf(s)
+	if requests != 4 || outcome != "spend_limit" {
+		t.Fatalf("requests %d, outcome %s", requests, outcome)
 	}
 	s.Send("go on")
-	followBudget(t, s, func(p event.Checkpoint) { t.Fatalf("asked again: %+v", p) })
-	if requests, _, outcome, _ := spendOf(s); requests != 4 || outcome != "spend_limit" {
+	followBudget(t, s)
+	if requests, outcome, _ := spendOf(s); requests != 4 || outcome != "spend_limit" {
 		t.Fatalf("the next turn: requests %d, outcome %s", requests, outcome)
 	}
 }
@@ -142,9 +135,9 @@ func TestSpendLimitSaysWhatItCannotCount(t *testing.T) {
 	s, _, _ := spendRig(t, 1, false, fake.Turn{Content: "one"}, fake.Turn{Content: "two"})
 	for _, text := range []string{"first", "second"} {
 		s.Send(text)
-		followBudget(t, s, func(p event.Checkpoint) { t.Fatalf("asked: %+v", p) })
+		followBudget(t, s)
 	}
-	_, _, outcome, notes := spendOf(s)
+	_, outcome, notes := spendOf(s)
 	said := 0
 	for _, n := range notes {
 		if strings.Contains(n, "spend limit is set") && strings.Contains(n, "no known cost") {
@@ -161,7 +154,7 @@ func TestSpendLimitCountsAResumedTasksHistory(t *testing.T) {
 	t.Parallel()
 	s, o, _ := spendRig(t, 5, true, fake.Turn{Content: "one"}, fake.Turn{Content: "never"})
 	s.Send("first")
-	followBudget(t, s, func(p event.Checkpoint) {})
+	followBudget(t, s)
 	id := s.ID()
 	s.Close()
 	resumed, err := Resume(o, id)
@@ -173,8 +166,8 @@ func TestSpendLimitCountsAResumedTasksHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	resumed.Send("second")
-	followBudget(t, resumed, func(p event.Checkpoint) {})
-	if requests, _, outcome, _ := spendOf(resumed); requests != 1 || outcome != "spend_limit" {
+	followBudget(t, resumed)
+	if requests, outcome, _ := spendOf(resumed); requests != 1 || outcome != "spend_limit" {
 		t.Fatalf("requests %d, outcome %s", requests, outcome)
 	}
 }

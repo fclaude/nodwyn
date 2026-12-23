@@ -40,7 +40,7 @@ func TestScheduledRunsResetSpendAndResume(t *testing.T) {
 		if err = s.SendScheduled("check", log.ScheduleRun{Due: time.Now(), Started: time.Now(), Cost: 2, Manual: true}); err != nil {
 			t.Fatal(err)
 		}
-		followBudget(t, s, func(event.Checkpoint) { t.Fatal("earlier run's spend carried over") })
+		followBudget(t, s)
 		got, ok := s.RunSpend()
 		if !ok || got != 0 {
 			t.Fatalf("run spend %v %v", got, ok)
@@ -100,7 +100,7 @@ func TestScheduledHandoverWaitsForNextRun(t *testing.T) {
 	if err = s.SendScheduled(def.Message, log.ScheduleRun{Manual: true}); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+	followBudget(t, s)
 	note := s.handover.Load()
 	if note == nil || !strings.Contains(note.Text, "42") {
 		t.Fatalf("handover: %+v", note)
@@ -117,11 +117,11 @@ func TestScheduledHandoverWaitsForNextRun(t *testing.T) {
 	if err = s.Send("What was that evidence?"); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+	followBudget(t, s)
 	if err = s.SendScheduled(def.Message, log.ScheduleRun{Manual: true}); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+	followBudget(t, s)
 	// Reading the fake's requests is safe after the final idle event.
 	if len(srv.Requests) != 4 {
 		t.Fatalf("%d requests", len(srv.Requests))
@@ -165,7 +165,7 @@ func TestAnEvaluationOnAScheduledTaskPreparesNoHandover(t *testing.T) {
 	if err = s.StartEval("(+ 1 2)", "test"); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+	followBudget(t, s)
 	if len(srv.Requests) != 0 || s.handover.Load() != nil {
 		t.Fatalf("the evaluation asked the model: %d requests, handover %+v", len(srv.Requests), s.handover.Load())
 	}
@@ -197,7 +197,7 @@ func TestASchemeSchedulePreparesNoMessageHandover(t *testing.T) {
 	if err := s.Send("Summarise that."); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+	followBudget(t, s)
 	if len(srv.Requests) != 1 || s.handover.Load() != nil {
 		t.Fatalf("a program's schedule prepared an unused handover: %d requests, handover %+v", len(srv.Requests), s.handover.Load())
 	}
@@ -229,7 +229,7 @@ func TestScheduledSmallRunsSurviveTheNextRun(t *testing.T) {
 		if err = s.SendScheduled(def.Message, log.ScheduleRun{Manual: true}); err != nil {
 			t.Fatal(err)
 		}
-		followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+		followBudget(t, s)
 	}
 	if len(srv.Requests) != 4 {
 		t.Fatalf("%d requests", len(srv.Requests))
@@ -261,7 +261,7 @@ func TestScheduledRunDiscardsDontAskAndRequiresApproval(t *testing.T) {
 	if err = s.SendScheduled("write", log.ScheduleRun{Manual: true}); err != nil {
 		t.Fatal(err)
 	}
-	events := followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+	events := followBudget(t, s)
 	confirms := 0
 	for _, ev := range events {
 		if ev.Kind == event.PromptConfirm {
@@ -315,7 +315,7 @@ func TestScheduledRunStartsFromTodaysBase(t *testing.T) {
 	if err = s.SendScheduled(def.Message, log.ScheduleRun{Manual: true}); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+	followBudget(t, s)
 	if got, want := git(w.Path, "rev-parse", "HEAD"), git(repo, "rev-parse", "main"); got != want {
 		t.Fatalf("the run started at %s, not at main's %s", got, want)
 	}
@@ -395,7 +395,7 @@ func TestScheduleHistorySaysWhatEachTimeCameTo(t *testing.T) {
 	if err = s.SendScheduled("check", log.ScheduleRun{Due: due, Through: due.Add(time.Hour), Started: due.Add(time.Hour), Missed: 2}); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) {})
+	followBudget(t, s)
 	cost(1.5)
 	if _, err = s.Record(log.KindScheduleSkip, log.ScheduleSkip{Due: due.Add(90 * time.Minute), Through: due.Add(90 * time.Minute), Started: due.Add(90 * time.Minute), Reason: "task is waiting for an answer"}); err != nil {
 		t.Fatal(err)
@@ -405,7 +405,7 @@ func TestScheduleHistorySaysWhatEachTimeCameTo(t *testing.T) {
 	if err = s.SendScheduled("check", log.ScheduleRun{Due: due.Add(2 * time.Hour), Started: due.Add(2 * time.Hour), Manual: true}); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) {})
+	followBudget(t, s)
 	cost(0.25)
 	id := s.ID()
 	if err = s.Close(); err != nil {
@@ -497,7 +497,7 @@ func TestScheduledFastForwardKeepsIgnoredFile(t *testing.T) {
 	git(repo, "commit", "-qm", "Track output")
 	err = s.SendScheduled("check", log.ScheduleRun{Manual: true})
 	if err == nil {
-		followBudget(t, s, func(event.Checkpoint) { t.Fatal("checkpoint") })
+		followBudget(t, s)
 	}
 	got, err := os.ReadFile(path)
 	if err != nil {
@@ -529,22 +529,21 @@ func TestAScheduledTaskKeepsItsOwnSpendLimit(t *testing.T) {
 			t.Parallel()
 			s, _, _ := spendRig(t, 0, true, grep("1", "a"), fake.Turn{Content: "looked"},
 				grep("2", "b"), grep("3", "c"), grep("4", "d"), grep("5", "e"), fake.Turn{Content: "done"}, fake.Turn{Content: "again"})
-			asked := func(p event.Checkpoint) { t.Errorf("asked: %+v", p) }
 			s.Send("look around")
-			followBudget(t, s, asked)
+			followBudget(t, s)
 			if err := s.SetLimits(budget.Task{Cost: tc.own}, "test"); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.SendScheduled("check", log.ScheduleRun{Due: time.Now(), Started: time.Now(), Cost: tc.runs}); err != nil {
 				t.Fatal(err)
 			}
-			followBudget(t, s, asked)
-			if requests, _, outcome, _ := spendOf(s); requests != tc.afterRun || (outcome == "spend_limit") != (tc.own+tc.runs > 0) {
+			followBudget(t, s)
+			if requests, outcome, _ := spendOf(s); requests != tc.afterRun || (outcome == "spend_limit") != (tc.own+tc.runs > 0) {
 				t.Fatalf("the run: %d requests, outcome %s", requests, outcome)
 			}
 			s.Send("go on")
-			followBudget(t, s, asked)
-			if requests, _, outcome, _ := spendOf(s); requests != tc.afterReply || (outcome == "spend_limit") != (tc.own+tc.runs > 0) {
+			followBudget(t, s)
+			if requests, outcome, _ := spendOf(s); requests != tc.afterReply || (outcome == "spend_limit") != (tc.own+tc.runs > 0) {
 				t.Fatalf("the reply: %d requests, outcome %s", requests, outcome)
 			}
 		})

@@ -291,7 +291,7 @@ final class TaskModel {
         if live, ["approval.change", "schedule.run", "session.schedule", "session.model", "session.judge", "session.limits"].contains(kind), open { Task { await loadInfo() } }
         if live, kind == "session.title" { Task { await desk.refresh() } }
         switch kind {
-        case "prompt.confirm", "prompt.secret", "prompt.checkpoint", "prompt.choice":
+        case "prompt.confirm", "prompt.secret", "prompt.choice":
             let pid = p["ID"].str
             if !resolved.contains(pid), !prompts.contains(where: { $0["payload"]["ID"].str == pid }) { prompts.append(event) }
         case "status":

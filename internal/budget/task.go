@@ -10,8 +10,7 @@ import (
 // unless the person set it, for that task, on the task's panel or on the
 // command line. There is no configured default. ToolCalls, Tokens, Actions
 // and Wall (nanoseconds) bound each turn; Cost, in US dollars, is a spend
-// limit on the whole task. A limit is one number: reaching it stops the
-// turn, and no checkpoint asks before it.
+// limit on the whole task. Reaching a limit stops the turn.
 type Task struct {
 	ToolCalls int64   `json:"tool_calls,omitempty"`
 	Tokens    int64   `json:"tokens,omitempty"`
@@ -36,11 +35,9 @@ func (t Task) Validate() error {
 	return nil
 }
 
-// Limits is the budget a turn of the task starts from: each soft limit is
-// its hard one, so a turn stops at a limit without asking first.
+// Limits is the budget a turn of the task starts from.
 func (t Task) Limits() Limits {
-	same := func(n int64) Limit { return Limit{Soft: n, Hard: n} }
-	return Limits{ToolCalls: same(t.ToolCalls), Tokens: same(t.Tokens), Actions: same(t.Actions), Wall: same(t.Wall), Cost: same(Micros(t.Cost))}
+	return Limits{ToolCalls: t.ToolCalls, Tokens: t.Tokens, Actions: t.Actions, Wall: t.Wall, Cost: Micros(t.Cost)}
 }
 
 // Within reports whether t keeps every limit of was, or tightens it: a

@@ -394,7 +394,7 @@ func judgeAsk(jc JudgeClient, c *scheme.Call, tool, state string, q question) (m
 	// What it used is counted whatever the answer: the request was made.
 	model, used = answeredBy, judgeUsage(usage, o)
 	if t := budget.From(c.Ctx); t != nil && used != nil {
-		t.AddJudge(used.InputTokens+used.OutputTokens, used.Cost)
+		t.AddJudge(used.Cost)
 	}
 	if err != nil {
 		record(false, err.Error(), nil)

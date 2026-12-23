@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,7 +17,8 @@ import (
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
-func followBudget(t *testing.T, s *Session, answer func(event.Checkpoint)) []event.Event {
+// followBudget reads a turn to its end, answering every confirm yes.
+func followBudget(t *testing.T, s *Session) []event.Event {
 	t.Helper()
 	var result []event.Event
 	timeout := time.After(5 * time.Second)
@@ -27,8 +27,6 @@ func followBudget(t *testing.T, s *Session, answer func(event.Checkpoint)) []eve
 		case ev := <-s.Events():
 			result = append(result, ev)
 			switch ev.Kind {
-			case event.PromptCheckpoint:
-				answer(ev.Payload.(event.Checkpoint))
 			case event.PromptConfirm:
 				if err := s.Answer(ev.Payload.(event.Confirm).ID, "y"); err != nil {
 					t.Fatal(err)
@@ -45,8 +43,7 @@ func followBudget(t *testing.T, s *Session, answer func(event.Checkpoint)) []eve
 	}
 }
 
-// A task's tool-call limit stops a batch at it, with no checkpoint before
-// (ADR 49, amended 2026-10-27): the calls past it are answered, not run,
+// A task's tool-call limit stops a batch at it (ADR 18 §2): the calls past it are answered, not run,
 // and the next turn starts from none used.
 func TestToolCallLimitStopsABatch(t *testing.T) {
 	t.Parallel()
@@ -66,7 +63,7 @@ func TestToolCallLimitStopsABatch(t *testing.T) {
 	}
 	defer s.Close()
 	s.Send("run")
-	events := followBudget(t, s, func(p event.Checkpoint) { t.Fatalf("a checkpoint asked: %+v", p) })
+	events := followBudget(t, s)
 	executed, results := 0, 0
 	for _, ev := range events {
 		switch ev.Kind {
@@ -82,7 +79,7 @@ func TestToolCallLimitStopsABatch(t *testing.T) {
 	if err := s.Send("new approach"); err != nil {
 		t.Fatal(err)
 	}
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("a checkpoint asked") })
+	followBudget(t, s)
 }
 
 func TestBudgetNestedActionsCannotBeCaughtOrHidden(t *testing.T) {
@@ -105,7 +102,7 @@ func TestBudgetNestedActionsCannotBeCaughtOrHidden(t *testing.T) {
 	}
 	defer s.Close()
 	s.Send("write files")
-	events := followBudget(t, s, func(p event.Checkpoint) { t.Fatalf("a checkpoint asked: %+v", p) })
+	events := followBudget(t, s)
 	for _, name := range []string{"a", "b"} {
 		if _, err := os.Stat(filepath.Join(o.Repo, name)); err != nil {
 			t.Fatal(err)
@@ -146,21 +143,18 @@ func TestToolCallAndTokenLimitsStop(t *testing.T) {
 			}
 			defer s.Close()
 			s.Send("work")
-			events := followBudget(t, s, func(event.Checkpoint) { t.Fatal("a checkpoint asked") })
-			calls, checkpoints := 0, 0
+			events := followBudget(t, s)
+			calls := 0
 			for _, ev := range events {
 				if ev.Kind == string(log.KindToolCall) {
 					calls++
-				}
-				if ev.Kind == string(log.KindTurnCheckpoint) {
-					checkpoints++
 				}
 			}
 			if dimension == "tokens" && calls != 0 {
 				t.Fatal("tools ran past token ceiling")
 			}
-			if dimension == "tool_calls" && (calls != 1 || checkpoints != 0) {
-				t.Fatalf("calls %d checkpoints %d", calls, checkpoints)
+			if dimension == "tool_calls" && calls != 1 {
+				t.Fatalf("calls %d", calls)
 			}
 		})
 	}
@@ -186,7 +180,7 @@ func TestBudgetWallCancelsBlockedModel(t *testing.T) {
 	}
 	defer s.Close()
 	s.Send("wait")
-	events := followBudget(t, s, func(event.Checkpoint) { t.Fatal("should be blocked in model") })
+	events := followBudget(t, s)
 	found := false
 	for _, ev := range events {
 		if ev.Kind == event.Error && strings.Contains(ev.Payload.(event.ErrorInfo).Err, "wall budget") {
@@ -214,60 +208,11 @@ func TestDeniedCallsDoNotConsumeActionBudget(t *testing.T) {
 	}
 	defer s.Close()
 	s.Send("write")
-	followBudget(t, s, func(event.Checkpoint) { t.Fatal("unexpected action checkpoint") })
+	followBudget(t, s)
 	if _, err := os.Stat(filepath.Join(o.Repo, "a")); !os.IsNotExist(err) {
 		t.Fatal("denied write ran")
 	}
 	if _, err := os.Stat(filepath.Join(o.Repo, "b")); err != nil {
 		t.Fatal("denial consumed authorized action budget:", err)
-	}
-}
-
-func TestCheckpointRedactsEventAndHistory(t *testing.T) {
-	t.Parallel()
-	o := diskOptions(t)
-	o.NoConfirm = false
-	s, err := New(o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	const canary = "sk-ant-abcdefgh1234"
-	finished := make(chan error, 1)
-	go func() {
-		_, err := s.confirmBudget(context.Background(), budget.Checkpoint{Dimension: "actions", Used: 1, Limit: budget.Limit{Soft: 1, Hard: 3}, State: budget.State{Commands: []string{"echo " + canary}}})
-		finished <- err
-	}()
-	timeout := time.After(2 * time.Second)
-	for {
-		select {
-		case ev := <-s.Events():
-			raw, _ := json.Marshal(ev.Payload)
-			if strings.Contains(string(raw), canary) {
-				t.Fatal("checkpoint leaked to frontend")
-			}
-			if ev.Kind == event.PromptCheckpoint {
-				s.Answer(ev.Payload.(event.Checkpoint).ID, "n")
-			}
-		case err := <-finished:
-			if err != nil {
-				t.Fatal(err)
-			}
-			found := false
-			for _, ev := range s.EventsSoFar() {
-				if strings.Contains(string(ev.Payload), canary) {
-					t.Fatal("checkpoint leaked into history")
-				}
-				if ev.Kind == log.KindTurnCheckpoint {
-					found = true
-				}
-			}
-			if !found {
-				t.Fatal("checkpoint not recorded")
-			}
-			return
-		case <-timeout:
-			t.Fatal("checkpoint test timed out")
-		}
 	}
 }

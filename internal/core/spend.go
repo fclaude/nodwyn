@@ -30,23 +30,23 @@ func (s *Session) knownSpend() float64 {
 // any other turn. A scheduled task has two limits, each none unless set: its
 // run's, on what the run has spent, and its own, on what the whole task has.
 // Both hold, so the turn gets the one with less left (ADR 49 §9).
-func (s *Session) costLimit(run *log.ScheduleRun) (budget.Limit, float64) {
+func (s *Session) costLimit(run *log.ScheduleRun) (limit int64, spent float64) {
 	own := s.taskLimits.Limits().Cost
-	of, spent := s.scheduledRun.Load(), 0.0
+	of := s.scheduledRun.Load()
 	if run != nil {
 		of = run
-	} else if own.Hard > 0 || of != nil && of.Cost > 0 {
+	} else if own > 0 || of != nil && of.Cost > 0 {
 		spent = s.knownSpend()
 	}
 	if of == nil {
 		return own, spent
 	}
-	runs := scheduledCost(of.Cost)
-	if own.Hard <= 0 {
+	runs := budget.Micros(of.Cost)
+	if own <= 0 {
 		return runs, spent
 	}
 	total := s.lifetimeSpend()
-	if runs.Hard <= 0 || own.Hard-budget.Micros(total) < runs.Hard-budget.Micros(spent) {
+	if runs <= 0 || own-budget.Micros(total) < runs-budget.Micros(spent) {
 		return own, total
 	}
 	return runs, spent
@@ -81,8 +81,8 @@ func knownCost(ev log.Event) (float64, bool) {
 // endSpend says, once, when a turn had a request whose cost nobody knows:
 // the spend limit cannot count it.
 func (s *Session) endSpend(turn *budget.Turn) {
-	_, unpriced, _ := turn.Spend()
-	judge := turn.Snapshot().JudgeUnpriced
+	used := turn.Snapshot()
+	unpriced, judge := used.Unpriced, used.JudgeUnpriced
 	s.mu.Lock()
 	noted, judgeNoted := s.spendNoted, s.judgeSpendNoted
 	s.spendNoted = noted || unpriced > 0

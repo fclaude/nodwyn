@@ -41,9 +41,8 @@ type Options struct {
 	AutoApprove bool
 	// Unattended means nobody is there to answer anything (an unattended
 	// run, ADR 18 §5): no prompt ever waits for a person. Tool confirms are
-	// declined, or answered as AutoApprove answers them when it is set too;
-	// a soft budget checkpoint continues up to the hard limit, and both are
-	// recorded as answered by "unattended".
+	// declined, or answered as AutoApprove answers them when it is set too,
+	// and recorded as answered by "unattended".
 	Unattended bool
 	// Moved says that a resumed session was open until now, and is only
 	// answered by someone else (log.SessionStart.Moved).

@@ -24,7 +24,7 @@ final class WordsTests: XCTestCase {
         XCTAssertTrue(plainConfirm(["kind": "prompt.confirm", "payload": ["Prompt": ["Prim": "shell-exec", "Security": false, "Egress": .null]]]))
         XCTAssertFalse(plainConfirm(["kind": "prompt.confirm", "payload": ["Prompt": ["Prim": "fs-edit", "Path": "Makefile", "Security": true]]]))
         XCTAssertFalse(plainConfirm(["kind": "prompt.confirm", "payload": ["Prompt": ["Prim": "http-post", "Security": false, "Egress": ["Host": "example.com"]]]]))
-        XCTAssertFalse(plainConfirm(["kind": "prompt.checkpoint", "payload": ["Checkpoint": ["dimension": "cost"]]]))
+        XCTAssertFalse(plainConfirm(["kind": "prompt.choice", "payload": ["Title": "Uploads to Google Docs"]]))
     }
 
     // A yes to a new host is kept for the project (ADR 65): the question names

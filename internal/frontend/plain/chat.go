@@ -41,9 +41,8 @@ type Chat struct {
 	ShowThinking bool
 	// ReplayHistory displays the stored conversation before reading input.
 	ReplayHistory bool
-	// NoConfirm answers every confirm and budget checkpoint with no, without
-	// reading a line (--no-confirm), so a script's next line is never taken
-	// for an answer.
+	// NoConfirm answers every confirm with no, without reading a line
+	// (--no-confirm), so a script's next line is never taken for an answer.
 	NoConfirm bool
 	// Interrupt receives a value per Ctrl-C; nil disables.
 	Interrupt <-chan struct{}
@@ -340,9 +339,6 @@ func (c *Chat) show(ev event.Event) {
 		if len(p.Elided) > 0 {
 			fmt.Fprintf(c.Out, "%s\n", dim(fmt.Sprintf("[window: %d messages, ~%d tokens, %d elided]", p.Messages, p.EstTokens, len(p.Elided))))
 		}
-	case event.PromptCheckpoint:
-		endStream()
-		c.checkpoint(ev.Payload.(event.Checkpoint))
 	case event.PromptConfirm:
 		endStream()
 		c.confirm(ev.Payload.(event.Confirm))
@@ -943,37 +939,4 @@ func SettingSummary(p log.SettingChange) string {
 		return fmt.Sprintf("[%s = %s was not saved: %s]", p.Key, p.Value, p.Error)
 	}
 	return fmt.Sprintf("[%s = %s, saved in config.toml]", p.Key, p.Value)
-}
-
-func (c *Chat) checkpoint(ev event.Checkpoint) {
-	p := ev.Checkpoint
-	fmt.Fprintf(c.Out, "\n─── checkpoint: %s %s (soft %s, hard %s)\n", p.Dimension, budget.Amount(p.Dimension, p.Used), budget.Amount(p.Dimension, p.Limit.Soft), budget.Amount(p.Dimension, p.Limit.Hard))
-	spend := ""
-	if s := SpendSoFar(p.State); s != "" {
-		spend = " · " + s
-	}
-	fmt.Fprintf(c.Out, "  %d tool calls, %d tokens, %d actions, %s elapsed%s\n", p.State.ToolCalls, p.State.Tokens, p.State.Actions, p.State.Elapsed.Round(time.Second), spend)
-	if j := JudgeSoFar(p.State); j != "" {
-		fmt.Fprintf(c.Out, "  %s\n", j)
-	}
-	if len(p.State.Files) > 0 {
-		fmt.Fprintf(c.Out, "  files: %s\n", strings.Join(p.State.Files, ", "))
-	}
-	if len(p.State.Commands) > 0 {
-		fmt.Fprintf(c.Out, "  commands: %s\n", strings.Join(p.State.Commands, "; "))
-	}
-	for {
-		line, ok := c.ask("continue? [y=double soft/N/absolute soft limit] ")
-		if !ok {
-			line = "n"
-		}
-		if _, err := budget.ParseChoice(line, p); err != nil {
-			fmt.Fprintln(c.Out, err)
-			continue
-		}
-		if err := c.answer(ev.ID, line); err != nil {
-			fmt.Fprintln(c.Out, err)
-		}
-		return
-	}
 }

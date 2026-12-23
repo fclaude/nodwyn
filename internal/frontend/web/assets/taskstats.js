@@ -47,16 +47,16 @@ export const statsMethods = {
         const cached = Math.min(Math.max(u.cached_tokens || 0, 0), prompt);
         tokens += prompt - cached + Math.floor(cached / 10) + (u.output_tokens || 0);
       }
-      near("Tokens", tokens, budgets?.tokens?.soft);
-      near("Time", elapsed, budgets?.wall_ns?.soft / 1e6);
-      near("Tool calls", calls, budgets?.tool_calls?.soft);
+      near("Tokens", tokens, budgets?.tokens?.hard);
+      near("Time", elapsed, budgets?.wall_ns?.hard / 1e6);
+      near("Tool calls", calls, budgets?.tool_calls?.hard);
     }
     const runSpend = this.runSpend(totals);
-    near("Spend", runSpend ?? totals?.cost ?? 0, budgets?.cost?.soft / 1e6);
+    near("Spend", runSpend ?? totals?.cost ?? 0, budgets?.cost?.hard / 1e6);
     if (runSpend !== undefined) near("Task spend", totals?.cost ?? 0, this.info?.limits?.cost);
     near("Context", context.est, context.high);
     for (const [key, value] of Object.entries(values)) panel.querySelector(`[data-monitor="${key}"]`).textContent = value;
-    panel.querySelector('[data-monitor="spend"]').title = `${totals?.unpriced ? "Lower bound: some requests are unpriced. " : ""}${this.truncated ? "From the log that remains. " : ""}${budgets?.cost?.soft ? `Spend limit: ${usd(budgets.cost.soft / 1e6, false)}.` : "Task-wide model and judge spend."}`;
+    panel.querySelector('[data-monitor="spend"]').title = `${totals?.unpriced ? "Lower bound: some requests are unpriced. " : ""}${this.truncated ? "From the log that remains. " : ""}${budgets?.cost?.hard ? `Spend limit: ${usd(budgets.cost.hard / 1e6, false)}.` : "Task-wide model and judge spend."}`;
     panel.querySelector('[data-monitor="time"]').title = "Current turn's elapsed time, including waits for your answer.";
     panel.querySelector('[data-monitor="context"]').title = `${context.agent ? `${context.agent}'s context. ` : ""}${context.high ? `Estimated fullness against ${context.high.toLocaleString()} tokens; older context is trimmed beyond this high water.` : "Context estimate; no high water recorded."}`;
     const warning = panel.querySelector(".monitor-warning");
@@ -103,17 +103,17 @@ export const statsMethods = {
       tokens += prompt - cached + Math.floor(cached / 10) + (u.output_tokens || 0);
     }
     const items = [
-      limited("Time", elapsed, budgets ? budgets.wall_ns.soft / 1e6 : 0, (ms) => minutes(ms)),
+      limited("Time", elapsed, budgets ? budgets.wall_ns.hard / 1e6 : 0, (ms) => minutes(ms)),
       split.model ? statRow("Model wait", minutes(split.model)) : null,
       split.tools ? statRow("Tool time", minutes(split.tools)) : null,
-      limited("Tool calls", calls, budgets?.tool_calls.soft || 0),
+      limited("Tool calls", calls, budgets?.tool_calls.hard || 0),
       // The budget counts every request's whole prompt, cached tokens at a
       // tenth, and its reply, so this adds the context up once per request;
       // Context below is how big it is. It is "used", not "sent": replies
       // come back, and a cached token is not counted whole. Shown from the
       // turn's start, as Time is: it waited for the first reply, which the
       // explorer's long first requests delay.
-      limited("Tokens used", tokens, budgets?.tokens.soft || 0, (n) => n.toLocaleString()),
+      limited("Tokens used", tokens, budgets?.tokens.hard || 0, (n) => n.toLocaleString()),
       this.contextMeter(),
       this.judgeLine(),
     ].filter(Boolean);
@@ -180,7 +180,7 @@ export const statsMethods = {
   totalsPanel() {
     const t = this.totals();
     if (!t) return null;
-    const limit = this.info?.budgets?.cost?.hard ? this.info.budgets.cost.soft / 1e6 : 0;
+    const limit = (this.info?.budgets?.cost?.hard || 0) / 1e6;
     const runSpend = this.runSpend(t);
     // A scheduled run's limit is its own; the task's holds beside it.
     const taskLimit = runSpend === undefined ? limit : this.info?.limits?.cost || 0;
@@ -302,20 +302,20 @@ const spendWords = (t) => (t.unpriced && !t.cost ? "unpriced" : `${t.unpriced ? 
 // limit: its label, how far it has got, and a track filling towards the
 // limit. A statRow has no limit behind it, so it is a label and a value and
 // never a bar without a track.
-function meterBar(label, text, used, soft, title = "") {
+function meterBar(label, text, used, limit, title = "") {
   return h(
     "div",
     { class: "meter", title: title || undefined },
     h("div", { class: "meter-head" }, h("span", {}, label), h("span", {}, text)),
-    h("div", { class: "meter-track" }, h("div", { class: `meter-fill${used > soft ? " over" : ""}`, style: `width:${Math.min(100, (used / soft) * 100)}%` })),
+    h("div", { class: "meter-track" }, h("div", { class: `meter-fill${used > limit ? " over" : ""}`, style: `width:${Math.min(100, (used / limit) * 100)}%` })),
   );
 }
 function statRow(label, value, attrs = {}, title = "") {
   return h("div", { class: "kv", title: title || undefined }, h("span", {}, label), h("span", { class: "stat-value", ...attrs }, value));
 }
 // limited is a figure as a bar where a limit is known and as a row where not.
-function limited(label, used, soft, fmt = String) {
-  return soft ? meterBar(label, `${fmt(used)} / ${fmt(soft)}`, used, soft) : statRow(label, fmt(used));
+function limited(label, used, limit, fmt = String) {
+  return limit ? meterBar(label, `${fmt(used)} / ${fmt(limit)}`, used, limit) : statRow(label, fmt(used));
 }
 
 // spendOf is what the task's requests cost, as far as the log prices them:

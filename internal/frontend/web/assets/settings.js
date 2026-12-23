@@ -445,7 +445,7 @@ function loosening(set, docs) {
 
 // drawBar shows the unsaved edits and saves them together. The config.toml
 // settings go in one settings.write, so changes that only make sense together
-// (a soft limit above the old hard one) are judged together; the default
+// are judged together; the default
 // model and the Docs upload answer have methods of their own, and each is
 // forgotten once saved, so a refusal of a later one leaves only what failed.
 function drawBar(bar, ctx, redraw) {

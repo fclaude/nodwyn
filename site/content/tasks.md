@@ -46,6 +46,4 @@ Closing a task removes its worktree and branch when nothing would be lost. If th
 
 ## Limits
 
-A task stops at the limits in Settings › General, so a runaway turn can't spend your evening. There are hard ceilings on tool calls, time, tokens and actions that attempt something irreversible, and a spend limit you can add. You can also set a lower soft limit, and the task asks before going past it. Answer yes to double it up to the hard ceiling, or type a number. Turns also stop on their own when the model repeats the same call four times in a row or keeps hitting errors, and the reason is shown.
-
-The **Limits** box under the reply field turns the limits off for one task. It's there for the long jobs you're watching.
+A task has no limits until you set some for it. **Limits** in its side panel says **None** until you press **Add a limit**: tool calls, writes and commands, tokens or time for each turn, and spend for the whole task. Reaching one stops the turn, without asking first. The next turn starts afresh, except after a spend limit, which you raise or remove to go on. A change applies from the next turn. Turns also stop on their own when the model repeats the same call four times in a row or keeps hitting errors, and the reason is shown.

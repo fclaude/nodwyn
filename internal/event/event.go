@@ -4,7 +4,6 @@
 package event
 
 import (
-	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/log"
 )
@@ -20,18 +19,17 @@ type Event struct {
 
 // Ephemeral kinds.
 const (
-	PolicyResult     = "policy.result"     // Payload: Policy; completed guarded policy operation
-	StreamText       = "stream.text"       // Payload: Text
-	StreamThinking   = "stream.thinking"   // Payload: Text
-	PromptCheckpoint = "prompt.checkpoint" // Payload: Checkpoint; answered through Session.Answer
-	PromptConfirm    = "prompt.confirm"    // Payload: Confirm; answered through Session.Answer
-	PromptSecret     = "prompt.secret"     // Payload: SecretPrompt; answered through Session.SecretReply
-	PromptChoice     = "prompt.choice"     // Payload: Choice; answered through Session.Answer with a choice's key
-	Status           = "status"            // Payload: StatusInfo
-	Error            = "error"             // Payload: ErrorInfo
-	Output           = "output"            // Payload: Text — Scheme display/write output
-	PromptClosed     = "prompt.closed"     // Payload: Closed; a prompt is no longer pending, however it ended
-	Queue            = "queue"             // Payload: QueueInfo; the messages waiting behind the running turn changed
+	PolicyResult   = "policy.result"   // Payload: Policy; completed guarded policy operation
+	StreamText     = "stream.text"     // Payload: Text
+	StreamThinking = "stream.thinking" // Payload: Text
+	PromptConfirm  = "prompt.confirm"  // Payload: Confirm; answered through Session.Answer
+	PromptSecret   = "prompt.secret"   // Payload: SecretPrompt; answered through Session.SecretReply
+	PromptChoice   = "prompt.choice"   // Payload: Choice; answered through Session.Answer with a choice's key
+	Status         = "status"          // Payload: StatusInfo
+	Error          = "error"           // Payload: ErrorInfo
+	Output         = "output"          // Payload: Text — Scheme display/write output
+	PromptClosed   = "prompt.closed"   // Payload: Closed; a prompt is no longer pending, however it ended
+	Queue          = "queue"           // Payload: QueueInfo; the messages waiting behind the running turn changed
 )
 
 // Text is a fragment of streamed text or output.
@@ -107,12 +105,6 @@ type ChoiceOption struct {
 	// Local means only this machine may give this answer, not a paired
 	// device: it widens what nodwyn does without asking.
 	Local bool `json:",omitempty"`
-}
-
-// Checkpoint offers additional soft budget, never additional tool authority.
-type Checkpoint struct {
-	ID         string
-	Checkpoint budget.Checkpoint
 }
 
 // Policy is a completed fixed-policy read or save, not an authorization grant.

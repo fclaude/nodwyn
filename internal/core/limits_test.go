@@ -49,7 +49,7 @@ func TestATaskHasNoLimitsUnlessSet(t *testing.T) {
 			if err := s.Send("list everything"); err != nil {
 				t.Fatal(err)
 			}
-			followBudget(t, s, func(event.Checkpoint) { t.Fatal("a checkpoint asked") })
+			followBudget(t, s)
 			got, outcome := 0, ""
 			for _, ev := range s.EventsSoFar() {
 				switch ev.Kind {
@@ -95,7 +95,7 @@ func TestNoTimeLimitHasNoWallClock(t *testing.T) {
 		t.Fatal("a turn without a time limit stopped")
 	}
 	s.Abort()
-	events := followBudget(t, s, func(event.Checkpoint) { t.Fatal("a checkpoint asked") })
+	events := followBudget(t, s)
 	for _, ev := range events {
 		if ev.Kind == event.Error && strings.Contains(ev.Payload.(event.ErrorInfo).Err, "wall budget") {
 			t.Fatal("the turn ended at a wall limit")

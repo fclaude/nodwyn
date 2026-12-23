@@ -157,9 +157,8 @@ var (
 // keeping every other line, comments included, as written: an existing
 // assignment is replaced or removed in place, a missing one is added at the
 // end of its table, and a missing table at the end of the file. Only the
-// result is parsed and validated, so changes that are valid together (a
-// soft limit raised past the old hard one, with the hard one) may be made
-// at once; a caller never writes a file nodwyn would refuse to load.
+// result is parsed and validated, so changes that are valid only together
+// may be made at once; a caller never writes a file nodwyn would refuse to load.
 func Edit(raw []byte, changes ...Change) ([]byte, Config, error) {
 	text := string(raw)
 	if text != "" && !strings.HasSuffix(text, "\n") {

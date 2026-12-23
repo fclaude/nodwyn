@@ -59,7 +59,7 @@ and a recorded result.
 | `internal/window` | the derived context | `Build` |
 | `internal/loop` | the loop's primitives and default strategy | the package comment's reading order, starting at `loop.go` `Turn` |
 | `internal/core` | the UI-agnostic session façade | `construct.go` `New`, `session.go` `Send`, `confirm.go` `confirm` |
-| `internal/budget` | one turn's budgets and checkpoints | `budget.go` |
+| `internal/budget` | what one turn uses, and a task's limits | `budget.go` |
 | `internal/extract` | documents: text by file type, images checked but never read as text | `extract.go`, `pdf.go`, `image.go` |
 | `internal/docx` | a Word document from Markdown (ADR 70) | `docx.go`, `parts.go` |
 | `internal/pdf` | PDF pages as text and as pictures, by PDFium as WebAssembly in a sandbox (ADR 70) | `pdf.go`, `layout.go` |
@@ -102,7 +102,7 @@ packages by what they do, and follows three paths through them.
 | Packages | Responsibility |
 |---|---|
 | `core` | Own a session, assemble dependencies, coordinate its lifetime and prompts. |
-| `budget` | Account for one turn, enforce ceilings, and request additional soft allowance. |
+| `budget` | Account for one turn, and stop it at a limit. |
 | `loop` | Provide the primitives and default Scheme for a turn: the strategy, the plan gate, prompts, compaction, sub-agents, working habits. |
 | `event`, `log` | Describe front-end events; persist the history from which context and replay are derived. |
 | `keychain`, `binding` | Hold encrypted credentials, acquire and refresh OAuth2 tokens, and inject them; authorize their destinations, methods, positions and scopes. |

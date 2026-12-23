@@ -46,129 +46,6 @@
       ],
       "type": "object"
     },
-    "budget.Checkpoint": {
-      "properties": {
-        "dimension": {
-          "type": "string"
-        },
-        "limit": {
-          "$ref": "#/$defs/budget.Limit"
-        },
-        "state": {
-          "$ref": "#/$defs/budget.State"
-        },
-        "used": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "dimension",
-        "used",
-        "limit",
-        "state"
-      ],
-      "type": "object"
-    },
-    "budget.Choice": {
-      "properties": {
-        "continue": {
-          "type": "boolean"
-        },
-        "soft": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "continue",
-        "soft"
-      ],
-      "type": "object"
-    },
-    "budget.Limit": {
-      "properties": {
-        "hard": {
-          "type": "integer"
-        },
-        "soft": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "soft",
-        "hard"
-      ],
-      "type": "object"
-    },
-    "budget.State": {
-      "properties": {
-        "actions": {
-          "type": "integer"
-        },
-        "cached_tokens": {
-          "type": "integer"
-        },
-        "commands": {
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "cost": {
-          "type": "number"
-        },
-        "earlier_cost": {
-          "type": "number"
-        },
-        "elapsed_ns": {
-          "type": "integer"
-        },
-        "files": {
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "judge_calls": {
-          "type": "integer"
-        },
-        "judge_cost": {
-          "type": "number"
-        },
-        "judge_tokens": {
-          "type": "integer"
-        },
-        "judge_unpriced": {
-          "type": "integer"
-        },
-        "priced": {
-          "type": "integer"
-        },
-        "tokens": {
-          "type": "integer"
-        },
-        "tool_calls": {
-          "type": "integer"
-        },
-        "unpriced": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "tool_calls",
-        "tokens",
-        "actions",
-        "elapsed_ns",
-        "files",
-        "commands"
-      ],
-      "type": "object"
-    },
     "budget.Task": {
       "properties": {
         "actions": {
@@ -1328,21 +1205,6 @@
       "required": [
         "hours",
         "unread"
-      ],
-      "type": "object"
-    },
-    "event.Checkpoint": {
-      "properties": {
-        "Checkpoint": {
-          "$ref": "#/$defs/budget.Checkpoint"
-        },
-        "ID": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "ID",
-        "Checkpoint"
       ],
       "type": "object"
     },
@@ -3131,6 +2993,21 @@
       ],
       "type": "object"
     },
+    "log.SoftLimit": {
+      "properties": {
+        "hard": {
+          "type": "integer"
+        },
+        "soft": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "soft",
+        "hard"
+      ],
+      "type": "object"
+    },
     "log.Summary": {
       "properties": {
         "from": {
@@ -3296,10 +3173,40 @@
           "type": "string"
         },
         "checkpoint": {
-          "$ref": "#/$defs/budget.Checkpoint"
+          "properties": {
+            "dimension": {
+              "type": "string"
+            },
+            "limit": {
+              "$ref": "#/$defs/log.SoftLimit"
+            },
+            "state": {},
+            "used": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dimension",
+            "used",
+            "limit",
+            "state"
+          ],
+          "type": "object"
         },
         "choice": {
-          "$ref": "#/$defs/budget.Choice"
+          "properties": {
+            "continue": {
+              "type": "boolean"
+            },
+            "soft": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "continue",
+            "soft"
+          ],
+          "type": "object"
         },
         "error": {
           "type": "string"
@@ -3782,9 +3689,6 @@
     },
     "payload.policy.result": {
       "$ref": "#/$defs/event.Policy"
-    },
-    "payload.prompt.checkpoint": {
-      "$ref": "#/$defs/event.Checkpoint"
     },
     "payload.prompt.choice": {
       "$ref": "#/$defs/event.Choice"
@@ -8189,19 +8093,19 @@
     "rpc.budgetInfo": {
       "properties": {
         "actions": {
-          "$ref": "#/$defs/budget.Limit"
+          "$ref": "#/$defs/rpc.ceiling"
         },
         "cost": {
-          "$ref": "#/$defs/budget.Limit"
+          "$ref": "#/$defs/rpc.ceiling"
         },
         "tokens": {
-          "$ref": "#/$defs/budget.Limit"
+          "$ref": "#/$defs/rpc.ceiling"
         },
         "tool_calls": {
-          "$ref": "#/$defs/budget.Limit"
+          "$ref": "#/$defs/rpc.ceiling"
         },
         "wall_ns": {
-          "$ref": "#/$defs/budget.Limit"
+          "$ref": "#/$defs/rpc.ceiling"
         }
       },
       "required": [
@@ -8210,6 +8114,21 @@
         "actions",
         "wall_ns",
         "cost"
+      ],
+      "type": "object"
+    },
+    "rpc.ceiling": {
+      "properties": {
+        "hard": {
+          "type": "integer"
+        },
+        "soft": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "soft",
+        "hard"
       ],
       "type": "object"
     },
@@ -12098,30 +12017,6 @@
             },
             "payload": {
               "$ref": "#/$defs/event.Policy"
-            },
-            "seq": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "id",
-            "kind",
-            "seq",
-            "payload"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "kind": {
-              "const": "prompt.checkpoint"
-            },
-            "payload": {
-              "$ref": "#/$defs/event.Checkpoint"
             },
             "seq": {
               "minimum": 0,

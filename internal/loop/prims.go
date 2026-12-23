@@ -357,7 +357,7 @@ func (l *Loop) modelTurn(c *scheme.Call) (scheme.Value, error) {
 		spent, _ := llm.Cost(resp.Usage, rates)
 		if t.budget != nil {
 			t.budget.AddTokens(budget.CountedPrompt(resp.Usage.PromptTokens, resp.Usage.CachedTokens), resp.Usage.OutputTokens)
-			t.budget.AddSpend(spent, resp.Usage.CachedTokens)
+			t.budget.AddSpend(spent)
 		}
 		cost = addCost(cost, spent)
 		return resp, widened, nil

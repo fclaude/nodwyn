@@ -6,7 +6,7 @@ Four pages hold what nodwyn knows about the world: Settings for models and choic
 
 Settings has five tabs. A choice you make waits in a bar at the foot of the page and is saved with the others, except keys, the passphrase and starting at login, which act at once, and the options under This browser, which apply at once to this browser alone.
 
-**General** has Approvals (see [Approvals](approvals.html)), **Reach**: the hosts every project's commands reach without asking and the sites a task's web browser may open, the limits a task stops at, the context window, and **While you're away**: whether the daemon starts at login so scheduled tasks run with no window open, and whether it shows a desktop notice when a task needs you.
+**General** has Approvals (see [Approvals](approvals.html)), **Reach**: the hosts every project's commands reach without asking and the sites a task's web browser may open, the context window, and **While you're away**: whether the daemon starts at login so scheduled tasks run with no window open, and whether it shows a desktop notice when a task needs you.
 
 **Models** is where providers and their models live.
 

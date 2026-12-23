@@ -309,8 +309,7 @@ succeeded: the driver refuses to guess.
 
 The console does not start or resume runs (\adr{35}). Every task it starts
 is a chat, and a request that takes long is a message like any other: the
-turn goes on until the model answers or a hard limit stops it, and with the
-default soft limits no checkpoint interrupts it. The console shows a run
+turn goes on until the model answers or a limit you set stops it. The console shows a run
 started elsewhere, and its Stop ends it; a message afterwards goes on with
 the task as a chat. A \file{config.toml} that still has the \code{[tasks]}
 table, which once chose how the console started a task, loads, and the
@@ -341,9 +340,7 @@ Nobody answers an unattended run, so nothing in it waits for anybody. Tool
 confirms are declined unless a standing approval covers them; writes in the
 folder are one by default, so an unattended run writes as a chat does
 (with \code{-{}-yolo} too, ordinary confirms are answered yes; security
-confirms are declined either way). A soft budget checkpoint, if you set one
-lower than its hard limit, goes on to the hard limit, the spend limit's
-included: give the run \code{-{}-budget-cost 5} and it ends \code{limited}
+confirms are declined either way). A limit you set stops it: give the run \code{-{}-budget-cost 5} and it ends \code{limited}
 once its known spend reaches \$5, kept on resume.
 The run checkpoint is answered by what the turn did: after a turn that
 changed the files, in the folder or one mounted for writing, the next turn

@@ -157,15 +157,24 @@ type sessionInfo struct {
 	Worktree *log.Worktree  `json:"worktree,omitempty"`
 	Schedule *scheduleState `json:"schedule,omitempty"`
 }
+
+// budgetInfo is what a session's next turn is limited to, 0 for none: Wall in
+// nanoseconds, Cost, the task's spend limit, in millionths of a US dollar.
 type budgetInfo struct {
-	ToolCalls budget.Limit `json:"tool_calls"`
-	Tokens    budget.Limit `json:"tokens"`
-	Actions   budget.Limit `json:"actions"`
-	Wall      budget.Limit `json:"wall_ns"`
-	// Cost is the task's spend limit in millionths of a US dollar; a hard
-	// limit of 0 is none.
-	Cost budget.Limit `json:"cost"`
+	ToolCalls ceiling `json:"tool_calls"`
+	Tokens    ceiling `json:"tokens"`
+	Actions   ceiling `json:"actions"`
+	Wall      ceiling `json:"wall_ns"`
+	Cost      ceiling `json:"cost"`
 }
+
+// ceiling is one limit as clients read it. Soft is always Hard: a console of
+// another version, on a linked host, draws its meters against soft.
+type ceiling struct {
+	Soft int64 `json:"soft"`
+	Hard int64 `json:"hard"`
+}
+
 type sessionDetails struct {
 	Bindings []binding.Binding `json:"bindings"`
 	ID       string            `json:"id"`
@@ -213,13 +222,14 @@ type sessionDetails struct {
 func (s *server) details(session *core.Session) sessionDetails {
 	// The session's own limits: a run's spend limit is its own.
 	limits := session.Limits()
+	at := func(n int64) ceiling { return ceiling{Soft: n, Hard: n} }
 	all, allActor := session.ApproveAll()
 	taskLimits, _ := session.TaskLimits()
 	var runSpend *float64
 	if cost, ok := session.RunSpend(); ok {
 		runSpend = &cost
 	}
-	return sessionDetails{RunSpend: runSpend, Limits: taskLimits, Bindings: session.Bindings(), ID: session.ID(), Repo: session.Repo(), Busy: session.Busy() || s.sessions[session.ID()].driver.Active(), Tools: session.Tools(), Budgets: budgetInfo{limits.ToolCalls, limits.Tokens, limits.Actions, limits.Wall, limits.Cost}, Model: session.Model(), ApproveAll: all, ApproveActor: allActor, ApproveAllOffered: s.options.Config.Approval.DontAsk, Workspace: session.Workspace(), Git: isGit(session.Repo()), MCP: orEmpty(session.MCP()), Worktree: session.Worktree(), Judge: session.Judge(), Delegates: orEmpty(session.Delegates()), Labels: orEmpty(session.Labels())}
+	return sessionDetails{RunSpend: runSpend, Limits: taskLimits, Bindings: session.Bindings(), ID: session.ID(), Repo: session.Repo(), Busy: session.Busy() || s.sessions[session.ID()].driver.Active(), Tools: session.Tools(), Budgets: budgetInfo{at(limits.ToolCalls), at(limits.Tokens), at(limits.Actions), at(limits.Wall), at(limits.Cost)}, Model: session.Model(), ApproveAll: all, ApproveActor: allActor, ApproveAllOffered: s.options.Config.Approval.DontAsk, Workspace: session.Workspace(), Git: isGit(session.Repo()), MCP: orEmpty(session.MCP()), Worktree: session.Worktree(), Judge: session.Judge(), Delegates: orEmpty(session.Delegates()), Labels: orEmpty(session.Labels())}
 }
 
 func orEmpty[T any](list []T) []T {

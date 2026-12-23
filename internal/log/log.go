@@ -47,7 +47,7 @@ const (
 	KindSessionLabels    Kind = "session.labels"    // the labels every model the task asks must carry (ADR 71)
 	KindSessionLimits    Kind = "session.limits"    // the task's turn limits were turned off or on (ADR 49)
 	KindSessionCommands  Kind = "session.commands"  // who answers the task's commands was chosen (ADR 35); read in older logs, no longer written
-	KindTurnCheckpoint   Kind = "turn.checkpoint"   // budget state and operator answer
+	KindTurnCheckpoint   Kind = "turn.checkpoint"   // an older log's: a limit asked, and the answer
 	KindTurnEnd          Kind = "turn.end"          // durable end of a submitted turn
 	KindSessionEnd       Kind = "session.end"       // clean shutdown; absent after a crash
 	KindEvalReq          Kind = "eval.req"          // explicit user Scheme evaluation

@@ -18,7 +18,6 @@ var payloads = map[string]func(json.RawMessage) (any, error){
 	event.StreamText:               as[event.Text],
 	event.StreamThinking:           as[event.Text],
 	event.Output:                   as[event.Text],
-	event.PromptCheckpoint:         as[event.Checkpoint],
 	event.PromptConfirm:            as[event.Confirm],
 	event.PromptSecret:             as[event.SecretPrompt],
 	event.PromptChoice:             as[event.Choice],

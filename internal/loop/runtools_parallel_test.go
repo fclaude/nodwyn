@@ -299,7 +299,7 @@ func TestSingleAndRepeatedCallsStayInOrder(t *testing.T) {
 
 func TestConcurrentBatchBudgetStopsPartway(t *testing.T) {
 	r := newBatchRig(t, 2, "fs-read")
-	bctx, tb, cancel := budget.Start(context.Background(), budget.Limits{ToolCalls: budget.Limit{Soft: 2, Hard: 2}}, nil)
+	bctx, tb, cancel := budget.Start(context.Background(), budget.Limits{ToolCalls: 2})
 	defer cancel()
 	r.l.turn.budget = tb
 	v, err := r.run(bctx, pathCall("a", "fs-read", "a"), pathCall("b", "fs-read", "b"), pathCall("c", "fs-read", "c"))

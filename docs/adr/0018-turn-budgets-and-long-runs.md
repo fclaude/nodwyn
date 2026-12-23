@@ -21,8 +21,9 @@ bounds the whole task.
 
 ### 2. No limit asks first
 
-Each limit is one number. The question at a "soft" limit is still in `internal/budget`,
-but every limit a person can set has its soft and hard values equal, so none is asked.
+Each limit is one number, and reaching it stops the turn. Older logs hold the answers to
+a question a "soft" limit once asked (`turn.checkpoint`); clients still show them, and
+nothing writes one.
 
 ### 3. The progress guard
 
@@ -111,7 +112,8 @@ whether to go on, and that yes approves no tool.
 ## Tried and dropped
 
 - Default limits in `config.toml` (`[budget]`), and soft limits that asked: they
-  interrupted ordinary long work (ADR 35, ADR 49).
+  interrupted ordinary long work (ADR 35, ADR 49). The question stayed in the core and in
+  every client for two months after the last limit that could ask it, so it is gone.
 - A mode to pick before a task (ADR 35). A run is one box beside the message, off for
   the next one.
 - Runs that start only at the terminal: someone away from it could not hand over a long

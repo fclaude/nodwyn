@@ -336,8 +336,7 @@ the choices of **This browser**, which change nothing on the computer.
 
 A field left empty takes its default, which it shows; clearing one puts the
 default back. The daemon checks the settings together as it would on loading
-the
-file, so a soft limit can be raised past the old hard one along with it.
+the file.
 They apply to tasks started afterwards; an open task keeps the limits and
 model it started with, and its Budget details say which. A task's model and
 effort are changed under its own message box (below). The judge's address,
@@ -1056,9 +1055,6 @@ Credential prompts use a password field and the existing shared keychain path.
 Input is cleared on submit, session switch, refresh, or disconnect; it is never
 saved as a draft or included in the transcript. JavaScript strings cannot be
 reliably wiped from browser memory; the UI does not claim a secure memory arena.
-Budget checkpoints show usage, what the turn has cost so far when that is
-known, and unchanged hard ceilings, with continue, stop, and explicit absolute
-soft-limit choices. More budget grants no tool authority.
 
 Read-only mode displays the pending prompt but exposes no reply controls and
 rejects replies at the server. Pending state is restored from the daemon on
@@ -1085,8 +1081,8 @@ The session view buttons open fixed snapshots:
 - **Plan record** shows the latest user message's recorded gate outcome, score and plan,
   and the steps the model marked since (`plan.step`), in order.
   A newer message without a recorded outcome never inherits an older plan.
-- **Budget** separates current configured soft/hard limits from the latest turn's
-  recorded checkpoints. Checkpoint usage is not live remaining allowance.
+- **Budget** shows the limits the task's next turn starts from, and whether the
+  latest turn's end is recorded.
 - **Log** filters durable records by kind prefix and shows the last 1–1000 matches.
 - **Policy** shows the last validated bindings, current command/write prefixes and
   turn approval. It does not restore authority from recorded receipts. Separate
@@ -1236,9 +1232,9 @@ of production usage.
 Browser acceptance also covers creation, message errors, independent drafts,
 close/resume, and aborting a pending confirmation without executing its operation.
 Prompt tests also cover attributed one-time approval/denial, stale and forged
-answers, canary credential isolation, and checkpoint hard ceilings. Browser checks
+answers, and canary credential isolation. Browser checks
 exercise pending snapshots, cross-client resolution, masked input clearing,
-read-only prompt display, and valid/invalid checkpoint choices.
+and read-only prompt display.
 Scope tests additionally cover temporary grant lifetime, protected/security
 confirmations, exact persistent binding and host injection, forged destinations,
 and clean authority after resume.

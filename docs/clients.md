@@ -96,7 +96,6 @@ it can see the thing but not change it.
 | Answer a confirm once, or save its exact binding | yes | yes | — |
 | Save a binding (`session.binding.create`) | yes, on this computer | yes | `nodwyn credential` |
 | Masked secret prompts | yes | yes | — |
-| Budget checkpoints (an older log's; no limit asks before it stops now) | yes | yes | — |
 | Don't ask (`session.approve_all`) | yes, when Settings offers it; a paired device sees it while on and turns it off | `--yolo` turns it on at start, when Settings offers it | `nodwyn run --yolo` answers a run's confirms itself |
 | A task's own limits (`limits`, `session.limits.set`, ADR 49 amended 2026-10-27) | yes: the task panel's **Limits**, add, change and remove; a paired device adds or lowers only; a CLI run's absent time and turn limits show as "no limit" on Home, with no maximum or expiry in its heading and sidebar | yes: `--max-tool-calls`, `--budget-tokens`, `--budget-actions`, `--budget-wall`, `--budget-cost` for the task opened, or in place of the resumed task's | `nodwyn run`: the same flags, `--turn-wall` for each turn's time, besides the run's optional `--budget-wall` and `--max-turns` |
 | A host a command in the work box reaches for the first time (ADR 65: `prompt.confirm` with `Prim` `network`) | yes: **Connect to HOST?**, answered **Allow for this project** (kept for its later tasks) or **Deny** (for this task); the iPhone app asks the same | yes, in the same words | `nodwyn run` refuses it unless the person is there to answer |
@@ -202,7 +201,7 @@ same log.
 | Log records filtered by kind | Details › Log (latest run and inherited setup; earlier runs expand in Conversation) | `:log [n]` | `replay` |
 | Plan record, step marks | pinned under the conversation (the step being worked on spins), Details › Plan record | — | — |
 | Indexed whole-task totals and turn/run counts (`session.totals`, ADR 49) | yes, Details › Totals and the files changed, including closed tasks | — | — |
-| Budget, spend, checkpoints | Details › This turn, Totals and Budget | — | `replay` shows the records |
+| Budget, spend, and an older log's budget checkpoints | Details › This turn, Totals and Budget | — | `replay` shows the records |
 | Live gauges (spend, time, context, cache hit, 90% warnings) | yes, the summary at the top of the side panel; session totals from `session.totals` | — | — |
 | Tools offered, with schemas | Details › Tools | `:tools` | — |
 | Bindings and approvals in effect | Details › Policy | `:allow` | — |
@@ -259,7 +258,7 @@ the bridge grants the device it paired as; it offers a control only when
 | Add a folder by its path (the console also browses for one: `folder.list` in a browser, the system's chooser in the app window) | by its path only, as the console otherwise: the next task starts there, which lists it; named as a workspace (`workspace.save`) when the bridge offers that (this computer's) |
 | Tasks by folder, archived shown on request, rename, close, archive, delete | yes |
 | A task's conversation as the console folds it; the latest run, then earlier runs one at a time | yes; it opens on the latest 30 entries, and **Show earlier messages** gives the ones before; the work box's connections (`box.egress`) as the console says them |
-| Answer questions: confirm (once, save a binding), a key, a choice, a budget checkpoint | yes, with the console's answers and parameters |
+| Answer questions: confirm (once, save a binding), a key, a choice | yes, with the console's answers and parameters |
 | Send, steer, queue, stop, resume a closed task | yes; every queued message is listed, whichever client queued it |
 | Have a message worked on unattended (`session.run`, ADR 18) | yes, on a phone signed in with the passkey: a switch in New task, and one under the reply box while a message to an idle task is being written |
 | Attach a file (ADR 22): photos from the library, files from Files | yes, the reply box's paperclip, to an open idle task (`POST /attach`, as the console stages it); a photo goes as PNG or JPEG drawn again without its location and other metadata, a GIF as it is; an image's confirm is answered on the page while its upload waits |
@@ -299,8 +298,8 @@ saying where the setting is now:
 | `--model NAME` | `session.open`'s `name` for a configured model, else `server` and `model` for a model on `[control]`'s server; with `--resume`, `session.model.set` |
 | `--url` | refused: the daemon reaches only the servers config.toml names |
 | `--budget-*`, `--max-tool-calls` | the task's own limits: `session.open`'s `limits` for a new task; with `--resume`, `session.limits.set` with those named in place of the task's, `0` removing one (ADR 49, amended 2026-10-27) |
-| `--no-confirm` | line mode answers every confirm and checkpoint no without reading a line; a question with set answers (uploads to Google Docs), none of which only declines, stops the turn |
-| `--yolo` | `session.approve_all`, so it needs `[approval] dont_ask`, as the console's switch does; security confirms and checkpoints ask, or with `--no-confirm` are declined. The task is not unattended: `nodwyn run --yolo` is |
+| `--no-confirm` | line mode answers every confirm no without reading a line; a question with set answers (uploads to Google Docs), none of which only declines, stops the turn |
+| `--yolo` | `session.approve_all`, so it needs `[approval] dont_ask`, as the console's switch does; security confirms ask, or with `--no-confirm` are declined. The task is not unattended: `nodwyn run --yolo` is |
 | `--no-keychain`, `--keychain-tty` | the daemon's keychain is left locked, or its passphrase asked on the controlling terminal under a script (`keychain.unlock`) |
 | `--show-thinking` | line mode's own |
 

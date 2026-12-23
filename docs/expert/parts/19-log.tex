@@ -90,7 +90,7 @@ separate work (ADR 51).
 \code{gate.plan}, \code{plan.step} & the plan gate's outcome; the model's marks on its steps \\
 \code{context.narrow}, \code{context.fold}, \code{context.widen}, \code{result.fold} & window shaping \\
 \code{context.compact} & a compaction: what set it off, the context's size before and after, the note \\
-\code{turn.checkpoint}, \code{turn.end} & budget checkpoints; the durable end of a turn, with its outcome \\
+\code{turn.checkpoint}, \code{turn.end} & an older log's budget question; the durable end of a turn, with its outcome \\
 \code{turn.changes} & the files the task has changed so far, found by comparing its folder at a turn's end \\
 \code{run.state}, \code{run.turn}, \code{run.checkpoint} & runs (\code{nodwyn run}) \\
 \code{eval.req}, \code{eval.result} & your \code{:eval}s \\

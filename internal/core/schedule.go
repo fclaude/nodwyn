@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/fclaude/brote/scheme"
-	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/schedule"
 	"github.com/fclaude/nodwyn/internal/window"
@@ -188,11 +187,6 @@ func (s *Session) noteSchedule(ev log.Event) {
 			s.handover.Store(&p)
 		}
 	}
-}
-
-func scheduledCost(cost float64) budget.Limit {
-	n := int64(cost * 1e6)
-	return budget.Limit{Soft: n, Hard: n}
 }
 
 // RunSpend reports the current scheduled run's cost, including its human

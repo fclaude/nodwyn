@@ -80,6 +80,14 @@ check(async () => {
     await page.goto("about:blank");
     await page.goto(url);
   };
+  // The page leaves before the app stops. Its socket tries the port again a
+  // second after it drops (retryFirst in connection.js), and on a slow runner
+  // the app is not back by then: the refused connection is a page error.
+  const stopApp = async (app) => {
+    await page.goto("about:blank");
+    app.kill("SIGTERM");
+    assert.strictEqual(await app.exited, 0, "the app's exit on SIGTERM");
+  };
   let { app, url } = await startApp();
   const browser = await launch();
   const page = watch(await browser.newPage({ viewport: { width: 1280, height: 1000 } }));
@@ -900,8 +908,7 @@ check(async () => {
   await page.selectOption("#new-task-model-effort", "medium");
   await until("the daemon to keep the effort", async () => /effort = "medium"/.test(fs.readFileSync(`${root}/config/nodwyn/new-task.toml`, "utf8")));
   assert.strictEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("nodwyn-new-task")).length), 0, "the choice was kept in this browser");
-  app.kill("SIGTERM");
-  assert.strictEqual(await app.exited, 0, "the app's exit on SIGTERM");
+  await stopApp(app);
   ({ app, url } = await startApp());
   await reopen(url);
   await page.waitForSelector("#new-task-model-model", { timeout: 15000 });
@@ -1014,8 +1021,7 @@ check(async () => {
   // ---------- models listed, none chosen as the default ----------
   // A config.toml with [models.NAME] and no [control] lists the model and says
   // none is the default; choosing one is what saves it.
-  app.kill("SIGTERM");
-  assert.strictEqual(await app.exited, 0, "the app's exit on SIGTERM");
+  await stopApp(app);
   fs.writeFileSync(configFile, `[models.demo]\nprovider = "ollama"\nurl = "${ollamaURL}"\nmodel = "demo"\n`);
   ({ app, url } = await startApp());
   await reopen(url);
@@ -1057,8 +1063,7 @@ check(async () => {
     const tier = m.price.tiers?.length ? ` (more past ${n(m.price.tiers[0].above)})` : "";
     return { m, cap, line: `context ${n(m.context)} tokens · replies up to ${n(cap)} tokens · $${m.price.input} in, $${m.price.output} out per million tokens${tier}${m.images ? "" : " · takes no images"} · as published` };
   };
-  app.kill("SIGTERM");
-  assert.strictEqual(await app.exited, 0, "the app's exit on SIGTERM");
+  await stopApp(app);
   fs.writeFileSync(configFile, `${config()}\n[servers.openai]\nprovider = "openai"\ndialect = "responses"\nurl = "https://api.openai.com/v1"\n\n[models.openai-a]\nserver = "openai"\nmodel = "${first}"\n\n[models.openai-c]\nserver = "openai"\nmodel = "${third}"\nefforts = ["low", "high"]\n\n[models.openai-text]\nserver = "openai"\nmodel = "${textOnly}"\n\n[servers.anthropic]\nprovider = "anthropic"\nurl = "https://api.anthropic.com/v1"\n\n[models.claude-a]\nserver = "anthropic"\nmodel = "${claudeModel}"\n\n[servers.baseten]\nprovider = "openai"\nurl = "https://inference.baseten.co/v1"\n\n[models.baseten-a]\nserver = "baseten"\nmodel = "${basetenModel}"\n`);
   ({ app, url } = await startApp());
   await reopen(url);
@@ -1237,8 +1242,7 @@ check(async () => {
   step("a new task chooses its judge under Options and a conversation in its picker, and nobody but the person answers commands");
 
   // A judge model the provider does not answer to, after an app restart.
-  app.kill("SIGTERM");
-  assert.strictEqual(await app.exited, 0, "the app's exit on SIGTERM");
+  await stopApp(app);
   fs.writeFileSync(configFile, config().replace('[judge]\nserver = "Jev"\n', '[judge]\nserver = "Jev"\nmodel = "Jev"\n'));
   ({ app, url } = await startApp());
   await reopen(url);
@@ -1421,8 +1425,7 @@ check(async () => {
   await page.waitForSelector("#new-task-model-model");
   await page.screenshot({ path: `${out}/models-home-phone.png` });
   assert.deepStrictEqual(fs.existsSync(`${root}/work/.nodwyn`), false, "choosing a model wrote into the folder");
-  app.kill("SIGTERM");
-  assert.strictEqual(await app.exited, 0, "the app's exit on SIGTERM");
+  await stopApp(app);
 
   // Status notes and usage remain readable after opening their Activity
   // row, rather than needing to be permanently visible in the conversation.

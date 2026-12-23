@@ -19,10 +19,6 @@ struct PromptSummary {
         case "prompt.choice":
             self.init(kind: "Setting", tool: "", title: p["Title"].str)
             return
-        case "prompt.checkpoint":
-            let c = p["Checkpoint"]
-            self.init(kind: "Budget", tool: c["dimension"].str, title: "Keep going past the \(dimensionWord(c["dimension"].str)) limit?")
-            return
         default: break
         }
         let prompt = p["Prompt"]
@@ -73,10 +69,6 @@ func confirmFine(_ prompt: JSON, binding: Bool) -> String? {
     return prompt["Security"].bool ? "Security confirmations are answered one call at a time." : "No standing answer is offered for this call: it asks every time."
 }
 
-func dimensionWord(_ name: String) -> String {
-    ["tool_calls": "tool-call", "tokens": "token", "actions": "action", "wall": "time", "cost": "spend"][name] ?? name
-}
-
 private func positionWords(_ value: String) -> String {
     if value.isEmpty { return "an unspecified position" }
     let parts = value.split(separator: ":", maxSplits: 1).map(String.init)
@@ -99,7 +91,6 @@ struct AskCard: View {
     let who: String
     let reply: (String, JSON) -> Void
     @State private var secret = ""
-    @State private var budget = ""
     @State private var showAll = false
 
     private var p: JSON { event["payload"] }
@@ -154,30 +145,8 @@ struct AskCard: View {
                     }
                 }
             }
-        case "prompt.checkpoint":
-            let c = p["Checkpoint"]
-            Text(s.title).font(Face.sans(20, .semibold)).foregroundStyle(Ink.ink)
-            Text("Used \(amount(c, c["used"])) of a soft limit of \(amount(c, c["limit"]["soft"])); the hard limit is \(amount(c, c["limit"]["hard"])). More budget grants no new permission.").font(Face.sans(14)).foregroundStyle(Ink.muted)
-            if enabled {
-                Button("Keep going") { reply("session.answer", ["reply": "y"]) }.buttonStyle(PillButton(kind: .accent, big: true))
-                HStack {
-                    TextField(c["dimension"].str == "wall" ? "e.g. 30m" : c["dimension"].str == "cost" ? "dollars, e.g. 2.50" : "a new soft limit", text: $budget)
-                        .font(Face.sans(15)).padding(10).background(Ink.surface, in: RoundedRectangle(cornerRadius: 10))
-                    Button("Apply") { reply("session.answer", ["reply": .string(budget)]) }.buttonStyle(PillButton()).disabled(budget.isEmpty)
-                }
-                Button("Stop here") { reply("session.answer", ["reply": "n"]) }.buttonStyle(PillButton(kind: .danger, big: true))
-            }
         default:
             Text(s.title).font(Face.sans(20, .semibold))
-        }
-    }
-
-    private func amount(_ c: JSON, _ v: JSON) -> String {
-        let n = v.double ?? 0
-        switch c["dimension"].str {
-        case "wall": return "\(Int((n / 6e10).rounded())) min"
-        case "cost": return usd(n / 1e6, estimated: false)
-        default: return v.str
         }
     }
 

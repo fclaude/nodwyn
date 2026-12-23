@@ -129,7 +129,7 @@ task rather than a turn. These are the limits the task's next turn starts
 from, its own (below), with a scheduled run's spend limit in place of the
 task's, which `limits` has and which holds too; this protocol does not expose live turn counters. A `hard` of 0 is
 none, and each `soft` is its `hard`: a turn stops at a limit without asking
-first. Details also include `limits`, the task's own limits as set (below),
+first, and `soft` stays for a client of another version. Details also include `limits`, the task's own limits as set (below),
 and
 `approve_all` ("don't ask" is on), optional `approve_actor` (who turned it
 on) and `approve_all_offered` (Settings offers the switch,
@@ -494,17 +494,14 @@ queued on the connection.
 
 | Method | Named parameters | Result |
 |---|---|---|
-| `session.answer` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID","reply":"y"}` | `{}` when a one-time answer or budget choice is accepted |
+| `session.answer` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID","reply":"y"}` | `{}` when a one-time answer or one of a question's choices is accepted |
 | `session.binding.create` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID"}` | `{}` when an exact pending binding choice is accepted |
 | `session.approve_all` | `{"id":"SESSION_ID","on":true}` | `{}` when "don't ask" is turned on or off |
 | `session.secret` | `{"id":"SESSION_ID","prompt_id":"PROMPT_ID","secret":"VALUE"}` | `{}` when a credential reply is accepted |
 
 Ordinary `session.answer` accepts `y`/`yes` or `n`/`no`, case-insensitively.
 It rejects a longer answer such as the terminal's `b`, which is
-`session.binding.create`. Budget prompts instead accept
-the existing checkpoint choices: yes to double the soft limit, no to stop, or
-an absolute soft limit within the hard ceiling (durations for wall time).
-A budget choice never creates tool authority.
+`session.binding.create`.
 
 A `prompt.choice` is a question with named answers: `{ID, Title, Reasons,
 Choices}`, each choice `{Key, Label, Detail, Local}`. Answer it with
@@ -558,7 +555,7 @@ scope change can leave an audit of the request without an effective grant.
 Failure to record a guard decision prevents the host operation.
 
 `guard.decision` includes `actor`, `prompt_id` and `scope` for an RPC answer;
-`turn.checkpoint` and successful `cred.register` carry their reply's actor and
+`run.checkpoint` and successful `cred.register` carry their reply's actor and
 prompt ID. `approval.change` records the explicit scope, derived kind/prefix
 and actor. File-backed approvals and in-process terminal replies need not have
 an RPC actor. Resume reads these as history and never reinstalls transient
@@ -576,9 +573,7 @@ from the model's configured prices rather than the provider. It may also
 carry `wall_ms`, how long the request took as the host measured it, from
 the sending to the reply's complete arrival, the successful attempt only
 (a retry's earlier failures are not the model's time); output tokens over
-it is the request's tok/s, the one speed every provider gets. A budget
-checkpoint's `state` carries `cost`, `priced`, `unpriced` and
-`cached_tokens` for the turn so far. All are optional and additive.
+it is the request's tok/s, the one speed every provider gets. All are optional and additive.
 
 A `plan.step` event is the model marking step `step` of `of` of the turn's
 recorded plan `done` or `skipped`, with its `note`; a later mark of the same
@@ -624,9 +619,7 @@ answer, and, when an answer came back, the `model` that answered and its
 `[judge]` prices, else those its provider publishes for its questions; the
 API reports none). The answer is in System One's shape whichever provider
 gave it (`noul`; `score` and `confidence`; `choice`, `confidence` and
-`probabilities` by option), and the Decisions API names no `model`. A budget checkpoint's state counts
-the turn's judge requests apart: `judge_calls`, `judge_tokens`,
-`judge_cost`, `judge_unpriced`.
+`probabilities` by option), and the Decisions API names no `model`.
 
 A `context.compact` event records one compaction: `trigger` (`auto`,
 `command` or `requested`), `compacted`, `before_tokens` and `after_tokens`
@@ -1138,7 +1131,7 @@ implemented; its clients are line mode, the browser console and app window
 `session.binding.create` accepts only session and pending-prompt IDs, never row
 fields or an actor. E3's optional `Prompt.Binding` contains a complete exact
 proposal corresponding to `Prompt.Egress`; the core removes proposals that are
-not eligible or whose display would be redacted. The method rejects checkpoint,
+not eligible or whose display would be redacted. The method rejects choice,
 ordinary non-egress, security, canceled and resolved prompts. It is the one
 answer that lasts beyond the call.
 
@@ -1315,9 +1308,10 @@ the last `shell-exec` and how it ended (read from the log; nothing is run). An u
 records `unattended`, `auto_approve`, `judge` and `sandbox`; the task's limits
 are its `session.limits` event.
 `turn.end.outcome` is `completed`, `stopped`, `hard_budget`, `spend_limit`
-(the task's spend limit; no turn follows it), `canceled` or `error`. A
-budget checkpoint in an older log on spend has dimension `cost`, its amounts
-in millionths of a dollar. See [runs](runs.md) for limits,
+(the task's spend limit; no turn follows it), `canceled` or `error`;
+`stopped` is an older log's. So is `turn.checkpoint`: until 2026-10-27 a limit
+could ask before it stopped a turn, and the record is that question, what the
+turn had used, and the answer. See [runs](runs.md) for limits,
 completion-marker semantics and recovery constraints.
 
 ### OpenAI plan OAuth2 profile

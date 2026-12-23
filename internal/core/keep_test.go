@@ -105,10 +105,10 @@ func TestAHardStopBeforeAnyEditPutsNothingBack(t *testing.T) {
 
 // Only a stop that ends a turn nobody reads puts anything back: a hard
 // limit or the progress guard, in a --yolo, judged or unattended session,
-// never a person's own stop, a soft limit or an ordinary error.
+// never a person's own stop or an ordinary error.
 func TestRestoreKeptOnlyForAHardStopOfAnUnattendedTurn(t *testing.T) {
 	t.Parallel()
-	hard := &budget.Stop{Hard: true, Reason: "hard stop: tool call budget reached"}
+	hard := &budget.Stop{Reason: "hard stop: tool call budget reached"}
 	for _, c := range []struct {
 		name       string
 		err        error
@@ -119,7 +119,6 @@ func TestRestoreKeptOnlyForAHardStopOfAnUnattendedTurn(t *testing.T) {
 		{"a hard limit, wrapped", errors.Join(errors.New("turn failed"), hard), true, true},
 		{"the progress guard", &loop.ProgressStop{Reason: "the same call four times"}, true, true},
 		{"a hard limit in a chat", hard, false, false},
-		{"a soft stop", &budget.Stop{Reason: "stopped at a checkpoint"}, true, false},
 		{"a person's stop", context.Canceled, true, false},
 		{"an ordinary error", errors.New("model request failed"), true, false},
 		{"no error", nil, true, false},

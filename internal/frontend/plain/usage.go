@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/log"
 )
 
@@ -69,19 +68,6 @@ func USD(c float64, estimated bool) string {
 		return "≈" + s
 	}
 	return s
-}
-
-// SpendSoFar is a turn's known spend for a checkpoint: "$0.012 so far",
-// "at least $0.012 so far" when some requests have no known cost, or ""
-// when none has one.
-func SpendSoFar(s budget.State) string {
-	switch {
-	case s.Priced == 0:
-		return ""
-	case s.Unpriced > 0:
-		return "at least " + USD(s.Cost, false) + " so far"
-	}
-	return USD(s.Cost, false) + " so far"
 }
 
 // JudgeLine is one judge request as the transcript shows it: the kind of
@@ -149,11 +135,6 @@ func (j JudgeTally) String() string {
 		s += ", not priced ([judge] price_input, price_output)"
 	}
 	return s
-}
-
-// JudgeSoFar is a turn's judge requests for a checkpoint, "" for none.
-func JudgeSoFar(s budget.State) string {
-	return JudgeTally{Calls: s.JudgeCalls, Tokens: s.JudgeTokens, Unpriced: s.JudgeUnpriced, Cost: s.JudgeCost}.String()
 }
 
 // Thousands writes n with commas.

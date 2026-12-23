@@ -181,8 +181,6 @@ func promptID(ev event.Event) string {
 		return p.ID
 	case event.Choice:
 		return p.ID
-	case event.Checkpoint:
-		return p.ID
 	case event.SecretPrompt:
 		return p.ID
 	}

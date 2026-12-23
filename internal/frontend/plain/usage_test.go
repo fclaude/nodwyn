@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fclaude/nodwyn/internal/budget"
 	"github.com/fclaude/nodwyn/internal/log"
 )
 
@@ -42,18 +41,6 @@ func TestUsageLine(t *testing.T) {
 	json.Unmarshal([]byte(`{"content":"x","usage":{"prompt_tokens":10,"output_tokens":2,"total_ms":0}}`), &old)
 	if got := UsageLine(old.Usage); got != "10→2 tok" {
 		t.Fatalf("old log: %q", got)
-	}
-}
-
-func TestSpendSoFar(t *testing.T) {
-	if SpendSoFar(budget.State{Unpriced: 3}) != "" {
-		t.Fatal("no known cost shows nothing")
-	}
-	if got := SpendSoFar(budget.State{Cost: 0.25, Priced: 2}); got != "$0.250 so far" {
-		t.Fatal(got)
-	}
-	if got := SpendSoFar(budget.State{Cost: 0.25, Priced: 2, Unpriced: 1}); got != "at least $0.250 so far" {
-		t.Fatal(got)
 	}
 }
 
@@ -113,8 +100,5 @@ func TestJudgeLineAndTally(t *testing.T) {
 	none.Add(bare)
 	if got := none.String(); got != "1 judge call, 316 tokens, not priced ([judge] price_input, price_output)" {
 		t.Fatalf("unpriced: %q", got)
-	}
-	if JudgeSoFar(budget.State{}) != "" {
-		t.Fatal("a turn without the judge mentions it")
 	}
 }

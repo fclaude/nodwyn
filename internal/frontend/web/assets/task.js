@@ -583,7 +583,6 @@ export class TaskView {
     switch (event.kind) {
       case "prompt.confirm":
       case "prompt.secret":
-      case "prompt.checkpoint":
       case "prompt.choice":
         // A request is not a turn: an image's confirm comes before any, and
         // no idle follows its answer. Only a status says a turn runs, or the

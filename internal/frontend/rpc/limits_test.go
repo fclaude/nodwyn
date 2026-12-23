@@ -33,7 +33,7 @@ func TestTasksSetTheirOwnLimits(t *testing.T) {
 	into(t, c.ok("session.open", map[string]any{"repo": t.TempDir(), "limits": map[string]any{"tool_calls": 40, "wall_ns": hour, "cost": 2.5}}), &some)
 	want := budget.Task{ToolCalls: 40, Wall: hour, Cost: 2.5}
 	b := some.Budgets
-	if some.Limits != want || b.ToolCalls != (budget.Limit{Soft: 40, Hard: 40}) || b.Wall.Hard != hour || b.Wall.Soft != hour || b.Cost.Hard != 2_500_000 || b.Tokens.Hard != 0 {
+	if some.Limits != want || b.ToolCalls != (ceiling{Soft: 40, Hard: 40}) || b.Wall.Hard != hour || b.Wall.Soft != hour || b.Cost.Hard != 2_500_000 || b.Tokens.Hard != 0 {
 		t.Fatalf("a task opened with limits: %+v", some)
 	}
 	if r := c.call("session.open", map[string]any{"repo": t.TempDir(), "limits": map[string]any{"tokens": -1}}); r.Error == nil {

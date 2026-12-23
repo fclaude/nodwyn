@@ -33,7 +33,7 @@ func (s *Session) restoreKept(turnErr error) string {
 	}
 	var stop *budget.Stop
 	var stuck *loop.ProgressStop
-	if !(errors.As(turnErr, &stop) && stop.Hard) && !errors.As(turnErr, &stuck) {
+	if !errors.As(turnErr, &stop) && !errors.As(turnErr, &stuck) {
 		return ""
 	}
 	// The turn's context is over: its stop ended it.

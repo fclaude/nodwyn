@@ -31,7 +31,7 @@ Kind & What it records \\
 \code{redact.event} & a \code{[REDACTED class]} substitution and where it happened \\
 \code{binding.change} & a binding row requested, applied or refused \\
 \code{approval.change} & a standing approval granted explicitly \\
-\code{turn.checkpoint} & a budget checkpoint and its answer \\
+\code{turn.checkpoint} & an older log's: a limit that asked before it stopped the turn, and the answer \\
 \code{turn.end} & the durable end of a turn \\
 \code{turn.changes} & the files the task has changed so far, by comparing its folder \\
 \code{run.state}, \code{run.turn}, \code{run.checkpoint} & a run's progress: its limits and state, whether it is unattended, auto-approved or judged, its turns, and each checkpoint's answer \\
@@ -53,7 +53,7 @@ Kind & What it records \\
 \begin{sloppypar}
 Ephemeral events reach a front-end but are never logged:
 \code{stream.text}, \code{stream.thinking}, \code{prompt.confirm},
-\code{prompt.secret}, \code{prompt.checkpoint}, \code{prompt.closed},
+\code{prompt.secret}, \code{prompt.choice}, \code{prompt.closed},
 \code{status}, \code{error}, \code{output}, \code{policy.result},
 \code{inspection.result}.
 \end{sloppypar}

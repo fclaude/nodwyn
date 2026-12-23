@@ -226,7 +226,7 @@ func (s *Session) Limits() budget.Limits {
 func (s *Session) limits() budget.Limits {
 	limits := s.taskLimits.Limits()
 	if run := s.scheduledRun.Load(); run != nil {
-		limits.Cost = scheduledCost(run.Cost)
+		limits.Cost = budget.Micros(run.Cost)
 	}
 	return limits
 }
@@ -420,8 +420,8 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 	var spent float64
 	limits.Cost, spent = s.costLimit(run)
 	s.refreshFileSecrets()
-	ctx, turn, cancel := budget.Start(context.Background(), limits, s.confirmBudget)
-	if limits.Cost.Hard > 0 {
+	ctx, turn, cancel := budget.Start(context.Background(), limits)
+	if limits.Cost > 0 {
 		turn.SetEarlierCost(spent)
 	}
 	s.busy = true
@@ -444,7 +444,7 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 		var turnErr error
 		defer s.turns.Done()
 		defer func() {
-			if limits.Cost.Hard > 0 {
+			if limits.Cost > 0 {
 				s.endSpend(turn)
 			}
 			end := turnOutcome(ctx, turnErr)

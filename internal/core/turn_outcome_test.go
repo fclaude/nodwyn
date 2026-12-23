@@ -21,8 +21,8 @@ func TestTurnOutcome(t *testing.T) {
 		want string
 	}{
 		{"success", nil, "completed"},
-		{"hard", fmt.Errorf("wrapped: %w", &budget.Stop{Hard: true, Reason: "hard limit"}), "hard_budget"},
-		{"declined", &budget.Stop{Reason: "checkpoint declined"}, "stopped"},
+		{"hard", fmt.Errorf("wrapped: %w", &budget.Stop{Reason: "hard limit"}), "hard_budget"},
+		{"spend", &budget.Stop{Spend: true, Reason: "spend limit"}, "spend_limit"},
 		{"cancel", context.Canceled, "canceled"},
 		{"failure", errors.New("provider failed"), "error"},
 	} {
@@ -37,7 +37,7 @@ func TestTurnOutcome(t *testing.T) {
 		})
 	}
 	ctx, cancel := context.WithCancelCause(context.Background())
-	cancel(&budget.Stop{Hard: true, Reason: "wall ceiling"})
+	cancel(&budget.Stop{Reason: "wall ceiling"})
 	if got := turnOutcome(ctx, context.Canceled); got.Outcome != "hard_budget" || got.Error != "wall ceiling" {
 		t.Fatalf("lost deadline cause: %+v", got)
 	}

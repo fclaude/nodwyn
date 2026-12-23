@@ -1,7 +1,6 @@
 // Prompt views only describe choices. The daemon validates the live prompt
 // ID, applies the answer, and records the answering connection's actor.
 import { h, icon, basename, diffStats, oneLine, ago, toolLabel, isMCP } from "./dom.js";
-import { usd } from "./transcript.js";
 
 const verbs = { "fs-write": "Write", "fs-edit": "Edit", "shell-exec": "Run", "http-get": "Fetch", "http-post": "Send" };
 
@@ -12,10 +11,6 @@ export function summary(event) {
   if (event.kind === "prompt.secret")
     return { kind: "Credential", tool: p.Class, title: `Add the ${p.Class} credential`, detail: "" };
   if (event.kind === "prompt.choice") return { kind: "Setting", tool: "", title: p.Title, detail: "" };
-  if (event.kind === "prompt.checkpoint") {
-    const c = p.Checkpoint || {};
-    return { kind: "Budget", tool: c.dimension, title: `Keep going past the ${dimension(c.dimension)} limit?`, detail: "" };
-  }
   const prompt = p.Prompt || {};
   const verb = verbs[prompt.Prim];
   let title = prompt.Prim || "An operation";
@@ -40,10 +35,6 @@ export function summary(event) {
 // yet. A yes is kept for the project and a no for the task, so neither may be
 // worded as an answer to one call.
 const newHost = (prompt) => prompt.Prim === "network";
-
-function dimension(name) {
-  return { tool_calls: "tool-call", tokens: "token", actions: "action", wall: "time", cost: "spend" }[name] || name;
-}
 
 // parseDiff keeps the preview's line number and both file positions, so a
 // worktree review can change layout without changing comment numbering.
@@ -242,26 +233,6 @@ export function askCard(event, { methods, reply, readOnly, since, who }) {
         fine.append(h("p", {}, h("strong", {}, `${o.Label}: `), o.Detail));
       });
       if (!here && options.some((o) => o.Local)) fine.append(h("p", {}, `${options.filter((o) => o.Local).map((o) => o.Label).join(", ")} can be chosen only on the computer nodwyn runs on.`));
-    }
-  } else if (event.kind === "prompt.checkpoint") {
-    const c = p.Checkpoint || {};
-    const amount = (v) => (c.dimension === "wall" ? `${Math.round(v / 6e10)} min` : c.dimension === "cost" ? usd(v / 1e6, false) : String(v));
-    card.append(
-      h("h2", {}, s.title),
-      h("p", { class: "hint" }, `Used ${amount(c.used)} of a soft limit of ${amount(c.limit?.soft)}; the hard limit is ${amount(c.limit?.hard)}${c.state?.priced ? ` · ${c.state.unpriced ? "at least " : ""}${usd(c.state.cost || 0, false)} so far` : ""}${c.state?.judge_calls ? ` · the judge: ${c.state.judge_calls} call${c.state.judge_calls === 1 ? "" : "s"}, ${(c.state.judge_tokens || 0).toLocaleString()} tokens${c.state.judge_cost ? `, ${usd(c.state.judge_cost, true)}` : ""}` : ""}. More budget grants no new permission.`),
-    );
-    if (enabled) {
-      choice("Keep going", "Y", "accent", "session.answer", { reply: "y" });
-      const input = h("input", { class: "input", id: `budget-${p.ID}`, required: true, placeholder: c.dimension === "wall" ? "e.g. 30m" : c.dimension === "cost" ? "dollars, e.g. 2.50" : "a new soft limit" });
-      card.append(
-        h(
-          "form",
-          { onsubmit: (ev) => { ev.preventDefault(); reply("session.answer", { reply: input.value }); } },
-          h("div", { class: "field" }, h("label", { for: input.id }, "Or set a new soft limit"), input),
-          h("button", { type: "submit", class: "btn big" }, "Apply"),
-        ),
-      );
-      choice("Stop here", "N", "danger", "session.answer", { reply: "n" });
     }
   }
   if (enabled) {

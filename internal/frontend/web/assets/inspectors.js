@@ -89,20 +89,16 @@ export function renderInspector(
         name === "wall_ns" ? `${value / 1e9}s` : name === "cost" ? `$${(value / 1e6).toFixed(2)}` : String(value);
       container.append(
         table(
-          ["Dimension", "Initial soft limit", "Hard limit"],
+          ["Dimension", "Limit"],
           // A spend limit of 0 is none; it counts the whole task. A turn
           // limit of 0 is none too: the task's limits are off (ADR 49).
           Object.entries(info.budgets).filter(([name, limit]) => name !== "cost" || limit.hard > 0).map(([name, limit]) => [
             name === "wall_ns" ? "wall" : name === "cost" ? "spend (whole task)" : name,
-            limit.hard > 0 ? amount(name, limit.soft) : "no limit",
             limit.hard > 0 ? amount(name, limit.hard) : "no limit",
           ]),
         ),
       );
     } else container.append(h("p", {}, infoError));
-    container.append(
-      h("p", {}, "Checkpoint choices apply only within their turn. Recorded usage below is not a live counter or remaining allowance."),
-    );
     const start = events.findLastIndex(
       (event) => event.kind === "user.msg" || event.kind === "eval.req",
     );
@@ -114,14 +110,9 @@ export function renderInspector(
       h("h3", {}, `Latest submitted turn · #${events[start].seq}`),
     );
     const tail = events.slice(start + 1);
-    const checkpoints = tail.filter(
-      (event) => event.kind === "turn.checkpoint",
-    );
-    if (!checkpoints.length)
-      container.append(
-        h("p", {}, "No checkpoint recorded for this turn; usage is unavailable here."),
-      );
-    for (const event of checkpoints) record(container, event);
+    // An older log's: a limit asked, before it stopped the turn, whether to
+    // go on, and its record says what the turn had used by then.
+    for (const event of tail.filter((e) => e.kind === "turn.checkpoint")) record(container, event);
     container.append(
       h("p", {}, tail.some((event) => event.kind === "turn.end")
           ? "Turn end is recorded."
