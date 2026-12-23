@@ -97,6 +97,28 @@ func TestAnthropicModelTestCarriesEffortAndCache(t *testing.T) {
 	}
 }
 
+// A model on Anthropic asks for its prompt to be cached when its entry says
+// nothing, and not when it says "none": the test sends what a task would.
+func TestAnthropicModelTestAsksToCacheAsATaskDoes(t *testing.T) {
+	c, srv, _, _ := withChat(t)
+	c.ok("settings.provider.write", map[string]any{"provider": "anthropic", "url": srv.V1(), "api_key": "sk-good-key-123456"})
+	for _, tc := range []struct {
+		settings  map[string]any
+		ask, sent string
+	}{
+		{map[string]any{}, "ephemeral", `{"type":"ephemeral"}`},
+		{map[string]any{"cache_control": "none"}, "", ""},
+	} {
+		c.ok("settings.model.write", map[string]any{"server": "127-0-0-1", "model": "thinker", "settings": tc.settings})
+		var result testResult
+		into(t, c.ok("models.test", map[string]any{"name": "127-0-0-1-thinker"}), &result)
+		got := srv.Requests()
+		if !result.OK || result.CacheControl != tc.ask || got[len(got)-1].CacheControl != tc.sent {
+			t.Errorf("%v: %+v, and the provider was sent %q", tc.settings, result, got[len(got)-1].CacheControl)
+		}
+	}
+}
+
 // Anthropic has no dialect and no seed, and a key goes only where Anthropic
 // reads it: a dialect is refused for it, as is a seed for its models.
 func TestAnthropicProviderRefusals(t *testing.T) {

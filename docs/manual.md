@@ -2851,8 +2851,9 @@ A request that reuses what the last one wrote reports `cached_tokens`, read at
 a tenth of the input price on Anthropic's usual terms; the write costs a
 quarter more, and a cache lasts the time chosen, so a pause longer than that
 pays for a write again. Settings has it as Prompt cache, under the model's More
-settings; a model added on an Anthropic provider starts with it set to five
-minutes (the file is only ever written with what the form shows). On
+settings, where Not asked writes `"none"` for a model on Anthropic; a model
+added there starts with it set to five minutes (the file is only ever written
+with what the form shows). On
 Anthropic's own API `cached_tokens` is what the reply says it read from the
 cache, and the prompt is that plus what it wrote and the uncached rest, which
 its `input_tokens` alone is; an hour's write costs twice the input price, but

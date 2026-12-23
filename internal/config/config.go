@@ -384,15 +384,15 @@ type Model struct {
 // WithPublished has filled it in, says it does not (Vision).
 func (m Model) TakesImages() bool { return m.Vision == nil || *m.Vision }
 
-// AnthropicCacheControl is what a model on an anthropic server asks the API
-// to cache: cache_control as set, "ephemeral" when it is empty, since the
-// API caches nothing unasked, and nothing for "none".
-func (m Model) AnthropicCacheControl() string {
-	switch m.CacheControl {
-	case "":
-		return CacheControlEphemeral
-	case CacheControlNone:
+// CacheAsk is what a request to m asks its provider to cache: CacheControl,
+// but nothing for "none", and "ephemeral" when it is empty for a model on an
+// anthropic server, since that API caches nothing unasked.
+func (m Model) CacheAsk() string {
+	switch {
+	case m.CacheControl == CacheControlNone:
 		return ""
+	case m.CacheControl == "" && m.Provider == "anthropic":
+		return CacheControlEphemeral
 	}
 	return m.CacheControl
 }

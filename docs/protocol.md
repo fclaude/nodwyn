@@ -748,9 +748,11 @@ fix. `models.test` is the one request that sends a key: after the same binding
 check, one short message ("Reply with the single word ok.") and nothing of any
 task; its `detail` is the provider's own message, redacted, and never the key.
 The effort it asks must be one the model takes, refused before anything is sent
-when it is not. It carries what the model's entry asks of its provider, a
-`cache_control` set there included, so a provider that refuses it answers `refused`
-with what to turn off. `models.offered` asks one configured server for its list. Unlike
+when it is not. It carries what a task's request would (`core.Reach`): the
+model's own settings, what its provider publishes for those left unset, the
+session key and the ask to cache the prompt, whether `cache_control` is set or is
+an anthropic server's default, so a provider that refuses one of them answers
+`refused`, with what to turn off when that is the ask to cache. `models.offered` asks one configured server for its list. Unlike
 `models.status`, a chat-completions server is asked with its key, after the
 same binding check a model's requests have, since OpenAI, Cerebras and
 Anthropic list their models only to one: a model key is bound for GET (the

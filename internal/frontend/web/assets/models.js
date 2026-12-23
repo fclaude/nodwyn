@@ -747,11 +747,15 @@ function settingsFields(f, kind, redraw, desk) {
             responses || claude ? null : field("model-output_field-default", "Reply cap field", chips("output_field", "Reply cap field", [["", "max_completion_tokens"], ["max_tokens", "max_tokens"]]), "Reasoning models refuse the older max_tokens; some servers know only that one."),
             claude ? null : field("model-cache_key-default", "Session key", chips("cache_key", "Session key", [["", "Header and field"], ["header", "Header only"], ["off", "Not sent"]]), "Names the session to the server, so it can keep the requests on the replica that holds their prompt cache. Header only for a server that refuses fields it doesn't know."),
             field(
-              "model-cache_control-default",
+              claude ? "model-cache_control-none" : "model-cache_control-default",
               "Prompt cache",
-              chips("cache_control", "Prompt cache", [["", "Not asked"], ["ephemeral", "5 minutes"], ["1h", "1 hour"]]),
+              // Left unset, a model on Anthropic asks for 5 minutes, so there
+              // Not asked is a choice of its own; elsewhere it is the default.
               claude
-                ? "Claude caches its prompt only when asked: without this every request is billed in full, however little changed. Asking has Anthropic cache the conversation so far for the time chosen and read it back at a tenth of the price (a write costs a quarter more for 5 minutes, twice for an hour). A model you add here starts with 5 minutes chosen; Not asked leaves it off."
+                ? chips("cache_control", "Prompt cache", [["none", "Not asked"], ["ephemeral", "5 minutes"], ["1h", "1 hour"]], s.cache_control || "ephemeral")
+                : chips("cache_control", "Prompt cache", [["", "Not asked"], ["ephemeral", "5 minutes"], ["1h", "1 hour"]], s.cache_control === "none" ? "" : s.cache_control),
+              claude
+                ? "Claude caches its prompt only when asked: without this every request is billed in full, however little changed. Asking has Anthropic cache the conversation so far for the time chosen and read it back at a tenth of the price (a write costs a quarter more for 5 minutes, twice for an hour). A model asks for 5 minutes unless you choose otherwise; Not asked leaves it off."
                 : "A Claude model, through OpenRouter or another provider, caches its prompt only when asked: without this every request is billed in full, however little changed. Asking has the provider cache the conversation so far for the time chosen, and read it back at a tenth of the price (a write costs a quarter more). Leave it off for a model that caches by itself, which is most others, and for a server that refuses fields it doesn't know.",
             ),
           ]
@@ -843,9 +847,8 @@ function modelForm(ctx, redraw, first = false) {
   const providers = (desk.settings?.servers || []).filter(carriesModels);
   if (!f.server) f.server = providers[0]?.name || "";
   // Claude is billed in full on every request unless it is asked to cache, so a
-  // form adding a model on Anthropic's API starts with the ask chosen, as it
-  // would be saved in the entry: nothing infers it later, and Not asked leaves
-  // it off.
+  // form adding a model on Anthropic's API starts with the ask chosen, and
+  // writes it in the entry.
   if (adding && !f.cacheChosen) f.settings.cache_control = providerOf(desk, f.server)?.provider === "anthropic" ? "ephemeral" : "";
   const efforts = effortsOf(f);
   // A form in a provider's card adds a model on that provider: the card says

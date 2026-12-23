@@ -982,6 +982,19 @@ check(async () => {
   const viaMessages = await lastRequest();
   assert.deepStrictEqual([viaMessages.path, viaMessages.key_header, viaMessages.authenticated, viaMessages.effort, viaMessages.answered], ["/v1/messages", "x-api-key", true, "high", 200], "the Messages request: " + JSON.stringify(viaMessages));
   assert.ok(viaMessages.thinking.includes("adaptive") && viaMessages.cache_control.includes("ephemeral"), "thinking or the ask to cache is missing: " + JSON.stringify(viaMessages));
+  // Not asked is a choice there, written as "none": left unset, a model on
+  // Anthropic asks for five minutes.
+  await page.click(`[data-model='${claude}-reasoner'] button:text-is('Edit')`);
+  await page.click("#model-more-settings > summary");
+  await page.click("#model-cache_control-none");
+  assert.strictEqual(await page.getAttribute("#model-cache_control-none", "aria-pressed"), "true", "Not asked is not shown as chosen");
+  await page.click("#model-save");
+  await page.waitForSelector("#model-form", { state: "detached" });
+  assert.deepStrictEqual(sent.of("settings.model.write").at(-1).settings, { cache_control: "none" });
+  assert.ok((config().split(`[models.${claude}-reasoner]`)[1] || "").includes('cache_control = "none"'), "Not asked was not written:\n" + config());
+  await page.click(`[data-model='${claude}-reasoner'] button:text-is('Test')`);
+  await page.waitForSelector(`[data-model='${claude}-reasoner'] .test-result.ok`, { timeout: 20000 });
+  assert.strictEqual((await lastRequest()).cache_control, "", "a model set to Not asked still asks to cache");
   await page.screenshot({ path: `${out}/models-settings-anthropic.png`, fullPage: true });
   await page.click(`[data-model='${claude}-reasoner'] button:text-is('Remove')`);
   await page.click(`[data-model='${claude}-reasoner'] button:text-is('Remove')`);

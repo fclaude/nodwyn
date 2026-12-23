@@ -3,6 +3,8 @@ package rpc
 import (
 	"encoding/json"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
@@ -111,6 +113,39 @@ func TestProviderSavedWithItsKeyThenTested(t *testing.T) {
 	}
 	if got := srv.Requests(); len(got) != 3 || got[0].Authenticated || !got[1].Authenticated {
 		t.Fatalf("requests: %+v", got)
+	}
+}
+
+// A test's request carries the settings a task's would, so a server that
+// refuses one of them (a field it does not know, a sampling setting) is found
+// by the test.
+func TestModelTestSendsTheModelsSettings(t *testing.T) {
+	bodies := make(chan map[string]any, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		body["header"] = r.Header.Get("X-Session-Id")
+		bodies <- body
+		http.Error(w, `{"error":{"message":"unknown field"}}`, http.StatusBadRequest)
+	}))
+	t.Cleanup(srv.Close)
+	o := options(t)
+	zero, seed := 0.0, int64(7)
+	o.Config.Models = map[string]config.Model{"tuned": {Provider: "openai", URL: srv.URL + "/v1", Model: "m", Temperature: &zero, Seed: &seed}}
+	path, _ := start(t, o)
+	c := connect(t, path)
+	c.hello()
+	var result testResult
+	into(t, c.ok("models.test", map[string]any{"name": "tuned"}), &result)
+	if result.State != "refused" || !strings.Contains(result.Detail, "unknown field") {
+		t.Fatalf("a refused setting: %+v", result)
+	}
+	body := <-bodies
+	key, _ := body["prompt_cache_key"].(string)
+	if body["temperature"] != 0.0 || body["seed"] != 7.0 || key == "" || body["header"] != key {
+		t.Fatalf("the server was sent %v", body)
 	}
 }
 

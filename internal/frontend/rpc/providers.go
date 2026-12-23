@@ -743,9 +743,10 @@ type testResult struct {
 }
 
 // modelTest answers models.test: it sends one short request to the model, as
-// a task would, with its key checked against its binding, and says what came
-// back. It is how a wrong key, a model the provider does not have and an
-// effort it refuses are found before a task meets them. It sends the words
+// a task would (core.Reach), with its key checked against its binding, and says
+// what came back. It is how a wrong key, a model the provider does not have and
+// a setting or effort it refuses are found before a task meets them. It sends
+// the words
 // "Reply with the single word ok." and nothing of any task.
 func (s *server) modelTest(p testParams, client *peer) (any, *rpcError) {
 	if why := client.refuseDevice("A model is tried from the computer nodwyn runs on, not from a paired device"); why != nil {
@@ -764,41 +765,20 @@ func (s *server) modelTest(p testParams, client *peer) (any, *rpcError) {
 	if err != nil {
 		return nil, failure(-32602, "the model's address is not a URL")
 	}
-	position := config.KeyPosition(m.Provider)
-	if state, detail := s.keyCheck(m.Credential, u.Hostname(), position); state != "" && state != stateReady {
+	if state, detail := s.keyCheck(m.Credential, u.Hostname(), config.KeyPosition(m.Provider)); state != "" && state != stateReady {
 		result.State, result.Detail = state, detail
 		return result, nil
 	}
-	var authorize func(*http.Request) error
-	if m.Credential != "" {
-		authorize = s.keyed().Authorize(m.Credential, position)
-	}
-	var provider llm.Provider
-	switch m.Provider {
-	case "openai":
-		oai := llm.NewOpenAI(m.URL, authorize)
-		oai.Dialect, oai.MaxTokensField = m.Dialect, m.OutputField
-		// As a task's request is: a provider that refuses the ask to cache is
-		// found here, not by the first task.
-		oai.CacheControl = m.CacheControl
-		result.CacheControl = m.CacheControl
-		provider = oai
-	case "anthropic":
-		a := llm.NewAnthropic(m.URL, authorize)
-		// As a task's request is: a model that cannot take the ask to cache the
-		// prompt is found here.
-		a.CacheControl = m.CacheControl
-		result.CacheControl = m.CacheControl
-		provider = a
-	default:
-		provider = llm.NewOllama(m.URL)
-	}
+	m, provider := core.Reach(s.options.Config, m, s.keyed(), "a model test")
+	result.CacheControl = m.CacheAsk()
+	request := llm.Request{Model: m.Model, Messages: []llm.Message{{Role: llm.RoleUser, Content: "Reply with the single word ok."}}, MaxTokens: 256,
+		NumCtx: m.NumCtx, KeepAlive: m.KeepAlive, Temperature: m.Temperature, Seed: m.Seed, Effort: effort}
 	// The request runs without the lifecycle lock, as the probes do.
 	started := time.Now()
 	s.slow("", func() {
 		ctx, cancel := context.WithTimeout(s.base(), 60*time.Second)
 		defer cancel()
-		_, err = provider.Chat(ctx, llm.Request{Model: m.Model, Messages: []llm.Message{{Role: llm.RoleUser, Content: "Reply with the single word ok."}}, MaxTokens: 256, Effort: effort}, nil)
+		_, err = provider.Chat(ctx, request, nil)
 	})
 	result.Ms = time.Since(started).Milliseconds()
 	classify(&result, err, u.Host, m.Provider)

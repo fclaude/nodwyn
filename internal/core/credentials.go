@@ -157,17 +157,21 @@ func (s *Session) refreshed(r keychain.Refreshed) {
 // one with handle id, or for "" the stored one of class); a static key has
 // none (guard.CredentialScopes).
 func (s *Session) credentialScopes(class, id string) []string {
-	if s.keychain == nil {
+	return grantedScopes(s.keychain, class, id)
+}
+
+func grantedScopes(store *keychain.Store, class, id string) []string {
+	if store == nil {
 		return nil
 	}
 	if id == "" {
-		h := s.keychain.HandleForClass(class)
+		h := store.HandleForClass(class)
 		if h == nil {
 			return nil
 		}
 		id = h.ID
 	}
-	info, err := s.keychain.Info(id)
+	info, err := store.Info(id)
 	if err != nil {
 		return nil
 	}
@@ -353,33 +357,44 @@ func (s *Session) models() map[string]loop.Endpoint {
 	return out
 }
 
-// endpoint builds the model m, chosen by name, its requests asking for effort (empty
-// asks none). A keyed one gets its key per request, after its binding is
-// checked (authorize).
+// endpoint builds the model m, chosen by name, its requests asking for effort
+// (empty asks none).
 func (s *Session) endpoint(name string, m config.Model, effort string) loop.Endpoint {
 	// What the entry leaves unset is what the provider publishes, when the
 	// catalogue describes the model (ADR 41, amended 2026-10-05).
 	rates := s.opts.Config.Rates(m)
-	m = s.opts.Config.WithPublished(m)
+	m, p := Reach(s.opts.Config, m, s.keyed(), s.id)
+	return loop.Endpoint{Provider: p, Model: m.Model, Host: modelHost(m.URL), Server: m.Server, NumCtx: m.NumCtx, KeepAlive: m.KeepAlive, MaxOutput: s.replyCap(m.NumCtx, m.MaxOutput), Temperature: m.Temperature, Seed: m.Seed,
+		Rates: rates, Effort: effort, Labels: s.labelsOf(name, m)}
+}
+
+// Reach is how requests are sent to the model m: m with what its entry leaves
+// unset filled in, and its server's provider, which asks of the server what m's
+// entry says. A task and a model test are both sent through it, so that what a
+// provider refuses is found by the test, not by the first task. A keyed model
+// gets its key per request, after its binding is checked (Keyed.Authorize).
+// conversation is what the requests belong to, a session's id, which a
+// chat-completions server is told as a hash (cacheKey).
+func Reach(cfg config.Config, m config.Model, key Keyed, conversation string) (config.Model, llm.Provider) {
+	m = cfg.WithPublished(m)
 	// A keyed model gets its key where its provider reads it.
 	var auth func(*http.Request) error
 	if m.Credential != "" {
-		auth = s.keyed().Authorize(m.Credential, config.KeyPosition(m.Provider))
+		auth = key.Authorize(m.Credential, config.KeyPosition(m.Provider))
 	}
-	var p llm.Provider
 	switch m.Provider {
 	case "openai":
 		oai := llm.NewOpenAI(m.URL, auth)
 		oai.Dialect = m.Dialect
 		oai.MaxTokensField = m.OutputField
 		oai.Images = m.TakesImages()
-		oai.CacheControl = m.CacheControl
+		oai.CacheControl = m.CacheAsk()
 		if m.CacheKey != config.CacheKeyOff {
-			oai.CacheKey = cacheKey(s.id)
+			oai.CacheKey = cacheKey(conversation)
 			oai.CacheKeyHeaderOnly = m.CacheKey == config.CacheKeyHeader
 			// A ChatGPT plan's token is the one granted plan usage, a scope
 			// the keychain requires of a plan sign-in.
-			oai.CodexHeaders = m.Credential != "" && slices.Contains(s.credentialScopes(m.Credential, ""), "chatgpt.tokens.use.direct")
+			oai.CodexHeaders = m.Credential != "" && slices.Contains(grantedScopes(key.Keychain, m.Credential, ""), "chatgpt.tokens.use.direct")
 		}
 		// A Responses model keeps its reasoning only when its entry says so,
 		// since asking for it changes every request; a chat-completions
@@ -388,20 +403,18 @@ func (s *Session) endpoint(name string, m config.Model, effort string) loop.Endp
 		if m.KeepReasoning || m.Dialect.KeepsDetails() {
 			oai.ReasoningOrigin = reasoningOrigin(m)
 		}
-		p = oai
+		return m, oai
 	case "anthropic":
 		a := llm.NewAnthropic(m.URL, auth)
 		a.Images = m.TakesImages()
-		a.CacheControl = m.AnthropicCacheControl()
-		p = a
-	default: // "ollama", which validation guarantees for any other value
-		p = llm.NewOllama(m.URL)
-		if m.NumCtx == 0 {
-			m.NumCtx = s.opts.Config.WindowNumCtx(m.MaxOutput)
-		}
+		a.CacheControl = m.CacheAsk()
+		return m, a
 	}
-	return loop.Endpoint{Provider: p, Model: m.Model, Host: modelHost(m.URL), Server: m.Server, NumCtx: m.NumCtx, KeepAlive: m.KeepAlive, MaxOutput: s.replyCap(m.NumCtx, m.MaxOutput), Temperature: m.Temperature, Seed: m.Seed,
-		Rates: rates, Effort: effort, Labels: s.labelsOf(name, m)}
+	// "ollama", which validation guarantees for any other value.
+	if m.NumCtx == 0 {
+		m.NumCtx = cfg.WindowNumCtx(m.MaxOutput)
+	}
+	return m, llm.NewOllama(m.URL)
 }
 
 // cacheKey is what a session's requests to a chat-completions server name
