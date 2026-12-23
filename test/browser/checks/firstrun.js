@@ -32,12 +32,13 @@ check(async () => {
   // the daemon sends waits in `paused`, so that what it then redraws comes
   // after what the check did meanwhile.
   let holding = false, pausing = false, socket = null;
-  const asked = new Set(), held = [], paused = [];
+  const asked = new Set(), published = new Set(), held = [], paused = [];
   await page.routeWebSocket(/\/socket$/, (ws) => {
     const server = ws.connectToServer();
     socket = ws;
     ws.onMessage((m) => {
       const frame = JSON.parse(m);
+      if (frame.method === "models.published") published.add(frame.id);
       if (holding && ["versions.list", "versions.diff"].includes(frame.method)) asked.add(frame.id);
       server.send(m);
     });
@@ -94,6 +95,20 @@ check(async () => {
   await page.waitForFunction(() => [...document.querySelectorAll("[data-offered]")].map((b) => b.dataset.offered).join() === "demo,fake", null, { timeout: 10000 });
   assert.strictEqual(await page.isVisible("#model-provider"), false, "setup asks for the provider it has just been told");
   assert.strictEqual(await page.$eval("#model-more", (d) => d.open), false, "efforts and labels are asked before anything works");
+  // Pressing the fold leaves the model's name, which asks what its provider
+  // publishes: the answer draws the form again, and one that comes between the
+  // press and its release does not lose the click.
+  await page.fill("#model-id", "fake");
+  await page.hover("#model-more > summary");
+  pausing = true;
+  await page.mouse.down();
+  await until("what the provider publishes answered", () => paused.some((m) => published.has(JSON.parse(m).id)));
+  pausing = false;
+  for (const m of paused.splice(0)) socket.send(m);
+  await page.waitForTimeout(300); // drawn by now, were it not to wait
+  await page.mouse.up();
+  await until("the fold pressed as the provider answered open", () => page.$eval("#model-more", (d) => d.open), 5000);
+  await page.click("#model-more > summary");
   await page.click("[data-offered='demo']");
   assert.strictEqual(await page.inputValue("#model-id"), "demo");
   await page.screenshot({ path: `${out}/firstrun-model-setup.png` });
@@ -312,6 +327,8 @@ check(async () => {
   // A write in the folder goes ahead without asking (ADR 35), a restore too.
   await page.click(".versions button:has-text('Restore')");
   await until("app.js restored", () => fs.readFileSync(`${root}/work/app.js`, "utf8") === original);
+  // The file can change before the recorder is told of the request.
+  await until("the restore asked for", () => sent.of("session.restore").length > 0);
   assert.deepStrictEqual(sent.of("session.restore").map((r) => [r.id, r.path]), [[id, "app.js"]]);
   step("restored without asking");
   await page.screenshot({ path: `${out}/firstrun-restore.png` });

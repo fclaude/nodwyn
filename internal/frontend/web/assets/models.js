@@ -9,7 +9,7 @@
 // redraw while one is being typed into (the models' readiness arrives
 // minutes after the page, and again on every check) loses nothing, and a
 // key typed is kept out of the page's own state the moment it is sent.
-import { h, icon, toast, removal, folds } from "./dom.js";
+import { h, icon, toast, removal, folds, unpressed } from "./dom.js";
 import { ModelPicker, choicesOf, effortLabel, statusOf, defaultSelection, stateWords } from "./modelpicker.js";
 import { keychainForm } from "./setup.js";
 
@@ -248,6 +248,14 @@ function openProvider(ctx, p, redraw) {
   redraw();
 }
 
+// answered redraws for something the daemon or a provider answered, which
+// comes when it comes: not between a press and its release, whose click the
+// new nodes would lose, nor over the page that click went to.
+function answered(redraw) {
+  const at = location.hash;
+  unpressed("models", () => location.hash === at && redraw());
+}
+
 async function loadAccounts(ctx, f, redraw) {
   f.accountsLoading = true;
   f.accountsUnlocked = !!ctx.desk.keychain?.unlocked;
@@ -271,7 +279,7 @@ async function loadAccounts(ctx, f, redraw) {
         f.connecting = false;
       }
     }
-    redraw();
+    answered(redraw);
     if (f.authorization) setTimeout(() => {
       if (ui.provider === f && document.getElementById("provider-form")) loadAccounts(ctx, f, redraw);
     }, 1000);
@@ -281,7 +289,7 @@ async function loadAccounts(ctx, f, redraw) {
     f.accountsLoading = false;
     f.connecting = false;
     f.authorization = null;
-    redraw();
+    answered(redraw);
   }
 }
 
@@ -824,7 +832,7 @@ async function askPublished(ctx, f, redraw) {
   if (ui.model !== f || f.publishedFor !== key) return;
   f.published = found;
   if (!f.setChosen) f.set = found?.efforts?.length ? "published" : f.set === "published" ? "none" : f.set;
-  redraw();
+  answered(redraw);
 }
 
 // modelForm is the form that adds a model or changes one. first is the
@@ -995,7 +1003,7 @@ async function askOffered(ctx, name, redraw) {
   } catch (error) {
     ui.offered.set(name, error.message);
   }
-  redraw();
+  answered(redraw);
 }
 
 async function removeModel(ctx, name, redraw) {
@@ -1025,7 +1033,7 @@ async function test(ctx, key, params, redraw) {
   } catch (error) {
     ui.results.set(key, { ok: false, state: "error", detail: error.message });
   }
-  redraw();
+  answered(redraw);
 }
 
 function resultLine(result) {

@@ -39,7 +39,9 @@ check(async () => {
 
   // The panel lists what was read and what was written, and not the Markdown.
   await until("the documents listed", async () => (await page.$$(".document-open")).length === 4);
-  const listed = await page.$$eval(".document-open", (els) => els.map((el) => el.closest(".file-row").innerText.replace(/\s+/g, " ").trim()));
+  // Found and read in one go: a row the panel drew again in between is off
+  // the page, where innerText runs its words together.
+  const listed = await page.evaluate(() => [...document.querySelectorAll(".document-open")].map((el) => el.closest(".file-row").innerText.replace(/\s+/g, " ").trim()));
   for (const want of ["summary.docx wrote", "report.pdf read", "books.xlsx read"]) assert.ok(listed.some((l) => l.startsWith(want)), `${want} is not in ${JSON.stringify(listed)}`);
   assert.ok(fs.existsSync(`${repo}/summary.docx`), "the Word file was not written");
   step("read and written documents are listed");
