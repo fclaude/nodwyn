@@ -23,6 +23,9 @@ export function summary(event) {
     const tool = prompt.Prim.split("__").slice(1).join("__").replace(/[_-]+/g, " ");
     return { kind: prompt.Security ? "Security" : "Approval", tool: toolLabel(prompt.Prim), title: tool.charAt(0).toUpperCase() + tool.slice(1), detail: "", mcp: true };
   }
+  // A program in the work box, or the task's browser, reaching a new host
+  // (ADR 65): the host is the question, and its answer is no single call's.
+  if (newHost(prompt)) return { kind: "Connection", tool: "", title: `Connect to ${prompt.Args}?`, detail: "" };
   // An image's own confirm (ADR 22 §3): its reasons say what it is and
   // where it would go.
   if (prompt.Prim === "attach image") title = `Send the image ${oneLine(prompt.Args, 50)} to the model?`;
@@ -32,6 +35,11 @@ export function summary(event) {
   else if (verb) title = `${verb} ${oneLine(prompt.Args, 50)}`;
   return { kind: prompt.Security ? "Security" : "Approval", tool: prompt.Prim, title, detail: prompt.Path ? prompt.Detail || "" : "", path: prompt.Path };
 }
+
+// newHost is whether a confirm asks about a host the project was not allowed
+// yet. A yes is kept for the project and a no for the task, so neither may be
+// worded as an answer to one call.
+const newHost = (prompt) => prompt.Prim === "network";
 
 function dimension(name) {
   return { tool_calls: "tool-call", tokens: "token", actions: "action", wall: "time", cost: "spend" }[name] || name;
@@ -148,7 +156,7 @@ export function askCard(event, { methods, reply, readOnly, since, who }) {
     else if (prompt.Argv?.length) title.append("Run ", h("span", { class: "mono" }, prompt.Argv.join(" ")));
     else title.append(s.title);
     card.append(h("div", { class: "stack" }, title, prompt.Reasons?.length ? h("ul", { class: "reasons" }, prompt.Reasons.map((r) => h("li", {}, r))) : null));
-    if (prompt.Security) card.append(h("p", { class: "security" }, "Security confirmation: this answer applies to this call only."));
+    if (prompt.Security && !newHost(prompt)) card.append(h("p", { class: "security" }, "Security confirmation: this answer applies to this call only."));
     if (s.mcp && !prompt.Egress) {
       // A contained server's reason names it and what it can reach (ADR 23 W3b).
       const box = (prompt.Reasons || []).map((r) => /the contained server (\S+) \(network: ([^)]*)\)/.exec(r)).find(Boolean);
@@ -171,7 +179,7 @@ export function askCard(event, { methods, reply, readOnly, since, who }) {
         ),
       );
     }
-    const shown = prompt.Path || prompt.Prim === "attach image" ? "" : prompt.Detail || prompt.Args;
+    const shown = prompt.Path || prompt.Prim === "attach image" || newHost(prompt) ? "" : prompt.Detail || prompt.Args;
     if (prompt.Path && prompt.Detail) card.append(diffView(prompt.Detail, prompt.Path));
     else if (shown) {
       const long = shown.length > 600;
@@ -188,13 +196,14 @@ export function askCard(event, { methods, reply, readOnly, since, who }) {
     }
     if (enabled) {
       const options = p.Options || {};
-      choice("Allow once", "Y", "accent", "session.answer", { reply: "y" });
+      choice(newHost(prompt) ? "Allow for this project" : "Allow once", "Y", "accent", "session.answer", { reply: "y" });
       if (options.binding && prompt.Binding && methods.has("session.binding.create")) {
         choice("Save this binding and allow", "B", "", "session.binding.create", {});
         fine.append(h("p", {}, "The binding is kept beyond this task and allows this call. Other checks still apply."));
       }
       choice("Deny", "N", "danger", "session.answer", { reply: "n" });
-      if (!options.binding)
+      if (newHost(prompt)) fine.append(h("p", {}, "Allowed, this project's later tasks reach it without asking, until you remove it on Workspaces. Denied, it is refused for the rest of this task."));
+      else if (!options.binding)
         fine.append(h("p", {}, prompt.Security ? "Security confirmations are answered one call at a time." : "No standing answer is offered for this call: it asks every time."));
     }
   } else if (event.kind === "prompt.secret") {

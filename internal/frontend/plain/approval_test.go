@@ -29,9 +29,28 @@ func TestApprovalQuestionListsWhatTheGuardOffers(t *testing.T) {
 		{"write", guard.Prompt{Prim: "fs-write", Path: "notes/a"}, "allow? [y/N] "},
 		{"command", guard.Prompt{Prim: "shell", Argv: []string{"go", "test"}}, "allow? [y/N] "},
 		{"command with a binding", guard.Prompt{Prim: "shell", Argv: []string{"go", "test"}, Binding: &row}, "allow? [y/N/b=bind this exact scope persistently and allow] "},
+		// A yes to a new host is kept for the project, and is not said to be
+		// an answer to one call.
+		{"new host", guard.Prompt{Prim: "network", Args: "api.test", Security: true}, "allow for this project? [y/N] "},
 	} {
-		if got := approvalQuestion(c.prompt.ApprovalOptions()); got != c.want {
+		if got := approvalQuestion(c.prompt); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// The heading names the host a command reached for, not the primitive that
+// asks, and any other call as it is written.
+func TestConfirmHeadingNamesTheHost(t *testing.T) {
+	for _, c := range []struct {
+		prompt guard.Prompt
+		want   string
+	}{
+		{guard.Prompt{Prim: "network", Args: "api.test:8443"}, "connect to api.test:8443?"},
+		{guard.Prompt{Prim: "fs-write", Args: `("notes/a" "x")`}, `confirm: fs-write ("notes/a" "x")`},
+	} {
+		if got := confirmHeading(c.prompt); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
 		}
 	}
 }

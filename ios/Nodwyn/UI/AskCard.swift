@@ -33,6 +33,10 @@ struct PromptSummary {
             self.init(kind: kind, tool: toolLabel(prim), title: tool.prefix(1).uppercased() + tool.dropFirst(), mcp: true)
             return
         }
+        if newHost(prompt) {
+            self.init(kind: "Connection", tool: "", title: "Connect to \(prompt["Args"].str)?")
+            return
+        }
         var title = prim.isEmpty ? "An operation" : prim
         let verb = verbs[prim]
         if prim == "attach image" { title = "Send the image \(oneLine(prompt["Args"].str, 50)) to the model?" } else if !prompt["Path"].str.isEmpty { title = "\(verb ?? "Write") \(basename(prompt["Path"].str))" } else if !prompt["Argv"].array.isEmpty { title = "Run \(oneLine(prompt["Argv"].array.map(\.str).joined(separator: " "), 60))" } else if !prompt["Egress"]["Host"].str.isEmpty { title = "Send to \(prompt["Egress"]["Host"].str)" } else if let verb { title = "\(verb) \(oneLine(prompt["Args"].str, 50))" }
@@ -54,6 +58,19 @@ struct PromptSummary {
 func plainConfirm(_ event: JSON) -> Bool {
     let prompt = event["payload"]["Prompt"]
     return event["kind"].str == "prompt.confirm" && !prompt["Security"].bool && prompt["Egress"].isNull
+}
+
+// newHost is whether a confirm asks about a host the project was not allowed
+// yet (ADR 65). A yes is kept for the project and a no for the task, so
+// neither may be worded as an answer to one call (prompts.js, newHost).
+func newHost(_ prompt: JSON) -> Bool { prompt["Prim"].str == "network" }
+
+// confirmFine is the line under a confirm that says how long its answer
+// lasts, or nil when a binding on offer says so itself.
+func confirmFine(_ prompt: JSON, binding: Bool) -> String? {
+    if newHost(prompt) { return "Allowed, this project's later tasks reach it without asking, until it is removed on the console's Workspaces. Denied, it is refused for the rest of this task." }
+    if binding { return nil }
+    return prompt["Security"].bool ? "Security confirmations are answered one call at a time." : "No standing answer is offered for this call: it asks every time."
 }
 
 func dimensionWord(_ name: String) -> String {
@@ -179,7 +196,7 @@ struct AskCard: View {
         }
         .foregroundStyle(Ink.ink)
         reasons(prompt["Reasons"])
-        if prompt["Security"].bool {
+        if prompt["Security"].bool && !newHost(prompt) {
             Text("Security confirmation: this answer applies to this call only.").font(Face.sans(14, .medium)).foregroundStyle(Ink.bad)
         }
         let egress = prompt["Egress"]
@@ -188,7 +205,7 @@ struct AskCard: View {
                    ("Credential", "\(egress["Class"].string ?? "unnamed") added as \(positionWords(egress["Position"].str)); the model never sees it")]
                 + (egress["Scopes"].array.isEmpty ? [] : [("Scopes", egress["Scopes"].array.map(\.str).joined(separator: " "))]))
         }
-        let shown = !prompt["Path"].str.isEmpty || prompt["Prim"].str == "attach image" ? "" : (prompt["Detail"].str.isEmpty ? prompt["Args"].str : prompt["Detail"].str)
+        let shown = !prompt["Path"].str.isEmpty || prompt["Prim"].str == "attach image" || newHost(prompt) ? "" : (prompt["Detail"].str.isEmpty ? prompt["Args"].str : prompt["Detail"].str)
         if !prompt["Path"].str.isEmpty && !prompt["Detail"].str.isEmpty {
             DiffView(detail: prompt["Detail"].str, label: prompt["Path"].str)
         } else if !shown.isEmpty {
@@ -204,7 +221,7 @@ struct AskCard: View {
             facts([("Save as", "\(binding["Class"].str) → \(binding["Dest"].str) · \(binding["Methods"].array.map(\.str).joined(separator: ", ")) · \(binding["Positions"].array.map(\.str).joined(separator: ", "))")])
         }
         if enabled {
-            Button("Allow once") { reply("session.answer", ["reply": "y"]) }.buttonStyle(PillButton(kind: .accent, big: true))
+            Button(newHost(prompt) ? "Allow for this project" : "Allow once") { reply("session.answer", ["reply": "y"]) }.buttonStyle(PillButton(kind: .accent, big: true))
             if options["binding"].bool && !binding.isNull && methods.contains("session.binding.create") {
                 Button("Save this binding and allow") { reply("session.binding.create", [:]) }.buttonStyle(PillButton(big: true))
             }
@@ -243,7 +260,7 @@ struct AskCard: View {
             if kind == "prompt.confirm" && enabled {
                 let o = p["Options"]
                 if o["binding"].bool { fineLine("The binding is kept beyond this task and allows this call. Other checks still apply.") }
-                if !o["binding"].bool { fineLine(p["Prompt"]["Security"].bool ? "Security confirmations are answered one call at a time." : "No standing answer is offered for this call: it asks every time.") }
+                if let line = confirmFine(p["Prompt"], binding: o["binding"].bool) { fineLine(line) }
             }
             if kind == "prompt.choice" && enabled {
                 ForEach(Array(p["Choices"].array.enumerated()), id: \.offset) { _, o in

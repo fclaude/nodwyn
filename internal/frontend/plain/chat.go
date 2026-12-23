@@ -536,7 +536,7 @@ func LastingNarrowLine(p log.ContextNarrow) string {
 }
 
 func (c *Chat) confirm(p event.Confirm) {
-	fmt.Fprintf(c.Out, "\n─── confirm: %s %s\n", p.Prompt.Prim, p.Prompt.Args)
+	fmt.Fprintf(c.Out, "\n─── %s\n", confirmHeading(p.Prompt))
 	if scope := EgressSummary(p.Prompt.Egress); scope != "" {
 		fmt.Fprintln(c.Out, indent(scope, "  "))
 	}
@@ -547,7 +547,7 @@ func (c *Chat) confirm(p event.Confirm) {
 		fmt.Fprintln(c.Out, indent(p.Prompt.Detail, "  "))
 	}
 	options := p.Prompt.ApprovalOptions()
-	line, ok := c.ask(approvalQuestion(options))
+	line, ok := c.ask(approvalQuestion(p.Prompt))
 	if !ok {
 		line = "n"
 	}
@@ -590,11 +590,27 @@ func offered(ok bool) error {
 	return errors.New("that answer is not offered for this prompt; declined")
 }
 
+// newHost is whether a confirm asks about a host the project was not allowed
+// yet (ADR 65). A yes is kept for the project and a no for the task, so
+// neither may be worded as an answer to one call.
+func newHost(p guard.Prompt) bool { return p.Prim == "network" }
+
+// confirmHeading says what a confirm is about: the call, or the host.
+func confirmHeading(p guard.Prompt) string {
+	if newHost(p) {
+		return "connect to " + p.Args + "?"
+	}
+	return "confirm: " + p.Prim + " " + p.Args
+}
+
 // approvalQuestion is the confirm's question, listing the answers the guard
 // offers beyond y and n (guard.Prompt.ApprovalOptions), as the console does.
-func approvalQuestion(o guard.ApprovalOptions) string {
+func approvalQuestion(p guard.Prompt) string {
+	if newHost(p) {
+		return "allow for this project? [y/N] "
+	}
 	choices := "y/N"
-	if o.Binding {
+	if p.ApprovalOptions().Binding {
 		choices += "/b=bind this exact scope persistently and allow"
 	}
 	return "allow? [" + choices + "] "

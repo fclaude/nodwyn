@@ -1054,6 +1054,10 @@ does not offer declines.
 
 - `y` — once. `N` or anything else — no; the model is told `denied: not
   confirmed by the user` and moves on.
+- A host the project has not been allowed is asked as `connect to
+  api.example.com?`, `allow for this project? [y/N]` (**Allow for this project**
+  in the console and the iPhone app). Its `y` is kept for the project's later
+  tasks, and its no lasts for the task ("The work box" above).
 - `b` — keyed requests only: yes, and save this exact binding (class, host,
   method, position) to `bindings.toml`. It is offered only with
   `policy.unbound = "confirm"`; by default a keyed request no binding covers

@@ -6,7 +6,7 @@ When a tool call needs permission, the task stops and asks. This page explains w
 
 Every command the model runs, a server it leaves running and a terminal it types into run in the task's **work box**: a sandbox of the operating system's that reads your folder and the system, writes your folder, and can't see the rest of your home directory, your keychains or nodwyn's own files. Nothing in the box asks you. On Linux nodwyn makes the box itself; where the system refuses that (Ubuntu 24.04 does, to programs without a profile), it uses bubblewrap, the `bubblewrap` package. Where no box can run, commands refuse and the task says why.
 
-What the box asks about is a host. A command reaches the package registries (Go's, npm, PyPI, crates and the like), and the hosts you list for every project in Settings › General › **Reach**, without asking; the first time it connects anywhere else, the connection waits while you're asked. Allow it, and the host is on the project's list for its later tasks too (the folder's line on **Workspaces** lists them, each with **Remove**; so does `nodwyn hosts --repo PATH`). A task nobody watches is refused a new host.
+What the box asks about is a host. A command reaches the package registries (Go's, npm, PyPI, crates and the like), and the hosts you list for every project in Settings › General › **Reach**, without asking; the first time it connects anywhere else, the connection waits while you're asked. Choose **Allow for this project**, and the host is on the project's list for its later tasks too (the folder's line on **Workspaces** lists them, each with **Remove**; so does `nodwyn hosts --repo PATH`). A task nobody watches is refused a new host.
 
 Before each turn nodwyn keeps the folder as it is, in git, so a command can delete without asking: **Undo this turn**, under your message, puts the folder back as it was before it, leaving what git ignores alone.
 
@@ -32,7 +32,7 @@ The buttons are the answers you can give.
 
 **Allow once** lets this one call through. **Deny** refuses it, and the model is told that you didn't confirm, so it can try something else.
 
-For a write there are also answers that approve every further write under its folder for the task, or every further write until the turn ends. A command has none: with the box on it isn't asked about, and with the box off each is answered once.
+A new host is asked as **Connect to api.example.com?**, and its yes lasts longer: **Allow for this project** puts the host on the project's list, so its later tasks reach it without asking. **Deny** refuses it for the rest of the task.
 
 Read the reasons under the heading, and check the call itself before allowing it.
 

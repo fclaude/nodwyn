@@ -27,6 +27,21 @@ final class WordsTests: XCTestCase {
         XCTAssertFalse(plainConfirm(["kind": "prompt.checkpoint", "payload": ["Checkpoint": ["dimension": "cost"]]]))
     }
 
+    // A yes to a new host is kept for the project (ADR 65): the question names
+    // the host, and nothing says the answer is for one call.
+    func testANewHostIsAskedAboutForTheProject() throws {
+        let prompt: JSON = ["Prim": "network", "Args": "api.example.com", "Security": true, "Reasons": ["a program is connecting"]]
+        let s = PromptSummary(["kind": "prompt.confirm", "payload": ["Prompt": prompt]])
+        XCTAssertEqual(s.title, "Connect to api.example.com?")
+        XCTAssertEqual(s.kind, "Connection")
+        XCTAssertFalse(plainConfirm(["kind": "prompt.confirm", "payload": ["Prompt": prompt]]))
+        let line = try XCTUnwrap(confirmFine(prompt, binding: false))
+        XCTAssertTrue(line.contains("later tasks reach it without asking"), line)
+        XCTAssertFalse(line.contains("one call"), line)
+        XCTAssertEqual(confirmFine(["Prim": "fs-write", "Security": true], binding: false), "Security confirmations are answered one call at a time.")
+        XCTAssertNil(confirmFine(["Prim": "http-post"], binding: true))
+    }
+
     func testAPlanReadsAsItsSteps() throws {
         let records = try Fixtures.log("plan-and-edit")
         let plan = try XCTUnwrap(records.first { $0["kind"] == "gate.plan" })["payload"]["plan"].str
