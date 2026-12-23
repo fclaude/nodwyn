@@ -1,6 +1,6 @@
 // Home: start anything, and see what needs you across every task, on every
 // host the window shows (ADR 54).
-import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename, labelBadge, folds } from "./dom.js";
+import { h, icon, repoName, shortPath, ago, minutes, diffStats, toast, toastError, basename, labelBadge, folds, redrawing } from "./dom.js";
 import { newSchedule, nextLine, scheduleTime, scheduleActions } from "./schedule.js";
 import { takeNewSchedule } from "./schedules.js";
 import { summary } from "./prompts.js";
@@ -949,6 +949,8 @@ export function renderHome(root, ctx, openSchedule = false) {
     adding.hidden = false;
     pathInput.focus();
   };
+  // For what the daemon answers: a page gone to meanwhile is not drawn over.
+  const redraw = redrawing(root, "main.home", () => renderHome(root, { ...ctx, keepTop: false }, scheduleAfterFolder));
   // Adding a folder names it; where the console may save workspaces, the
   // folder joins the list for next time.
   let scheduleAfterFolder = false;
@@ -992,7 +994,7 @@ export function renderHome(root, ctx, openSchedule = false) {
       }
     }
     setFolder(path, desk);
-    renderHome(root, { ...ctx, keepTop: false }, scheduleAfterFolder);
+    redraw();
   });
   chips.append(
     h(
@@ -1042,7 +1044,7 @@ export function renderHome(root, ctx, openSchedule = false) {
           // The daemon said of each schedule whether locked keys hold back
           // its next run; unlocked, the list read before is out of date.
           await keys.d.reload();
-          renderHome(root, { ...ctx, keepTop: false });
+          redraw();
         } })) : null,
         canStart ? form : h("div", { class: "callout plain" }, "This view can't start tasks. Use an interactive view or the terminal."),
         canStart ? chips : null,

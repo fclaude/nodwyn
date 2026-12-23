@@ -4,7 +4,7 @@
 // daemon to that host's console, so the page keeps one origin. The host's
 // own rules decide what its connection may do: what its hello offers is what
 // the pages offer for it.
-import { h, icon, ago, toast, removal } from "./dom.js";
+import { h, icon, ago, toast, removal, redrawing } from "./dom.js";
 import { Connection } from "./connection.js";
 import { Desk } from "./desk.js";
 import { keychainForm } from "./setup.js";
@@ -149,7 +149,7 @@ const typed = { address: "", as: "", name: "", invite: "" };
 // do there, Add a computer and Unlink.
 export function renderHosts(root, ctx) {
   const { conn, desk, hosts } = ctx;
-  const redraw = () => renderHosts(root, ctx);
+  const redraw = redrawing(root, "#hosts", () => renderHosts(root, ctx));
   const canLink = conn.has("host.link");
   const card = (e) => {
     const [dot, words, detail] = hostState(e);

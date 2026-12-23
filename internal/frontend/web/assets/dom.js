@@ -254,6 +254,13 @@ export function unpressed(name, redraw) {
   else redraw();
 }
 
+// redrawing is a page's redraw for what it learns later: a form's answer comes
+// when the person may have gone to another page, which is not drawn over. main
+// is the selector of the page's own element in root.
+export const redrawing = (root, main, draw) => () => {
+  if (root.querySelector(`:scope > ${main}`)) draw();
+};
+
 // tablist is the row of tabs of a page that has them (Settings, Connections):
 // links, so a tab has an address that a reload and a shared link keep. Ids
 // are `${prefix}-tab-${id}`, which the page's panel names as its label.

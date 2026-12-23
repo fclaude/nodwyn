@@ -1,7 +1,7 @@
 // The Schedules page (ADR 53): every task that starts by itself, with when it runs next, what today's runs came to and how the latest ended,
 // in the daemon's words. A schedule is made on Home, in its Schedule dialog,
 // with every choice a task has: there is one way to start a task.
-import { h, toastError } from "./dom.js";
+import { h, toastError, redrawing } from "./dom.js";
 import { nextLine, scheduleActions, manageSchedule } from "./schedule.js";
 import { usd } from "./transcript.js";
 
@@ -23,7 +23,7 @@ function todayLine(s, dayCost) {
 
 export function renderSchedules(root, ctx) {
   const { conn, desk, navigate } = ctx;
-  const redraw = () => renderSchedules(root, ctx);
+  const redraw = redrawing(root, "#schedules", () => renderSchedules(root, ctx));
   const items = [...desk.sessions.values()]
     .filter((item) => item.schedule?.definition)
     .sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || (a.title || a.first_message || "").localeCompare(b.title || b.first_message || ""));
@@ -70,7 +70,7 @@ export function renderSchedules(root, ctx) {
   root.replaceChildren(
     h(
       "main",
-      { class: "page" },
+      { class: "page", id: "schedules" },
       h(
         "div",
         { class: "page-col" },

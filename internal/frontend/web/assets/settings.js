@@ -9,7 +9,7 @@
 // passphrase (a secret is never staged), a provider or a model, each its own
 // form with its own Save, and the choices of This browser, which change
 // nothing on the computer.
-import { h, icon, toast, toastError, ago, tablist, removal, unpressed, folds } from "./dom.js";
+import { h, icon, toast, toastError, ago, tablist, removal, unpressed, folds, redrawing } from "./dom.js";
 import { keychainForm, passphraseForm, noPassphraseWarning } from "./setup.js";
 import { modelsRows, resetModelsUi, stagedDefault, discardDefault } from "./models.js";
 import { judgeStateWords, judgeKinds, judgeLabel } from "./modelpicker.js";
@@ -294,7 +294,11 @@ export function renderSettings(root, ctx) {
   // host names the linked host whose settings these are (ADR 54, amended
   // 2026-10-23), read and written over its connection; "" is this computer.
   const host = ctx.host || "";
-  const redraw = () => renderSettings(root, ctx);
+  // By the time a form is answered the person may be on another tab, which is
+  // then the one drawn, or on another computer's settings, which are not.
+  const redraw = redrawing(root, "main.settings-page", () => {
+    if (host === shownHost) renderSettings(root, { ...ctx, tab: shownTab });
+  });
   const shownTabs = host ? hostTabs : tabs;
   const tab = tabOf(ctx.tab, shownTabs);
   // Another host's settings are another page: nothing typed for one is
@@ -319,7 +323,7 @@ export function renderSettings(root, ctx) {
     if (desk.settings?.docs && conn.has("settings.read")) {
       conn.call("settings.read").then((settings) => {
         desk.settings = settings;
-        unpressed("settings", () => root.querySelector(":scope > main.settings-page") && redraw());
+        unpressed("settings", redraw);
       }).catch(() => {});
     }
   }
@@ -342,9 +346,9 @@ export function renderSettings(root, ctx) {
   // tabs, so a change made in one is saved with one made in another.
   const build = {
     general: () => (known ? [approvalSection(ctx, redraw), reachSection(ctx), awaySection(ctx, redraw), advancedFold(ctx, redraw)] : [unknown("This daemon's settings live in config.toml.")]),
-    models: () => [modelsSection(ctx, root)],
-    judge: () => (known ? [judgeSection(ctx, redraw, root)] : [unknown("This daemon's judge is set in config.toml.")]),
-    keys: () => [keysSection(ctx, root, redraw)],
+    models: () => [modelsSection(ctx, redraw)],
+    judge: () => (known ? [judgeSection(ctx, redraw)] : [unknown("This daemon's judge is set in config.toml.")]),
+    keys: () => [keysSection(ctx, redraw)],
     browser: () => [browserSection(ctx), connectionSection(ctx)],
   };
   // A linked host that does not let this computer change its settings shows
@@ -626,12 +630,12 @@ function advancedFold(ctx, redraw) {
   );
 }
 
-function modelsSection(ctx, root) {
+function modelsSection(ctx, redraw) {
   return section(
     "models",
     "Models",
     "The providers nodwyn talks to, the models on each, and what new tasks start on. A provider or a model is saved in its own form. Tasks already open keep the model they have.",
-    ...modelsRows(ctx, () => renderSettings(root, ctx)),
+    ...modelsRows(ctx, redraw),
   );
 }
 
@@ -781,7 +785,7 @@ function addJudgeCard(ctx, kind, redraw) {
   );
 }
 
-function judgeSection(ctx, redraw, root) {
+function judgeSection(ctx, redraw) {
   const { desk } = ctx;
   const settings = desk.settings || {};
   const judges = settings.judges || [];
@@ -985,7 +989,7 @@ function windowSection(ctx) {
   );
 }
 
-function keysSection(ctx, root, redraw) {
+function keysSection(ctx, redraw) {
   const { conn } = ctx;
   const known = !!ctx.desk.settings?.values;
   const devices = conn.has("devices.list") || conn.has("devices.invite");
@@ -994,7 +998,7 @@ function keysSection(ctx, root, redraw) {
     "keys",
     "Keys & devices",
     "",
-    conn.has("keychain.status") ? row("Keychain", keychainSettings(ctx, () => renderSettings(root, ctx))) : [],
+    conn.has("keychain.status") ? row("Keychain", keychainSettings(ctx, redraw)) : [],
     // A credential is sent only where a binding allows it; this is the one
     // exception to the HTTPS the guard otherwise requires, so it sits with the
     // keys rather than among the approvals.

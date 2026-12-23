@@ -49,6 +49,20 @@ check(async () => {
       else ws.send(m);
     });
   });
+  // leaving does act, whose answer to method is held while the page goes to
+  // hash, and fails if what the answer draws takes the place of that page.
+  const leaving = async (act, method, hash, main) => {
+    const before = sent.of(method).length;
+    pausing = true;
+    await act();
+    await until(`${method} answered`, () => sent.of(method).length > before && paused.length > 0);
+    await page.evaluate((h) => (location.hash = h), hash);
+    await page.waitForSelector(`#view > ${main}`);
+    pausing = false;
+    for (const m of paused.splice(0)) socket.send(m);
+    await page.waitForTimeout(500); // drawn by now, were it to be
+    assert.strictEqual(await page.locator(`#view > ${main}`).count(), 1, `${method}, answered on ${hash}, drew the page left over it`);
+  };
   await page.goto(url);
   await page.waitForSelector("#provider-url", { timeout: 10000 });
   step("setup shown without a pairing code");
@@ -147,10 +161,12 @@ check(async () => {
   await page.waitForSelector("[data-model='127-0-0-1-fake']");
   assert.deepStrictEqual(sent.of("settings.model.write").at(-1), { server: "127-0-0-1", model: "fake", efforts: [] });
   await page.selectOption("#default-model-model", "127-0-0-1-fake");
-  // The bar hides when the save is done and the page is drawn again; leaving
-  // before that lets the redraw land over the page the check goes to.
-  await page.click(".save-bar button:text-is('Save')");
-  await page.waitForSelector(".save-bar", { state: "hidden", timeout: 10000 });
+  // Left before the save is answered, Settings is not drawn over the page
+  // gone to, and says it is saved on the way back.
+  await leaving(() => page.click(".save-bar button:text-is('Save')"), "settings.control.write", "#/", "main.home");
+  await page.evaluate(() => (location.hash = "#/settings/models"));
+  await page.waitForSelector("#default-model-model");
+  assert.strictEqual(await page.isVisible(".save-bar"), false, "a save answered on another page still waits in the bar");
   assert.deepStrictEqual(sent.of("settings.control.write")[1], { name: "127-0-0-1-fake", effort: "" });
   const switched = fs.readFileSync(`${root}/config/nodwyn/config.toml`, "utf8");
   assert.ok(switched.includes('[control]\nserver = "127-0-0-1"\nmodel = "fake"\n') && switched.includes('[models.127-0-0-1-demo]\nserver = "127-0-0-1"\nmodel = "demo"\n') && switched.split(modelURL).length === 2, "another model on the saved server: " + switched);
@@ -174,7 +190,8 @@ check(async () => {
   await page.evaluate(() => { delete window.nodwynPickFolder; });
   await page.fill("#add-name", "Family papers");
   assert.strictEqual(await page.locator("text=What's in it").count(), 0, "the add form still asks what a folder holds");
-  await page.click("button:has-text('Add this folder')");
+  await leaving(() => page.click("button:has-text('Add this folder')"), "workspace.save", "#/settings", "main.settings-page");
+  await page.evaluate(() => (location.hash = "#/"));
   await page.waitForSelector("#work-in button[aria-pressed=true]:has-text('Family papers')");
   assert.deepStrictEqual(sent.of("workspace.save"), [{ path: `${root}/work`, name: "Family papers", mounts: [] }]);
   assert.ok(!fs.existsSync(`${root}/work/.nodwyn`), "naming a folder wrote into it");
@@ -192,7 +209,8 @@ check(async () => {
       await page.fill("input[aria-label='Folder to mount']", `${root}/reference`);
       await page.click("form.setup-form button.small:text-is('Add')");
     }
-    await page.click("button:has-text('Add this folder')");
+    await leaving(() => page.click("button:has-text('Add this folder')"), "workspace.save", "#/", "main.home");
+    await page.evaluate(() => (location.hash = "#/workspaces"));
     await page.waitForSelector(`.ws-row strong:has-text('${name}')`);
   }
   assert.deepStrictEqual(sent.of("workspace.save")[1], { path: `${root}/receipts`, name: "Receipts", mounts: [{ path: `${root}/reference`, access: "read" }], earlier_tasks: false, label: "" });

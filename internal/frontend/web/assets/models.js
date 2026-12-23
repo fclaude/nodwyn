@@ -250,11 +250,8 @@ function openProvider(ctx, p, redraw) {
 
 // answered redraws for something the daemon or a provider answered, which
 // comes when it comes: not between a press and its release, whose click the
-// new nodes would lose, nor over the page that click went to.
-function answered(redraw) {
-  const at = location.hash;
-  unpressed("models", () => location.hash === at && redraw());
-}
+// new nodes would lose.
+const answered = (redraw) => unpressed("models", redraw);
 
 async function loadAccounts(ctx, f, redraw) {
   f.accountsLoading = true;

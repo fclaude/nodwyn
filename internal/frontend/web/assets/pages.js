@@ -1,7 +1,7 @@
 // The pages that are not tasks: Connections and Workspaces (Settings is
 // settings.js). They show what the daemon reports; where it reports nothing
 // yet, they say so.
-import { h, icon, repoName, shortPath, ago, toast, sizeOf, tablist, removal, labelBadge, basename } from "./dom.js";
+import { h, icon, repoName, shortPath, ago, toast, sizeOf, tablist, removal, labelBadge, basename, redrawing } from "./dom.js";
 import { folderBrowser } from "./folders.js";
 import { chooseFolder, forgetFolder } from "./home.js";
 import { renderCredentials } from "./credentials.js";
@@ -31,7 +31,7 @@ export function renderWorkspaces(root, ctx) {
   }
   const canEdit = conn.has("workspace.save");
   const canRemove = conn.has("workspace.remove");
-  const redraw = () => renderWorkspaces(root, ctx);
+  const redraw = redrawing(root, "#workspaces", () => renderWorkspaces(root, ctx));
   // Removing forgets the name and the mounted folders; the folder and its
   // files stay, and tasks there keep their history.
   const remove = async (folder) => {
@@ -341,7 +341,7 @@ export function renderWorkspaces(root, ctx) {
   root.replaceChildren(
     h(
       "main",
-      { class: "page" },
+      { class: "page", id: "workspaces" },
       h(
         "div",
         { class: "page-col" },
@@ -408,7 +408,7 @@ export async function renderConnections(root, ctx) {
     ),
   );
   if (!shown) root.replaceChildren(page);
-  const redraw = () => renderConnections(root, { ...ctx, own: true });
+  const redraw = redrawing(root, ".connections-page", () => renderConnections(root, { ...ctx, own: true }));
   if (tab === "credentials") {
     if (conn.has("credentials.list")) await renderCredentials(body, { ...ctx, current }, redraw);
     else body.append(h("div", { class: "callout plain" }, "Credentials are listed by the computer nodwyn runs on."));
