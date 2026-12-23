@@ -27,11 +27,12 @@ check(async () => {
   await page.goto(url);
   await page.waitForSelector("html[data-ready]", { timeout: 15000 });
 
-  // ---------- the tabs, and the rule said once ----------
+  // ---------- the tabs, which open with what they set ----------
   await go("#/settings");
   await page.waitForSelector("#section-approval");
   assert.deepStrictEqual(await page.$$eval("[id^='settings-tab-']", (tabs) => tabs.map((t) => t.textContent)), ["General", "Models", "Judge", "Keys & devices", "This browser"]);
-  await shows(page, "#save-rule", "waits in the bar at the foot of the page and is saved with the others", "Keys, the passphrase and starting at login act at once");
+  assert.strictEqual(await page.locator("#save-rule").count(), 0, "every tab opens with how things save");
+  assert.strictEqual(await barText(), "", "the bar is there with nothing to save");
   // What a task does without asking leads the page; the transport exception
   // is a key matter and sits on Keys & devices.
   const labels = await page.$$eval("#section-approval .label", (ls) => ls.map((l) => l.textContent));
@@ -104,7 +105,7 @@ check(async () => {
   // The judge left the loop (ADR 46, amended 2026-12-19): Approvals offers
   // no choice of who answers commands, and the Judge tab no threshold.
   assert.strictEqual(await page.locator("[id^='set-approval.commands']").count(), 0, "Approvals still offers who answers commands");
-  assert.match(await page.innerText("#section-approval"), /Commands run in the task's work box and ask nothing/, "Approvals does not say commands ask nothing");
+  assert.match(await page.innerText("#section-approval"), /Commands run in its work box without asking/, "Approvals does not say commands ask nothing");
   step("Approvals offers no choice of who answers commands");
 
   // ---------- what most people never change is folded away ----------
@@ -124,8 +125,9 @@ check(async () => {
   await page.waitForSelector("#section-judge");
   assert.strictEqual(await page.$eval("#judge-tuning", (d) => d.open), false, "Tuning starts open");
   await page.click("#judge-tuning > summary");
-  assert.deepStrictEqual(await page.$$eval("#section-judge [aria-label='What the judge sees'] button", (b) => b.map((x) => x.textContent)), ["The task and plan", "Also what calls would send"], "the judge's content is offered other levels than these");
+  assert.deepStrictEqual(await page.$$eval("#section-judge [aria-label='Who may ask the judge'] button", (b) => b.map((x) => x.textContent)), ["A task's programs", "The model too"], "who may ask the judge is offered other levels than these");
   const judgeText = await page.innerText("#section-judge");
+  assert.ok(!/you answer|answers a command|plans are drafted/i.test(judgeText), `the judge's page says it answers what a task asks: ${judgeText}`);
   assert.ok(!judgeText.includes("Reserved") && !judgeText.includes("Nothing (off)") && !judgeText.includes("probability"), "the judge's page still has the reserved level, a second off switch or the internal word");
   await page.screenshot({ path: `${out}/settings-judge.png`, fullPage: true });
   step("the judge offers two levels and no second off switch; its tuning is a fold");

@@ -44,8 +44,8 @@ func (s *Session) uploadPolicy() string {
 // uploadChecker turns the setting into the guard's verdict on an upload:
 // deny refuses it, allow lets it through without a confirm (a standing
 // allow, which no security confirm yields to), and ask, or no setting yet,
-// asks a person: a security confirm, which --yolo, --judge and an
-// unattended run never answer yes.
+// asks a person: a security confirm, which Don't ask and an unattended
+// run never answer yes.
 type uploadChecker struct{ s *Session }
 
 func (uploadChecker) Name() string { return "upload-setting" }
@@ -72,7 +72,7 @@ const (
 
 // The answers to the upload question.
 var uploadChoices = []event.ChoiceOption{
-	{Key: config.UploadAsk, Label: "Allow by hand", Detail: "Ask before each upload. --yolo, --judge and unattended runs never upload."},
+	{Key: config.UploadAsk, Label: "Allow by hand", Detail: "Ask before each upload. Under Don't ask, and unattended, nothing is uploaded."},
 	{Key: config.UploadAllow, Label: "Always allow", Detail: "Upload without asking, wherever the binding table allows it. The key scan and the upload log still apply.", Local: true},
 	{Key: config.UploadDeny, Label: "Deny", Detail: "Never upload; sessions from now on are not offered the tool."},
 }

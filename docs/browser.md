@@ -302,8 +302,8 @@ unsaved changes keeps those made in every tab. The tabs:
   waits in the bar like the rest. A ChatGPT
   plan's server is no judge, since the Decisions API takes an API key, and
   the OpenAI card says so. Under a fold called **Tuning**, closed unless
-  something in it is set: *What it sees* (the task and plan, or also what
-  calls would send; the judge is turned off by *No judge*, and a hand-written
+  something in it is set: *Who may ask it* (a task's programs, or the model
+  too; the judge is turned off by *No judge*, and a hand-written
   `judge.content` of `none` or `plan+summaries` is shown as such until one of
   the two is chosen), *Waits for an answer* and the
   default judge's own prices, each empty for the published one. A `[judge]
@@ -322,9 +322,9 @@ unsaved changes keeps those made in every tab. The tabs:
   first; the passkeys, each with **Remove**, which asks first; and, on a
   device that only answers where passkeys work, **Sign in with a passkey**.
 - **This browser** — its appearance, whether it shows the model's thinking,
-  its notifications, and this connection.
+  its notifications, and this connection. What it holds applies at once, as it says.
 
-**Saving.** One rule, said at the top of the page. A choice made in Settings
+**Saving.** One rule. A choice made in Settings
 waits in the bar at the bottom of the page and is saved with the others:
 the settings of every tab, the default model and effort, and the answer for
 uploads to Google Docs. Acting at once are keys and the passphrase (a secret is
@@ -1206,7 +1206,7 @@ judge is chosen among the host's own, as its default model is; its
 approvals (Writing files, Running commands, Don't ask) are chosen from
 here too, and a choice that lets a task do more unasked asks for a second
 click first (the check is this window's, to stop a misclick, not a stolen
-link's). The policy, what the judge sees, how sure it must be and its
+link's). The policy, who may ask the judge and its
 timeout are shown and cannot be chosen, and its providers have no control,
 since those decide where a task's content goes and wait for a touch of your
 passkey that a link cannot give. They change only

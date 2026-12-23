@@ -516,7 +516,7 @@ check(async () => {
     // 2026-10-27).
     assert.strictEqual(await page.$eval("#advanced", (d) => d.open), false, "Advanced starts open");
     await page.click("#advanced > summary");
-    await shows(page, "#view", "Waiting", "A model reply up to", "set a limit on the task itself", "Fallback reply cap", "and none its provider publishes");
+    await shows(page, "#view", "Waiting", "A model reply up to", "set a limit in its own panel", "Fallback reply cap", "no cap of its own");
     assert.ok(!(await page.textContent("#view")).includes("Tokens used"), "Settings still sets every task's limits");
     // Context was a tab of its own: its address still opens its section,
     // and the address bar says where it went.

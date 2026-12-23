@@ -163,7 +163,7 @@ check(async () => {
   // The models' check draws Settings too, by way of the desk.
   holding("models.status");
   await page.reload();
-  const level = "#section-judge button:has-text('Also what calls would send')";
+  const level = "#section-judge button:has-text('The model too')";
   await page.click("#judge-tuning > summary");
   await pressAcross("models.status", level);
   await page.click(".save-bar button:text-is('Discard')");

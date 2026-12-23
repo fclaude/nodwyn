@@ -3605,7 +3605,7 @@ keys) are shown but have no Add, Edit or Remove there. Its approvals and its
 answer to Google Docs uploads change there too (a choice that lets tasks do
 more unasked, **Always allow** for uploads among them, asks for a second
 click first). The
-policy, what the judge sees and how sure it must be, and where their content goes (providers) are shown or
+policy, who may ask the judge, and where their content goes (providers) are shown or
 left out and
 are changed in its own console, after a touch of your passkey. To refuse
 the rest, start the server's console

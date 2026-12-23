@@ -557,7 +557,7 @@ type Docs struct {
 	// destination the binding table judges. Default GoogleUploadURL.
 	GoogleUploadURL string `toml:"google_upload_url"`
 	// GoogleUpload is how an upload is handled: "ask" (allow by hand: a
-	// person says yes to each, and --yolo, --judge or an unattended run
+	// person says yes to each, and Don't ask or an unattended run
 	// never does), "allow" (always, with no confirm; the binding check and
 	// the key scan still apply), or "deny" (refused, and the tool is not
 	// offered). Unset, the first upload asks the person which, and their

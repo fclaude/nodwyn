@@ -73,28 +73,18 @@ function writesHint(writes) {
 }
 
 // ---------- what each setting takes ----------
-// count: a whole number of 0 or more; integer: any whole number; decimal: a
-// number of 0 or more; duration: Go's, such as 90s, 20m or 2h; text: as typed;
-// choice: one of the chips. The daemon judges every value again.
+// count: a whole number of 0 or more; decimal: a number of 0 or more;
+// duration: Go's, such as 90s, 20m or 2h; text: as typed; choice: one of the
+// chips. The daemon judges every value again.
 const specs = {
   "policy.allow_insecure_http": { kind: "choice", label: "Credentials over remote HTTP" },
   "approval.writes": { kind: "choice", label: "Writing files" },
   "approval.dont_ask": { kind: "choice", label: "Don't ask in tasks" },
   "notify.desktop": { kind: "choice", label: "Desktop notices from the daemon" },
-  "budget.tool_calls_soft": { kind: "count", label: "Tool calls, ask at", follows: true },
-  "budget.tool_calls_hard": { kind: "count", label: "Tool calls, stop at" },
-  "budget.tokens_soft": { kind: "count", label: "Tokens used, ask at", follows: true },
-  "budget.tokens_hard": { kind: "count", label: "Tokens used, stop at" },
-  "budget.actions_soft": { kind: "count", label: "Actions, ask at", follows: true },
-  "budget.actions_hard": { kind: "count", label: "Actions, stop at" },
-  "budget.wall_soft": { kind: "duration", label: "Time, ask at", follows: true },
-  "budget.wall_hard": { kind: "duration", label: "Time, stop at" },
-  "budget.cost_soft": { kind: "decimal", label: "Spend, ask at", follows: true },
-  "budget.cost_hard": { kind: "decimal", label: "Spend, stop at" },
   "loop.request_timeout": { kind: "duration", label: "A model reply" },
   "loop.shell_timeout": { kind: "duration", label: "A command" },
   "judge.server": { kind: "choice", label: "Judge provider" },
-  "judge.content": { kind: "choice", label: "What the judge sees" },
+  "judge.content": { kind: "choice", label: "Who may ask the judge" },
   "judge.price_input": { kind: "decimal", label: "Judge price of input" },
   "judge.price_output": { kind: "decimal", label: "Judge price of output" },
   "judge.timeout": { kind: "duration", label: "Waits for an answer" },
@@ -124,16 +114,14 @@ const grouped = (n) => (Number.isSafeInteger(n) && Math.abs(n) >= 10000 ? n.toLo
 // shown is how a value reads in its field.
 function shown(value, kind) {
   if (value === null || value === undefined) return "";
-  if (kind === "count" || kind === "integer") return grouped(value);
+  if (kind === "count") return grouped(value);
   if (kind === "list") return value.join(", ");
   return String(value);
 }
 
 // initial is what a field shows before an edit: empty when the default
-// applies, so clearing a field puts the default back. A soft limit the file
-// leaves unset follows its hard one, and shows empty too.
+// applies, so clearing a field puts the default back.
 function initial(v, spec) {
-  if (spec.follows && !v.set) return "";
   return v.set || !same(v.value, v.default) ? shown(v.value, spec.kind) : "";
 }
 
@@ -141,11 +129,8 @@ function parse(kind, text) {
   const plain = text.replace(/[,_\s]/g, "").replace(/^\$/, "");
   switch (kind) {
     case "count":
-    case "integer": {
-      const ok = kind === "count" ? /^\d+$/ : /^-?\d+$/;
-      if (!ok.test(plain) || !Number.isSafeInteger(Number(plain))) return { error: kind === "count" ? "a whole number" : "a whole number, such as 42" };
+      if (!/^\d+$/.test(plain) || !Number.isSafeInteger(Number(plain))) return { error: "a whole number" };
       return { value: Number(plain) };
-    }
     case "decimal":
       if (!/^(\d+\.?\d*|\.\d+)$/.test(plain)) return { error: "a number, such as 0.5" };
       return { value: Number(plain) };
@@ -204,7 +189,7 @@ function input(ctx, name, { placeholder, width = "", prefix = "", suffix = "" } 
   const v = values(ctx.desk)[name];
   const spec = specs[name];
   if (!v || !spec) return null;
-  const numeric = spec.kind === "count" || spec.kind === "integer" || spec.kind === "decimal";
+  const numeric = spec.kind === "count" || spec.kind === "decimal";
   const node = h("input", {
     class: `input setting${width ? ` ${width}` : ""}`,
     id: `set-${name}`,
@@ -380,7 +365,7 @@ export function renderSettings(root, ctx) {
       hostPicker(ctx),
       host
         ? (refused ? null : h("p", { class: "lede", id: "save-rule" }, `Changes here are saved on ${host}. Security settings, providers and keys require passkey confirmation in `, h("a", { href: `${ctx.hostAddress}/#/settings`, target: "_blank", rel: "noopener noreferrer" }, `${host}’s own console`), "."))
-        : h("p", { class: "lede", id: "save-rule" }, "A choice made here waits in the bar at the foot of the page and is saved with the others. Keys, the passphrase and starting at login act at once, a provider or a model is saved in its own form, and what is under “This browser” applies at once, to this browser alone."),
+        : null,
       refused ? hostRefusal(ctx) : null,
       !host && known && !editable(conn) ? h("div", { class: "callout plain" }, "These are the settings tasks start with. Only the computer nodwyn runs on can change them.") : null,
       nav,
@@ -528,7 +513,7 @@ function approvalSection(ctx, redraw) {
   return section(
     "approval",
     "Approvals",
-    "What a task does without asking you. Commands run in the task's work box and ask nothing; a host the project has not been allowed asks you. Whatever these say, a write to git's hooks or nodwyn's own files and content that looks like a credential always ask, and nothing outside the task's folder is written. Every question is answered once.",
+    "What a task asks you first. Commands run in its work box without asking. It always asks before it reaches a host you have not allowed, writes to git's hooks or nodwyn's own files, or writes what looks like a credential, and it never writes outside its folder.",
     ...row("Writing files", choice(ctx, "approval.writes", writeChoices, redraw), h("p", { class: "hint" }, writesHint(picked(desk, "approval.writes")))),
     ...row(
       "Don't ask in tasks",
@@ -576,7 +561,7 @@ function docsRow(ctx, redraw) {
       "p",
       { class: "hint" },
       current ? "" : "Not set yet: the first upload asks. ",
-      "Allow by hand asks before each upload, and --yolo, --judge and unattended runs never upload. Always allow uploads without asking, wherever the binding table allows it. Deny never uploads.",
+      { ask: "Each upload waits for your own answer: under Don't ask, or unattended, a task never uploads.", allow: "Uploads ask nothing, wherever the Google credential is allowed.", deny: "No task uploads." }[current] || "",
       docs.google ? "" : " No Google credential is stored, so no task can upload.",
       editableDocs ? "" : " Only the computer nodwyn runs on can change this.",
     ),
@@ -595,7 +580,7 @@ function dontAskWarning() {
       "div",
       { class: "danger-body" },
       h("strong", {}, "Don't ask hands a task the keys to your account."),
-      h("p", {}, "Each task gets a Don't ask switch. Once it is on, every write and command the model asks for runs as you — no judge, no question, nobody looking — until you switch it off or the task closes. Only the model's own writes to protected files, content that looks like a key and commands built from tool output still ask: a command that edits the Makefile or git's configuration runs."),
+      h("p", {}, "Each task gets a Don't ask switch. Once it is on, every write and command the model asks for runs as you, with no question, until you switch it off or the task closes. Only the model's own writes to protected files, content that looks like a key and commands built from tool output still ask: a command that edits the Makefile or git's configuration runs."),
       h("p", {}, "What models did here while it was on, none of it asked:"),
       h(
         "ul",
@@ -617,7 +602,7 @@ function waitingSection(ctx) {
   return section(
     "waiting",
     "Waiting",
-    "How long nodwyn waits before it gives up a call that hangs. To stop a long task, set a limit on the task itself, in its panel.",
+    "How long before a call that hangs is given up. To stop a long task, set a limit in its own panel.",
     ...row(
       "Up to",
       h("div", { class: "row-actions" }, h("span", { class: "muted" }, "A model reply up to"), input(ctx, "loop.request_timeout", { width: "narrow" }), h("span", { class: "muted" }, "and a command up to"), input(ctx, "loop.shell_timeout", { width: "narrow" })),
@@ -645,7 +630,7 @@ function modelsSection(ctx, root) {
   return section(
     "models",
     "Models",
-    "The providers nodwyn talks to and the models on each, with each model's own settings, and what new tasks start on. Saved in config.toml with its other lines kept; a key goes to the keychain. Tasks already open keep the model, effort and judge they have, and change them under their own message box.",
+    "The providers nodwyn talks to, the models on each, and what new tasks start on. A provider or a model is saved in its own form. Tasks already open keep the model they have.",
     ...modelsRows(ctx, () => renderSettings(root, ctx)),
   );
 }
@@ -766,8 +751,8 @@ function addJudgeCard(ctx, kind, redraw) {
   const plans = (desk.settings?.servers || []).filter((s) => s.provider === "openai" && s.authentication === "chatgpt");
   const what =
     kind === "jev"
-      ? "Jev, TypeSafe's judge: it answers the judge's questions and nothing else. Paste the API key from typesafe.ai: its model and its price are known, so you type neither."
-      : `OpenAI's Decisions API, which takes an OpenAI API key${plans.length ? `: ${plans.map((p) => p.name).join(", ")} signs in with a ChatGPT plan, which only reaches its chat models` : ""}. Its model and its price are known, so you type neither. The key is also listed under Models, where models can be put on it.`;
+      ? "TypeSafe's judge. Its key, from typesafe.ai, is all it needs."
+      : `OpenAI's Decisions API. An OpenAI API key is all it needs${plans.length ? `: ${plans.map((p) => p.name).join(", ")} signs in with a ChatGPT plan, which only reaches its chat models` : ""}. The key is listed under Models too, where it can serve models.`;
   const input = h("input", {
     class: "input",
     id: `judge-key-${kind}`,
@@ -805,23 +790,23 @@ function judgeSection(ctx, redraw, root) {
   const server = picked(desk, "judge.server");
   const chosen = judges.find((j) => j.name === server);
   const status = !server
-    ? "New tasks start with no judge: their plans are drafted without its score, and you answer every command they ask."
+    ? "New tasks start with no judge."
     : server !== saved
       ? `Save to have new tasks ask ${server}.`
       : content === "none"
-        ? "No task asks the judge, because what it sees is set to nothing. Choose what it sees under Tuning to turn it on."
+        ? "config.toml keeps every task from asking the judge. Choose who may ask it under Tuning to turn it on."
         : chosen?.state === "ready"
-          ? `New tasks ask ${server}. Its key is stored, unlocked and allowed for ${chosen.host}; whether the service takes it shows on its first answer.`
-          : `New tasks ask ${server}, which can't be asked now: ${chosen?.detail || "it is not set up"}. You answer instead.`;
+          ? `New tasks ask ${server}. Its key is stored, unlocked and allowed for ${chosen.host}; its first answer shows whether the service takes it.`
+          : `New tasks ask ${server}, which can't be asked now: ${chosen?.detail || "it is not set up"}. A program that asks it gets an error.`;
   // Off is No judge, one way to turn it off: the two levels are all the
   // console offers. A hand-written config.toml may hold another (none, or the
   // reserved plan+summaries); it then shows none pressed, and choosing one
   // replaces it.
-  const levels = [["plan", "The task and plan"], ["full", "Also what calls would send"]];
+  const levels = [["plan", "A task's programs"], ["full", "The model too"]];
   const odd = !levels.some(([value]) => value === content);
   const contentHint = {
-    plan: "It is shown the task and the plan. The default.",
-    full: "When it answers a command it also sees what the call would send, and the model may ask it questions itself (judge-* tools). Credentials are never shown to it.",
+    plan: "Scheme that runs in a task may ask it. The default.",
+    full: "Tasks started afterwards also give the model the judge as tools, so it chooses what is sent: file contents and output, with credentials hidden.",
   };
   const kinds = new Set(judges.map((j) => (j.provider === "openai" && j.state === "plan" ? "plan" : j.provider)));
   // A judge model or prices in config.toml are the default judge's: shown
@@ -836,19 +821,19 @@ function judgeSection(ctx, redraw, root) {
   const page = section(
     "judge",
     "Judge",
-    "The judge is a tool a task's Scheme asks: judge-yes-no, judge-score, judge-choice and the screen of a held result. It answers no question of yours and stands in no loop on its own. Each task asks the judge chosen for it beside its model; new tasks start with the default here.",
+    "A service a task's Scheme can ask for a yes or no, a score or a choice. It never answers what a task asks you. Each task can have its own; new ones start with the default here.",
     ...row("Status", h("p", { class: "hint", id: "judge-status" }, status)),
     ...row(
       "Default for new tasks",
       choice(ctx, "judge.server", [["", "No judge"], ...judges.map((j) => [j.name, `${judgeLabel(j)}${j.state !== "ready" ? ` (${judgeStateWords[j.state] || j.state})` : ""}`])], redraw),
-      h("p", { class: "hint" }, "A task's own choice, beside its model, changes only that task. Tasks already open keep theirs."),
+      h("p", { class: "hint" }, "Tasks already open keep theirs."),
     ),
     ...row(
       "Judges",
       judges.length ? h("div", { class: "judges" }, judges.map((j) => judgeCard(ctx, j, redraw))) : h("p", { class: "hint" }, "No judge is set up yet."),
       kinds.has("jev") ? null : addJudgeCard(ctx, "jev", redraw),
       kinds.has("openai") ? null : addJudgeCard(ctx, "openai", redraw),
-      h("p", { class: "hint" }, "An OpenAI judge is on a model provider, listed under ", h("a", { href: ctx.desk.at("settings/models") }, "Models"), ". A key is stored encrypted in the keychain and sent only to its judge's address; ", ctx.host ? `${ctx.host}'s Credentials, in its own console,` : h("a", { href: "#/connections/credentials" }, "Credentials"), " replaces it."),
+      h("p", { class: "hint" }, "A key is sent only to its judge's address. An OpenAI judge is also listed under ", h("a", { href: ctx.desk.at("settings/models") }, "Models"), "; ", ctx.host ? `${ctx.host}'s Credentials, in its own console,` : h("a", { href: "#/connections/credentials" }, "Credentials"), " replaces a key."),
     ),
     ...(wrongModel
       ? row(
@@ -866,12 +851,12 @@ function judgeSection(ctx, redraw, root) {
     h(
       "details",
       { class: "judge-tuning", id: "judge-tuning", open: tuned || odd || (chosen && chosen.price_input === undefined) },
-      h("summary", {}, "Tuning: what it sees, how long it may take, what it costs"),
+      h("summary", {}, "Tuning: who may ask it, how long it may take, what it costs"),
       h(
         "div",
         { class: "settings-grid" },
-        ...row("What it sees", choice(ctx, "judge.content", levels, redraw), h("p", { class: "hint" }, odd ? `config.toml has “${content}”, which nothing here sets: choose one of these to replace it.` : contentHint[content] || "")),
-        ...row("Waits for an answer", input(ctx, "judge.timeout", { width: "narrow" }), h("p", { class: "hint" }, "For each answer. A judge that doesn't answer in time fails the Scheme that asked it.")),
+        ...row("Who may ask it", choice(ctx, "judge.content", levels, redraw), h("p", { class: "hint" }, odd ? `config.toml has “${content}”, which nothing here sets: choose one of these to replace it.` : contentHint[content] || "")),
+        ...row("Waits for an answer", input(ctx, "judge.timeout", { width: "narrow" }), h("p", { class: "hint" }, "For each answer. Past it, the program that asked gets an error.")),
         ...(saved
           ? row(
               "Your own prices",
@@ -883,7 +868,7 @@ function judgeSection(ctx, redraw, root) {
                 input(ctx, "judge.price_output", { width: "narrow", prefix: "$", placeholder: settings.judge_published?.price_output !== undefined ? String(settings.judge_published.price_output) : "unknown" }),
                 h("span", { class: "muted" }, "output, per million tokens"),
               ),
-              h("p", { class: "hint" }, `For ${saved} only, if its published price is wrong. The judge reports what each request used, never what it cost, so a price estimates it. Empty is what its provider publishes; a spend limit counts it.`),
+              h("p", { class: "hint" }, `For ${saved} only. Empty is the price its provider publishes. A spend limit counts what these come to.`),
             )
           : []),
       ),
@@ -902,12 +887,12 @@ function reachSection(ctx) {
   return section(
     "reach",
     "Reach",
-    "Where tasks connect without asking. Each entry is a host, which allows ports 443 and 80, or host:port, which allows that port alone; there is no wildcard. Separate them with commas or spaces. Tasks you start afterwards use them.",
+    "Where tasks started afterwards connect without asking. Separate entries with commas. A host allows ports 443 and 80, host:port that port alone; there are no wildcards.",
     ...(v["box.hosts"]
-      ? row("Hosts commands reach", input(ctx, "box.hosts", { placeholder: "git.example.com, registry.example.com:8443", width: "wide" }), h("p", { class: "hint" }, "Every project's commands in the work box reach these and the package registries without asking; a host a project was allowed is on Workspaces. Any other host asks you."))
+      ? row("Hosts commands reach", input(ctx, "box.hosts", { placeholder: "git.example.com, registry.example.com:8443", width: "wide" }), h("p", { class: "hint" }, "Beside the package registries, and the hosts you allowed one folder (Workspaces). Any other host asks you."))
       : []),
     ...(v["browser.sites"]
-      ? row("Sites the browser may use", input(ctx, "browser.sites", { placeholder: "pkg.go.dev, localhost:3000", width: "wide" }), h("p", { class: "hint" }, "A task's web browser opens these and no others; empty, tasks have no browser. A site that loads its scripts from another host needs that host listed too."))
+      ? row("Sites the browser may use", input(ctx, "browser.sites", { placeholder: "pkg.go.dev, localhost:3000", width: "wide" }), h("p", { class: "hint" }, "A task's web browser opens these and no others, so list the hosts a site loads its scripts from too. Empty, tasks have no browser."))
       : []),
   );
 }
@@ -923,13 +908,13 @@ function awaySection(ctx, redraw) {
   return section(
     "away",
     "While you're away",
-    "Scheduled runs happen in nodwyn's daemon. These keep it running and let it tell you when a task waits for you.",
+    "Keep scheduled runs going, and be told of a task that waits, with no window open.",
     ...(conn.has("startup.read") ? row("Start at login", h("div", { id: "startup" }, h("p", { class: "hint" }, "Reading…"))) : []),
     ...(notices
       ? row(
           "Desktop notices from the daemon",
           notices,
-          h("p", { class: "hint" }, "Only “nodwyn needs your answer” and “nodwyn can't run a scheduled task”, never the task. Shown when no nodwyn window here is open: an open window gives its own (This browser). On Linux it uses notify-send."),
+          h("p", { class: "hint" }, "They say “nodwyn needs your answer” or “nodwyn can't run a scheduled task”, never the task. An open window gives its own notices (This browser)."),
         )
       : []),
   );
@@ -978,7 +963,7 @@ function containersSection(ctx, redraw) {
     ...row(
       "Runtime",
       choice(ctx, "mcp.runtime", [["", "Automatic"], ["podman", "Podman"], ["docker", "Docker"]], redraw),
-      h("p", { class: "hint" }, "What contained MCP servers run in (Connections). Automatic uses podman if it's installed, else docker."),
+      h("p", { class: "hint" }, "What contained MCP servers run in. Automatic is podman if it's installed, else docker."),
     ),
   );
 }
@@ -989,14 +974,14 @@ function windowSection(ctx) {
   return section(
     "window",
     "Context window",
-    "How much of the conversation each model request carries. Past the high water, the task is summarized or its oldest parts trimmed, down to the low water. Most people never change these.",
+    "How much of the conversation each model request carries. Past the high water, it is summarized or trimmed down to the low water.",
     ...row(
       "Water marks",
       h("div", { class: "row-actions" }, h("span", { class: "muted" }, "High"), input(ctx, "window.high_water", { width: "narrow", placeholder: "grows with the model" }), h("span", { class: "muted" }, "low"), input(ctx, "window.low_water", { width: "narrow", placeholder: "grows with the model" })),
-      h("p", { class: "hint" }, fixed ? "Set, they stay as set unless a model's context cannot hold them; then they shrink to fit it. Clear both to have them follow each model's context again." : "Unset, they follow the model's context less its reply cap: the high water at three quarters of what is left."),
+      h("p", { class: "hint" }, fixed ? "They shrink for a model that cannot hold them. Clear both to have them follow each model's context." : "Unset, they follow each model's context: the high water is three quarters of what its reply leaves."),
     ),
-    ...row("Largest tool result", input(ctx, "window.max_result_tokens", { width: "narrow" }), h("p", { class: "hint" }, "Tokens. A larger result is shown by its beginning and end.")),
-    ...row("Fallback reply cap", input(ctx, "window.output_reserve", { width: "narrow" }), h("p", { class: "hint" }, "Tokens. The most one reply may take, thinking included, for a model with no reply cap of its own (Settings › Models) and none its provider publishes; a small model's is at most a quarter of its context. The reply comes out of the model's context, and the window has the rest.")),
+    ...row("Largest tool result", input(ctx, "window.max_result_tokens", { width: "narrow" }), h("p", { class: "hint" }, "Tokens. The model sees the beginning and end of a larger one.")),
+    ...row("Fallback reply cap", input(ctx, "window.output_reserve", { width: "narrow" }), h("p", { class: "hint" }, "Tokens a reply may take, thinking included, for a model that has no cap of its own (Models) or its provider's. At most a quarter of the model's context.")),
   );
 }
 
@@ -1017,7 +1002,7 @@ function keysSection(ctx, root, redraw) {
       ? row(
           "Credentials over remote HTTP",
           choice(ctx, "policy.allow_insecure_http", [[false, "Require HTTPS"], [true, "Allow HTTP"]], redraw),
-          h("p", { class: "hint" }, "Off by default. Allow HTTP only for servers you trust on an unencrypted connection: anyone on the route can read or change credentials and content. Localhost is always available, and certificate checks, bindings and redirect refusals still apply."),
+          h("p", { class: "hint" }, "With HTTP, anyone on the route can read or change credentials and content: allow it only for servers you trust on a network you trust. Localhost needs no HTTPS either way."),
         )
       : [],
     devices ? [h("div", { class: "label" }, "Other devices"), h("div", { class: "value", id: "devices" }, h("p", { class: "hint" }, "Loading…"))] : [],
@@ -1066,7 +1051,7 @@ function browserSection(ctx) {
       : "This browser can't show notifications here (they need a secure page)."
     : typeof Notification !== "undefined" && Notification.permission === "denied"
       ? "Notifications are blocked for this page in the browser's settings."
-      : "In fixed words, such as “nodwyn needs your answer”: never the task, the arguments or a diff. Kept in this browser; the app has them on until you turn them off.";
+      : "In fixed words, such as “nodwyn needs your answer”: never the task. The app has them on until you turn them off.";
   const act = async (work, what) => {
     try {
       await work();
@@ -1080,9 +1065,9 @@ function browserSection(ctx) {
   return section(
     "browser",
     "This browser",
-    "",
-    ...row("Appearance", h("div", { class: "row-actions" }, themeButton("dark", "Dark"), themeButton("light", "Light"), themeButton("system", "Match the system")), h("p", { class: "hint" }, "Dark unless you choose otherwise. Kept in this browser only.")),
-    ...row("The model's thinking", h("div", { class: "row-actions" }, thinkingButton(false, "Hidden"), thinkingButton(true, "Shown")), h("p", { class: "hint" }, "Hidden unless you choose otherwise: shown, it sits with the calls it led to, under its first line. The log keeps it either way. Kept in this browser only.")),
+    "Kept in this browser, and applied at once.",
+    ...row("Appearance", h("div", { class: "row-actions" }, themeButton("dark", "Dark"), themeButton("light", "Light"), themeButton("system", "Match the system"))),
+    ...row("The model's thinking", h("div", { class: "row-actions" }, thinkingButton(false, "Hidden"), thinkingButton(true, "Shown")), h("p", { class: "hint" }, "Shown, it sits with the calls it led to. The log keeps it either way.")),
     ...row(
       "Notifications",
       h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "notify-toggle", disabled: !notifier.available || !conn.live, onclick: toggle }, notifier.enabled ? "Turn off" : "Turn on")),
@@ -1262,15 +1247,13 @@ async function showDevices(node, ctx) {
         h(
           "p",
           { class: "hint" },
-          "Browsers on other machines, such as your phone, reach nodwyn when it runs with ",
+          "Another machine, such as your phone, reaches nodwyn when it runs with ",
           h("span", { class: "mono" }, "nodwyn ui --listen ADDRESS:PORT"),
           " or ",
           h("span", { class: "mono" }, "--name"),
-          ", and pair with an invitation: from ",
+          ", and pairs with an invitation. One from ",
           h("span", { class: "mono" }, "nodwyn devices invite"),
-          " on its computer, or Invite a device here. A paired device answers and sends messages. Over https an invitation from ",
-          h("span", { class: "mono" }, "nodwyn devices invite"),
-          " or from a device signed in with your passkey also makes a passkey on the device, and a device signed in with one makes this computer's choices too, and changes settings and keys after a touch of it. One made in this computer's browser makes none: your first passkey comes from the terminal.",
+          ", or from a device signed in with your passkey, also makes a passkey there over https, and that device can change settings and keys after a touch of it. One made in this computer's browser makes none: that device answers and sends messages.",
         ),
       ].filter(Boolean),
     );
