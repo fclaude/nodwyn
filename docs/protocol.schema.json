@@ -2499,6 +2499,44 @@
       ],
       "type": "object"
     },
+    "log.Redactions": {
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/redact.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source_seq": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_seq",
+        "events"
+      ],
+      "type": "object"
+    },
+    "log.ResultFold": {
+      "properties": {
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "text"
+      ],
+      "type": "object"
+    },
     "log.RunCheckpoint": {
       "properties": {
         "actor": {
@@ -3706,26 +3744,10 @@
       "$ref": "#/$defs/event.QueueInfo"
     },
     "payload.redact.event": {
-      "properties": {
-        "events": {
-          "items": {
-            "$ref": "#/$defs/redact.Event"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "source_seq": {
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "source_seq",
-        "events"
-      ],
-      "type": "object"
+      "$ref": "#/$defs/log.Redactions"
+    },
+    "payload.result.fold": {
+      "$ref": "#/$defs/log.ResultFold"
     },
     "payload.run.checkpoint": {
       "$ref": "#/$defs/log.RunCheckpoint"
@@ -12160,26 +12182,31 @@
               "const": "redact.event"
             },
             "payload": {
-              "properties": {
-                "events": {
-                  "items": {
-                    "$ref": "#/$defs/redact.Event"
-                  },
-                  "type": [
-                    "array",
-                    "null"
-                  ]
-                },
-                "source_seq": {
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "source_seq",
-                "events"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/log.Redactions"
+            },
+            "seq": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "seq",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "result.fold"
+            },
+            "payload": {
+              "$ref": "#/$defs/log.ResultFold"
             },
             "seq": {
               "minimum": 0,

@@ -28,7 +28,8 @@ import (
 	"github.com/fclaude/nodwyn/internal/redact"
 )
 
-// Kind is an event kind. The set is fixed (ADR 2); a reader rejects any other.
+// Kind is an event kind. The set is fixed (ADR 2), in payloads, and a reader
+// rejects any other.
 type Kind string
 
 const (
@@ -97,20 +98,6 @@ const (
 	KindWorktreeRestore Kind = "worktree.restore" // made again by a resume that found it missing
 	KindWorktreeRemove  Kind = "worktree.remove"  // removed on close, with its branch: it held nothing unlanded
 )
-
-var kinds = map[Kind]bool{
-	KindSessionSchedule: true, KindScheduleRun: true, KindScheduleSkip: true, KindContextHandover: true, KindRunState: true, KindRunTurn: true, KindRunCheckpoint: true,
-	KindSessionStart: true, KindSessionEnd: true, KindSessionResume: true, KindSessionModel: true, KindSessionJudge: true, KindSessionDelegates: true, KindSessionLabels: true, KindSessionLimits: true, KindSessionCommands: true, KindTurnEnd: true, KindTurnCheckpoint: true,
-	KindUserMsg: true, KindHarnessMsg: true, KindContextNarrow: true, KindContextWiden: true, KindContextFold: true, KindResultFold: true, KindContextCompact: true, KindEvalReq: true, KindEvalResult: true, KindLLMReq: true, KindLLMResp: true,
-	KindToolCall: true, KindToolResult: true,
-	KindGuardDecision: true, KindApprovalChange: true, KindBindingChange: true, KindSettingChange: true, KindSummaryDrop: true, KindEgressCheck: true, KindGatePlan: true, KindPlanStep: true,
-	KindJevReq: true, KindCredRegister: true, KindCredRefresh: true, KindMCPEgress: true, KindBrowserEgress: true, KindBoxEgress: true, KindTurnSnapshot: true, KindTurnChanges: true, KindRedact: true, KindSummary: true, KindNote: true, KindFileVersion: true, KindAttach: true,
-	KindDocUpload: true, KindSessionTitle: true, KindSessionArchive: true, KindSessionOrigin: true, KindIndexUpdate: true,
-	KindWorktreeCreate: true, KindWorktreeRestore: true, KindWorktreeRemove: true,
-}
-
-// known reports whether k is one of the fixed event kinds.
-func known(k Kind) bool { return kinds[k] }
 
 // Event is one line of the log.
 type Event struct {

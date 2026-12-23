@@ -226,9 +226,9 @@ func (c *Chat) receive(e rpc.ClientEvent) string {
 		fmt.Fprintln(c.Out, "\n[the task was closed by another client]")
 		return e.Kind
 	}
-	ev, ok, err := decode(e.Kind, e.Seq, e.Payload)
+	ev, ok, err := event.Decode(e.Kind, e.Seq, e.Payload)
 	if err != nil {
-		fmt.Fprintln(c.Out, "error:", err)
+		fmt.Fprintf(c.Out, "error: the daemon sent a %s event line mode cannot read: %v\n", e.Kind, err)
 		return ""
 	}
 	if !ok {

@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/fclaude/nodwyn/internal/log"
 )
 
 func TestWireSchemaMatchesContract(t *testing.T) {
@@ -31,6 +33,13 @@ func TestWireSchemaMatchesContract(t *testing.T) {
 	for _, method := range methods {
 		if _, ok := defs["request."+method]; !ok {
 			t.Fatal("missing method schema", method)
+		}
+	}
+	// A client that checks what it is sent against the schema meets every kind
+	// the log has; result.fold was once missing.
+	for _, kind := range []log.Kind{log.KindResultFold, log.KindRedact, log.KindTurnEnd} {
+		if _, ok := defs["payload."+string(kind)]; !ok {
+			t.Error("missing event schema", kind)
 		}
 	}
 	var walk func(any)

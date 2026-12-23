@@ -2,70 +2,12 @@ package plain
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/fclaude/nodwyn/internal/core"
-	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
 	"github.com/fclaude/nodwyn/internal/log"
 )
-
-// payloads are the events line mode shows, by kind, with the type each
-// one's payload has in the daemon: the session emits these values, and the
-// daemon sends them as JSON, so each is read back into the same type.
-var payloads = map[string]func(json.RawMessage) (any, error){
-	event.StreamText:               as[event.Text],
-	event.StreamThinking:           as[event.Text],
-	event.Output:                   as[event.Text],
-	event.PromptConfirm:            as[event.Confirm],
-	event.PromptSecret:             as[event.SecretPrompt],
-	event.PromptChoice:             as[event.Choice],
-	event.Status:                   as[event.StatusInfo],
-	event.Error:                    as[event.ErrorInfo],
-	string(log.KindToolCall):       as[log.ToolCallEvent],
-	string(log.KindToolResult):     as[log.ToolResult],
-	string(log.KindEvalResult):     as[log.EvalResult],
-	string(log.KindIndexUpdate):    as[log.IndexUpdate],
-	string(log.KindGuardDecision):  as[log.GuardDecision],
-	string(log.KindLLMResp):        as[log.LLMResp],
-	string(log.KindLLMReq):         as[log.LLMReq],
-	string(log.KindSettingChange):  as[log.SettingChange],
-	string(log.KindTurnEnd):        as[log.TurnEnd],
-	string(log.KindBindingChange):  as[log.BindingChange],
-	string(log.KindApprovalChange): as[log.ApprovalChange],
-	string(log.KindUserMsg):        as[log.UserMsg],
-	string(log.KindScheduleRun):    as[log.ScheduleRun],
-	string(log.KindNote):           as[log.Note],
-	string(log.KindAttach):         as[log.Attach],
-	string(log.KindFileVersion):    as[log.FileVersion],
-	string(log.KindDocUpload):      as[log.DocUpload],
-	string(log.KindContextCompact): as[log.ContextCompact],
-	string(log.KindJevReq):         as[log.JevReq],
-	string(log.KindMCPEgress):      as[log.MCPEgress],
-	string(log.KindBrowserEgress):  as[log.BrowserEgress],
-	string(log.KindBoxEgress):      as[log.BrowserEgress],
-}
-
-func as[T any](raw json.RawMessage) (any, error) {
-	var p T
-	err := json.Unmarshal(raw, &p)
-	return p, err
-}
-
-// decode is a daemon event as show takes it. ok is false for a kind line
-// mode does not show, which needs no payload.
-func decode(kind string, seq uint64, raw json.RawMessage) (ev event.Event, ok bool, err error) {
-	read, ok := payloads[kind]
-	if !ok {
-		return event.Event{}, false, nil
-	}
-	payload, err := read(raw)
-	if err != nil {
-		return event.Event{}, false, fmt.Errorf("the daemon sent a %s event line mode cannot read: %w", kind, err)
-	}
-	return event.Event{Kind: kind, Seq: seq, Payload: payload}, true, nil
-}
 
 // call is one operation on the task, on the daemon's connection.
 func (c *Chat) call(method string, params map[string]any, result any) error {

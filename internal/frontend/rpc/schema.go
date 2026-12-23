@@ -4,6 +4,7 @@ package rpc
 
 import (
 	"encoding/json"
+	"maps"
 	"path"
 	"reflect"
 	"slices"
@@ -17,7 +18,6 @@ import (
 	"github.com/fclaude/nodwyn/internal/frontend/run"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/prim"
-	"github.com/fclaude/nodwyn/internal/redact"
 	"github.com/fclaude/nodwyn/internal/schedule"
 )
 
@@ -171,40 +171,11 @@ func WireSchema() ([]byte, error) {
 		map[string]any{"required": []string{"result"}, "not": map[string]any{"required": []string{"error"}}},
 		map[string]any{"required": []string{"error"}, "not": map[string]any{"required": []string{"result"}}},
 	}}
-	payloads := map[string]any{
-		string(log.KindSessionSchedule): log.SessionSchedule{}, string(log.KindScheduleRun): log.ScheduleRun{}, string(log.KindScheduleSkip): log.ScheduleSkip{}, string(log.KindContextHandover): log.ContextHandover{},
-		"session.state":    sessionState{},
-		event.PolicyResult: event.Policy{},
-		event.StreamText:   event.Text{}, event.StreamThinking: event.Text{}, event.Output: event.Text{},
-		event.Status: event.StatusInfo{}, event.Error: event.ErrorInfo{}, event.PromptConfirm: event.Confirm{},
-		event.PromptSecret: event.SecretPrompt{}, event.PromptClosed: event.Closed{},
-		event.PromptChoice: event.Choice{}, event.Queue: event.QueueInfo{}, string(log.KindSettingChange): log.SettingChange{},
-		string(log.KindSessionStart): log.SessionStart{}, string(log.KindSessionResume): log.SessionStart{}, string(log.KindSessionEnd): log.SessionEnd{},
-		string(log.KindEvalReq): log.EvalRequest{}, string(log.KindEvalResult): log.EvalResult{},
-		string(log.KindUserMsg): log.UserMsg{}, string(log.KindHarnessMsg): log.HarnessMsg{},
-		string(log.KindContextNarrow): log.ContextNarrow{}, string(log.KindContextWiden): log.ContextWiden{}, string(log.KindContextFold): log.ContextFold{}, string(log.KindContextCompact): log.ContextCompact{}, string(log.KindLLMReq): log.LLMReq{}, string(log.KindLLMResp): log.LLMResp{},
-		string(log.KindToolCall): log.ToolCallEvent{}, string(log.KindToolResult): log.ToolResult{},
-		string(log.KindGuardDecision): log.GuardDecision{}, string(log.KindApprovalChange): log.ApprovalChange{}, string(log.KindBindingChange): log.BindingChange{}, string(log.KindSummaryDrop): log.SummaryDrop{},
-		string(log.KindEgressCheck): log.EgressCheck{}, string(log.KindGatePlan): log.GatePlan{}, string(log.KindPlanStep): log.PlanStep{}, string(log.KindJevReq): log.JevReq{},
-		string(log.KindCredRegister): log.CredRegister{}, string(log.KindCredRefresh): log.CredRefresh{}, string(log.KindMCPEgress): log.MCPEgress{}, string(log.KindBrowserEgress): log.BrowserEgress{}, string(log.KindBoxEgress): log.BrowserEgress{}, string(log.KindTurnSnapshot): log.TurnSnapshot{}, string(log.KindTurnChanges): log.TurnChanges{}, string(log.KindTurnCheckpoint): log.TurnCheckpoint{},
-		string(log.KindRunState): log.RunState{}, string(log.KindRunTurn): log.RunTurn{}, string(log.KindRunCheckpoint): log.RunCheckpoint{},
-		string(log.KindTurnEnd): log.TurnEnd{}, string(log.KindNote): log.Note{}, string(log.KindFileVersion): log.FileVersion{}, string(log.KindAttach): log.Attach{}, string(log.KindDocUpload): log.DocUpload{}, string(log.KindIndexUpdate): log.IndexUpdate{},
-		string(log.KindSessionTitle): log.SessionTitle{}, string(log.KindSessionArchive): log.SessionArchive{}, string(log.KindSessionOrigin): log.SessionOrigin{}, string(log.KindSessionModel): log.SessionModel{}, string(log.KindSessionJudge): log.SessionJudge{}, string(log.KindSessionDelegates): log.SessionDelegates{}, string(log.KindSessionLabels): log.SessionLabels{}, string(log.KindSessionLimits): log.SessionLimits{}, string(log.KindSessionCommands): log.SessionCommands{},
-		string(log.KindWorktreeCreate): log.WorktreeChange{}, string(log.KindWorktreeRestore): log.WorktreeChange{}, string(log.KindWorktreeRemove): log.WorktreeChange{},
-		string(log.KindRedact): struct {
-			Source uint64         `json:"source_seq"`
-			Events []redact.Event `json:"events"`
-		}{},
-		// Summaries are a revocable view over a recorded sequence range.
-		string(log.KindSummary): log.Summary{},
-	}
+	// A client is sent the session's state besides its events.
+	payloads := event.Payloads()
+	payloads["session.state"] = sessionState{}
 	var variants []any
-	kinds := make([]string, 0, len(payloads))
-	for kind := range payloads {
-		kinds = append(kinds, kind)
-	}
-	slices.Sort(kinds)
-	for _, kind := range kinds {
+	for _, kind := range slices.Sorted(maps.Keys(payloads)) {
 		payload := g.typ(reflect.TypeOf(payloads[kind]))
 		g.defs["payload."+kind] = payload
 		ev := map[string]any{"type": "object", "properties": map[string]any{

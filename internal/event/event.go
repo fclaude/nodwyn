@@ -4,6 +4,9 @@
 package event
 
 import (
+	"encoding/json"
+	"reflect"
+
 	"github.com/fclaude/nodwyn/internal/guard"
 	"github.com/fclaude/nodwyn/internal/log"
 )
@@ -31,6 +34,39 @@ const (
 	PromptClosed   = "prompt.closed"   // Payload: Closed; a prompt is no longer pending, however it ended
 	Queue          = "queue"           // Payload: QueueInfo; the messages waiting behind the running turn changed
 )
+
+// Payloads is every kind of event a session emits, the log's and the
+// ephemeral ones, with a zero value of its payload's type.
+func Payloads() map[string]any {
+	all := map[string]any{
+		PolicyResult: Policy{},
+		StreamText:   Text{}, StreamThinking: Text{}, Output: Text{},
+		PromptConfirm: Confirm{}, PromptSecret: SecretPrompt{}, PromptChoice: Choice{}, PromptClosed: Closed{},
+		Status: StatusInfo{}, Error: ErrorInfo{}, Queue: QueueInfo{},
+	}
+	for kind, payload := range log.Payloads() {
+		all[string(kind)] = payload
+	}
+	return all
+}
+
+// payloads is read by Decode for each event a client is sent.
+var payloads = Payloads()
+
+// Decode is the event whose payload was sent as JSON, with the payload in the
+// type it had where it was emitted. ok is false for a kind this program does
+// not know, which a daemon of a later version may send.
+func Decode(kind string, seq uint64, raw json.RawMessage) (ev Event, ok bool, err error) {
+	zero, ok := payloads[kind]
+	if !ok {
+		return Event{}, false, nil
+	}
+	payload := reflect.New(reflect.TypeOf(zero))
+	if err := json.Unmarshal(raw, payload.Interface()); err != nil {
+		return Event{}, false, err
+	}
+	return Event{Kind: kind, Seq: seq, Payload: payload.Elem().Interface()}, true, nil
+}
 
 // Text is a fragment of streamed text or output.
 type Text struct {

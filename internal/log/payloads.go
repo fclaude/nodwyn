@@ -2,17 +2,99 @@ package log
 
 import (
 	"encoding/json"
+	"maps"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/fclaude/nodwyn/internal/binding"
 	"github.com/fclaude/nodwyn/internal/budget"
+	"github.com/fclaude/nodwyn/internal/redact"
 	"github.com/fclaude/nodwyn/internal/schedule"
 )
 
 // Typed payloads for the event kinds. They are the schema of the log; the
 // window, the replay command and every front-end decode these.
+
+// payloads is every event kind with the type of its payload, as a zero value
+// of it. It is the one list of the kinds: the log rejects a kind that is not
+// here, and the protocol's schema and line mode read each payload's type from
+// here (Payloads), so a new kind cannot reach one of them and not the others.
+var payloads = map[Kind]any{
+	KindSessionSchedule:  SessionSchedule{},
+	KindScheduleRun:      ScheduleRun{},
+	KindScheduleSkip:     ScheduleSkip{},
+	KindContextHandover:  ContextHandover{},
+	KindRunState:         RunState{},
+	KindRunTurn:          RunTurn{},
+	KindRunCheckpoint:    RunCheckpoint{},
+	KindSessionStart:     SessionStart{},
+	KindSessionResume:    SessionStart{},
+	KindSessionModel:     SessionModel{},
+	KindSessionJudge:     SessionJudge{},
+	KindSessionDelegates: SessionDelegates{},
+	KindSessionLabels:    SessionLabels{},
+	KindSessionLimits:    SessionLimits{},
+	KindSessionCommands:  SessionCommands{},
+	KindTurnCheckpoint:   TurnCheckpoint{},
+	KindTurnEnd:          TurnEnd{},
+	KindSessionEnd:       SessionEnd{},
+	KindEvalReq:          EvalRequest{},
+	KindEvalResult:       EvalResult{},
+	KindUserMsg:          UserMsg{},
+	KindHarnessMsg:       HarnessMsg{},
+	KindContextNarrow:    ContextNarrow{},
+	KindContextWiden:     ContextWiden{},
+	KindContextFold:      ContextFold{},
+	KindResultFold:       ResultFold{},
+	KindContextCompact:   ContextCompact{},
+	KindLLMReq:           LLMReq{},
+	KindLLMResp:          LLMResp{},
+	KindToolCall:         ToolCallEvent{},
+	KindToolResult:       ToolResult{},
+	KindBindingChange:    BindingChange{},
+	KindSettingChange:    SettingChange{},
+	KindApprovalChange:   ApprovalChange{},
+	KindGuardDecision:    GuardDecision{},
+	KindEgressCheck:      EgressCheck{},
+	KindGatePlan:         GatePlan{},
+	KindPlanStep:         PlanStep{},
+	KindJevReq:           JevReq{},
+	KindCredRegister:     CredRegister{},
+	KindCredRefresh:      CredRefresh{},
+	KindMCPEgress:        MCPEgress{},
+	KindBrowserEgress:    BrowserEgress{},
+	KindTurnSnapshot:     TurnSnapshot{},
+	KindTurnChanges:      TurnChanges{},
+	KindBoxEgress:        BrowserEgress{},
+	KindRedact:           Redactions{},
+	KindSummaryDrop:      SummaryDrop{},
+	KindSummary:          Summary{},
+	KindNote:             Note{},
+	KindFileVersion:      FileVersion{},
+	KindAttach:           Attach{},
+	KindDocUpload:        DocUpload{},
+	KindSessionTitle:     SessionTitle{},
+	KindSessionArchive:   SessionArchive{},
+	KindSessionOrigin:    SessionOrigin{},
+	KindIndexUpdate:      IndexUpdate{},
+	KindWorktreeCreate:   WorktreeChange{},
+	KindWorktreeRestore:  WorktreeChange{},
+	KindWorktreeRemove:   WorktreeChange{},
+}
+
+// known reports whether k is one of the fixed event kinds.
+func known(k Kind) bool { return payloads[k] != nil }
+
+// Payloads is each event kind with a zero value of its payload's type.
+func Payloads() map[Kind]any { return maps.Clone(payloads) }
+
+// Redactions is what redact.event records: the substitutions made in the
+// event at Source.
+type Redactions struct {
+	Source uint64         `json:"source_seq"`
+	Events []redact.Event `json:"events"`
+}
 
 // SessionStart is the first event of every session.
 type SessionStart struct {

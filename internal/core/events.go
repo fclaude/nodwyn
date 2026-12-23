@@ -48,10 +48,7 @@ func (s *Session) recordRedactions(source uint64, redactions []redact.Event) err
 	if len(redactions) == 0 {
 		return nil
 	}
-	_, err := s.Record(log.KindRedact, struct {
-		Source uint64         `json:"source_seq"`
-		Events []redact.Event `json:"events"`
-	}{source, redactions})
+	_, err := s.Record(log.KindRedact, log.Redactions{Source: source, Events: redactions})
 	return err
 }
 

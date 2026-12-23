@@ -32,8 +32,9 @@ crash left without a result get one after that record, saying the outcome is unk
 Placed before it, they counted the dead time as the tool's. Old records are redacted
 again as they are read, and never rewritten.
 
-**The kinds are fixed** in `internal/log`; their fields are in `payloads.go`. A new
-one is added here:
+**The kinds are fixed** in `internal/log`. `payloads.go` has their fields, and one
+table of each kind with its payload's type, which the log, the protocol's schema
+and line mode all read. A new one is added there and here:
 
 | About | Kinds |
 |---|---|
