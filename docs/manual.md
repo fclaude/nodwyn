@@ -77,7 +77,7 @@ and a recorded result.
 | `internal/event` | what a front-end sees | `event.go` |
 | `internal/log` | the append-only log | `log.go` `Append`, `Replay` |
 | `internal/config` | XDG paths, config.toml and project trust | `Default`, `Validate` |
-| `internal/frontend/plain` | line mode and replay | `chat.go` `show` |
+| `internal/frontend/plain` | line mode and replay | `chat.go` `recordText`, `show`, `Replay` |
 | `internal/frontend/rpc` | local daemon sessions, turns and events | `server.go`, `sessions.go`, `events.go` |
 | `internal/frontend/run` | supervised and unattended runs ([docs/runs.md](runs.md)) | `run.go` `Driver` |
 | `internal/frontend/schedules` | the daemon's schedules, laid out and acted on by reference, used by `nodwyn schedules` | `schedules.go` |

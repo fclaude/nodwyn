@@ -269,6 +269,68 @@ func (c *Chat) writeStream(mode, text string) {
 	c.lastWasStream = true
 }
 
+// recordText is what a transcript shows for a record of the log, live and in a
+// replay alike, or "" for one it leaves in the log. What only one of the two
+// shows, or each its own way, is in show and Replay.
+func recordText(ev event.Event) string {
+	switch p := ev.Payload.(type) {
+	case log.ToolResult:
+		if p.OK {
+			return fmt.Sprintf("◂ %s ok (%d bytes, %d ms)", p.Name, len(p.Value), p.Millis)
+		}
+		return fmt.Sprintf("◂ %s error: %s", p.Name, p.Error)
+	case log.IndexUpdate:
+		return IndexUpdateLine(p)
+	case log.GuardDecision:
+		// A file an index build left out without asking is named by its
+		// index.update line.
+		if p.Decision != "allow" && p.Actor != "not asked" {
+			line := fmt.Sprintf("⚑ guard %s %s: %s", p.Decision, p.Prim, p.Reason)
+			if p.Answer != "" {
+				line += " → " + p.Answer
+			}
+			return line
+		} else if p.Detail != "" {
+			// A standing approval: nobody saw this diff, so show it dimmed.
+			return dim("⚑ "+p.Reason) + "\n" + dim(p.Detail)
+		}
+	case log.SettingChange:
+		return SettingSummary(p)
+	case log.TurnEnd:
+		if p.Where != "" {
+			return "where it stopped: " + p.Where
+		}
+	case log.BindingChange:
+		return BindingSummary(p)
+	case log.ApprovalChange:
+		return ApprovalSummary(p)
+	case log.ScheduleRun:
+		return ScheduleRunLine(p)
+	case log.ScheduleSkip:
+		return fmt.Sprintf("── the scheduled run due %s was skipped: %s ──", p.Due.Local().Format("2006-01-02 15:04"), p.Reason)
+	case log.Note:
+		return "note: " + p.Text
+	case log.Attach:
+		return AttachSummary(p)
+	case log.FileVersion:
+		return fmt.Sprintf("[kept the previous version of %s]", p.Path)
+	case log.DocUpload:
+		return DocUploadSummary(p)
+	case log.ContextCompact:
+		return CompactLine(p)
+	case log.JevReq:
+		return dim(JudgeLine(p))
+	case log.MCPEgress:
+		return EgressLine(p)
+	case log.BrowserEgress:
+		if ev.Kind == string(log.KindBoxEgress) {
+			return BoxLine(p)
+		}
+		return BrowserLine(p)
+	}
+	return ""
+}
+
 func (c *Chat) show(ev event.Event) {
 	endStream := func() {
 		if c.lastWasStream {
@@ -292,39 +354,12 @@ func (c *Chat) show(ev event.Event) {
 		endStream()
 		p := ev.Payload.(log.ToolCallEvent)
 		fmt.Fprintf(c.Out, "▸ %s %s\n", p.Name, callLine(p.Name, p.Args))
-	case string(log.KindToolResult):
-		endStream()
-		p := ev.Payload.(log.ToolResult)
-		if p.OK {
-			fmt.Fprintf(c.Out, "◂ %s ok (%d bytes, %d ms)\n", p.Name, len(p.Value), p.Millis)
-		} else {
-			fmt.Fprintf(c.Out, "◂ %s error: %s\n", p.Name, p.Error)
-		}
 	case string(log.KindEvalResult):
 		endStream()
 		// The value was redacted as it was recorded; a failure is shown by
 		// the error event the turn emits.
 		if p := ev.Payload.(log.EvalResult); p.Error == "" && p.Value != "" {
 			fmt.Fprintln(c.Out, p.Value)
-		}
-	case string(log.KindIndexUpdate):
-		endStream()
-		fmt.Fprintln(c.Out, IndexUpdateLine(ev.Payload.(log.IndexUpdate)))
-	case string(log.KindGuardDecision):
-		p := ev.Payload.(log.GuardDecision)
-		// A file an index build left out without asking is named by its
-		// index.update line.
-		if p.Decision != "allow" && p.Actor != "not asked" {
-			endStream()
-			fmt.Fprintf(c.Out, "⚑ guard %s %s: %s", p.Decision, p.Prim, p.Reason)
-			if p.Answer != "" {
-				fmt.Fprintf(c.Out, " → %s", p.Answer)
-			}
-			fmt.Fprintln(c.Out)
-		} else if p.Detail != "" {
-			// A standing approval: nobody saw this diff, so show it dimmed.
-			endStream()
-			fmt.Fprintf(c.Out, "%s\n%s\n", dim("⚑ "+p.Reason), dim(p.Detail))
 		}
 	case string(log.KindLLMResp):
 		endStream()
@@ -348,28 +383,13 @@ func (c *Chat) show(ev event.Event) {
 	case event.PromptChoice:
 		endStream()
 		c.choice(ev.Payload.(event.Choice))
-	case string(log.KindSettingChange):
-		endStream()
-		fmt.Fprintln(c.Out, SettingSummary(ev.Payload.(log.SettingChange)))
 	case event.Error:
 		endStream()
 		fmt.Fprintf(c.Out, "error: %s\n", ev.Payload.(event.ErrorInfo).Err)
-	case string(log.KindTurnEnd):
-		if where := ev.Payload.(log.TurnEnd).Where; where != "" {
-			endStream()
-			fmt.Fprintf(c.Out, "where it stopped: %s\n", where)
-		}
 	case event.Status:
 		if ev.Payload.(event.StatusInfo).State == "idle" {
 			endStream()
 		}
-	case string(log.KindBindingChange):
-		endStream()
-		fmt.Fprintln(c.Out, BindingSummary(ev.Payload.(log.BindingChange)))
-	case string(log.KindApprovalChange):
-		endStream()
-		p := ev.Payload.(log.ApprovalChange)
-		fmt.Fprintln(c.Out, ApprovalSummary(p))
 	case string(log.KindUserMsg):
 		// The person typed their own message; one shown here came from
 		// another client or the schedule, while line mode waited.
@@ -377,41 +397,10 @@ func (c *Chat) show(ev event.Event) {
 			endStream()
 			fmt.Fprintf(c.Out, "\nyou> %s\n", ev.Payload.(log.UserMsg).Text)
 		}
-	case string(log.KindScheduleRun):
-		endStream()
-		fmt.Fprintln(c.Out, ScheduleRunLine(ev.Payload.(log.ScheduleRun)))
-	case string(log.KindNote):
-		endStream()
-		fmt.Fprintf(c.Out, "note: %s\n", ev.Payload.(log.Note).Text)
-	case string(log.KindAttach):
-		endStream()
-		fmt.Fprintln(c.Out, AttachSummary(ev.Payload.(log.Attach)))
-	case string(log.KindFileVersion):
-		endStream()
-		fmt.Fprintf(c.Out, "[kept the previous version of %s]\n", ev.Payload.(log.FileVersion).Path)
-	case string(log.KindDocUpload):
-		endStream()
-		fmt.Fprintln(c.Out, DocUploadSummary(ev.Payload.(log.DocUpload)))
-	case string(log.KindContextCompact):
-		endStream()
-		fmt.Fprintln(c.Out, CompactLine(ev.Payload.(log.ContextCompact)))
-	case string(log.KindJevReq):
-		endStream()
-		fmt.Fprintln(c.Out, dim(JudgeLine(ev.Payload.(log.JevReq))))
-	case string(log.KindMCPEgress):
-		if line, ok := EgressLine(ev.Payload.(log.MCPEgress)); ok {
+	default:
+		if text := recordText(ev); text != "" {
 			endStream()
-			fmt.Fprintln(c.Out, line)
-		}
-	case string(log.KindBrowserEgress):
-		if line, ok := BrowserLine(ev.Payload.(log.BrowserEgress)); ok {
-			endStream()
-			fmt.Fprintln(c.Out, line)
-		}
-	case string(log.KindBoxEgress):
-		if line, ok := BoxLine(ev.Payload.(log.BrowserEgress)); ok {
-			endStream()
-			fmt.Fprintln(c.Out, line)
+			fmt.Fprintln(c.Out, text)
 		}
 	}
 }
@@ -450,41 +439,41 @@ func DocUploadSummary(d log.DocUpload) string {
 // EgressLine is what a transcript shows for a contained MCP server's
 // attempt to reach a host (ADR 23 W3b): nothing for one its proxy let
 // through, which is routine and stays in the log.
-func EgressLine(p log.MCPEgress) (string, bool) {
+func EgressLine(p log.MCPEgress) string {
 	switch {
 	case p.Dropped > 0:
-		return fmt.Sprintf("⚑ %s: %d more connection attempts were not recorded", p.Server, p.Dropped), true
+		return fmt.Sprintf("⚑ %s: %d more connection attempts were not recorded", p.Server, p.Dropped)
 	case !p.Allowed:
-		return fmt.Sprintf("⚑ %s could not reach %s:%d: %s", p.Server, p.Host, p.Port, p.Reason), true
+		return fmt.Sprintf("⚑ %s could not reach %s:%d: %s", p.Server, p.Host, p.Port, p.Reason)
 	}
-	return "", false
+	return ""
 }
 
 // BrowserLine is the line a transcript shows for the task's browser (ADR
 // 62): a request a page made that was refused, and records left out. The
 // proxy's connections, the browser's own traffic among them, stay in the
 // log.
-func BrowserLine(p log.BrowserEgress) (string, bool) {
+func BrowserLine(p log.BrowserEgress) string {
 	switch {
 	case p.Dropped > 0:
-		return fmt.Sprintf("⚑ the browser: %d more requests and connections were not recorded", p.Dropped), true
+		return fmt.Sprintf("⚑ the browser: %d more requests and connections were not recorded", p.Dropped)
 	case !p.Allowed && !p.Proxy:
-		return fmt.Sprintf("⚑ the browser was refused %s:%d: %s", p.Host, p.Port, p.Reason), true
+		return fmt.Sprintf("⚑ the browser was refused %s:%d: %s", p.Host, p.Port, p.Reason)
 	}
-	return "", false
+	return ""
 }
 
 // BoxLine is the line a transcript shows for a box.egress record (ADR 65):
 // a host a command in the work box was refused, and the first connection
 // to each host it reached, which says what left the box.
-func BoxLine(p log.BrowserEgress) (string, bool) {
+func BoxLine(p log.BrowserEgress) string {
 	switch {
 	case p.Dropped > 0:
-		return fmt.Sprintf("⚑ the work box: %d more connections were not recorded", p.Dropped), true
+		return fmt.Sprintf("⚑ the work box: %d more connections were not recorded", p.Dropped)
 	case !p.Allowed:
-		return fmt.Sprintf("⚑ the work box was refused %s:%d: %s", p.Host, p.Port, p.Reason), true
+		return fmt.Sprintf("⚑ the work box was refused %s:%d: %s", p.Host, p.Port, p.Reason)
 	}
-	return fmt.Sprintf("· the work box reached %s:%d", p.Host, p.Port), true
+	return fmt.Sprintf("· the work box reached %s:%d", p.Host, p.Port)
 }
 
 // AttachSummary is the one line a transcript shows for an attached file.
@@ -756,74 +745,41 @@ func dim(s string) string {
 // Replay prints a session log as a transcript.
 func Replay(events []log.Event, w io.Writer, showThinking bool) {
 	w = TerminalText(w)
-	for _, ev := range events {
-		switch ev.Kind {
-		case log.KindSessionStart:
-			var p log.SessionStart
-			_ = ev.Decode(&p)
-			fmt.Fprintf(w, "# session %s — %s %s @ %s (%d tools)\n", ev.Session, p.Model, p.Provider, p.Repo, p.Tools)
-		case log.KindEvalReq:
-			var p log.EvalRequest
-			_ = ev.Decode(&p)
+	for _, record := range events {
+		ev, ok, err := event.Decode(string(record.Kind), record.Seq, record.Payload)
+		if err != nil || !ok {
+			continue
+		}
+		switch p := ev.Payload.(type) {
+		case log.SessionStart:
+			if record.Kind == log.KindSessionStart {
+				fmt.Fprintf(w, "# session %s — %s %s @ %s (%d tools)\n", record.Session, p.Model, p.Provider, p.Repo, p.Tools)
+			}
+		case log.EvalRequest:
 			fmt.Fprintf(w, "\nscheme> %s\n", p.Source)
-		case log.KindEvalResult:
-			var p log.EvalResult
-			_ = ev.Decode(&p)
+		case log.EvalResult:
 			if p.Error != "" {
 				fmt.Fprintf(w, "eval error: %s\n", p.Error)
 			} else if p.Value != "" {
 				fmt.Fprintln(w, p.Value)
 			}
-		case log.KindSummary:
-			var p log.Summary
-			_ = ev.Decode(&p)
+		case log.Summary:
 			fmt.Fprintf(w, "[summary seq=%d of %d..%d]\n%s\n", ev.Seq, p.From, p.Through, p.Text)
-		case log.KindSummaryDrop:
-			var p log.SummaryDrop
-			_ = ev.Decode(&p)
+		case log.SummaryDrop:
 			fmt.Fprintf(w, "[summary %d revoked]\n", p.SummarySeq)
-		case log.KindBindingChange:
-			var p log.BindingChange
-			_ = ev.Decode(&p)
-			fmt.Fprintln(w, BindingSummary(p))
-		case log.KindApprovalChange:
-			var p log.ApprovalChange
-			_ = ev.Decode(&p)
-			if p.Kind == "all" {
-				fmt.Fprintf(w, "%s by %s\n", ApprovalSummary(p), p.Actor)
-			} else {
-				fmt.Fprintf(w, "[approval %s %s %s by %s]\n", p.Scope, p.Kind, p.Prefix, p.Actor)
-			}
-
-		case log.KindUserMsg:
-			var p log.UserMsg
-			_ = ev.Decode(&p)
+		case log.UserMsg:
 			fmt.Fprintf(w, "\nyou> %s\n", p.Text)
-		case log.KindHarnessMsg:
-			var p log.HarnessMsg
-			_ = ev.Decode(&p)
+		case log.HarnessMsg:
 			fmt.Fprintf(w, "nodwyn> %s\n", p.Text)
-		case log.KindContextNarrow:
-			var p log.ContextNarrow
-			_ = ev.Decode(&p)
+		case log.ContextNarrow:
 			if p.Lasting {
 				fmt.Fprintln(w, LastingNarrowLine(p))
 			} else {
 				fmt.Fprintf(w, "── context narrowed ──\n%s\n", dim(p.System))
 			}
-		case log.KindContextWiden:
+		case log.ContextWiden:
 			fmt.Fprintln(w, "── context widened ──")
-		case log.KindContextCompact:
-			var p log.ContextCompact
-			_ = ev.Decode(&p)
-			fmt.Fprintln(w, CompactLine(p))
-		case log.KindJevReq:
-			var p log.JevReq
-			_ = ev.Decode(&p)
-			fmt.Fprintln(w, dim(JudgeLine(p)))
-		case log.KindLLMResp:
-			var p log.LLMResp
-			_ = ev.Decode(&p)
+		case log.LLMResp:
 			if showThinking && p.Thinking != "" {
 				fmt.Fprintln(w, dim(p.Thinking))
 			}
@@ -833,64 +789,14 @@ func Replay(events []log.Event, w io.Writer, showThinking bool) {
 			for _, tc := range p.ToolCalls {
 				fmt.Fprintf(w, "▸ %s %s\n", tc.Name, callLine(tc.Name, tc.Args))
 			}
-		case log.KindToolResult:
-			var p log.ToolResult
-			_ = ev.Decode(&p)
-			if p.OK {
-				fmt.Fprintf(w, "◂ %s ok (%d bytes)\n", p.Name, len(p.Value))
-			} else {
-				fmt.Fprintf(w, "◂ %s error: %s\n", p.Name, p.Error)
-			}
-		case log.KindIndexUpdate:
-			var p log.IndexUpdate
-			_ = ev.Decode(&p)
-			fmt.Fprintln(w, IndexUpdateLine(p))
-		case log.KindGuardDecision:
-			var p log.GuardDecision
-			_ = ev.Decode(&p)
-			if p.Decision != "allow" && p.Actor != "not asked" {
-				fmt.Fprintf(w, "⚑ guard %s %s: %s %s\n", p.Decision, p.Prim, p.Reason, p.Answer)
-			}
-		case log.KindNote:
-			var p log.Note
-			_ = ev.Decode(&p)
-			fmt.Fprintf(w, "note: %s\n", p.Text)
-		case log.KindAttach:
-			var p log.Attach
-			_ = ev.Decode(&p)
-			fmt.Fprintln(w, AttachSummary(p))
-		case log.KindFileVersion:
-			var p log.FileVersion
-			_ = ev.Decode(&p)
-			fmt.Fprintf(w, "[kept the previous version of %s]\n", p.Path)
-		case log.KindDocUpload:
-			var p log.DocUpload
-			_ = ev.Decode(&p)
-			fmt.Fprintln(w, DocUploadSummary(p))
-		case log.KindMCPEgress:
-			var p log.MCPEgress
-			_ = ev.Decode(&p)
-			if line, ok := EgressLine(p); ok {
-				fmt.Fprintln(w, line)
-			}
-		case log.KindBrowserEgress:
-			var p log.BrowserEgress
-			_ = ev.Decode(&p)
-			if line, ok := BrowserLine(p); ok {
-				fmt.Fprintln(w, line)
-			}
-		case log.KindBoxEgress:
-			var p log.BrowserEgress
-			_ = ev.Decode(&p)
-			if line, ok := BoxLine(p); ok {
-				fmt.Fprintln(w, line)
-			}
-		case log.KindTurnCheckpoint:
-			var p log.TurnCheckpoint
-			ev.Decode(&p)
+		case log.TurnCheckpoint:
 			fmt.Fprintf(w, "[checkpoint %s: continue=%t, soft=%s]\n", p.Checkpoint.Dimension, p.Choice.Continue, budget.Amount(p.Checkpoint.Dimension, p.Choice.Soft))
-		case log.KindSessionEnd:
-			fmt.Fprintf(w, "\n# end (%s)\n", ev.TS.Format(time.RFC3339))
+		case log.SessionEnd:
+			fmt.Fprintf(w, "\n# end (%s)\n", record.TS.Format(time.RFC3339))
+		default:
+			if text := recordText(ev); text != "" {
+				fmt.Fprintln(w, text)
+			}
 		}
 	}
 }

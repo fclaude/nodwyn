@@ -3,11 +3,12 @@ package plain
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/fclaude/nodwyn/internal/log"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fclaude/nodwyn/internal/event"
+	"github.com/fclaude/nodwyn/internal/log"
 )
 
 func TestThinkingPrefixedPerLineNotPerFragment(t *testing.T) {
@@ -181,6 +182,39 @@ func TestLogCommandRefusesABadCount(t *testing.T) {
 		out.Reset()
 		if quit := c.command(line); quit || !strings.Contains(out.String(), "usage: :log") {
 			t.Errorf("%s: %q", line, out.String())
+		}
+	}
+}
+
+// A replay shows a record as line mode did while it happened: what a person
+// saw go by is what they find again.
+func TestARecordReadsTheSameLiveAndReplayed(t *testing.T) {
+	for _, tc := range []struct {
+		kind    log.Kind
+		payload any
+		want    string
+	}{
+		{log.KindToolResult, log.ToolResult{Name: "fs-read", OK: true, Value: "abc", Millis: 6}, "◂ fs-read ok (3 bytes, 6 ms)\n"},
+		{log.KindToolResult, log.ToolResult{Name: "fs-read", Error: "no such file"}, "◂ fs-read error: no such file\n"},
+		{log.KindGuardDecision, log.GuardDecision{Prim: "shell-exec", Decision: "confirm", Reason: "shell-exec is irreversible", Answer: "yes"}, "⚑ guard confirm shell-exec: shell-exec is irreversible → yes\n"},
+		{log.KindGuardDecision, log.GuardDecision{Prim: "fs-write", Decision: "allow", Reason: "a standing approval", Detail: "+new line"}, "· ⚑ a standing approval\n· +new line\n"},
+		{log.KindSettingChange, log.SettingChange{Key: "docs.google_upload", Value: "allow", State: "applied"}, "[docs.google_upload = allow, saved in config.toml]\n"},
+		{log.KindTurnEnd, log.TurnEnd{Outcome: "hard_budget", Where: "last command: go test"}, "where it stopped: last command: go test\n"},
+		{log.KindScheduleRun, log.ScheduleRun{Manual: true}, "── a scheduled run, started by hand ──\n"},
+		{log.KindScheduleSkip, log.ScheduleSkip{Due: time.Date(2026, 12, 23, 9, 30, 0, 0, time.Local), Reason: "the task was busy"}, "── the scheduled run due 2026-12-23 09:30 was skipped: the task was busy ──\n"},
+		{log.KindApprovalChange, log.ApprovalChange{Actor: "terminal", Kind: "all"}, "[don't ask: on, writes and commands approved without asking] by terminal\n"},
+		{log.KindBoxEgress, log.BrowserEgress{Host: "example.com", Port: 443, Allowed: true}, "· the work box reached example.com:443\n"},
+		{log.KindBrowserEgress, log.BrowserEgress{Host: "example.com", Port: 443, Allowed: true}, ""},
+	} {
+		var history, live, replayed bytes.Buffer
+		record, err := log.New(&history, "both").Append(tc.kind, tc.payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		(&Chat{Out: &live}).show(event.FromLog(record, tc.payload))
+		Replay([]log.Event{record}, &replayed, false)
+		if live.String() != tc.want || replayed.String() != tc.want {
+			t.Errorf("%s: live %q, replayed %q, want %q", tc.kind, live.String(), replayed.String(), tc.want)
 		}
 	}
 }
