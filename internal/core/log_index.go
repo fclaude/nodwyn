@@ -129,7 +129,7 @@ func (r *resumeFold) observe(ev log.Event) {
 		}
 	case log.KindTurnEnd:
 		var p log.TurnEnd
-		if ev.Decode(&p) == nil && turnFinished(p.Outcome) {
+		if ev.Decode(&p) == nil && p.Finished() {
 			r.Finished = ev.Seq
 		}
 	case log.KindScheduleRun:
@@ -180,16 +180,6 @@ func (r resumeFold) choices() []log.Event {
 func compactRequest(text string) bool {
 	r := strings.TrimSpace(text)
 	return r == "/compact" || strings.HasPrefix(r, "/compact ") || strings.HasPrefix(r, "/compact\n")
-}
-
-// turnFinished is unfinishedPlan's: a turn finished unless an error, a
-// limit or the person's Stop ended it.
-func turnFinished(outcome string) bool {
-	switch outcome {
-	case "error", "stopped", "hard_budget", "spend_limit", "canceled":
-		return false
-	}
-	return true
 }
 
 func indexPath(dir, id string) string { return filepath.Join(dir, id+".idx") }

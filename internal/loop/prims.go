@@ -676,41 +676,36 @@ func (l *Loop) recordPlan(c *scheme.Call) (scheme.Value, error) {
 			return scheme.Void, errors.New("marks need the plan they mark")
 		}
 		gp.Marks = marks
-	} else if t := l.turn; t != nil && len(t.marks) > 0 {
+	} else if t := l.turn; t != nil {
 		// A plan written again keeps the marks of the steps it keeps word
 		// for word, wherever they now are. In 20261003T143916Z-48f31857 a
 		// rewrite that changed one step (seq 5508) dropped the marks of the
 		// five done before it, and one word for word (seq 6528) was followed
 		// by six marks in 30 seconds (ADR 32, amended 2026-10-05).
-		gp.Marks = carriedMarks(t, gp.Steps())
+		gp.Marks = carriedMarks(t.plan, gp.Steps())
 	}
 	if err := l.record(log.KindGatePlan, gp); err != nil {
 		return scheme.Void, err
 	}
 	if strings.TrimSpace(gp.Plan) != "" {
-		t := l.turn
-		t.steps, t.marks, t.notes, t.plan = gp.Steps(), map[int]string{}, map[int]string{}, gp.Plan
-		for _, m := range gp.Marks {
-			t.marks[m.Step], t.notes[m.Step] = m.State, m.Note
-		}
-	}
-	if strings.TrimSpace(gp.Plan) != "" {
+		l.turn.plan.Record(gp)
 		l.host.Emit(event.Event{Kind: event.Status, Payload: event.StatusInfo{State: "plan", Detail: fmt.Sprintf("plan score %.2f (%d revises)", gp.Score, gp.Revisions)}})
 	}
 	return scheme.Void, nil
 }
 
-// carriedMarks are the marks of t's plan that a new plan's steps keep: a
-// step of the new plan with the very text of a marked step takes its mark
-// and note, at its new number.
-func carriedMarks(t *turnState, steps []string) []log.PlanStep {
+// carriedMarks are the marks of old that a new plan's steps keep: a step of
+// the new plan with the very text of a marked step takes its mark and note,
+// at its new number.
+func carriedMarks(old log.Plan, steps []string) []log.PlanStep {
 	var out []log.PlanStep
 	used := map[int]bool{}
+	was := old.Steps()
 	for i, step := range steps {
-		for j, old := range t.steps {
-			if old == step && t.marks[j+1] != "" && !used[j+1] {
+		for j := range was {
+			if m, marked := old.Marked(j + 1); was[j] == step && marked && !used[j+1] {
 				used[j+1] = true
-				out = append(out, log.PlanStep{Step: i + 1, Of: len(steps), State: t.marks[j+1], Note: t.notes[j+1]})
+				out = append(out, log.PlanStep{Step: i + 1, Of: len(steps), State: m.State, Note: m.Note})
 				break
 			}
 		}
@@ -770,7 +765,7 @@ func (l *Loop) planSteps(c *scheme.Call) (scheme.Value, error) {
 	if err != nil {
 		return scheme.Void, err
 	}
-	steps := t.steps
+	steps := t.plan.Steps()
 	if len(c.Args) > 0 {
 		plan, err := c.String(0)
 		if err != nil {
@@ -805,33 +800,24 @@ func (l *Loop) recordStep(c *scheme.Call) (scheme.Value, error) {
 	if err != nil {
 		return scheme.Void, err
 	}
+	steps := len(t.plan.Steps())
 	switch {
-	case len(t.steps) == 0:
+	case steps == 0:
 		return scheme.Void, errors.New("no plan was recorded in this turn")
-	case n < 1 || int(n) > len(t.steps):
-		return scheme.Void, fmt.Errorf("the plan has %d steps, numbered from 1; there is no step %d", len(t.steps), n)
+	case n < 1 || int(n) > steps:
+		return scheme.Void, fmt.Errorf("the plan has %d steps, numbered from 1; there is no step %d", steps, n)
 	case state != "done" && state != "skipped":
 		return scheme.Void, fmt.Errorf("a step is done or skipped, not %q", state)
 	}
-	if err := l.record(log.KindPlanStep, log.PlanStep{Step: int(n), Of: len(t.steps), State: state, Note: note}); err != nil {
+	mark := log.PlanStep{Step: int(n), Of: steps, State: state, Note: note}
+	if err := l.record(log.KindPlanStep, mark); err != nil {
 		return scheme.Void, err
 	}
-	t.marks[int(n)] = state
-	if t.notes == nil {
-		t.notes = map[int]string{}
-	}
-	t.notes[int(n)] = note
-	next := scheme.False
-	for i := 1; i <= len(t.steps); i++ {
-		if t.marks[i] == "" {
-			next = scheme.Int(int64(i))
-			break
-		}
-	}
+	t.plan.Mark(mark)
 	return scheme.List(
-		scheme.Cons(scheme.Sym("done"), scheme.Int(int64(len(t.marks)))),
-		scheme.Cons(scheme.Sym("of"), scheme.Int(int64(len(t.steps)))),
-		scheme.Cons(scheme.Sym("next"), next),
+		scheme.Cons(scheme.Sym("done"), scheme.Int(int64(len(t.plan.Marks())))),
+		scheme.Cons(scheme.Sym("of"), scheme.Int(int64(steps))),
+		scheme.Cons(scheme.Sym("next"), nextStep(t.plan)),
 	), nil
 }
 
@@ -870,11 +856,7 @@ func (l *Loop) runPlanPrim(c *scheme.Call) (scheme.Value, error) {
 	if c.Origin == scheme.OriginModel {
 		return scheme.Void, errors.New("not callable from a model-originated evaluation")
 	}
-	plan, marks, ok := runPlan(l.host.EventsSoFar())
-	if !ok {
-		return scheme.False, nil
-	}
-	return planAlist(plan, marks), nil
+	return planAlist(runPlan(l.host.EventsSoFar())), nil
 }
 
 // turnPlanPrim is (turn-plan): the plan this turn recorded, with its marks.
@@ -883,16 +865,7 @@ func (l *Loop) turnPlanPrim(c *scheme.Call) (scheme.Value, error) {
 	if err != nil {
 		return scheme.Void, err
 	}
-	if strings.TrimSpace(t.plan) == "" {
-		return scheme.False, nil
-	}
-	var marks []log.PlanStep
-	for step := 1; step <= len(t.steps); step++ {
-		if state := t.marks[step]; state != "" {
-			marks = append(marks, log.PlanStep{Step: step, Of: len(t.steps), State: state, Note: t.notes[step]})
-		}
-	}
-	return planAlist(t.plan, marks), nil
+	return planAlist(t.plan), nil
 }
 
 // unfinishedPlanPrim is (unfinished-plan), read from the log like
@@ -901,138 +874,89 @@ func (l *Loop) unfinishedPlanPrim(c *scheme.Call) (scheme.Value, error) {
 	if c.Origin == scheme.OriginModel {
 		return scheme.Void, errors.New("not callable from a model-originated evaluation")
 	}
-	plan, marks, ok := unfinishedPlan(l.host.EventsSoFar())
-	if !ok {
-		return scheme.False, nil
-	}
-	return planAlist(plan, marks), nil
+	return planAlist(unfinishedPlan(l.host.EventsSoFar())), nil
 }
 
-// planAlist is a plan carried from earlier turns as the strategy reads it:
-// plan, steps, marks and next, the first unmarked step or #f.
-func planAlist(plan string, marks []log.PlanStep) scheme.Value {
-	steps := log.GatePlan{Plan: plan}.Steps()
-	stepValues := make([]scheme.Value, len(steps))
-	for i, s := range steps {
-		stepValues[i] = scheme.Str(s)
+// planAlist is a plan as the strategy reads it: plan, steps, marks and next,
+// the first unmarked step or #f; #f for no plan.
+func planAlist(plan log.Plan) scheme.Value {
+	if plan.Text == "" {
+		return scheme.False
 	}
-	marked := map[int]bool{}
-	markValues := make([]scheme.Value, len(marks))
-	for i, m := range marks {
-		marked[m.Step] = true
-		markValues[i] = scheme.List(
+	var steps, marks []scheme.Value
+	for _, s := range plan.Steps() {
+		steps = append(steps, scheme.Str(s))
+	}
+	for _, m := range plan.Marks() {
+		marks = append(marks, scheme.List(
 			scheme.Cons(scheme.Sym("step"), scheme.Int(int64(m.Step))),
 			scheme.Cons(scheme.Sym("state"), scheme.Str(m.State)),
 			scheme.Cons(scheme.Sym("note"), scheme.Str(m.Note)),
-		)
-	}
-	next := scheme.False
-	for i := 1; i <= len(steps); i++ {
-		if !marked[i] {
-			next = scheme.Int(int64(i))
-			break
-		}
+		))
 	}
 	return scheme.List(
-		scheme.Cons(scheme.Sym("plan"), scheme.Str(plan)),
-		scheme.Cons(scheme.Sym("steps"), scheme.List(stepValues...)),
-		scheme.Cons(scheme.Sym("marks"), scheme.List(markValues...)),
-		scheme.Cons(scheme.Sym("next"), next),
+		scheme.Cons(scheme.Sym("plan"), scheme.Str(plan.Text)),
+		scheme.Cons(scheme.Sym("steps"), scheme.List(steps...)),
+		scheme.Cons(scheme.Sym("marks"), scheme.List(marks...)),
+		scheme.Cons(scheme.Sym("next"), nextStep(plan)),
 	)
+}
+
+// nextStep is the first unmarked step's number, or #f.
+func nextStep(plan log.Plan) scheme.Value {
+	if next := plan.Next(); next > 0 {
+		return scheme.Int(int64(next))
+	}
+	return scheme.False
 }
 
 // runPlan is the plan of the run the latest turn belongs to, as the run's
 // turns left it: the latest plan a turn of the run recorded (a turn whose
-// user.msg follows a run.turn), and the latest mark per step since, the
-// marks it carried included, in step order. ok is false when the latest
+// user.msg follows a run.turn), and the marks since. None when the latest
 // turn is not a run's, or no turn of the run recorded a plan. A run that
 // starts afresh (run.state running with no turns yet) starts with none; a
 // resume keeps it, and a chat turn between leaves it alone.
-func runPlan(events []log.Event) (plan string, marks []log.PlanStep, ok bool) {
-	var byStep map[int]log.PlanStep
+func runPlan(events []log.Event) log.Plan {
+	var plan log.Plan
 	reserved, inRun := false, false
 	for _, ev := range events {
 		switch ev.Kind {
 		case log.KindRunState:
 			var p log.RunState
 			if ev.Decode(&p) == nil && p.Status == "running" && p.Turns == 0 {
-				plan, byStep = "", nil
+				plan = log.Plan{}
 			}
 		case log.KindRunTurn:
 			reserved = true
 		case log.KindUserMsg:
 			inRun, reserved = reserved, false
-		case log.KindGatePlan:
-			var p log.GatePlan
-			if inRun && ev.Decode(&p) == nil && strings.TrimSpace(p.Plan) != "" {
-				plan, byStep = p.Plan, map[int]log.PlanStep{}
-				for _, m := range p.Marks {
-					byStep[m.Step] = m
-				}
-			}
-		case log.KindPlanStep:
-			var p log.PlanStep
-			if inRun && plan != "" && ev.Decode(&p) == nil {
-				byStep[p.Step] = p
+		default:
+			if inRun {
+				plan.Observe(ev)
 			}
 		}
 	}
-	if !inRun || plan == "" {
-		return "", nil, false
+	if !inRun {
+		return log.Plan{}
 	}
-	return plan, inStepOrder(byStep), true
+	return plan
 }
 
 // unfinishedPlan is the plan the turns that did not finish left to the
-// latest one: the latest plan recorded since the last turn that finished,
-// and the latest mark per step since, the marks it carried included, in
-// step order. A turn finished when its turn.end says completed, or says
-// nothing (an older log); one that an error, a limit or the person's Stop
-// ended, or that nothing ended, leaves its plan to the next. ok is false
-// when no turn since the last one that finished recorded a plan.
-func unfinishedPlan(events []log.Event) (plan string, marks []log.PlanStep, ok bool) {
-	var byStep map[int]log.PlanStep
+// latest one: the latest plan recorded since the last turn that finished
+// (log.TurnEnd.Finished), and the marks since. A turn that nothing ended
+// leaves its plan to the next too. None when no turn since the last one that
+// finished recorded a plan.
+func unfinishedPlan(events []log.Event) log.Plan {
+	var plan log.Plan
 	for _, ev := range events {
-		switch ev.Kind {
-		case log.KindTurnEnd:
-			var p log.TurnEnd
-			if ev.Decode(&p) != nil {
-				continue
-			}
-			switch p.Outcome {
-			case "error", "stopped", "hard_budget", "spend_limit", "canceled":
-			default:
-				plan, byStep = "", nil
-			}
-		case log.KindGatePlan:
-			var p log.GatePlan
-			if ev.Decode(&p) == nil && strings.TrimSpace(p.Plan) != "" {
-				plan, byStep = p.Plan, map[int]log.PlanStep{}
-				for _, m := range p.Marks {
-					byStep[m.Step] = m
-				}
-			}
-		case log.KindPlanStep:
-			var p log.PlanStep
-			if plan != "" && ev.Decode(&p) == nil {
-				byStep[p.Step] = p
-			}
+		var end log.TurnEnd
+		if ev.Kind == log.KindTurnEnd && ev.Decode(&end) == nil && end.Finished() {
+			plan = log.Plan{}
 		}
+		plan.Observe(ev)
 	}
-	if plan == "" {
-		return "", nil, false
-	}
-	return plan, inStepOrder(byStep), true
-}
-
-// inStepOrder is the marks, one per step, in step order.
-func inStepOrder(byStep map[int]log.PlanStep) []log.PlanStep {
-	var marks []log.PlanStep
-	for _, m := range byStep {
-		marks = append(marks, m)
-	}
-	sort.Slice(marks, func(i, j int) bool { return marks[i].Step < marks[j].Step })
-	return marks
+	return plan
 }
 
 // narrowContext is (narrow-context system). The narrowing is an event in

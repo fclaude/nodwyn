@@ -87,8 +87,7 @@ type turn struct {
 	start   time.Time
 	last    time.Time
 	asked   string
-	plan    string
-	marks   map[int]log.PlanStep
+	plan    log.Plan
 	wrote   []string
 	calls   map[string]string // a command's call ID → its command line
 	ran     []string
@@ -124,7 +123,7 @@ func (f *Folder) Observe(ev log.Event) []Entry {
 			// A turn nothing ended: the process stopped, or an older log.
 			out = append(out, f.close(ev.Seq-1, f.turn.last, "unfinished", ""))
 		}
-		f.turn = &turn{from: ev.Seq, start: ev.TS, last: ev.TS, asked: clip(m.Text, maxAsked), marks: map[int]log.PlanStep{}, calls: map[string]string{}}
+		f.turn = &turn{from: ev.Seq, start: ev.TS, last: ev.TS, asked: clip(m.Text, maxAsked), calls: map[string]string{}}
 	case log.KindSessionResume, log.KindSessionEnd:
 		if f.turn != nil {
 			out = append(out, f.close(ev.Seq-1, f.turn.last, "interrupted", ""))
@@ -194,19 +193,8 @@ var exitStatus = regexp.MustCompile(`"status"\D{0,8}(-?\d+)`)
 // observe keeps what the turn's card says of an event.
 func (t *turn) observe(ev log.Event) {
 	switch ev.Kind {
-	case log.KindGatePlan:
-		var p log.GatePlan
-		if ev.Decode(&p) == nil && strings.TrimSpace(p.Plan) != "" {
-			t.plan, t.marks = p.Plan, map[int]log.PlanStep{}
-			for _, m := range p.Marks {
-				t.marks[m.Step] = m
-			}
-		}
-	case log.KindPlanStep:
-		var p log.PlanStep
-		if t.plan != "" && ev.Decode(&p) == nil {
-			t.marks[p.Step] = p
-		}
+	case log.KindGatePlan, log.KindPlanStep:
+		t.plan.Observe(ev)
 	case log.KindGuardDecision:
 		var d log.GuardDecision
 		if ev.Decode(&d) == nil && d.Wrote() {
@@ -267,11 +255,11 @@ func (f *Folder) close(through uint64, end time.Time, outcome, why string) Entry
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "asked   %s\noutcome %s\n", oneLine(t.asked), ended)
-	if t.plan != "" {
+	if t.plan.Text != "" {
 		var steps []string
-		for i, step := range (log.GatePlan{Plan: t.plan}).Steps() {
+		for i, step := range t.plan.Steps() {
 			mark := "·"
-			if m, ok := t.marks[i+1]; ok {
+			if m, ok := t.plan.Marked(i + 1); ok {
 				mark = map[string]string{"done": "✓", "skipped": "✗"}[m.State]
 			}
 			steps = append(steps, fmt.Sprintf("%d %s %s", i+1, mark, clip(oneLine(step), 80)))

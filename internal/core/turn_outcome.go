@@ -54,39 +54,14 @@ func (s *Session) whereStopped(first int) string {
 	events := s.EventsSoFar()[first:]
 	var parts []string
 
-	// The turn's plan and its marks, from its own events: the latest
-	// gate.plan (a carried one brings the marks made before) and the
-	// plan.step records after it.
-	var plan string
-	marks := map[int]bool{}
+	// The turn's own plan: a carried one brings the marks made before.
+	var plan log.Plan
 	for _, ev := range events {
-		switch ev.Kind {
-		case log.KindGatePlan:
-			var p log.GatePlan
-			if ev.Decode(&p) == nil && strings.TrimSpace(p.Plan) != "" {
-				plan, marks = p.Plan, map[int]bool{}
-				for _, m := range p.Marks {
-					marks[m.Step] = true
-				}
-			}
-		case log.KindPlanStep:
-			var m log.PlanStep
-			if ev.Decode(&m) == nil {
-				marks[m.Step] = true
-			}
-		}
+		plan.Observe(ev)
 	}
-	marked, next := len(marks), 0
-	steps := log.GatePlan{Plan: plan}.Steps()
-	for i := range steps {
-		if !marks[i+1] {
-			next = i + 1
-			break
-		}
-	}
-	if len(steps) > 0 {
-		said := fmt.Sprintf("plan: %d of %d steps marked", marked, len(steps))
-		if next > 0 {
+	if steps := plan.Steps(); len(steps) > 0 {
+		said := fmt.Sprintf("plan: %d of %d steps marked", len(plan.Marks()), len(steps))
+		if next := plan.Next(); next > 0 {
 			said += fmt.Sprintf(", next is step %d (%s)", next, shorten(steps[next-1], 90))
 		}
 		parts = append(parts, said)

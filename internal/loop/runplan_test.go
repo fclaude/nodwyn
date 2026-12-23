@@ -39,7 +39,8 @@ func (r *runLog) runPlan(t *testing.T) (string, []log.PlanStep, bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return runPlan(evs)
+	p := runPlan(evs)
+	return p.Text, p.Marks(), p.Text != ""
 }
 
 const threeSteps = "1. read\n2. edit\n3. test"
@@ -119,7 +120,8 @@ func (r *runLog) unfinishedPlan(t *testing.T) (string, []log.PlanStep, bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return unfinishedPlan(evs)
+	p := unfinishedPlan(evs)
+	return p.Text, p.Marks(), p.Text != ""
 }
 
 // A turn that an error, a limit or the person's Stop ended, or that nothing
