@@ -1444,8 +1444,8 @@ own, those primitives say there is none.
 
 **Each task's judge.** A task asks the judge chosen for it, which is
 `[judge]`'s unless it was opened with another or moved to one (ADR 47): the
-New task window and a conversation have a **Judge** select beside the model
-and effort, with **No judge** first. A judge is moved while the task is idle, from its next
+New task window has a **Judge** select under **Options**, and a conversation
+one in its model picker, with **No judge** first. A judge is moved while the task is idle, from its next
 question; a refused choice keeps the task's judge and its configuration as
 they were. The log records each successful choice as `session.judge`, and a resumed task
 asks the judge it chose. A task opened before any judge was set up, or before

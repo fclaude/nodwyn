@@ -59,8 +59,8 @@ struct HomeView: View {
                 Text("What should we get done?").font(Face.serif(36)).foregroundStyle(Ink.ink).fixedSize(horizontal: false, vertical: true)
                 ask
                 folders
-                section("Running", desk.active.filter { $0.busy }, empty: "Nothing is running.")
-                section("Recently finished", Array(desk.active.filter { !$0.busy }.prefix(8)), empty: "Nothing finished yet.")
+                section("Running", desk.active.filter { $0.busy })
+                section("Recently finished", Array(desk.active.filter { !$0.busy }.prefix(8)))
             }
             .padding(16)
             .padding(.bottom, 40)
@@ -353,12 +353,12 @@ struct HomeView: View {
 
     // MARK: Lists
 
-    private func section(_ title: String, _ list: [Session], empty: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Eyebrow(title)
-            if list.isEmpty {
-                Text(empty).font(Face.sans(16)).foregroundStyle(Ink.muted).padding(.vertical, 6)
-            } else {
+    /// A list with its heading, and nothing at all for an empty one.
+    @ViewBuilder
+    private func section(_ title: String, _ list: [Session]) -> some View {
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Eyebrow(title)
                 ForEach(list) { s in
                     Button { app.open(.task(s.id)) } label: {
                         VStack(alignment: .leading, spacing: 3) {

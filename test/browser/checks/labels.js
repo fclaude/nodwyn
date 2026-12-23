@@ -83,12 +83,14 @@ check(async () => {
   await pick(code);
   assert.deepStrictEqual((await offered()).sort(), ["absent", "big", "control", "other", "small"]);
   assert.strictEqual(await page.inputValue("#new-task-model-model"), "control");
+  await openOptions(page);
   assert.ok(await page.isVisible("#new-task-model-judge"), "the judge went from a folder with no label");
+  await page.keyboard.press("Escape");
   await pick(letters);
   assert.deepStrictEqual((await offered()).sort(), ["absent", "big", "small"], "a model without the label is offered");
   assert.strictEqual(await page.inputValue("#new-task-model-model"), "big", "the first labelled model that can be asked is not the one shown");
-  assert.ok(!(await page.isVisible("#new-task-model-judge")), "a judge is offered in a labelled folder");
   await openOptions(page);
+  assert.ok(!(await page.isVisible("#new-task-model-judge")), "a judge is offered in a labelled folder");
   await shows(page, "#labelled-helpers", "not-installed, fake");
   await page.screenshot({ path: `${out}/labels-home.png` });
   const before = chats(away);

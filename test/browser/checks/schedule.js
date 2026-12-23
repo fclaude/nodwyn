@@ -36,11 +36,11 @@ check(async () => {
   await page.waitForSelector('dialog.schedule-dialog[open] #schedule-message');
   await close();
   await page.waitForSelector(`#work-in button[title="${repo}"][aria-pressed=true]`);
-  // Nothing is scheduled yet, and Home says so. Scheduling is one of Home's
+  // Nothing is scheduled yet, and Home has no heading for it. Scheduling is one of Home's
   // Options, and opens the dialog with the composer empty: the message is a
   // field there, and required.
   await page.waitForSelector('#task');
-  assert.ok((await page.locator('[aria-label="Scheduled tasks"]').textContent()).includes('Nothing scheduled.'), 'Home does not say that nothing is scheduled');
+  assert.strictEqual(await page.locator('[aria-label="Scheduled tasks"]').count(), 0, 'Home has an empty section for scheduled tasks');
   assert.strictEqual(await page.inputValue('#task'), '');
   await openOptions(page);
   await page.click('#new-task-schedule', { timeout: 5000 });

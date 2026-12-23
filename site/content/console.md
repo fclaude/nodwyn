@@ -16,9 +16,9 @@ Home is where you start things and see what's going on.
 
 ![Home: the ask box, what needs you, what is running and what finished](shot:home)
 
-The box at the top starts a task. Under it are **Attach**, for files and images, **Options**, and the model picker. Options holds the choices most tasks don't need: whether to work in a worktree, whether the turn limits apply, which helper models the task may hand work to, and **Schedule…**, which turns the message into a recurring task. The count on Options tells you when something is off its default.
+The box at the top starts a task. Under it are **Attach**, for files and images, **Options**, and the model picker. Options holds the choices most tasks don't need: whether to work in a worktree, whether to run unattended, which helper models the task may hand work to, which judge its programs may ask, and **Schedule…**, which turns the message into a recurring task. The count on Options tells you when something is off its default.
 
-Below the box are four lists. **Needs you** holds the approvals and questions waiting for an answer, with **Review** and **Allow once** right there. **Running** shows what the model is doing now, **Scheduled** what will start by itself, and **Recently finished** what's done, with a **Review** link beside each worktree task. Above them, **Spend** says what all your tasks cost today and in the last seven days, as far as their models are priced.
+Below the box is what there is to see, and nothing until there is something. **Needs you** holds the approvals and questions waiting for an answer, with **Review** and **Allow once** right there. **Running** shows what the model is doing now, **Scheduled** what will start by itself, and **Recently finished** what's done, with a **Review** link beside each worktree task. Above them, **Spend** says what all your tasks cost today and in the last seven days, as far as their models are priced.
 
 ![Home with Options open](shot:home-options)
 

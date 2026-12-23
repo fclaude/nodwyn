@@ -1219,6 +1219,8 @@ check(async () => {
   // answers none (ADR 46, amended 2026-12-19), so starting a task here asks
   // typesafe.ai nothing.
   await go("#/");
+  await page.waitForSelector("#new-task-model-model");
+  await openOptions(page);
   await page.waitForSelector("#new-task-model-judge", { state: "visible" });
   assert.strictEqual(await page.locator("#new-task-model-commands").count(), 0, "the picker still chooses who answers commands");
   assert.strictEqual(await page.inputValue("#new-task-model-judge"), "Jev", "the judge shown is not the one set up");
@@ -1232,7 +1234,7 @@ check(async () => {
   assert.strictEqual(await page.locator("#task-model-commands").count(), 0, "the task still chooses who answers its commands");
   assert.strictEqual(await page.inputValue("#task-model-judge"), "Jev", "the task's judge is not the one it has");
   await shows("#task-model summary", "judge Jev");
-  step("a new task and a conversation choose their judge beside their model, and nobody but the person answers commands");
+  step("a new task chooses its judge under Options and a conversation in its picker, and nobody but the person answers commands");
 
   // A judge model the provider does not answer to, after an app restart.
   app.kill("SIGTERM");
@@ -1273,8 +1275,10 @@ check(async () => {
   step("a price for the default judge overrides the published one, and the default is put back to none");
 
   // With no default judge a new task starts with none, and the model keeps
-  // its column in a narrow window beside the effort and the judge.
+  // its column in a narrow window beside the effort.
   await go("#/");
+  await page.waitForSelector("#new-task-model-model");
+  await openOptions(page);
   await page.waitForSelector("#new-task-model-judge", { state: "visible" });
   assert.strictEqual(await page.inputValue("#new-task-model-judge"), "", "a judge is shown as chosen with no default");
   await page.setViewportSize({ width: 860, height: 1000 });
@@ -1285,14 +1289,17 @@ check(async () => {
   });
   await page.locator("form.ask").screenshot({ path: `${out}/models-new-task-narrow.png` });
   await page.setViewportSize({ width: 1280, height: 1000 });
-  assert.strictEqual(narrow.fields, 3, "the picker is not the model, the effort and the judge");
+  assert.strictEqual(narrow.fields, 2, "the picker is not the model and the effort");
   assert.ok(narrow.model >= 140, `the model's column is ${narrow.model}px wide in a narrow window`);
   assert.ok(narrow.contained, "a field of the picker lies outside it in a narrow window");
   // Jev's key is locked since the restart: chosen, the picker says it
   // cannot be asked yet.
   await page.selectOption("#new-task-model-judge", "Jev");
   await shows("#new-task-model .mp-notes", "Until it can be asked, the task's Scheme gets no answer from it.");
+  assert.strictEqual(await page.innerText("#new-task-options > summary .count"), "1", "Options does not count a judge that is not the default");
   await page.selectOption("#new-task-model-judge", "");
+  assert.ok(!(await page.isVisible("#new-task-options > summary .count")), "Options counts the default judge");
+  await page.keyboard.press("Escape");
   step("with no default judge a task starts with none, and a judge chosen says when it cannot be asked yet");
 
   // The ChatGPT setup UI uses synthetic RPC consent and account replies;

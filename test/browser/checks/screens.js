@@ -3,7 +3,7 @@
 // what each shot asserts is what its view shows, its background, and what
 // the actions in it did.
 const assert = require("assert");
-const { out, start, line, launch, watch, expectError, requests, shows, until, ready, check } = require("../lib");
+const { out, start, line, launch, watch, expectError, requests, shows, until, ready, openOptions, check } = require("../lib");
 
 check(async () => {
   const demo = start(process.env.DEMO, ["-seed", "-pace=0"]);
@@ -49,24 +49,22 @@ check(async () => {
     await shows(page, "#sidebar", "NEEDS YOU", "Run ls -la · console", "receipts", "Summarize what is in this folder");
     assert.ok(!/\bready\b/.test(await page.innerText("#sidebar")), "the sidebar still names the model and its state");
     await shows(page, "#view", "What should we get done?", "Run ls -la", "Allow once", "RECENTLY FINISHED", "Summarize what is in this folder");
+    // What has nothing in it has no heading either.
+    assert.strictEqual(await page.locator(".home-section:is([aria-labelledby=running], [aria-label='Scheduled tasks'])").count(), 0, "Home has a section with nothing in it");
     const picker = await page.$eval("#new-task-model .mp-controls", (el) => {
       const box = el.getBoundingClientRect();
-      // The judge's field is drawn however many judges there are.
       const fields = [...el.querySelectorAll(".mp-field")].filter((field) => !field.hidden);
       const selects = fields.map((field) => field.querySelector("select").getBoundingClientRect());
       return {
         height: box.height,
         fields: fields.length,
-        divider: fields[1] ? getComputedStyle(fields[1]).borderLeftWidth : "",
         contained: selects.every((r) => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom),
       };
     });
     assert.ok(picker.height <= 46, `the Home picker is ${picker.height}px tall, not a slim paired control`);
     // A model that takes no effort has nothing to choose, so the picker is
-    // the model and the judge, on one row, the judge's field there with none
-    // set up; they carry dividers.
-    assert.strictEqual(picker.fields, 2, "the picker is not the model and the judge");
-    assert.strictEqual(picker.divider, "1px", "the judge is not divided from the model");
+    // the model alone: the judge is under Options.
+    assert.strictEqual(picker.fields, 1, "the picker is more than the model");
     assert.ok(await page.$eval("#new-task-model-effort", (el) => el.closest(".mp-field").hidden), "the effort field is not hidden");
     // The model's strip is a row of its own over the composer's bar, which
     // holds the files, the options and Send: the rare choices wait behind
@@ -95,12 +93,15 @@ check(async () => {
     assert.deepStrictEqual(alone, [], "Send leaves the end of Attach's row, or a row overflows, at these widths");
     assert.ok(!(await page.$eval("#new-task-options", (el) => el.open)), "Options starts open");
     assert.ok(picker.contained, "the dropdowns extend outside their paired control");
-    // With no judge set up the judge's field says so, disabled. Nothing
-    // beside it chooses who answers commands: the judge answers none
+    // With no judge set up the judge's field, under Options, says so,
+    // disabled. Nothing beside it chooses who answers commands: the judge answers none
     // (ADR 46, amended 2026-12-19).
+    await openOptions(page);
     assert.strictEqual(await page.locator("#new-task-model-judge").isVisible(), true, "the judge's field is not drawn with no judge set up");
     assert.strictEqual(await page.locator("#new-task-model-judge").isDisabled(), true, "a judge can be chosen with none set up");
     await shows(page, "#new-task-model-judge", "None set up");
+    assert.deepStrictEqual(await page.$$eval("#new-task-options .options-pop", ([pop]) => [...pop.querySelectorAll("*")].filter((el) => el.offsetParent && el.getBoundingClientRect().right > pop.getBoundingClientRect().right).map((el) => el.outerHTML)), [], "Options does not hold its fields");
+    await page.click("#new-task-options > summary");
     assert.strictEqual(await page.locator("#new-task-model-commands").count(), 0, "the picker still chooses who answers commands");
     await page.focus("#new-task-model-model");
     // The ring is drawn inside the model's field, where it covers no label.

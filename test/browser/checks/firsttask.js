@@ -34,6 +34,7 @@ check(async () => {
   const { app, page, sent } = await open(`${root}/elsewhere`);
   assert.strictEqual(await page.locator("#work-in button.chip[aria-pressed]").count(), 0, "a folder was chosen for the person");
   assert.ok(!(await page.innerText(".ask-hint")).includes("Choose a folder"), "an empty message is told off");
+  assert.deepStrictEqual(await page.$$eval(".home-section", (all) => all.filter((s) => s.offsetParent).map((s) => s.textContent)), [], "Home has empty sections for someone who has done nothing yet");
   await page.fill("#task", "Say hello");
   await shows(page, ".ask-hint", "Choose a folder first.");
   assert.ok(await page.isDisabled("button[aria-label='Start the task']"));

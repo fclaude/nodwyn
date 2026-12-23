@@ -37,10 +37,12 @@ What the judge is, and what it is for, is ADR 46.
    - *Each thing has one place.* The default judge is chosen under Judge and nowhere
      else, and turned off by choosing No judge. A key's value is replaced under
      Credentials. A judge is set up with its key alone.
-6. **The judge is chosen beside the model**, in New task and in a conversation. The
-   select is always there when the folder has no label. With no judge to choose, or
+6. **The judge is one of a task's rare choices**: under **Options** in New task, and in a
+   conversation's model picker, whose line names a judge only when the task has one. The
+   select is always in its place when the folder has no label. With no judge to choose, or
    where this window may not choose, it says so and is disabled. A judge that cannot be
-   asked does not stop a task: the Scheme that asks it gets an error.
+   asked does not stop a task: the Scheme that asks it gets an error, and the picker says
+   so in New task without Options being opened.
 7. **A device that only answers chooses no judge**, since the judge is shown a task's
    text and where that goes is the person's to say. A device signed in with the
    person's passkey may choose, as this computer does (ADR 30).
@@ -65,6 +67,8 @@ judge, and a person could not tell what a click had saved.
   changed the task's judge with no record of it.
 - **Hiding the select when there was little to choose.** The same page had it on one
   host and not on another, with nothing to say why.
+- **The select beside the model in New task.** Most tasks have no judge, and every
+  composer opened with a second field that read "None set up".
 - **Tabs for Context and for Documents & containers.** Each held one section that is
   seldom used. They are under General, in a fold called Advanced.
 

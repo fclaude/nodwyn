@@ -299,10 +299,15 @@ function spendSection(live, hostChip) {
     { class: "home-section home-spend", id: "home-spend", "aria-labelledby": "spend" },
     h("h2", { class: "eyebrow", id: "spend" }, "Spend"),
   );
+  // It is out of sight, and still in the page for readSpend to replace, until
+  // there is a figure or a failure to read one: nothing spent is no news.
+  section.hidden = true;
   for (const e of offered) {
     const read = spendRead.get(e.name);
     if (!read || read.since !== since || Date.now() - read.at > spendEvery) readSpend(e, since);
+    if (!read || !(read.error || read.result.unread || read.result.hours?.some((hr) => hr.cost || hr.unpriced))) continue;
     section.append(spendLine(read, today, hostChip(e.desk)));
+    section.hidden = false;
   }
   return section;
 }
@@ -328,7 +333,6 @@ async function readSpend(e, since) {
 // spendLine is one host's today and last seven days. A request nothing
 // priced, or a log that could not be read, makes a figure a lower bound.
 function spendLine(read, today, chip) {
-  if (!read) return h("p", { class: "empty-note" }, "Adding up what tasks cost…");
   if (read.error) return h("p", { class: "empty-note" }, chip, `Could not add up what tasks cost: ${read.error}`);
   const add = (hours) => hours.reduce((sum, hr) => ({ cost: sum.cost + hr.cost, unpriced: sum.unpriced + hr.unpriced, estimated: sum.estimated || hr.estimated }), { cost: 0, unpriced: 0, estimated: false });
   const words = (sum) => (sum.unpriced && !sum.cost ? "unpriced" : `${sum.unpriced || read.result.unread ? "at least " : ""}${usd(sum.cost, sum.estimated)}`);
@@ -412,9 +416,9 @@ export function renderHome(root, ctx, openTimetable = false) {
     const c = have.find((c) => !blocked(desk, { name: c.name, effort: "" })) || have[0];
     return c ? { name: c.name, effort: c.effort || "" } : sel;
   };
-  // The judge is chosen beside the model (ADR 47), on this computer only.
-  // Its field is always drawn: with no judge to choose, or a host that does
-  // not let this window choose, it says so rather than going away.
+  // The judge is chosen under Options (ADR 47), on this computer only. Its
+  // field is always there: with no judge to choose, or a host that does not
+  // let this window choose, it says so rather than going away.
   const canDelegate = canChoose && conn.has("session.judge.set");
   const canJudge = canDelegate;
   const judgeChoice = () => pickedJudgeOf(target.name) ?? defaultJudge(desk);
@@ -422,7 +426,6 @@ export function renderHome(root, ctx, openTimetable = false) {
   // Needs you: each waiting task says what it asks.
   const needs = h("section", { class: "home-section home-needs", "aria-labelledby": "needs" }, h("h2", { class: "eyebrow", id: "needs" }, "Needs you"));
   const waiting = everyHost((d) => d.needsYou()).sort(newest);
-  if (!waiting.length) needs.append(h("p", { class: "empty-note" }, "Nothing is waiting for you."));
   for (const { item, desk: d, conn: c } of waiting) {
     const events = d.pending.get(item.id) || [];
     const first = events[0];
@@ -477,13 +480,11 @@ export function renderHome(root, ctx, openTimetable = false) {
 
   const running = h("section", { class: "home-section", "aria-labelledby": "running" }, h("h2", { class: "eyebrow", id: "running" }, "Running"));
   const active = everyHost((d) => d.running()).sort(newest);
-  if (!active.length) running.append(h("p", { class: "empty-note" }, "Nothing is running."));
   for (const { item, desk: d } of active) running.append(runningCard(item, d));
 
   const done = h("section", { class: "home-section", "aria-labelledby": "done" }, h("h2", { class: "eyebrow", id: "done" }, "Recently finished"));
   const recent = everyHost((d) => d.recent()).sort(newest).slice(0, 5);
-  if (!recent.length) done.append(h("p", { class: "empty-note" }, "Finished tasks will appear here."));
-  else
+  if (recent.length)
     done.append(
       h(
         "ul",
@@ -522,13 +523,17 @@ export function renderHome(root, ctx, openTimetable = false) {
     };
     schedules.append(h("article", { class: "card" }, hostChip(d), h("a", { href: d.href(item.id) }, item.title || item.first_message || "Scheduled task"), h("p", { class: "hint" }, s.sentence || s.definition.repeat), h("p", { class: s.held ? "hint warn" : "hint", title: s.timezone }, s.definition.paused ? "Paused" : s.held || (s.next_words ? nextLine(s) : s.next?.length ? `Next ${scheduleTime(s.next[0])} · ${s.timezone}` : "No time pending")), h("div", { class: "row-actions" }, ...scheduleActions(c, s.definition, item.archived, update))));
   }
-  if (!schedules.querySelector("article")) schedules.append(h("p", { class: "empty-note" }, "Nothing scheduled."));
+  const scheduled = schedules.querySelectorAll("article").length;
   // The daemon says of each schedule whether locked keys hold back its next
   // run: said once here, where the schedules are, and unlocked above. This
   // part of Home is drawn again when the list changes; the top is not while
   // a passphrase is being typed.
-  else if (live.some((e) => [...e.desk.sessions.values()].some((item) => item.schedule?.held && !item.archived))) schedules.querySelector("h2").after(h("p", { class: "hint warn", id: "schedules-held" }, "Your keys are locked, so scheduled runs wait until you unlock them, and then run once, late."));
-  const grid = h("div", { class: "home-grid" }, needs, h("div", {}, spendSection(live, hostChip), running, schedules, done));
+  if (live.some((e) => [...e.desk.sessions.values()].some((item) => item.schedule?.held && !item.archived))) schedules.querySelector("h2").after(h("p", { class: "hint warn", id: "schedules-held" }, "Your keys are locked, so scheduled runs wait until you unlock them, and then run once, late."));
+  // A section is drawn when it has something in it: five headings over
+  // "nothing yet" were most of what a new person's Home said. What waits has
+  // a column to itself; with nothing waiting there is only the other.
+  const rest = h("div", {}, spendSection(live, hostChip), active.length ? running : null, scheduled ? schedules : null, recent.length ? done : null);
+  const grid = h("div", { class: waiting.length ? "home-grid" : "home-grid one" }, waiting.length ? needs : null, rest);
   // The ask being typed survives updates: while focus is in the top half,
   // only the lists below are replaced. This is decided before the composer
   // is built, and the composer is built only for a full redraw: the form
@@ -686,13 +691,15 @@ export function renderHome(root, ctx, openTimetable = false) {
     : null;
   const optionsCount = h("span", { class: "count", hidden: true });
   const count = () => {
-    const changed = (unattendedBox && unattended ? 1 : 0) + (worktreeBox && !noWorktree && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && !labels().length && helpersOf(desk, selection()?.name).length ? 1 : 0);
+    const judged = canJudge && !labels().length && judgeChoice() !== defaultJudge(desk);
+    const changed = (judged ? 1 : 0) + (unattendedBox && unattended ? 1 : 0) + (worktreeBox && !noWorktree && worktree() !== worktreeDefault() ? 1 : 0) + (canDelegate && !labels().length && helpersOf(desk, selection()?.name).length ? 1 : 0);
     optionsCount.textContent = String(changed);
     optionsCount.hidden = !changed;
   };
   const option = (control, hint) => (control ? h("div", { class: "option" }, control, h("p", { class: "hint" }, hint)) : null);
   // The model and effort the task starts on. What is shown is what is sent.
-  const picker = new ModelPicker("new-task-model");
+  // The judge is one of the rare choices, under Options (ADR 47).
+  const picker = new ModelPicker("new-task-model", { judgeApart: true });
   // The helpers on offer follow the model chosen, which is not one of them.
   const helpersSlot = h("span", { class: "helpers-slot" });
   const drawPicker = () => {
@@ -723,17 +730,18 @@ export function renderHome(root, ctx, openTimetable = false) {
   const options = h(
     "details",
     { class: "options", id: "new-task-options", open: optionsOpen, ...folds((open) => (optionsOpen = open)), onkeydown: (event) => { if (event.key === "Escape") options.open = false; } },
-    h("summary", { class: "btn", title: "Worktree, unattended, helpers and scheduling" }, "Options", optionsCount),
+    h("summary", { class: "btn", title: "Worktree, unattended, helpers, judge and scheduling" }, "Options", optionsCount),
     h(
       "div",
       { class: "options-pop stack-md" },
       option(worktreeBox, noWorktree || "Work on a branch of its own, so nothing you or other tasks are editing is touched."),
       option(unattendedBox, "It keeps going until the work is done or a turn changes nothing. Any question is answered no."),
       helpersSlot,
+      canChoose ? h("div", { class: "option option-judge" }, picker.judgeField, h("p", { class: "hint" }, "What the task's Scheme may ask for a second opinion. It answers none of your questions.")) : null,
       option(scheduleButton, "Run this task later, or on a repeat, instead of now."),
     ),
   );
-  options.hidden = !worktreeBox && !unattendedBox && !scheduleButton && !canDelegate;
+  options.hidden = !worktreeBox && !unattendedBox && !scheduleButton && !canChoose;
   count();
   // Runs on chooses the host the task starts on (ADR 54): the folders, the
   // models and the choices above follow it. A host that cannot be read now

@@ -89,8 +89,8 @@ export function problem(desk, selection, extra, labels = []) {
 // blocked says a new task cannot start on the selection.
 export const blocked = (desk, selection, labels) => problem(desk, selection, undefined, labels)?.kind === "error";
 
-// The judge (ADR 47): which judge a task asks is chosen beside its model, from
-// the judges settings.read lists. A judge that cannot be asked does not stop a
+// The judge (ADR 47): which judge a task asks is chosen with its model, under
+// Home's Options and in a conversation's picker, from the judges settings.read lists. A judge that cannot be asked does not stop a
 // task: you are asked instead, so it only warns.
 export const judgesOf = (desk) => desk.settings?.judges || [];
 export const judgeNamed = (desk, name) => judgesOf(desk).find((j) => j.name === name) || null;
@@ -115,7 +115,9 @@ export function judgeProblem(desk, name) {
 const label = (text, control) => h("label", { class: "mp-field" }, h("span", {}, text), control);
 
 export class ModelPicker {
-  constructor(id, compact = false) {
+  // compact folds the selects under a line that says what is chosen;
+  // judgeApart leaves the judge's field for the page to place (judgeField).
+  constructor(id, { compact = false, judgeApart = false } = {}) {
     this.id = id;
     this.sig = "";
     this.props = null;
@@ -126,7 +128,7 @@ export class ModelPicker {
     this.judgeField = label("Judge", this.judge);
     this.judgeField.hidden = true;
     this.note = h("div", { class: "mp-notes" });
-    const controls = (this.controls = h("div", { class: "mp-controls" }, label("Model", this.model), this.effortField, this.judgeField));
+    const controls = (this.controls = h("div", { class: "mp-controls" }, label("Model", this.model), this.effortField, judgeApart ? null : this.judgeField));
     if (compact) {
       this.summaryModel = h("span", { class: "mp-summary-model" });
       this.summaryEffort = h("span", { class: "mp-summary-effort" });
@@ -169,10 +171,11 @@ export class ModelPicker {
       this.summaryModel.textContent = model;
       this.summaryEffort.textContent = effort;
       this.summaryEffort.hidden = !effort;
-      const said = judge === undefined ? "" : judge ? `judge ${judge}` : "no judge";
+      // Having none is how most tasks are, and no news.
+      const said = judge ? `judge ${judge}` : "";
       this.summaryJudge.textContent = said;
       this.summaryJudge.hidden = !said;
-      this.summary.title = said ? "Change model, effort and judge" : "Change model and effort";
+      this.summary.title = judge !== undefined ? "Change model, effort and judge" : "Change model and effort";
       this.summary.setAttribute("aria-label", `Model: ${model}${effort ? `, effort: ${effort}` : ""}${said ? `, ${said}` : ""}. ${this.summary.title}`);
       // A task that cannot run should offer the choice, rather than hide its remedy.
       if (unavailable) this.details.open = true;

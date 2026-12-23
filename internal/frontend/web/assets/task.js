@@ -753,7 +753,7 @@ export class TaskView {
     );
     // The model and effort the next message is answered with, changeable
     // here at any time: while a response runs the change waits for its end.
-    const picker = new ModelPicker("task-model", true);
+    const picker = new ModelPicker("task-model", { compact: true });
     // The models this task's model may hand work to, chosen when it opened.
     const helpers = h("span", { class: "task-helpers", id: "task-helpers", hidden: true, title: "Chosen when the task started; labels can be edited in Settings › Models at any time" });
     const opts = h("div", { class: "reply-opts" }, picker.el, helpers, dontAsk, unattended);

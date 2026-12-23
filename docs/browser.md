@@ -372,12 +372,12 @@ a conversation's, a **Model** and an **Effort** select. Both list the models
 of Settings grouped by provider, each labelled with what is wrong when it
 cannot be used, and the efforts that model takes (*Not configurable* when it
 takes none). Choosing another model keeps the effort when the new model takes
-it, else takes that model's own default, and says so. Beside them, where a
-judge is set up and on this computer, a **Judge** select (ADR 47): *No judge*,
+it, else takes that model's own default, and says so. A **Judge** select
+(ADR 47) is under New task's **Options**, and in a conversation's picker: *No judge*,
 then each judge of Settings › Judge, labelled with what is wrong when it
 cannot be asked. A judge that cannot be asked does not stop a task: a program that asks it gets
 an error. The lines under the picker say why. A conversation's summary
-says which judge it asks ("judged by Jev", or "no judge").
+names the judge it asks ("judge Jev"), and nothing when it has none.
 
 - *New task.* It starts on what was chosen for the task before it (ADR 41,
   amended 2026-10-27), and before any choice on the default of Settings. The
@@ -443,7 +443,7 @@ picked, it starts in the first one on the list. The **Work in** chips are
 the one folder control. The bar holds what every task needs: **Attach**,
 **Options**, the model (its Effort select is left out for a model that takes
 none) and Send. **Options** holds the rare choices, **In a worktree**,
-the helpers, **Commands** and **Schedule…**, and says how many differ from
+the helpers, the **Judge** and **Schedule…**, and says how many differ from
 their defaults; Escape closes it. It and its Helpers fold stay as they were
 left through any redraw of Home, until a task starts. A started task's page
 opens when its start gets there, from Home or on that page: a start that
@@ -459,7 +459,9 @@ folder, the model blocked). A start the daemon refuses before any task opened
 says "The task did not start: …" and leaves the message in the box; only a
 lost connection or a timeout, which may have started one, sends the person
 to the task list. On a phone only **Needs you** comes above the composer;
-Running, Scheduled and Recently finished follow it. **Add a folder** names one
+Running, Scheduled and Recently finished follow it. A section with nothing in
+it is not drawn, Spend among them, so a new person's Home is the composer
+alone. **Add a folder** names one
 and, in the app window, opens the system's folder chooser; in a browser,
 **Browse…** lists the folders of this computer, one level at a time, for who
 may add one (`folder.list`). With a message written and no folder chosen, the
