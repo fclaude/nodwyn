@@ -1193,6 +1193,16 @@
         "estimated": {
           "type": "boolean"
         },
+        "files": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/log.TurnChanges"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "judge": {
           "$ref": "#/$defs/core.JudgeTotals"
         },
@@ -2154,6 +2164,21 @@
         "ts",
         "session",
         "kind"
+      ],
+      "type": "object"
+    },
+    "log.FileChange": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "status"
       ],
       "type": "object"
     },
@@ -3236,6 +3261,35 @@
       ],
       "type": "object"
     },
+    "log.TurnChanges": {
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/log.FileChange"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "omitted": {
+          "type": "integer"
+        },
+        "outside": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "type": "object"
+    },
     "log.TurnCheckpoint": {
       "properties": {
         "actor": {
@@ -3849,6 +3903,9 @@
     },
     "payload.tool.result": {
       "$ref": "#/$defs/log.ToolResult"
+    },
+    "payload.turn.changes": {
+      "$ref": "#/$defs/log.TurnChanges"
     },
     "payload.turn.checkpoint": {
       "$ref": "#/$defs/log.TurnCheckpoint"
@@ -10334,6 +10391,16 @@
         "busy": {
           "type": "boolean"
         },
+        "changed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "changes": {
           "items": {
             "type": "string"
@@ -12779,6 +12846,30 @@
             },
             "payload": {
               "$ref": "#/$defs/log.ToolResult"
+            },
+            "seq": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "seq",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "turn.changes"
+            },
+            "payload": {
+              "$ref": "#/$defs/log.TurnChanges"
             },
             "seq": {
               "minimum": 0,

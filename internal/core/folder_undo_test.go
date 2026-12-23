@@ -90,6 +90,93 @@ func changedPaths(changes []prim.Change) (out []string) {
 	return out
 }
 
+// changes is what the listing and the totals say the task changed, from its
+// log as it is now: "?" when no turn.changes was recorded.
+func (r *rig) changes() string {
+	r.t.Helper()
+	var fold infoFold
+	var totals totalsFold
+	for _, ev := range r.logged() {
+		if err := fold.observe(r.s.ID(), ev); err != nil {
+			r.t.Fatal(err)
+		}
+		totals.observe(ev)
+	}
+	if fold.Info.Changed == nil || totals.Files == nil {
+		return "?"
+	}
+	var out []string
+	for _, f := range totals.Files.Files {
+		out = append(out, f.Status+" "+f.Path)
+	}
+	for _, path := range totals.Files.Outside {
+		out = append(out, "outside "+path)
+	}
+	if *fold.Info.Changed != len(out)+totals.Files.Omitted || len(fold.Info.Changes) != len(out) {
+		r.t.Fatalf("the listing says %d files, %q, and the totals %q", *fold.Info.Changed, fold.Info.Changes, out)
+	}
+	return strings.Join(out, ", ")
+}
+
+// What a command changed is in the task's list of changed files, as what a
+// file tool wrote is, and leaves it when the turn is undone; a file git
+// ignores, which no comparison shows, stays named. A list made of the file
+// tools' writes alone said "No files changed" of a task that only ran
+// commands.
+func TestATaskListsWhatItsCommandsChanged(t *testing.T) {
+	for _, kind := range []string{"folder", "git"} {
+		t.Run(kind, func(t *testing.T) {
+			repo := t.TempDir()
+			must.WriteFile(t, filepath.Join(repo, "old.txt"), []byte("keep me\n"), 0o644)
+			must.WriteFile(t, filepath.Join(repo, ".gitignore"), []byte("*.log\n"), 0o644)
+			if kind == "git" {
+				for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qm", "start"}} {
+					git := exec.Command("git", args...)
+					git.Dir = repo
+					if out, err := git.CombinedOutput(); err != nil {
+						t.Fatalf("git %v: %v %s", args, err, out)
+					}
+				}
+			}
+			write := func(id, path string) fake.Turn {
+				return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "fs-write", Args: map[string]any{"path": path, "content": "x\n"}}}}
+			}
+			r := folderRig(t, repo, fake.Turn{Content: "nothing to do"},
+				sh("a", "rm old.txt; echo new > made.txt"), write("b", "tool.txt"), write("c", "run.log"), fake.Turn{Content: "done"},
+				fake.Turn{Content: "all well"})
+			say := func(text string) {
+				r.s.Send(text)
+				if asked := r.drainAsked("n"); len(asked) > 0 {
+					t.Fatalf("asked %v", asked)
+				}
+			}
+			say("look")
+			if got := r.changes(); got != "" {
+				t.Fatalf("a turn that changed nothing lists %q", got)
+			}
+			say("work")
+			want, after := "A made.txt, D old.txt, A tool.txt, outside run.log", "outside run.log"
+			if kind == "folder" {
+				// The store keeps every file, so nothing is outside it.
+				want, after = "A made.txt, D old.txt, A run.log, A tool.txt", ""
+			}
+			if got := r.changes(); got != want {
+				t.Fatalf("the task lists %q, want %q", got, want)
+			}
+			records := strings.Count(r.logb.String(), `"turn.changes"`)
+			say("and?")
+			if got := strings.Count(r.logb.String(), `"turn.changes"`); got != records {
+				t.Fatalf("a turn that changed nothing more recorded the list again: %d records, then %d", records, got)
+			}
+			turns := r.snapshots()
+			r.undo(turns[1], false)
+			if got := r.changes(); got != after {
+				t.Fatalf("after the undo the task lists %q, want %q", got, after)
+			}
+		})
+	}
+}
+
 // In a folder of documents, with no git, a turn is undone, the undo is
 // undone, and what the task changed is listed with its lines (ADR 65,
 // amended 2026-12-21).

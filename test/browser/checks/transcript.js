@@ -796,7 +796,7 @@ check(async () => {
       toggle.click();
       tabs.inspector = {
         button: toggle.tagName === "BUTTON",
-        missing: task.el.side.textContent.includes("Preview unavailable"),
+        missing: task.el.side.textContent.includes("No diff of this write was recorded."),
         expanded: task.el.side.querySelector(".change-toggle").getAttribute("aria-expanded") === "true",
         empty: task.changeDiff("--- x\n+++ x\n", "Comparison").textContent.includes("No content differences"),
         large: task.changeDiff("(diff too large to show)", "Comparison").textContent.includes("Diff too large"),
@@ -1457,9 +1457,9 @@ check(async () => {
   want(ip.newAsk === null && ip.proceed === null, `a new ask with no plan shows none: ${JSON.stringify([ip.newAsk, ip.proceed])}`);
   const tb = results.tabs;
   want(tb.names.join() === "Changes,Statistics,Workspace" && tb.first === "Changes", `aside tabs: ${JSON.stringify(tb.names)} first ${tb.first}`);
-  want(tb.live === "No approved changes yet.", `the first tab before any change: ${JSON.stringify(tb.live)}`);
-  want(tb.changes.chosen === "Changes" && tb.changes.shown === "No approved changes yet.", `Changes tab: ${JSON.stringify(tb.changes)}`);
-  want(tb.afterEvent.chosen === "Changes" && tb.afterEvent.shown === "No approved changes yet.", `the tab kept through an event's redraw: ${JSON.stringify(tb.afterEvent)}`);
+  want(tb.live === "No files changed yet.", `the first tab before any change: ${JSON.stringify(tb.live)}`);
+  want(tb.changes.chosen === "Changes" && tb.changes.shown === "No files changed yet.", `Changes tab: ${JSON.stringify(tb.changes)}`);
+  want(tb.afterEvent.chosen === "Changes" && tb.afterEvent.shown === "No files changed yet.", `the tab kept through an event's redraw: ${JSON.stringify(tb.afterEvent)}`);
   want(tb.workspace.chosen === "Workspace" && tb.workspace.shown.join() === "Workspace,Details", `Workspace tab: ${JSON.stringify(tb.workspace)}`);
   want(tb.detailLinks.join() === "Log,Plan record,Budget,Policy,Tools", `Details entries: ${JSON.stringify(tb.detailLinks)}`);
   want(tb.notes.chosen === "Workspace" && tb.notes.shown.join() === "Workspace,Details,What nodwyn knows here", `Workspace notes: ${JSON.stringify(tb.notes)}`);

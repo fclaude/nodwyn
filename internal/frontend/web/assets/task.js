@@ -59,7 +59,8 @@ export class TaskView {
     // A worktree review keeps its diff and drafts here, so closing the centre
     // view or redrawing it for an event does not discard the reader's work.
     this.review = null;
-    this.kept = false; // a turn of it has the folder kept before it
+    this.kept = 0; // its latest turn that has the folder kept before it
+    this.undoLast = null; // the offer to undo that turn, beside the changes
     // The Changes panel's open History lists, by path: what versions.list
     // answered, or an empty record while it has not. Every event redraws the
     // panel, so each list is drawn from here and outlives the redraw.
@@ -165,7 +166,8 @@ export class TaskView {
     if (previous?.id !== id) {
       this.notesDraft = null;
       this.review = null;
-      this.kept = false;
+      this.kept = 0;
+      this.undoLast = null;
     } else if (this.review) Object.assign(this.review, { loading: false, sending: false, refresh: true });
     this.histories.clear();
     this.changeOpen.clear();
@@ -575,7 +577,7 @@ export class TaskView {
     if (event.kind === "session.start" || event.kind === "session.resume" || event.kind === "session.model") this.noteModel(event.kind, p);
     if (event.kind === "user.msg") this.modelChanged = false;
     // The folder was kept before this turn: there is something to review.
-    if (event.kind === "turn.snapshot") this.kept = true;
+    if (event.kind === "turn.snapshot") this.kept = p.turn;
     switch (event.kind) {
       case "prompt.confirm":
       case "prompt.secret":

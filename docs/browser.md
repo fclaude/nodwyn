@@ -43,13 +43,12 @@ has been reached. These are monitoring hints, not new enforcement rules.
 
 The latest ask's plan is pinned at the end of the conversation, not in a
 tab. **Statistics** holds this turn's budget and the
-task's totals; **Changes** still holds recorded write approvals, each
-file's kept versions and attachments; **Workspace** holds where it works,
+task's totals; **Changes** holds the files the task changed, each file's
+kept versions and attachments; **Workspace** holds where it works,
 the tools it was offered, Details inspectors and retained project notes.
-**Review** replaces the centre conversation with a worktree task's actual
-changes since it branched, to comment on; **Close review** restores the
-conversation and its reply draft. It stays separate from Changes' approval
-previews and recovery tools. The three tabs sit above what they switch, at 12.5
+**Review** replaces the centre conversation with the same changes at full
+width, to comment on; **Close review** restores the conversation and its
+reply draft. The three tabs sit above what they switch, at 12.5
 px on desktop and 44 px tall on a phone, on one row at both desktop panel
 widths, with visible keyboard focus. On desktop only
 the selected content scrolls, so long notes cannot move the
@@ -661,15 +660,22 @@ on the page.
 
 **Undo.** Unless git already has a file committed and unchanged, nodwyn keeps
 its previous content before changing it, so a write that went ahead without
-asking can be taken back. A task's **Changes** list shows the latest recorded
-approval per file, newest first (up to twelve). Click the filename, or focus
-it and press Enter or Space (the focus stays on it while events redraw the
-panel), to expand its recorded preview with line numbers
-and addition/deletion counts; long lines wrap, since the side pane is too
-narrow to scroll them. **Approved preview—not proof of a successful
-write** means the guard approved before execution: check the tool result for
-success. Older records without a preview say it is unavailable; no diff is
-invented from today's file. Empty and oversized diffs say so explicitly.
+asking can be taken back. A task's **Changes** list names the files it
+changed, by its file tools or by a command, each **added**, **modified** or
+**deleted**: the host compares the folder at the end of every turn and every
+undo (`turn.changes`), so a file put back leaves the list. **written** marks a
+file the comparison does not cover, in a mounted folder or ignored by git. Click
+the filename, or focus it and press Enter or Space (the focus stays on it
+while events redraw the panel), to expand its diff since the task began, read
+from the folder as Review reads it, with line numbers and addition/deletion
+counts; long lines wrap, since the side pane is too narrow to scroll them.
+Beside the list, **Undo the last turn** does what **Undo this turn** does under
+its message, and a worktree task has **Land on BASE**.
+
+A folder nobody kept (the work box is off, and the task has no worktree) has no
+comparison. The list is then the writes nodwyn allowed, says that what commands
+changed is not known, and shows each write as it was allowed; so does a closed
+task, whose folder is not read. Empty and oversized diffs say so explicitly.
 
 **History** lists kept versions. **Compare with current file** reads the chosen
 kept version and today's file on demand: deletions are lines from the kept

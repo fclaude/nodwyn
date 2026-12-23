@@ -265,8 +265,9 @@ type GuardDecision struct {
 }
 
 // Wrote says whether the decision let a write to Path go ahead: it was
-// allowed, or asked and answered yes. The session list, the totals and the
-// memory card all name a task's changed files by it.
+// allowed, or asked and answered yes. The memory card names what a turn wrote
+// by it, as do the session list and the totals until a turn.changes says what
+// the task changed.
 func (d GuardDecision) Wrote() bool {
 	return d.Path != "" && (d.Decision == "allow" || (d.Decision == "confirm" && d.Answer == "yes"))
 }
@@ -569,6 +570,26 @@ type TurnSnapshot struct {
 // FolderSnapshot is a TurnSnapshot's Commit in a folder that is no git work
 // tree, which nodwyn's own store keeps.
 const FolderSnapshot = "folder"
+
+// TurnChanges records which files the task has changed by the end of a turn,
+// an undo or a restore: the workspace compared with a worktree's base commit,
+// else with the first turn kept, as a review compares them. Each record
+// replaces the one before, so it says what a command changed, which no
+// guard.decision does, and not what was put back.
+type TurnChanges struct {
+	Files []FileChange `json:"files"`
+	// Omitted counts the changed files after the ones listed.
+	Omitted int `json:"omitted,omitempty"`
+	// Outside are the files the turn's file tools wrote that the comparison
+	// does not cover: in a mounted folder, or ignored by git.
+	Outside []string `json:"outside,omitempty"`
+}
+
+// FileChange is one changed file: A added, M modified, D deleted.
+type FileChange struct {
+	Path   string `json:"path"`
+	Status string `json:"status"`
+}
 
 // ApprovalChange records the scope and issuer of an explicit temporary grant.
 // It never contains a secret, and replay never reinstalls the grant.

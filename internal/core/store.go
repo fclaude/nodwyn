@@ -30,10 +30,14 @@ type SessionInfo struct {
 	LastEvent    time.Time
 	InFlight     bool
 	Truncated    bool
-	// Changes are the files the guard let this session write, in the order
-	// first written, from guard.decision records (older logs record none).
-	// An allowed write is not proof the write succeeded.
+	// Changes are the files the session changed, at most maxChanges of them:
+	// what the last turn.changes found, and until a turn that writes has
+	// ended, the files the guard let it write. A log with no turn.changes has
+	// only the latter, and an allowed write is not proof it succeeded.
 	Changes []string
+	// Changed is how many files that is, nil when no turn.changes says: what
+	// commands changed is then not known.
+	Changed *int
 	// Run is the last recorded run.state, nil for a session that never ran
 	// as a supervised run.
 	Run *log.RunState
@@ -125,6 +129,20 @@ type infoFold struct {
 	Info  SessionInfo
 	Start bool
 	First bool
+	// Outside are the files written where no turn.changes compares, which
+	// each says only of its own turn.
+	Outside []string
+}
+
+// withOutside adds a turn's files outside the comparison to those of the
+// turns before it.
+func withOutside(outside []string, c log.TurnChanges) []string {
+	for _, path := range c.Outside {
+		if !slices.Contains(outside, path) && len(outside) < maxChanges {
+			outside = append(outside, path)
+		}
+	}
+	return outside
 }
 
 // observe folds one event in, refusing a log that is not one session's.
@@ -160,6 +178,17 @@ func (f *infoFold) observe(id string, ev log.Event) error {
 		var d log.GuardDecision
 		if ev.Decode(&d) == nil && d.Wrote() && !slices.Contains(info.Changes, d.Path) && len(info.Changes) < maxChanges {
 			info.Changes = append(info.Changes, d.Path)
+		}
+	case log.KindTurnChanges:
+		var c log.TurnChanges
+		if ev.Decode(&c) == nil {
+			f.Outside = withOutside(f.Outside, c)
+			paths := slices.Clone(f.Outside)
+			for _, file := range c.Files {
+				paths = append(paths, file.Path)
+			}
+			n := len(paths) + c.Omitted
+			info.Changes, info.Changed = paths[:min(len(paths), maxChanges)], &n
 		}
 	case log.KindRunState:
 		var r log.RunState

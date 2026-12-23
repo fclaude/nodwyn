@@ -19,6 +19,14 @@ struct Session: Identifiable, Hashable {
     }
     var lastEvent: Date? { parseTime(raw["last_event"].str) }
     var changes: [String] { raw["changes"].array.compactMap(\.string) }
+    // changedWords counts the files the task changed. That there are none is
+    // said only when the folder was compared (changed): the writes nodwyn
+    // allowed say nothing of what a command did. Nil says neither.
+    var changedWords: String? {
+        let n = max(raw["changed"].int ?? 0, changes.count)
+        if n == 0 { return raw["changed"].int == nil ? nil : "No files changed" }
+        return "\(n) file\(n == 1 ? "" : "s") changed"
+    }
     var worktree: JSON { raw["worktree"] }
     // project is the folder a task belongs to: its repository for a task in
     // a worktree of its own (ADR 34), else its folder.

@@ -294,7 +294,7 @@ check(async () => {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     assert.strictEqual(await page.evaluate(() => document.activeElement?.classList.contains("change-toggle")), true, "the change's toggle lost the focus when the side panel was drawn again");
     await page.keyboard.press("Enter");
-    await shows(page, ".change-inspector", "Approved preview—not proof of a successful write");
+    await shows(page, ".change-inspector", "As it was allowed: the file may have changed since");
     assert.ok(await page.locator(".change-inspector .diff-line.add").count(), "preview additions missing");
     await until("inspector bounded inside its task", () => page.evaluate(() => {
       const body = document.querySelector(".change-inspector .diff-body");

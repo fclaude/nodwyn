@@ -238,6 +238,16 @@ export function chosenFolder() {
   return stateOf("").chosen || localStorage.getItem(LAST_KEY) || "";
 }
 
+// changedWords says which files a finished task changed, and where. That none
+// did is said only when the folder was compared (session.list's changed): the
+// writes nodwyn allowed say nothing of what a command did.
+function changedWords(item, folder) {
+  const names = item.changes || [];
+  const more = Math.max(item.changed || 0, names.length) - 1;
+  if (names.length) return [icon("file", 14), h("span", { class: "mono" }, basename(names[0])), h("span", {}, `${more > 0 ? ` and ${more} more` : ""} · ${folder}`)];
+  return [icon("folder", 14), h("span", {}, item.changed === 0 ? `No files changed · ${folder}` : folder)];
+}
+
 // chooseFolder preselects the folder the next task starts in.
 export function chooseFolder(folder, desk) {
   setFolder(folder, desk);
@@ -480,7 +490,7 @@ export function renderHome(root, ctx, openTimetable = false) {
                 "div",
                 { class: "what" },
                 hostChip(d),
-                item.changes?.length ? [icon("file", 14), h("span", { class: "mono" }, basename(item.changes[0])), h("span", {}, `${item.changes.length > 1 ? ` and ${item.changes.length - 1} more` : ""} · ${d.folderName(d.project(item))}`)] : [icon("folder", 14), h("span", {}, `No files changed · ${d.folderName(d.project(item))}`)],
+                changedWords(item, d.folderName(d.project(item))),
               ),
             ),
             item.worktree && c.has("worktree.diff") ? h("a", { class: "btn small ghost", href: d.href(item.id, "/review") }, "Review") : null,

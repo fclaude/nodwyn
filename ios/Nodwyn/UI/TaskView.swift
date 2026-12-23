@@ -499,16 +499,17 @@ struct ChangesView: View {
                         if let n = diff["omitted"].int, n > 0 { Text("\(n) more files are not listed.").font(Face.sans(14)).foregroundStyle(Ink.faint) }
                         if reviewing && !model.review.isEmpty { reviewCard }
                     } else if !loading {
-                        let changes = model.totals["changes"].array
-                        if changes.isEmpty { Text("No files changed.").font(Face.sans(15)).foregroundStyle(Ink.muted) }
-                        ForEach(Array(changes.enumerated()), id: \.offset) { _, c in
+                        let changed = changedFiles(model.totals)
+                        if changed.isEmpty { Text(model.totals["files"].isNull ? "nodwyn allowed no writes. What the task's commands changed is not known." : "No files changed.").font(Face.sans(15)).foregroundStyle(Ink.muted) }
+                        ForEach(Array(changed.enumerated()), id: \.offset) { _, c in
                             HStack {
                                 Image(systemName: "doc").foregroundStyle(Ink.faint)
-                                Text(c["path"].string ?? c.str).font(Face.mono(14)).foregroundStyle(Ink.ink2).lineLimit(2)
+                                Text(c.path).font(Face.mono(14)).foregroundStyle(Ink.ink2).lineLimit(2)
                                 Spacer()
-                                Text("approved").font(Face.sans(12)).foregroundStyle(Ink.faint)
+                                Text(c.word).font(Face.sans(12)).foregroundStyle(Ink.faint)
                             }
                         }
+                        if let n = model.totals["files"]["omitted"].int, n > 0 { Text("\(n) more files are not listed.").font(Face.sans(14)).foregroundStyle(Ink.faint) }
                         Text("Previous versions are kept on the computer nodwyn runs on; restore one there.").font(Face.sans(13)).foregroundStyle(Ink.faint)
                     }
                 }

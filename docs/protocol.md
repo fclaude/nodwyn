@@ -659,6 +659,19 @@ message's `seq` and `commit` the git commit, under
 `folder` where nodwyn's own store does, in a folder without git. A
 client offers `session.undo_turn` with it.
 
+A `turn.changes` event comes before the `turn.end` of a turn, an undo or a
+restore: which files the task has changed so far, the workspace compared with
+a worktree's base, else with the first turn kept, as `worktree.diff` compares
+them. `files` lists up to 200 as `{path,status}` (`A`, `M` or `D`), `omitted`
+counts the rest, and `outside` names the files this turn's file tools wrote
+that the comparison does not cover, in a mounted folder or ignored by git. Each
+replaces the one before, but for `outside`, which adds up. It is recorded
+when the list changes, and never by a task with nothing to compare with.
+`session.totals` carries the latest as `files`; `session.list`'s `changes`
+names up to 50 of the files and its `changed` counts them all. Without
+`changed`, `changes` is the writes the guard allowed, and what commands changed
+is not known.
+
 A `box.egress` event records a connection from the task's work box through
 its proxy (ADR 65), with `browser.egress`'s fields: one that was refused, and
 the first one made to each host and port. After 200 in a task, a last one

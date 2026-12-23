@@ -207,6 +207,22 @@ function asideLabel(agent, content) {
   return `${agent} replied${scheme ? " in Scheme" : ""} · ${lines} ${lines === 1 ? "line" : "lines"}`;
 }
 
+// undoOffer is the offer to put the folder back as it was before a turn, in
+// two steps, as Delete is: under the turn's message, and beside the task's
+// changes. onUndo(turn, holder, idle) does it, and idle draws the offer again.
+export function undoOffer(turn, onUndo, label) {
+  const holder = h("div", { class: "undo-turn row-actions" });
+  const ask = () =>
+    holder.replaceChildren(
+      h("span", { class: "hint" }, "Put the folder back as it was before this message? Files changed since are written back and files added since are removed. What was not kept (files git ignores, credential files) is left alone."),
+      h("button", { type: "button", class: "btn small dark", onclick: () => onUndo(turn, holder, idle) }, "Undo"),
+      h("button", { type: "button", class: "btn small ghost", onclick: () => idle() }, "Cancel"),
+    );
+  const idle = () => holder.replaceChildren(h("button", { type: "button", class: "btn small ghost", onclick: ask }, label));
+  idle();
+  return holder;
+}
+
 export class Transcript {
   constructor(container) {
     this.el = container;
@@ -417,21 +433,12 @@ export class Transcript {
       }
       case "turn.snapshot": {
         // The workspace before this turn is kept (ADR 65): the message that
-        // began it offers to put it back, in two steps, as Delete does. A
+        // began it offers to put it back. A
         // transcript nobody can act from (search) has no onUndo.
         const turns = this.el.querySelectorAll(".turn.user:not(.attached)");
         const turn = turns[turns.length - 1];
         if (!this.onUndo || !turn || turn.querySelector(".undo-turn")) break;
-        const holder = h("div", { class: "undo-turn row-actions" });
-        const ask = () =>
-          holder.replaceChildren(
-            h("span", { class: "hint" }, "Put the folder back as it was before this message? Files changed since are written back and files added since are removed. What was not kept (files git ignores, credential files) is left alone."),
-            h("button", { type: "button", class: "btn small dark", onclick: () => this.onUndo(p.turn, holder, idle) }, "Undo"),
-            h("button", { type: "button", class: "btn small ghost", onclick: () => idle() }, "Cancel"),
-          );
-        const idle = () => holder.replaceChildren(h("button", { type: "button", class: "btn small ghost", onclick: ask }, "Undo this turn"));
-        idle();
-        turn.append(holder);
+        turn.append(undoOffer(p.turn, this.onUndo, "Undo this turn"));
         break;
       }
       case "attach": {

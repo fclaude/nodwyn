@@ -42,8 +42,33 @@ async function folderReview(page) {
     await task.open("folder-check");
     await settle();
     const out = { before: !!document.querySelector(".review-open") };
+    const side = () => document.querySelector(".task-aside .aside-panel").innerText;
+    out.unchanged = side();
     task.render({ seq: 5, kind: "turn.snapshot", payload: { turn: 4, commit: "folder" } });
+    // What a command changed is in the host's comparison and in no decision:
+    // Changes lists it, reads its diff as the review does, and undoes the turn.
+    task.render({ seq: 6, kind: "turn.changes", payload: { files: [{ path: "letter.txt", status: "M" }, { path: "gone.txt", status: "D" }], omitted: 3, outside: ["/tmp/elsewhere/a.txt"] } });
     task.aside();
+    out.changes = side();
+    document.querySelector(".change-toggle").click();
+    await settle();
+    out.diff = document.querySelector(".change-inspector")?.innerText || "";
+    const beside = (label) => [...document.querySelectorAll(".task-aside .undo-turn button")].find((b) => b.textContent === label)?.click();
+    beside("Undo the last turn");
+    task.aside(); // an event redraws the panel under the question
+    beside("Undo");
+    await settle();
+    out.besides = sent.filter((s) => s.method === "session.undo_turn").splice(0).map((s) => s.params);
+    results.get("undo")?.({ Saved: true });
+    results.clear();
+    sent.length = 0;
+    task.render({ seq: 7, kind: "turn.changes", payload: { files: [] } });
+    task.aside();
+    out.wayBack = side();
+    task.undoLast = null;
+    task.render({ seq: 8, kind: "turn.snapshot", payload: { turn: 4, commit: "folder" } });
+    task.aside();
+    out.after = side();
     out.offered = !!document.querySelector(".review-open");
     document.querySelector(".review-open")?.click();
     await settle();
@@ -262,6 +287,12 @@ check(async () => {
   const folder = await folderReview(sandbox);
   assert.ok(!folder.before && folder.offered, `Review comes with a kept turn: ${JSON.stringify(folder)}`);
   assert.ok(folder.review.includes("since this task began") && folder.review.includes("Dear Grace") && !folder.land, `a folder's review: ${JSON.stringify(folder)}`);
+  assert.strictEqual(folder.unchanged, "No files changed yet.");
+  for (const words of ["6 files", "letter.txt", "modified", "gone.txt", "deleted", "/tmp/elsewhere/a.txt", "written"]) assert.ok(folder.changes.includes(words), `Changes does not say "${words}": ${folder.changes}`);
+  assert.ok(folder.diff.includes("Dear Grace"), `a file a command changed shows no diff: ${JSON.stringify(folder)}`);
+  assert.deepEqual(folder.besides, [{ id: "folder-check", turn: 4 }], "Undo the last turn, beside the changes, asked something else");
+  assert.ok(folder.wayBack.includes("Put the changes back") && !folder.wayBack.includes("letter.txt"), `an undo of everything left no way back: ${folder.wayBack}`);
+  assert.strictEqual(folder.after, "No files changed yet.", "a turn put back is still listed as changed");
   assert.ok(folder.undone.includes("Undone.") && folder.undone.includes("Put the changes back") && folder.redone === "Undo this turn", `the undo and the way back: ${JSON.stringify(folder)}`);
   assert.deepEqual(folder.asked, [{ id: "folder-check", turn: 4 }, { id: "folder-check", turn: 4, redo: true }], "what was asked of the daemon");
   const safeguards = await reviewSafeguards(sandbox);
@@ -327,6 +358,16 @@ check(async () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
   };
   await tabsFit();
+  // Changes lists what the worktree holds that its base does not, with the
+  // diff the review reads and its Land; so does Home, whoever wrote it.
+  await page.click(".task-aside [role=tab]:has-text('Changes')");
+  await shows(page, ".task-aside .changes", "1 file", "notes/second.md", "added", "Land on main", "It asks you before it pushes");
+  await page.click(".task-aside .change-toggle");
+  await shows(page, ".change-inspector", "Since the task began", "Write second");
+  await page.screenshot({ path: `${out}/changes.png` });
+  await page.evaluate(() => (location.hash = "#/"));
+  await shows(page, ".finished li:first-child", "Write second", "second.md");
+  await openTask(page, "Write second");
   await shows(page, ".task-head .task-meta", "project", branches[second]);
   const worktreeNote = `Working in a git worktree of its own, on ${branches[second]}, from main`;
   const activity = page.locator(".activity-fold").filter({ hasText: worktreeNote });

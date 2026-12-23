@@ -50,8 +50,10 @@
   from `git status`. It wrote the plan again 47 requests later.
 - Steering keeps the plan of the turn it stops (rule 5), so the message can be a
   correction of it.
-- A diff in the Changes tab is labelled as an approved preview, not as proof of a
-  write, because the decision is recorded before the write happens.
+- The Changes tab lists what the folder shows was changed (`turn.changes`), not
+  what was allowed. It was made of the allowed writes, so a task that did its work
+  with commands had "No files changed", and a write that failed was listed. Where
+  nothing was kept to compare with, the allowed writes are listed and called that.
 - The version index and its objects are files whoever writes the repository can change.
   They supply content and never authority: comparing a version checks the root, the
   denylist, the hash and the size before it reads anything.

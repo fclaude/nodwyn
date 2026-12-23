@@ -276,7 +276,8 @@ func TurnFolder(o Options) turnkeep.Folder {
 }
 
 // renderChanges gives each named change its diff, before reading the file as
-// it was, up to the limits ChangedSince states.
+// it was, up to the limits ChangedSince states. With perFile 0 it reads no
+// file and gives no diff: the names alone.
 func renderChanges(ctx context.Context, o Options, named []Change, before func(string, int) ([]byte, string), perFile, total int) (changes []Change, omitted int, err error) {
 	pin, err := os.OpenRoot(o.Root)
 	if err != nil {
@@ -293,7 +294,9 @@ func renderChanges(ctx context.Context, o Options, named []Change, before func(s
 			omitted++
 			continue
 		}
-		c.Diff = changeDiff(pin, before, c, perFile)
+		if perFile > 0 {
+			c.Diff = changeDiff(pin, before, c, perFile)
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, 0, err
 		}

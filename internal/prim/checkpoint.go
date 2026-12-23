@@ -218,7 +218,7 @@ func RestoreCheckpoint(parent context.Context, o Options, commit, keep, message 
 		}
 	}
 	// The ignore rules are the checkpoint's again now that its .gitignore is.
-	ignored, err := ignoredNow(ctx, o, remove)
+	ignored, err := Ignored(ctx, o, remove)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -243,8 +243,8 @@ func RestoreCheckpoint(parent context.Context, o Options, commit, keep, message 
 	return changed, left, nil
 }
 
-// ignoredNow is which of paths git's ignore rules leave out, tracked or not.
-func ignoredNow(ctx context.Context, o Options, paths []string) (map[string]bool, error) {
+// Ignored is which of paths git's ignore rules leave out, tracked or not.
+func Ignored(ctx context.Context, o Options, paths []string) (map[string]bool, error) {
 	out := map[string]bool{}
 	if len(paths) == 0 {
 		return out, nil

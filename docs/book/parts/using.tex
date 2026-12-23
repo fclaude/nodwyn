@@ -906,10 +906,11 @@ console's Restore puts back any of them. A Restore is a write like any
 other: it goes ahead without asking unless \code{approval.writes} is
 \code{"ask"}, and what it replaces can be put back the same way.
 
-In the console's Changes tab, click a filename (or use Enter or Space) to
-expand the latest approved preview with line numbers and addition/deletion
-counts. An approval is recorded before execution, not proof that the write
-succeeded. Older records may have no preview. History offers Compare with
+The console's Changes tab lists the files the task changed, by a file tool or
+by a command: the folder is compared at the end of each turn and after an undo.
+Click a filename (or use Enter or Space) to expand its diff with line numbers
+and addition/deletion counts. With the work box off and no worktree there is
+nothing to compare with, and the list is the writes that were allowed. History offers Compare with
 current file: a read-only comparison from the kept version to today's file,
 with removed lines from the version and added lines from the current file.
 A missing current file shows deletions; no differences and oversized diffs

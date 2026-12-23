@@ -315,11 +315,11 @@ check(async () => {
   }));
   assert.strictEqual(after.card, false, "an approval is left");
   assert.match(after.edit, /^Editapp\.jswritten.*went ahead: a write in the folder$/);
-  assert.deepStrictEqual(after.changes, ["app.jsapprovedHistory"]);
+  assert.deepStrictEqual(after.changes, ["app.jsallowedHistory"]);
   async function changesPreviewInspector() {
     await page.focus(".change-toggle");
     await page.keyboard.press("Enter");
-    await shows(page, ".change-inspector", "Approved preview—not proof of a successful write");
+    await shows(page, ".change-inspector", "As it was allowed: the file may have changed since");
     assert.ok(await page.locator(".change-inspector .diff-line.add").count(), "recorded additions missing");
     assert.ok(await page.locator(".change-inspector .diff-line.del").count(), "recorded deletions missing");
     await page.click(".task-aside [role=tab]:has-text('Statistics')");

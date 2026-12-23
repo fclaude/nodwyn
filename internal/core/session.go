@@ -177,6 +177,9 @@ type Session struct {
 	// turnKept is the running turn's name in the folder's store, "" when the
 	// folder was not kept before it. The turn's goroutine alone uses it.
 	turnKept string
+	// changesSaid is what the last turn.changes this process recorded listed,
+	// nil before the first; only the running turn touches it.
+	changesSaid *string
 	// tooLargeOnce says once that the folder is too large to keep.
 	tooLargeOnce sync.Once
 	// workspace is the folders outside the root the session may use, as
@@ -451,6 +454,7 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 					end.Where += "; " + kept
 				}
 			}
+			s.recordChanges(first)
 			_, _ = s.Record(log.KindTurnEnd, end)
 			s.flushOutput()
 			cancel()

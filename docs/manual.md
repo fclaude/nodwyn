@@ -595,12 +595,16 @@ Kept versions are the undo for what git cannot give back: before a write,
 nodwyn keeps a file's content unless git has it committed and unchanged
 (`nodwyn versions`, `nodwyn undo`).
 
-In the console's **Changes** tab, click a filename to expand the latest recorded
-approval preview, with line numbers and addition/deletion counts; long lines
-wrap rather than scroll. Enter or Space works on the focused filename too. Its label, **Approved preview—not proof of a
-successful write**, matters: approval precedes execution; the tool result says
-whether it succeeded. Older records may have no preview. The inspector reports
-unavailable, empty or oversized diffs instead of guessing.
+The console's **Changes** tab lists the files the task changed, whether a file
+tool or a command changed them: at the end of each turn, and after an undo, the
+folder is compared with how it was when the task began (a worktree, with its
+base). Click a filename to expand its diff, with line numbers and
+addition/deletion counts; long lines wrap rather than scroll. Enter or Space
+works on the focused filename too. **written** marks a file that comparison
+does not cover, in a mounted folder or ignored by git. **Undo the last turn** and, in a
+worktree, **Land on BASE** are beside the list. With the work box off and no
+worktree there is nothing to compare with: the list is then the writes nodwyn
+allowed, and says so.
 
 Open **History** and choose **Compare with current file** to see a read-only
 comparison from that kept version to today's file (removed lines are from the
@@ -2867,12 +2871,11 @@ step ticked as the model marks it and the step being worked on spinning
 while a response runs. A step folds to its title; clicking it shows the
 whole of it and the mark's note. An ask with no plan shows none.
 
-The tabs above the content are **Changes**, still for
-approved previews, attachments and file recovery; **Statistics**, for all
+The tabs above the content are **Changes**, for the files the task
+changed, attachments and file recovery; **Statistics**, for all
 turn and task figures; and **Workspace**, for the folder, branch, access,
 tools, Details and retained project notes. A worktree task has a **Review**
-button opening its actual changes in the centre, separate from Changes'
-approved previews and recovery. **Unified** is the default, with a
+button opening the same changes in the centre, to comment on. **Unified** is the default, with a
 **Side-by-side** option; **Close review** restores the conversation and reply
 form while retaining review drafts and reading position in this tab. Smaller
 labels and tighter spacing keep the three detail tabs on a single row at both

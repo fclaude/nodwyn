@@ -42,6 +42,19 @@ final class WordsTests: XCTestCase {
         XCTAssertNil(confirmFine(["Prim": "http-post"], binding: true))
     }
 
+    // What a task's commands changed is listed with what its tools wrote, and
+    // "no files changed" is said only when the folder was compared.
+    func testATaskSaysWhatItChanged() {
+        let compared: JSON = ["changes": [], "files": ["files": [["path": "made.txt", "status": "A"], ["path": "old.txt", "status": "D"]], "outside": ["/tmp/a.txt"]]]
+        XCTAssertEqual(changedFiles(compared).map { "\($0.word) \($0.path)" }, ["added made.txt", "deleted old.txt", "written /tmp/a.txt"])
+        XCTAssertEqual(changedFiles(["changes": [["path": "a.txt", "decision": "allow"]]]).map { "\($0.word) \($0.path)" }, ["allowed a.txt"])
+        let said = { (raw: JSON) in Session(id: "a", raw: raw, open: false, busy: false, needsAnswer: false).changedWords }
+        XCTAssertEqual(said(["changes": ["a", "b"], "changed": 60]), "60 files changed")
+        XCTAssertEqual(said(["changes": ["a"]]), "1 file changed")
+        XCTAssertEqual(said(["changes": [], "changed": 0]), "No files changed")
+        XCTAssertNil(said(["changes": []]))
+    }
+
     func testAPlanReadsAsItsSteps() throws {
         let records = try Fixtures.log("plan-and-edit")
         let plan = try XCTUnwrap(records.first { $0["kind"] == "gate.plan" })["payload"]["plan"].str

@@ -96,3 +96,15 @@ struct Review: Equatable {
         return .object(p)
     }
 }
+
+// changedFiles is what a task changed, from its totals: the host's comparison
+// at the end of its last turn (turn.changes) with what was written where that
+// does not look, or, in a task with none, the writes nodwyn allowed, as the
+// console's Changes lists them (taskchanges.js).
+func changedFiles(_ totals: JSON) -> [(path: String, word: String)] {
+    let files = totals["files"]
+    if files.isNull { return totals["changes"].array.map { ($0["path"].str, "allowed") } }
+    let words = ["A": "added", "M": "modified", "D": "deleted"]
+    let compared = files["files"].array.map { ($0["path"].str, words[$0["status"].str] ?? $0["status"].str) }
+    return compared + files["outside"].array.map { ($0.str, "written") }
+}

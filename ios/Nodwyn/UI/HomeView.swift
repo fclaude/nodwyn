@@ -362,7 +362,7 @@ struct HomeView: View {
                                 Spacer()
                                 Text(ago(s.lastEvent)).font(Face.sans(13)).foregroundStyle(Ink.faint)
                             }
-                            Text("\(s.changes.isEmpty ? "No files changed" : "\(s.changes.count) file\(s.changes.count == 1 ? "" : "s") changed") · \(desk.folderName(s.project))")
+                            Text([s.changedWords, desk.folderName(s.project)].compactMap { $0 }.joined(separator: " · "))
                                 .font(Face.sans(14)).foregroundStyle(Ink.muted)
                         }
                         .padding(.vertical, 8)

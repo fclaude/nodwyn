@@ -35,6 +35,7 @@ export const documentMethods = {
     for (const p of totals?.changes || []) {
       if (p.path && (p.decision === "allow" || (p.decision === "confirm" && (p.answer === "yes" || p.answer === "turn")))) add(p.path, "wrote");
     }
+    for (const f of totals?.files?.files || []) if (f.status !== "D") add(f.path, "wrote");
     for (const a of totals?.attachments || []) add(a.stored, "attached", a.name);
     for (const e of this.events()) {
       if (e.kind === "attach") add(e.payload?.stored, "attached", e.payload?.name);

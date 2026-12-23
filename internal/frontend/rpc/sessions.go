@@ -141,12 +141,14 @@ type sessionInfo struct {
 	LastEvent    time.Time `json:"last_event"`
 	InFlight     bool      `json:"in_flight"`
 	Truncated    bool      `json:"truncated"`
-	// Additive (ADR 30): what a task list shows. Changes are files the guard
-	// allowed this session to write; Run is the live run when this daemon
-	// drives one, else the last recorded run.state.
+	// Additive (ADR 30): what a task list shows. Changes names the files the
+	// task changed (core.SessionInfo) and Changed counts them, absent when
+	// only the writes the guard allowed are known; Run is the live run when
+	// this daemon drives one, else the last recorded run.state.
 	Title   string     `json:"title"`
 	Started time.Time  `json:"started"`
 	Changes []string   `json:"changes"`
+	Changed *int       `json:"changed,omitempty"`
 	Run     *run.State `json:"run,omitempty"`
 	// Archived: a person put the session away (ADR 39).
 	Archived bool `json:"archived"`
@@ -486,7 +488,7 @@ func (s *server) list(req request, _ *peer) (any, *rpcError) {
 		busy := open && (owned.session.Busy() || owned.driver.Active())
 		// A task on its way from a run to a chat, or back, is open to a client.
 		entry := sessionInfo{ID: i.ID, Repo: i.Repo, Open: open || s.reopening[i.ID], Busy: busy, FirstMessage: i.FirstMessage, LastEvent: i.LastEvent, InFlight: i.InFlight, Truncated: i.Truncated,
-			Title: i.Title(), Started: i.Started, Changes: i.Changes, Archived: i.Archived, Worktree: i.Worktree}
+			Title: i.Title(), Started: i.Started, Changes: i.Changes, Changed: i.Changed, Archived: i.Archived, Worktree: i.Worktree}
 		if entry.Changes == nil {
 			entry.Changes = []string{}
 		}

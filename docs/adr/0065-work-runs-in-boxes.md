@@ -54,7 +54,9 @@
     work tree the workspace is kept as a commit under `refs/nodwyn/turns`; in any
     other folder nodwyn keeps the files in its own data (`internal/turnkeep`). Both
     last 14 days. What was not kept (ignored files, credential files) is never
-    removed by an undo.
+    removed by an undo. At the end of a turn and of an undo, the same comparison
+    records which files the task has changed (`turn.changes`), since a command's
+    are in no `guard.decision`.
 14. **The file tools follow the box**: a write asks only where a command could not
     make it, `.git/` and `BoxKept`. They read the toolchains too.
 15. **A `.env` in the folder is readable in the box**, since programs need it. Its

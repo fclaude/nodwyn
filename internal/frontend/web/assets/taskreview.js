@@ -16,8 +16,8 @@ export const reviewMethods = {
   // redraw it and an idle task refreshes the diff without reopening it.
   openReview() {
     if (!this.el || !this.reviewable()) return;
-    const first = !this.review;
-    this.review ||= { comments: [], composing: null, draft: "", note: "", loading: false, mode: "unified", scroll: 0, positions: new Map(), focus: null };
+    const first = !this.review?.files;
+    this.reviewState();
     this.inspecting = "review";
     this.el.transcript.hidden = true;
     this.el.inspector.hidden = false;
@@ -29,6 +29,11 @@ export const reviewMethods = {
       this.review.refresh = false;
       this.loadReview();
     }
+  },
+  // reviewState is the review's record, made when the first diff is wanted,
+  // here or in Changes.
+  reviewState() {
+    return (this.review ||= { comments: [], composing: null, draft: "", note: "", loading: false, mode: "unified", scroll: 0, positions: new Map(), focus: null });
   },
   // Nested file diffs and the centre view each keep their reading position.
   // Selection is recorded as it changes, since clicking Close takes focus
@@ -152,10 +157,10 @@ export const reviewMethods = {
   // 2026-12-19). The review closes, so the question shows where it is asked:
   // in the conversation.
   async land() {
-    const state = this.review;
+    const state = this.reviewState();
     const item = this.item;
     const w = item?.worktree;
-    if (!state || !w || state.landing || this.working() || state.comments.length) return;
+    if (!w || state.landing || this.working() || state.comments.length) return;
     const base = w.base || "its base branch";
     state.landing = true;
     this.aside();
@@ -170,18 +175,20 @@ export const reviewMethods = {
       this.aside();
     }
   },
-  // landRow is the review's Land button, with why it waits when it does.
-  landRow(state) {
+  // landRow is the Land button of the review and of Changes, with why it
+  // waits when it does; changed is how many files there are to land.
+  landRow(changed) {
     if (!this.item.worktree || !this.conn.has("session.send")) return null;
+    const state = this.reviewState();
     const base = this.item.worktree.base;
     const why = state.comments.length
       ? "Send or remove the comments first: landing does not read them."
       : this.working()
         ? "The task is working: land it when it is idle."
-        : !state.files.length
+        : !changed
           ? "Nothing to land yet."
           : `Asks the task to commit, rebase onto the newest ${base || "base"} and push it there, fast-forward only. It asks you before it pushes, unless Don't ask is on.`;
-    const disabled = state.landing || !this.conn.live || this.working() || !!state.comments.length || !state.files.length;
+    const disabled = state.landing || !this.conn.live || this.working() || !!state.comments.length || !changed;
     return h(
       "div",
       { class: "row-actions review-land" },
@@ -214,7 +221,7 @@ export const reviewMethods = {
     const total = state.files.length + state.omitted;
     const from = w ? `${w.base ? `${w.base} at ` : ""}${state.base.slice(0, 7)}` : `this task began, ${new Date(state.since).toLocaleString()}, by it or by you`;
     panel.append(h("p", { class: "hint" }, `${total} file${total === 1 ? "" : "s"} changed since ${from}.`, state.omitted ? ` ${state.omitted} not shown: there are more than a review can list.` : ""));
-    panel.append(this.landRow(state) || "");
+    panel.append(this.landRow(total) || "");
     const statuses = { A: ["added", "ok"], M: ["modified", "plain"], D: ["deleted", "bad"] };
     // Diff content is session content: h() makes it text, never markup.
     const drawn = new Set();

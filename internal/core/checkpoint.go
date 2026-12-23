@@ -232,6 +232,81 @@ func listed(paths []string) string {
 	return text + ")"
 }
 
+// The most changed files a turn.changes names, and how long finding them may
+// hold a turn's end.
+const (
+	maxTurnChanges     = 200
+	maxChangeNames     = 1 << 20 // bytes of names read before the rest are only counted
+	turnChangesTimeout = 20 * time.Second
+)
+
+// recordChanges records which files the task has changed (turn.changes), at
+// the end of work that began at the event numbered first: what a command
+// changed is in no guard.decision, and a list made of those alone called a
+// task that rewrote a tree "No files changed". It is recorded the first time,
+// when it differs from the last, and after a file tool wrote, whose
+// guard.decision a listing counts until then. A comparison that fails records
+// nothing: the review says why when it is opened.
+func (s *Session) recordChanges(first int) {
+	ctx, cancel := context.WithTimeout(context.Background(), turnChangesTimeout)
+	defer cancel()
+	o := s.checkpointOptions()
+	var changes []prim.Change
+	var omitted int
+	var err error
+	if s.worktree != nil {
+		changes, omitted, err = prim.ChangedSince(ctx, o, s.worktree.BaseCommit, 0, maxChangeNames)
+	} else {
+		changes, omitted, _, err = s.Changed(ctx, 0, maxChangeNames)
+	}
+	if err != nil {
+		return
+	}
+	now := log.TurnChanges{Files: []log.FileChange{}, Omitted: omitted}
+	listed := map[string]bool{}
+	for _, c := range changes {
+		listed[c.Path] = true
+		if len(now.Files) == maxTurnChanges {
+			now.Omitted++
+			continue
+		}
+		now.Files = append(now.Files, log.FileChange{Path: c.Path, Status: c.Status})
+	}
+	var inside []string
+	wrote := false
+	for _, ev := range s.EventsSoFar()[first:] {
+		var d log.GuardDecision
+		if ev.Kind != log.KindGuardDecision || ev.Decode(&d) != nil || !d.Wrote() {
+			continue
+		}
+		wrote = true
+		switch {
+		case listed[d.Path]:
+		case filepath.IsAbs(d.Path):
+			listed[d.Path] = true
+			now.Outside = append(now.Outside, d.Path)
+		default:
+			listed[d.Path] = true
+			inside = append(inside, d.Path)
+		}
+	}
+	if _, ok := s.turnStore(); !ok {
+		ignored, _ := prim.Ignored(ctx, o, inside)
+		for _, path := range inside {
+			if ignored[path] {
+				now.Outside = append(now.Outside, path)
+			}
+		}
+	}
+	files := fmt.Sprint(now.Files, now.Omitted)
+	if !wrote && s.changesSaid != nil && *s.changesSaid == files {
+		return
+	}
+	if _, err := s.Record(log.KindTurnChanges, now); err == nil {
+		s.changesSaid = &files
+	}
+}
+
 // ErrNoTurnKept is Changed's answer for a task none of whose turns is kept.
 var ErrNoTurnKept = errors.New("none of this task's turns is kept, so what it changed is not known")
 

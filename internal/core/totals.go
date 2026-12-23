@@ -35,22 +35,25 @@ type indexMark struct {
 // held by a resumed session. Open clocks are timestamps in milliseconds, not
 // claims that a process still runs; clients extend them only while it is busy.
 type SessionTotals struct {
-	Through     uint64              `json:"through"`
-	Truncated   bool                `json:"truncated"`
-	Started     bool                `json:"started"`
-	Cost        float64             `json:"cost"`
-	Unpriced    int                 `json:"unpriced"`
-	Estimated   bool                `json:"estimated"`
-	Cache       CacheTotals         `json:"cache"`
-	Speed       SpeedTotals         `json:"speed"`
-	Judge       JudgeTotals         `json:"judge"`
-	Clock       ClockTotals         `json:"clock"`
-	Changes     []log.GuardDecision `json:"changes"`
-	Attachments []log.Attach        `json:"attachments"`
-	Turns       int                 `json:"turns"`
-	Runs        int                 `json:"runs"`
-	LastTurn    *SessionMark        `json:"last_turn,omitempty"`
-	LastRun     *SessionMark        `json:"last_run,omitempty"`
+	Through   uint64              `json:"through"`
+	Truncated bool                `json:"truncated"`
+	Started   bool                `json:"started"`
+	Cost      float64             `json:"cost"`
+	Unpriced  int                 `json:"unpriced"`
+	Estimated bool                `json:"estimated"`
+	Cache     CacheTotals         `json:"cache"`
+	Speed     SpeedTotals         `json:"speed"`
+	Judge     JudgeTotals         `json:"judge"`
+	Clock     ClockTotals         `json:"clock"`
+	Changes   []log.GuardDecision `json:"changes"`
+	// Files is the last turn.changes, its Outside those of every turn: nil
+	// when none was recorded, and what commands changed is not known.
+	Files       *log.TurnChanges `json:"files,omitempty"`
+	Attachments []log.Attach     `json:"attachments"`
+	Turns       int              `json:"turns"`
+	Runs        int              `json:"runs"`
+	LastTurn    *SessionMark     `json:"last_turn,omitempty"`
+	LastRun     *SessionMark     `json:"last_run,omitempty"`
 }
 
 type CacheTotals struct {
@@ -341,6 +344,17 @@ func (t *totalsFold) observe(ev log.Event) {
 		if ev.Decode(&p) == nil && p.Wrote() {
 			t.Changes = slices.DeleteFunc(t.Changes, func(old log.GuardDecision) bool { return old.Path == p.Path })
 			t.Changes = append(t.Changes, p)
+		}
+	}
+	if ev.Kind == log.KindTurnChanges {
+		var p log.TurnChanges
+		if ev.Decode(&p) == nil {
+			var before []string
+			if t.Files != nil {
+				before = t.Files.Outside
+			}
+			p.Outside = withOutside(slices.Clone(before), p)
+			t.Files = &p
 		}
 	}
 	c.Prev = ts

@@ -32,7 +32,7 @@ At the top, three numbers stay put across every tab: what the task has spent so 
 
 Under them are three tabs.
 
-**Changes** lists every file the model wrote, with the diff you approved. Click a file to see it with line numbers. The label says *Approved preview*, and it isn't proof that the write succeeded: approval comes before the write, and the tool result says whether it worked. **History** keeps the previous versions of a file, so you can compare an old version with the file as it is now and **Restore** the one you want. nodwyn keeps a version before it writes, unless git already has the file committed and unchanged.
+**Changes** lists every file the task changed, whether the model wrote it or a command did. Click a file to see its diff with line numbers. **Undo the last turn** puts the folder back as it was before your last message, and a task in a worktree has **Land** beside it. With the work box off and no worktree, nodwyn has nothing to compare the folder with, so the list shows the writes it allowed and says so. **History** keeps the previous versions of a file, so you can compare an old version with the file as it is now and **Restore** the one you want. nodwyn keeps a version before it writes, unless git already has the file committed and unchanged.
 
 Under it, **Documents** lists the PDFs, Word files, spreadsheets and presentations the task read, wrote or was given. **Open** shows one beside the task: a PDF a page at a time, a spreadsheet as a table, the rest as text. nodwyn draws and reads them itself on the computer the task runs on, with nothing else to install, and your phone gets the picture and not the file.
 

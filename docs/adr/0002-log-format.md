@@ -38,7 +38,7 @@ one is added here:
 | About | Kinds |
 |---|---|
 | The session | `session.start`, `.resume`, `.end`, `.title`, `.archive`, `.model`, `.judge`, `.delegates`, `.labels`, `.limits`, `.schedule` |
-| Turns and runs | `turn.end`, `turn.checkpoint`, `turn.snapshot`, `run.state`, `run.turn`, `run.checkpoint`, `schedule.run`, `schedule.skip`, `eval.req`, `eval.result` |
+| Turns and runs | `turn.end`, `turn.checkpoint`, `turn.snapshot`, `turn.changes`, `run.state`, `run.turn`, `run.checkpoint`, `schedule.run`, `schedule.skip`, `eval.req`, `eval.result` |
 | The conversation | `user.msg`, `harness.msg`, `llm.req`, `llm.resp`, `tool.call`, `tool.result`, `attach`, `gate.plan`, `plan.step` |
 | The window | `context.narrow`, `.widen`, `.fold`, `.compact`, `.handover`, `result.fold` |
 | Decisions and changes | `guard.decision`, `approval.change`, `binding.change`, `setting.change`, `redact.event`, `note` |
