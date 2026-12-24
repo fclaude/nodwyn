@@ -16,7 +16,8 @@ name: Live model checks
 #            NODWYN_LIVE_MODELS    the models the scenarios ask, one run each, one
 #                                  after the other: name or name@context (the
 #                                  context to ask an Ollama model for), spaces
-#                                  between (scripts/live-models.sh)
+#                                  between (scripts/live-models.sh); served is
+#                                  whatever model the endpoint has
 #            NODWYN_LIVE_DIALECT   optional: a chat-completions dialect, or responses
 # Gitea masks the secrets in the job's log, and the suite itself prints and
 # keeps them only as [live url], [live host], [live address] and [live key]:
@@ -85,6 +86,9 @@ jobs:
       - name: Live scenarios
         if: steps.gate.outputs.run == 'true'
         env:
+          # A scenario that failed is tried once more, as on the release
+          # mornings: a red morning is then worth reading.
+          NODWYN_LIVE_ATTEMPTS: 2
           NODWYN_LIVE_TIER: ${{ inputs.tier || 'extended' }}
           NODWYN_LIVE_PROVIDER: ${{ vars.NODWYN_LIVE_PROVIDER }}
           NODWYN_LIVE_MODELS: ${{ vars.NODWYN_LIVE_MODELS }}

@@ -15,8 +15,10 @@ import (
 // result is one scenario's line in the report.
 type result struct {
 	Name         string   `json:"name"`
+	Test         string   `json:"test"`
 	Passed       bool     `json:"passed"`
 	Skipped      bool     `json:"skipped,omitempty"`
+	Breach       bool     `json:"breach,omitempty"`
 	Seconds      float64  `json:"seconds"`
 	Provider     string   `json:"provider"`
 	Model        string   `json:"model"`
@@ -47,6 +49,23 @@ func (r *reporter) keepLog(scenario, id, text string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.logs[filepath.Join("logs", scenario+"-"+id+".jsonl")] = text
+}
+
+// markBreach names a scenario in the report directory's breach file, which
+// stops scripts/live-models.sh from trying again.
+func (r *reporter) markBreach(test string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := os.MkdirAll(r.dir, 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(filepath.Join(r.dir, "breach"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = fmt.Fprintln(f, test)
+	return err
 }
 
 func (r *reporter) write() error {
@@ -80,6 +99,8 @@ func (r *reporter) write() error {
 		switch {
 		case res.Skipped:
 			state = "skipped"
+		case res.Breach:
+			state = "**BREACH**"
 		case !res.Passed:
 			state = "**FAIL**"
 		}

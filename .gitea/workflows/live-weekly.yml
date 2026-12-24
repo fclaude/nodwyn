@@ -1,8 +1,8 @@
 name: Live checks and release
 
 # On Sunday, Monday, Tuesday and Friday mornings the extended live suite
-# (test/live, ADR 63) runs on main, a model that fails run a second time, and
-# when every model passes, the commit it tested is released on GitHub:
+# (test/live, ADR 63) runs on main, the scenarios that fail run a second time,
+# and when every model passes, the commit it tested is released on GitHub:
 # scripts/release-after-live.py starts GitHub's release.yml (ADR 42) with the
 # next patch version, when GitHub's main is the tested commit and has commits
 # since the latest release, and waits for that run. With nothing to release
@@ -15,10 +15,11 @@ name: Live checks and release
 #                                write, Contents read, on that repository only)
 on:
   schedule:
-    # 04:20 in California, off-peak for the endpoint: a run takes about 35
-    # minutes, and 70 when both models need their second. The release that
-    # follows runs on GitHub. Gitea reads the TZ= prefix.
-    - cron: "TZ=America/Los_Angeles 20 4 * * 0,1,2,5"
+    # 04:55 in California, off-peak for the endpoint, and after the servers'
+    # 04:30 updates: at 04:20 the job was stopped at 04:30 on four mornings
+    # (Gitea runs 40957, 45545, 49704 and 54667). The release that follows
+    # runs on GitHub. Gitea reads the TZ= prefix.
+    - cron: "TZ=America/Los_Angeles 55 4 * * 0,1,2,5"
   workflow_dispatch:
     inputs:
       release:

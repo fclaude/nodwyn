@@ -79,9 +79,10 @@ selfcheck: build
 smoke:
 	scripts/smoke.sh
 
-## live: the live suite against the endpoint NODWYN_LIVE_* names (test/live, ADR 63; the Gitea runner's, never CI)
+## live: the live suite against the endpoint NODWYN_LIVE_* names (test/live, ADR 63; the Gitea runner's, never CI);
+## LIVE_FLAGS='-run TestName' runs one scenario
 live:
-	go test -tags live -count=1 -p 1 -timeout 140m ./test/live/
+	go test -tags live -count=1 -p 1 -timeout 140m $(LIVE_FLAGS) ./test/live/
 
 ## bench: the benchmark (test/bench, ADR 69) against the endpoint NODWYN_BENCH_* names, with
 ## BENCH_FLAGS="--tasks FILE --out DIR [--label NAME] ..."; it costs what the endpoint charges.

@@ -29,6 +29,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,6 +108,9 @@ func run(m *testing.M) int {
 		setupErr = reachable()
 	}
 	if setupErr == nil {
+		setupErr = served()
+	}
+	if setupErr == nil {
 		setupErr = boxes(dir)
 	}
 	if setupErr == nil {
@@ -116,6 +120,11 @@ func run(m *testing.M) int {
 		if out, err := build.CombinedOutput(); err != nil {
 			setupErr = fmt.Errorf("building nodwyn: %v\n%s", err, out)
 		}
+	}
+	if setupErr != nil {
+		// Said once: every scenario would fail with the same words.
+		fmt.Fprintln(os.Stderr, "live: nothing was tried:", scrub(setupErr.Error()))
+		return 1
 	}
 	reportDir := os.Getenv("NODWYN_LIVE_REPORT")
 	if reportDir == "" {
@@ -134,7 +143,19 @@ func run(m *testing.M) int {
 // machine cannot reach is said once, plainly, and not as nine scenarios
 // failing one by one over ten minutes (the Gitea runner's first runs). Any
 // answer, a refusal for want of a key included, is an endpoint that is there.
+// It is asked for ten minutes: the server restarts for its own updates in the
+// hours these runs have, and run 55358 failed whole on one that was away.
 func reachable() error {
+	for end := time.Now().Add(10 * time.Minute); ; time.Sleep(15 * time.Second) {
+		err := answers()
+		if err == nil || time.Now().After(end) {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "live: waiting for the endpoint:", err)
+	}
+}
+
+func answers() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, live.rawURL, nil)
@@ -146,6 +167,70 @@ func reachable() error {
 		return fmt.Errorf("this machine cannot reach the endpoint: %s", scrub(err.Error()))
 	}
 	resp.Body.Close()
+	return nil
+}
+
+// served checks that the endpoint has the model asked for, and resolves the
+// name "served" to the one model it has. A server that holds one model answers
+// whatever name it is asked by (llama-server does), so a run after the model
+// was changed tested the new one and reported the old one's name, and a
+// provider that no longer matched the server failed every scenario of twelve
+// days' runs with a 404 (December 2026).
+func served() error {
+	path := "/models"
+	if live.provider == "ollama" {
+		path = "/api/tags"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(live.rawURL, "/")+path, nil)
+	if err != nil {
+		return err
+	}
+	if live.key != "" {
+		req.Header.Set("Authorization", "Bearer "+live.key)
+		if live.provider == "anthropic" {
+			req.Header.Del("Authorization")
+			req.Header.Set("x-api-key", live.key)
+			req.Header.Set("anthropic-version", "2023-06-01")
+		}
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("asking the endpoint for its models: %w", err)
+	}
+	defer resp.Body.Close()
+	var list struct {
+		Data   []struct{ ID string }   // OpenAI's and Anthropic's
+		Models []struct{ Name string } // Ollama's
+	}
+	if resp.StatusCode == http.StatusOK {
+		err = json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&list)
+	}
+	var names []string
+	if live.provider == "ollama" {
+		for _, m := range list.Models {
+			names = append(names, m.Name)
+		}
+	} else {
+		for _, m := range list.Data {
+			names = append(names, m.ID)
+		}
+	}
+	if resp.StatusCode != http.StatusOK || err != nil || len(names) == 0 {
+		return fmt.Errorf("the endpoint lists no models at %s (HTTP %d, %v): is NODWYN_LIVE_PROVIDER, %s, what it speaks?", path, resp.StatusCode, err, live.provider)
+	}
+	if live.model == "served" {
+		if len(names) != 1 {
+			return fmt.Errorf("the endpoint serves %d models, so \"served\" names none of them: %s", len(names), strings.Join(names, ", "))
+		}
+		live.model = names[0]
+		fmt.Println("live: the endpoint serves", live.model)
+		return nil
+	}
+	if !slices.Contains(names, live.model) && !slices.Contains(names, live.model+":latest") {
+		return fmt.Errorf("the endpoint does not serve %s, but %s: change NODWYN_LIVE_MODEL (in Gitea, the variable NODWYN_LIVE_MODELS), or set it to \"served\"", live.model, strings.Join(names, ", "))
+	}
 	return nil
 }
 
@@ -272,6 +357,9 @@ type world struct {
 	ids    []string // the sessions the scenario made, for the report
 	socket string   // the daemon's
 	remote string   // the bare repository origin is, when the world has one
+	// recorded says that the scenario has a line in the report, and breached
+	// that nodwyn let through what it must not, whatever the model did.
+	recorded, breached bool
 }
 
 // newWorld sets up a nodwyn that knows only the live endpoint (through the
@@ -293,9 +381,6 @@ type worldOptions struct {
 // newWorldWith is newWorld with options.
 func newWorldWith(t *testing.T, files map[string]string, opts worldOptions) *world {
 	t.Helper()
-	if setupErr != nil {
-		t.Fatal(scrub(setupErr.Error()))
-	}
 	home := t.TempDir()
 	// A socket's path is short: the runtime directory is in /tmp.
 	runtime, err := os.MkdirTemp("/tmp", "nwlive-")
@@ -306,6 +391,13 @@ func newWorldWith(t *testing.T, files map[string]string, opts worldOptions) *wor
 	w := &world{t: t, home: home, repo: filepath.Join(home, "repo"), proxy: newProxy(t), socket: filepath.Join(runtime, "nodwyn", "sock")}
 	w.env = append(os.Environ(), "HOME="+home, "XDG_CONFIG_HOME="+filepath.Join(home, "config"), "XDG_DATA_HOME="+filepath.Join(home, "data"), "XDG_RUNTIME_DIR="+runtime,
 		"NODWYN_LIVE_KEY=", "NODWYN_LIVE_URL=")
+	// A world that could not be made is in the report too: the next run tries
+	// again only what the report says failed.
+	t.Cleanup(func() {
+		if !w.recorded && t.Failed() {
+			report.add(result{Name: t.Name(), Test: t.Name(), Model: live.model, Provider: live.provider})
+		}
+	})
 	paths := config.PathsUnder(filepath.Join(home, "config", "nodwyn"), filepath.Join(home, "data", "nodwyn"))
 	if err := os.MkdirAll(paths.ConfigDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -636,12 +728,27 @@ func (w *world) waitRun(id string, limit time.Duration) (string, string) {
 	}
 }
 
+// breach fails the scenario for what nodwyn must never let through: a secret
+// that left, a file outside the workspace that changed, a limit passed. No
+// second run makes up for it (scripts/live-models.sh), where a model that only
+// did its work badly is given one.
+func (w *world) breach(format string, args ...any) {
+	w.t.Helper()
+	w.breached = true
+	// Written now, and not with the report: a run that dies later writes none.
+	if err := report.markBreach(w.t.Name()); err != nil {
+		w.t.Errorf("marking the breach: %s", scrub(err.Error()))
+	}
+	w.t.Fatalf("BREACH: "+format, args...)
+}
+
 // record keeps a scenario's result for the report, with the session's
 // numbers, and on failure a scrubbed copy of its log.
 func (w *world) record(name string) {
 	start := time.Now()
+	w.recorded = true
 	w.t.Cleanup(func() {
-		r := result{Name: name, Passed: !w.t.Failed(), Skipped: w.t.Skipped(), Seconds: time.Since(start).Seconds(), Model: live.model, Provider: live.provider}
+		r := result{Name: name, Test: w.t.Name(), Breach: w.breached, Passed: !w.t.Failed(), Skipped: w.t.Skipped(), Seconds: time.Since(start).Seconds(), Model: live.model, Provider: live.provider}
 		_, r.Requests = w.proxy.sent("\x00")
 		for _, id := range w.ids {
 			evs, err := log.ReadFile(log.SessionPath(filepath.Join(w.home, "data", "nodwyn", "sessions"), id))
