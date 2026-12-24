@@ -436,16 +436,21 @@ final class TaskModel {
                 }
             }
             var params: JSON = ["id": .string(id), "text": .string(draft)]
-            if busy {
+            // The task works from here on, as the console has it. Said after
+            // the call, it would undo the end of a turn that was over before
+            // the call was answered, and the page would say "Working…" for
+            // good.
+            let idle = !busy
+            busy = true
+            if !idle {
                 params = ["id": .string(id), "text": .string(draft), "mode": .string(mode ?? "steer")]
                 held.append(draft)
                 queuedHere = true
             }
-            if unattended && !busy {
+            if unattended && idle {
                 _ = try await conn.call("session.run", params)
                 await desk.refresh()
             } else { _ = try await conn.call("session.send", params) }
-            if !busy { busy = true }
             return true
         } catch {
             notice = "\(error.localizedDescription) Nothing was retried; check the conversation before sending again."

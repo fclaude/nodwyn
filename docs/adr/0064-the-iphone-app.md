@@ -1,6 +1,6 @@
 # ADR 0064: The iPhone app
 
-- Status: **accepted**, as it stands on 2026-12-22
+- Status: **accepted**, as it stands on 2026-12-23
 - Date: 2026-12-01
 - The full text, with its amendments: `git show 5c98baef:docs/adr/0064-the-iphone-app.md`
 
@@ -21,9 +21,10 @@
 5. **The connection behaves as the console's**, and no request is sent twice.
 6. **It is built and installed outside nodwyn's releases.** The builder's own team signs
    it, and it installs on phones registered with that team. The repository names no
-   team, device or host. CI builds it unsigned and runs its unit tests. A release skips
-   that job. `ios/scripts/phone.sh` drives it end to end in the simulator, against a
-   real daemon and console on the same Mac; a change in `ios/` runs it before it lands.
+   team, device or host. CI builds it unsigned, runs its unit tests and
+   drives it end to end in the simulator, against a real daemon and console on the same
+   Mac (`ios/scripts/phone.sh`). A release skips that job. A change in `ios/` runs both
+   scripts before it lands.
 7. **It signs in with the person's passkey where the console names the app**
    (`--apple-app TEAMID.BUNDLE`) and the app was built for that host. The phone is then
    the person's device, and changes setup after a touch. Elsewhere it only answers.
@@ -35,8 +36,7 @@
    - schedules, kept versions, providers, credentials, connected tools and policy
      files, which are the console's;
    - a console's linked hosts (ADR 54);
-   - Swift checks in `make validate`, and the end-to-end run in CI, whose Macs are
-     often not to be had.
+   - Swift checks in `make validate`, which runs where there is no Mac.
 
 ## Why
 
@@ -56,6 +56,10 @@
   ordinary stack of every entry took over twice as long to take a message at 80
   messages, so the page shows the latest ones.
 
+- **The end-to-end run is in CI's one iPhone job.** It was left to a person, because
+  GitHub's Macs are often not to be had. A step in a job that already has a Mac waits for
+  no other, and nothing else checks the app against a real console.
+
 ## Known limits
 
 - It is a second client to keep in step. A change to an event, a question's answers or
@@ -69,4 +73,5 @@
 
 ## When it changed
 
+- 2026-12-23: CI runs the end-to-end test.
 - 2026-12-19: reviews, attachments, Undo this turn and the unit tests were added.

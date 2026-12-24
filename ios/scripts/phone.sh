@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Drives the iPhone app end to end in the iOS Simulator, as a person does
 # (ios/NodwynPhoneTests): it pairs with an invitation, starts tasks, answers
-# their questions, reviews and undoes a change, loses the console and finds
-# it again, and is revoked. Once its person has signed it in with a passkey it
+# their questions, reviews and undoes a change, stops a task, archives it and
+# brings it back, searches the earlier ones, loses the console and finds it
+# again, and is revoked. Once its person has signed it in with a passkey it
 # starts work that nobody answers too. The sign-in itself is not driven: a
 # simulator holds no passkey for this console, so the run marks the device as
 # signed in, in its own devices.toml.

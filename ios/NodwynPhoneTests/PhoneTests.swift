@@ -4,7 +4,7 @@ import XCTest
 // a real console on this Mac with a scripted model (ios/scripts/phone.sh
 // starts them, and says in the environment where they are). It is one test,
 // since each part needs the state the part before it left: a phone that
-// pairs, works, runs a task by itself, loses the console, and is revoked.
+// pairs, works, puts a task away, runs one by itself, loses the console, and is revoked.
 //
 // A simulator's programs see the Mac's own files, so the test reads the
 // folder the task works in: that an answer did what the screen says is
@@ -36,6 +36,8 @@ final class PhoneTests: XCTestCase {
         addFolder(folder)
         try editAndReview(makefile, before: before)
         try answerFromHome(folder)
+        try putAway(folder)
+        search()
         try runUnattended(folder)
         try reconnect()
         try revoke()
@@ -135,6 +137,57 @@ final class PhoneTests: XCTestCase {
         shows("Written.")
         shoot("denied")
         XCTAssertFalse(FileManager.default.fileExists(atPath: "\(folder)/.git/boats.md"), "the denied note was written")
+        app.buttons["Home"].press(wait)
+    }
+
+    // putAway stops a task that waits, names it, closes it, archives it, and
+    // brings it back from among the archived ones. What it asked to write is
+    // never written. Deleting it is for a device signed in with a passkey.
+    private func putAway(_ folder: String) throws {
+        start("Write a note to kites")
+        shows("Needs your answer")
+        app.buttons["Stop"].press(wait)
+        eventually("the task did not stop") { !self.app.buttons["Stop"].exists && !self.app.staticTexts.saying("Needs your answer").exists }
+        shoot("stopped")
+
+        openMenu("Rename…")
+        let name = app.alerts.textFields.firstMatch
+        XCTAssert(name.comes(wait), "there is nowhere to give the name")
+        name.clear()
+        name.enter("Kites on hold", wait)
+        app.alerts.buttons["Save"].press(wait)
+        shows("Kites on hold")
+        openMenu("Close")
+        openMenu("Archive")
+        app.buttons["Home"].press(wait)
+
+        app.buttons["Tasks"].press(wait)
+        turnOn("Show archived")
+        shoot("archived")
+        app.staticTexts.saying("Kites on hold").press(wait)
+        app.buttons["More"].press(wait)
+        XCTAssert(app.buttons["Bring back"].comes(wait), "an archived task cannot be brought back")
+        XCTAssertFalse(app.buttons["Delete…"].exists, "a phone that was only invited is offered to delete a task")
+        app.buttons["Bring back"].press(wait)
+        app.buttons["Home"].press(wait)
+        app.buttons["Tasks"].press(wait)
+        eventually("the task is still archived") { !self.app.switches.saying("Show archived").exists }
+        shows("Kites on hold")
+        app.buttons["Close"].press(wait)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: "\(folder)/notes/kites.md"), "a stopped task wrote its note")
+    }
+
+    // search finds an earlier task of the folder by a word it was given, and
+    // opens it.
+    private func search() {
+        app.buttons["Tasks"].press(wait)
+        app.buttons["Search"].press(wait)
+        app.fields["Words to find"].enter("boats", wait)
+        app.buttons["Search"].press(wait)
+        shows("1 task ")
+        shoot("search")
+        app.buttons.saying("../.git/boats").press(wait)
+        shows("Written.")
         app.buttons["Home"].press(wait)
     }
 

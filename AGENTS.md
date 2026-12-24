@@ -87,8 +87,8 @@ below are faster for a focused change.
   To look by hand: `make demo` (`go run ./test/browser/demo -seed`) prints a launch URL.
 - **The iPhone app** (`ios/`): `ios/scripts/test.sh` (its unit tests) and
   `ios/scripts/phone.sh`, which drives the built app in a simulator of its
-  own against a daemon and a console on this Mac. Neither is run by
-  `validate`, and CI does not run the second. Extend it to what your change
+  own against a daemon and a console on this Mac. CI's `ios` job runs
+  both, and `validate` neither. Extend the second to what your change
   adds (`ios/NodwynPhoneTests`), and look at its pictures.
 - **The website** (`site/`, or a page the site converts: `docs/*.md`,
   `docs/history/*.md`, the ADRs): `pip install -r site/requirements.txt && python3

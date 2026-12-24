@@ -2,7 +2,8 @@
 
 A native client of the console's bridge (ADR 64): it pairs with a console
 that `nodwyn ui --listen` serves, as a phone's browser would, and shows the
-console's screens. Nothing here is built by `make` or checked by `validate`.
+console's screens. Nothing here is built by `make` or checked by `validate`;
+CI's `ios` job does both.
 
 ## Layout
 
@@ -21,7 +22,8 @@ console's screens. Nothing here is built by `make` or checked by `validate`.
 - `NodwynTests`: the model's unit tests (XCTest): the daemon's records
   read, the transcript drawn from session logs the demo daemon wrote
   (`NodwynTests/Fixtures`), the review and attachment requests checked
-  against `docs/protocol.schema.json`, which the test bundle carries.
+  against `docs/protocol.schema.json`, which the test bundle carries, and
+  sending, against a socket that answers in the order a test gives.
 - `NodwynPhoneTests`: the app driven as a person drives it, against a
   daemon and a console on this Mac.
 - `scripts/build.sh`: the simulator build and the ad hoc package;
@@ -58,10 +60,10 @@ NODWYN_IOS_SIMULATOR="iPhone 17" ios/scripts/test.sh
 
 It builds unsigned and runs `NodwynTests` with `xcodebuild test`, on an
 iPhone simulator already booted or else the first on the newest iOS, which
-it shuts down again afterwards. CI runs `build.sh sim` and this script on
-a macOS runner (the `ios` job in `.github/workflows/ci.yml`); `make validate`
-does not: a change here is checked with this and
-`build.sh sim`. A new fixture is a session log from the demo daemon's data
+it shuts down again afterwards. CI runs `build.sh sim`, this script and
+the one below on a macOS runner (the `ios` job in
+`.github/workflows/ci.yml`); `make validate` does not: a change here is
+checked with them. A new fixture is a session log from the demo daemon's data
 directory (`DIR/data/sessions/*.jsonl` of `go run ./test/browser/demo
 -seed`), after driving a task from the app.
 
@@ -71,20 +73,24 @@ The whole path is tested end to end by
 ios/scripts/phone.sh
 ```
 
-which needs Go besides, and takes about three minutes, most of them the test.
+which needs Go besides, and takes about two minutes, most of them the test.
 It starts a daemon with its work box on, a console that pairs devices and the
 demo's scripted model, all on this Mac with a home of their own, makes a new
 simulator, and drives the app in it: it pairs with an invitation, gives a
 folder by its path, starts tasks, allows and denies what they ask, comments on
-a change and undoes it, starts work nobody answers from a new task and from a
-reply, loses the console and finds it again, starts again
+a change and undoes it, stops a task, names, closes and archives it and brings
+it back, searches the earlier tasks, starts work nobody answers from a new
+task and from a reply, loses the console and finds it again, starts again
 still paired, and is revoked. A simulator holds no passkey, so before the
 unattended part the script marks the phone as signed in with one, in its own
 `devices.toml`: that a passkey signs the app in is not covered. It checks the files the answers were about, not
 only the screens, and that the log records them as `via web:phone`. Pictures
 of each screen land in `build/phone/shots`. It deletes the simulator and stops
-what it started, and touches none of yours. CI does not run it: run it after a
-change here, or to what the console's bridge sends.
+what it started, and touches none of yours. CI runs it on every push to main,
+and keeps the pictures and logs of a failed run as the job's `iphone-app`
+artifact. Run it yourself after a change here, or to what the console's bridge
+sends. It does not drive an attached file, a schedule, the settings, a saved
+credential, or deleting a task, which an invited phone is not offered.
 
 ## Installing it on an iPhone
 
