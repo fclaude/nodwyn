@@ -25,7 +25,9 @@ something works names the run or the check that showed it: what the code
 you wrote should do is not evidence.
 
 **Before calling work done, run `validate`** (the tool where it is offered;
-otherwise `make validate` in a shell) after your last edit (ADR 37). It runs what the list below
+otherwise `make validate` in a shell, or, to spare the machine you work at, a
+push to a `check/...` branch on Gitea when you were asked to push, whose job
+runs it) after your last edit (ADR 37). It runs what the list below
 asks for the files you changed (`gofmt`, `make accept`, the browser checks),
 runs each Go test you added or changed
 against the unchanged code, and checks the house rules a diff can show. Fix what fails, and quote

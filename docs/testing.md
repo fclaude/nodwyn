@@ -17,20 +17,57 @@ release). From the repository root:
 Iteration avoids the runner's fixture-test overhead; the race target runs those
 checks before its full Go suite, so acceptance still validates the runner too.
 
-Before pushing, run `make validate` after the last edit. An iteration pass alone
+Before pushing to `main`, run `make validate` after the last edit, or have the
+Gitea runner run it (below). An iteration pass alone
 is not acceptance. CI still runs `make accept`, with the same
 race gate. There is no automatically installed Git hook: the repository's
 agent instructions establish the before-push rule.
 
 ## Gitea Actions
 
+### Validating a change on the runner
+
+`make validate` takes gigabytes of memory and every core for minutes. To keep
+that off the machine you work at, commit to a branch named `check/...` and push
+it to Gitea:
+
+```sh
+git push origin HEAD:refs/heads/check/my-change
+```
+
+The runner then runs `make validate` on what the branch changes since it left
+`main`, browser checks included, and the rest of the Gitea check after it. The
+summary is in the job's log. A later push to the branch stops the run before
+it. Delete the branch once the change is on `main`.
+
+### What the check runs
+
 Gitea selects `.gitea/workflows` before `.github/workflows`. Its check runs the
 same acceptance gate, release-builder tests, vulnerability scan and portable
-builds as GitHub, and also builds the website. It selects `linux-alpine` by
+builds as GitHub, runs the built program's selfcheck and the console's browser
+checks, and also builds the website. It selects `linux-alpine` by
 default; the Gitea repository Actions variable `NODWYN_LINUX_RUNNER` can select
 another Alpine-based runner. That runner needs Bash, Git, Node, a C compiler,
-Python with `venv` and `pip`, Perl, `desktop-file-validate`, `gio`, and public
+Python with `venv` and `pip`, Perl, `desktop-file-validate`, `gio`,
+`chromium-headless-shell` with a font, tmux, pandoc, tesseract with its English
+data, `pdftotext`, bubblewrap, and public
 HTTPS access. These tools are installed in the runner image ahead of the job.
+Playwright has no browser for Alpine, so the checks run in the distribution's
+(`NODWYN_CHROMIUM`), four at a time (`NODWYN_BROWSER_JOBS`).
+
+A test whose program is missing skips, and the run still passes. The suite
+prints each skip and its reason, and where `NODWYN_TEST_SKIPS` is set, as in
+this check, one it does not name fails the run. The Gitea check names three:
+the two tests that start real containers, which the runner may not, and the
+scenario that needs `systemd-run`. Run those two by hand after a change to
+`internal/container` or the container box, on a machine with rootless podman:
+`NODWYN_CONTAINER_TESTS=1 go test -run 'TestContainedWithPodman|TestContainerBox' ./internal/core`.
+
+No Gitea runner is a Mac. The Seatbelt work box, the Mac app and the iPhone app
+(its unit tests and its end-to-end test) are built or tested only by GitHub's
+macOS jobs and by hand, and the Go tests
+run on a Mac only by hand.
+
 Its jobs must be able to make unprivileged user namespaces and mount their own
 `/proc`, which the work box (ADR 65) is made of: without them every box test
 skips, and the live suite refuses to start.

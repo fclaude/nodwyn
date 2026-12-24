@@ -2,9 +2,11 @@ name: Gitea checks
 
 # Gitea uses this directory in preference to .github/workflows. The optional
 # repository variable NODWYN_LINUX_RUNNER overrides the Alpine runner label.
+# A push to a branch named check/... runs `make validate` on what the branch
+# changes, so that no workstation has to (docs/testing.md).
 on:
   push:
-    branches: [main]
+    branches: [main, 'check/**']
   pull_request:
   workflow_dispatch:
 
@@ -13,7 +15,7 @@ permissions:
 
 concurrency:
   group: gitea-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -24,10 +26,24 @@ jobs:
       GOMEMLIMIT: 1GiB
       # Tool archives carry build-machine owners, which the runner cannot set.
       TAR_OPTIONS: --no-same-owner
+      # The only tests that may skip here: the runner has no systemd and may
+      # start no containers. Any other skip is a program missing from its image.
+      NODWYN_TEST_SKIPS: >-
+        TestContainedWithPodman
+        TestContainerBox
+        TestScenariosInTheBox/029-systemd-run-is-out-of-reach
+      # The browser of the image, for the tests of a task's browser and, in
+      # validate, the console's checks.
+      RAULI_CHROME: /usr/bin/chromium-headless-shell
+      NODWYN_CHROMIUM: /usr/bin/chromium-headless-shell
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # validate compares a branch with where it left main, so it needs
+          # the whole history (0), which an expression takes for false: it can
+          # only be what is left when the condition fails.
+          fetch-depth: ${{ !startsWith(github.ref, 'refs/heads/check/') && 1 || 0 }}
       - name: Prepare runner tools
         run: |
           mkdir -p "${GOTMPDIR:-$RUNNER_TEMP}" "${TMPDIR:-$RUNNER_TEMP}" "$RUNNER_TEMP"
@@ -35,6 +51,7 @@ jobs:
           command -v perl
           command -v desktop-file-validate
           command -v gio
+          command -v "$NODWYN_CHROMIUM"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           # The exact Go named by go.mod's toolchain line (ADR 33).
@@ -42,7 +59,16 @@ jobs:
           # Host jobs reuse local Go caches; archive restore cannot overwrite
           # read-only module files with the runner's dropped capabilities.
           cache: false
+      - name: What validate compares with, and Playwright for its browser checks
+        if: ${{ startsWith(github.ref, 'refs/heads/check/') }}
+        # Without main, validate finds nothing changed and passes having run
+        # nothing (Gitea run 57165).
+        run: |
+          git merge-base HEAD refs/remotes/origin/main
+          cd test/browser && npm ci --no-audit --no-fund
       - name: Acceptance checks
+        env:
+          CHECKS: ${{ startsWith(github.ref, 'refs/heads/check/') && 'validate' || 'accept' }}
         run: |
           # Each job owns its test logs; on failure print their tails before
           # removing them, rather than exposing a previous job's scratch files.
@@ -76,13 +102,16 @@ jobs:
           quota = cpu_quota()
           if quota is not None:
               os.sched_setaffinity(0, cpus[:quota])
-          print(f'make accept on {len(os.sched_getaffinity(0))} of {len(cpus)} CPUs', flush=True)
+          checks = os.environ['CHECKS']
+          print(f'make {checks} on {len(os.sched_getaffinity(0))} of {len(cpus)} CPUs', flush=True)
           jobs = memory_jobs()
+          # validate runs the browser checks beside the suite, in the same memory.
+          os.environ['NODWYN_BROWSER_JOBS'] = '2'
           if jobs is not None:
               os.environ['NODWYN_TEST_JOBS'] = str(jobs)
               print(f'memory limit allows {jobs} concurrent shards', flush=True)
           os.environ.pop('GOMAXPROCS', None)
-          os.execlp('make', 'make', 'accept', 'GO_TEST_FLAGS=-count=1')
+          os.execlp('make', 'make', checks, 'GO_TEST_FLAGS=-count=1')
           PY
           result=$?
           set -e
@@ -94,6 +123,8 @@ jobs:
             done
           fi
           exit "$result"
+      - name: The built program proves itself
+        run: make selfcheck
       - name: Release builder checks
         run: python3 -B -m unittest discover -s test/release -v
       - name: Known vulnerabilities
@@ -119,3 +150,32 @@ jobs:
           "$site_venv/bin/python" site/build.py
       - name: Check source stayed clean
         run: test -z "$(git status --porcelain)"
+
+  browser:
+    # A check/ branch runs these inside validate.
+    if: ${{ !startsWith(github.ref, 'refs/heads/check/') }}
+    runs-on: ${{ vars.NODWYN_LINUX_RUNNER || 'linux-alpine' }}
+    timeout-minutes: 20
+    env:
+      GOMEMLIMIT: 1GiB
+      TAR_OPTIONS: --no-same-owner
+      # Playwright has no browser for Alpine: the checks run in the image's.
+      NODWYN_CHROMIUM: /usr/bin/chromium-headless-shell
+      # Four at a time took 3.1 GiB of the runner's 8.
+      NODWYN_BROWSER_JOBS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare runner tools
+        run: |
+          mkdir -p "${GOTMPDIR:-$RUNNER_TEMP}" "${TMPDIR:-$RUNNER_TEMP}" "$RUNNER_TEMP"
+          command -v "$NODWYN_CHROMIUM"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Browser checks
+        run: |
+          (cd test/browser && npm ci --no-audit --no-fund)
+          make browser

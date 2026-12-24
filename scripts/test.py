@@ -80,6 +80,55 @@ def check_worker(names, text):
             for status in ("PASS", "SKIP", "FAIL")}
 
 
+def skips(text):
+    """The skipped tests of a log, each with the reason it gave.
+
+    A subtest's line is indented, and a package run with -json names the test
+    in each event, where the lines of several packages interleave."""
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("{"):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if event.get("Action") == "output":
+                key = (event.get("Package"), event.get("Test"))
+                lines += [(key, said) for said in event.get("Output", "").splitlines()]
+        else:
+            lines.append((None, line))
+    found, reason, speaker = {}, {}, {}
+    for key, line in lines:
+        named = SPEAKER.match(line)
+        if named:
+            speaker[key] = named[1]
+            if re.match(r"\s*--- SKIP: ", line):
+                found[named[1]] = reason.get((key, named[1]), "no reason given")
+        elif re.match(r"\s+\S+\.go:\d+: ", line):
+            reason[key, speaker.get(key)] = line.strip().split(": ", 1)[1]
+    return found
+
+
+def report_skips(skipped, expected):
+    """Prints what was skipped, and fails for one that was not expected.
+
+    A test skips where a program it needs is missing, and a run that passes
+    says nothing about it: the Gitea runner had no tmux, tesseract, pandoc or
+    browser, and what those tests check was never run there. expected is
+    NODWYN_TEST_SKIPS, the tests that may skip, separated by spaces; without
+    it every skip is only printed, since a person's machine lacks what it
+    lacks."""
+    for name, reason in sorted(skipped.items()):
+        print("make test: skipped " + name + ": " + reason, flush=True)
+    if expected is None:
+        return
+    allowed = expected.split()
+    surprise = sorted(name for name in skipped
+                      if not any(name == a or name.startswith(a + "/") for a in allowed))
+    if surprise:
+        raise ValueError("skipped here, and not in NODWYN_TEST_SKIPS: " + ", ".join(surprise))
+
+
 def failures(text, keep=40):
     """The failed tests of a log and what each said, or how it panicked.
 
@@ -527,9 +576,10 @@ def run_suite(root, supervisor, env, profile, cpu_count, weights, race=False):
                 time.sleep(.1)
             jobs.append((supervisor.start(label + "-" + str(i), command, cwd, child_env), group))
     (supervisor.directory / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    results = {}
+    results, skipped = {}, {}
     for job, names in jobs:
         text = supervisor.wait(job)
+        skipped.update(skips(text))
         if names is not None:
             results[job["label"]] = check_worker(names, text)
         else:
@@ -539,6 +589,7 @@ def run_suite(root, supervisor, env, profile, cpu_count, weights, race=False):
                 raise ValueError("other-package inventory mismatch or failure")
             results[job["label"]] = {"packages": len(completed)}
     (supervisor.directory / "results.json").write_text(json.dumps(results, indent=2) + "\n")
+    report_skips(skipped, env.get("NODWYN_TEST_SKIPS"))
     return sum(len(p["tests"]) for p in manifest["packages"].values()), len(packages)
 
 

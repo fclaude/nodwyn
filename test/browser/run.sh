@@ -17,6 +17,13 @@
 # and otherwise says so and runs nothing, since a person's machine may lack
 # it. Validate and CI run Chromium alone. The other checks need
 # Chromium (remote maps a host name with one of its flags).
+#
+#   NODWYN_CHROMIUM=/usr/bin/chromium test/browser/run.sh   # the system's Chromium
+#   NODWYN_BROWSER_JOBS=6 test/browser/run.sh               # at most six at a time
+#
+# Playwright has no Chromium for Alpine, which the Gitea runner is, so there
+# the checks run in the distribution's; and thirty browsers at once do not
+# fit in that runner's memory.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -39,7 +46,12 @@ command -v node >/dev/null || {
 	exit 1
 }
 [ -d "$here/node_modules/playwright" ] || (cd "$here" && npm install --silent)
-if ! (cd "$here" && E=$engine node -e 'process.exit(require("fs").existsSync(require("playwright")[process.env.E].executablePath()) ? 0 : 1)'); then
+if [ "$engine" = chromium ] && [ -n "${NODWYN_CHROMIUM:-}" ]; then
+	[ -x "$NODWYN_CHROMIUM" ] || {
+		echo "run.sh: NODWYN_CHROMIUM is $NODWYN_CHROMIUM, which is not a program" >&2
+		exit 1
+	}
+elif ! (cd "$here" && E=$engine node -e 'process.exit(require("fs").existsSync(require("playwright")[process.env.E].executablePath()) ? 0 : 1)'); then
 	if [ "$engine" = webkit ]; then
 		echo "run.sh: Playwright's WebKit is not installed, so nothing ran in it (cd test/browser && npx playwright install webkit)"
 		exit 0
@@ -49,12 +61,18 @@ if ! (cd "$here" && E=$engine node -e 'process.exit(require("fs").existsSync(req
 fi
 (cd "$root" && go build -o "$out/nodwyn" ./cmd/nodwyn && go build -o "$out/demo" ./test/browser/demo)
 read -r -a checks <<<"${*:-$all}"
-declare -A group took code
+jobs=${NODWYN_BROWSER_JOBS:-${#checks[@]}}
+[[ $jobs =~ ^[1-9][0-9]*$ ]] || {
+	echo "run.sh: NODWYN_BROWSER_JOBS is $jobs; it is how many checks run at a time" >&2
+	exit 2
+}
+declare -A group=() took=() code=()
 stop() {
 	for pid in "${group[@]}"; do kill -KILL -- "-$pid" 2>/dev/null || true; done
 }
 trap 'stop; exit 130' INT TERM
-for check in "${checks[@]}"; do
+start() {
+	local check=$1
 	rm -rf "${out:?}/$check"
 	mkdir -p "$out/$check"
 	# timeout leads a process group of its own, which the check's demo and
@@ -64,12 +82,17 @@ for check in "${checks[@]}"; do
 	(cd "$here" && DEMO="$out/demo" NODWYN="$out/nodwyn" BROWSER="$engine" exec timeout 180 node "checks/$check.js" "$out/$check" >"$out/$check.log" 2>&1) &
 	group[$check]=$!
 	took[$check]=$EPOCHREALTIME
-done
+}
 # Each check's log is printed once it and every check before it have
 # ended, so the output reads in the order the checks were named.
 status=0
 next=0
+started=0
 while [ "$next" -lt "${#checks[@]}" ]; do
+	while [ "$started" -lt "${#checks[@]}" ] && [ "${#group[@]}" -lt "$jobs" ]; do
+		start "${checks[$started]}"
+		started=$((started + 1))
+	done
 	if wait -n -p ended "${group[@]}"; then rc=0; else rc=$?; fi
 	for check in "${!group[@]}"; do
 		if [ "${group[$check]}" = "$ended" ]; then

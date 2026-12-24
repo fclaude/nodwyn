@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -89,7 +91,7 @@ class RunnerTests(unittest.TestCase):
                         FAKE_ROOT=str(self.repo), FAKE_EVENTS=str(self.events), TMPDIR=str(self.root),
                         NODWYN_TEST_RAM="off")
         for key in ["GOFLAGS", "GOMAXPROCS", "GOOS", "GOARCH", "NODWYN_TEST_MODE",
-                    "NODWYN_TEST_JOBS", "NODWYN_TEST_PROGRESS"]:
+                    "NODWYN_TEST_JOBS", "NODWYN_TEST_PROGRESS", "NODWYN_TEST_SKIPS"]:
             self.env.pop(key, None)
 
     def run_command(self, *args, mode=""):
@@ -303,8 +305,10 @@ class RunnerTests(unittest.TestCase):
         directory.mkdir()
         supervisor = runner.Supervisor(directory)
         try:
-            runner.run_suite(self.repo, supervisor, dict(self.env, FAKE_MODE="slow-workers"),
-                             runner.profile_name(), cpu_count, {})
+            # The fixtures' skipped test, said here, would read as one of ours.
+            with contextlib.redirect_stdout(io.StringIO()):
+                runner.run_suite(self.repo, supervisor, dict(self.env, FAKE_MODE="slow-workers"),
+                                 runner.profile_name(), cpu_count, {})
         finally:
             supervisor.close()
         live = set()
@@ -349,6 +353,32 @@ class RunnerTests(unittest.TestCase):
             runner.check_worker(["TestOne"], "--- PASS: TestOne (0.1s)\n--- PASS: TestOne (0.1s)\n")
         with self.assertRaises(ValueError):
             runner.check_worker(["TestOne"], "--- FAIL: TestOne (0.1s)\n")
+
+    def test_a_skip_is_reported_with_its_reason(self):
+        self.assertEqual(runner.skips(
+            "=== RUN   TestOne\n    one_test.go:3: tmux is not installed\n--- SKIP: TestOne (0.00s)\n"
+            "=== RUN   TestTwo\n=== RUN   TestTwo/a\n    two_test.go:9: no box: none\n"
+            "--- PASS: TestTwo (0.1s)\n    --- SKIP: TestTwo/a (0.00s)\n"),
+            {"TestOne": "tmux is not installed", "TestTwo/a": "no box: none"})
+
+    def test_a_skip_is_found_in_interleaved_packages(self):
+        def said(package, test, output):
+            return json.dumps({"Action": "output", "Package": package, "Test": test, "Output": output})
+        self.assertEqual(runner.skips("\n".join([
+            said("a", "TestA", "=== RUN   TestA\n"), said("b", "TestB", "=== RUN   TestB\n"),
+            said("a", "TestA", "    a_test.go:1: pandoc is not installed\n"),
+            said("b", "TestB", "--- PASS: TestB (0.00s)\n"), said("a", "TestA", "--- SKIP: TestA (0.00s)\n")])),
+            {"TestA": "pandoc is not installed"})
+
+    def test_only_an_expected_skip_passes_where_skips_are_named(self):
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            runner.report_skips({"TestOne": "why"}, None)
+            runner.report_skips({"TestOne": "why", "TestTwo/a": "why"}, "TestTwo TestOne")
+            with self.assertRaisesRegex(ValueError, "TestOne"):
+                runner.report_skips({"TestOne": "why"}, "")
+            with self.assertRaisesRegex(ValueError, "TestTwoMore"):
+                runner.report_skips({"TestTwoMore": "why"}, "TestTwo")
+        self.assertIn("skipped TestOne: why", said.getvalue())
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # ADR 0037: Work on nodwyn is validated before it is called done
 
-- Status: **accepted**, as it stands on 2026-12-22
+- Status: **accepted**, as it stands on 2026-12-23
 - Date: 2026-10-03
 - The full text, with its amendments:
   `git show 5c98baef:docs/adr/0037-validate-before-done.md`
@@ -35,6 +35,11 @@ This is about work on this repository, not about what nodwyn does elsewhere.
   errors are dropped.
 - **Each command leads its own process group**, writes to a file and has a time limit.
   The group is stopped when the command ends or validate is interrupted.
+- **It can run on the Gitea runner.** A branch named `check/...` pushed there is
+  validated by the runner, so the machine a person works at does not have to. The
+  summary in that job's log counts as a run here does.
+- **A test that skips is not one that passed.** The suite prints every skip, and the
+  Gitea check fails on one its workflow does not name.
 - **`make check`** is the quick gate between edits: build, `gofmt`, `go vet` and the
   changed packages' tests, without the race detector. It replaces none of the above.
 - **A session here is reminded**, by `.nodwyn/init.scm`:
@@ -62,6 +67,10 @@ This is about work on this repository, not about what nodwyn does elsewhere.
 - Browser checks run for almost any host change because most of them start the real
   daemon. A map from check to package would go stale, and the whole suite takes about 30
   seconds.
+- Full runs on a workstation took its memory from everything else on it, and could take
+  the session that started them down too.
+- The runner's image had no browser, tmux, tesseract, pandoc or bubblewrap. Twelve
+  tests and scenarios skipped there at every push, and nothing said so.
 - A removed test must be explained: `make accept` simply ran a smaller suite and passed.
 - Contents are compared, and not git's status, because a turn that only committed what
   had been validated was told to validate again at least ten times.
@@ -104,3 +113,5 @@ This is about work on this repository, not about what nodwyn does elsewhere.
 - 2026-10-18: the reminder names what the model can run, and validation through the
   shell counts.
 - 2026-12-19: the source catalogue is gone, and `make check` exists.
+- 2026-12-23: a `check/` branch is validated on the Gitea runner, and an unexpected
+  skip fails there.

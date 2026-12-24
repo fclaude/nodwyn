@@ -122,7 +122,9 @@ function freePort() {
 }
 
 async function launch(options) {
-  const browser = await engine.launch(options);
+  // The system's Chromium where Playwright has none (run.sh).
+  const system = engine === chromium && process.env.NODWYN_CHROMIUM;
+  const browser = await engine.launch(system ? { ...options, executablePath: system } : options);
   browsers.push(browser);
   return browser;
 }

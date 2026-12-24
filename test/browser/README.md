@@ -42,6 +42,10 @@ long it took.
 | `retrieval` | A task whose model searches the repository, the conversation and earlier tasks, recalls an event and brings the index up to date: what the transcript says of each, the task's Workspace tab, and Workspaces' line for the index with its Forget, and earlier tasks turned on there showing in the task |
 | `conversation-search` | Search over fixture logs in the console: a hit opens its old run and pages only that turn, with no model request or session resume, a legacy credential in a snippet is redacted, and markup in one stays text |
 
+`NODWYN_CHROMIUM=PATH` runs the checks in that Chromium and not Playwright's,
+which has none for Alpine, and `NODWYN_BROWSER_JOBS=N` runs at most N at a time,
+for a machine with little memory. The Gitea runner sets both.
+
 `nodwyn app` opens a WebKit window (WebKitGTK, WKWebView), and Chromium lays
 out and styles some things differently: `BROWSER=webkit bash run.sh` runs
 `screens`, `approve` and `tasks` in Playwright's WebKit, with screenshots
