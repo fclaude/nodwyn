@@ -3,7 +3,7 @@
 A native client of the console's bridge (ADR 64): it pairs with a console
 that `nodwyn ui --listen` serves, as a phone's browser would, and shows the
 console's screens. Nothing here is built by `make` or checked by `validate`;
-CI's `ios` job does both.
+GitHub's `mac.yml` does both when it has a Mac.
 
 ## Layout
 
@@ -60,10 +60,10 @@ NODWYN_IOS_SIMULATOR="iPhone 17" ios/scripts/test.sh
 
 It builds unsigned and runs `NodwynTests` with `xcodebuild test`, on an
 iPhone simulator already booted or else the first on the newest iOS, which
-it shuts down again afterwards. CI runs `build.sh sim`, this script and
+it shuts down again afterwards. GitHub runs `build.sh sim`, this script and
 the one below on a macOS runner (the `ios` job in
-`.github/workflows/ci.yml`); `make validate` does not: a change here is
-checked with them. A new fixture is a session log from the demo daemon's data
+`.github/workflows/mac.yml`), when it has one to give; `make validate` does
+not: a change here is checked with them. A new fixture is a session log from the demo daemon's data
 directory (`DIR/data/sessions/*.jsonl` of `go run ./test/browser/demo
 -seed`), after driving a task from the app.
 
@@ -86,7 +86,7 @@ unattended part the script marks the phone as signed in with one, in its own
 `devices.toml`: that a passkey signs the app in is not covered. It checks the files the answers were about, not
 only the screens, and that the log records them as `via web:phone`. Pictures
 of each screen land in `build/phone/shots`. It deletes the simulator and stops
-what it started, and touches none of yours. CI runs it on every push to main,
+what it started, and touches none of yours. `mac.yml` runs it on a push to main,
 and keeps the pictures and logs of a failed run as the job's `iphone-app`
 artifact. Run it yourself after a change here, or to what the console's bridge
 sends. It does not drive an attached file, a schedule, the settings, a saved

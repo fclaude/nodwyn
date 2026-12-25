@@ -1,6 +1,6 @@
 # ADR 0042: GitHub releases distribute the binaries, the apps and the books
 
-- Status: **accepted**, as it stands on 2026-12-22 (releases were on Gitea until
+- Status: **accepted**, as it stands on 2026-12-24 (releases were on Gitea until
   2026-10-23)
 - Date: 2026-10-05
 - The full text, with its amendments: `git show 5c98baef:docs/adr/0042-gitea-releases.md`
@@ -35,8 +35,13 @@ app's Apple silicon half prints its version on a macOS runner.
 - Whoever can commit can change the workflow, so a pull request must not gain release
   authority: publishing runs only on `main`, after the checks.
 - The macOS app is a release file because, without it, Homebrew wrapped the portable
-  binary in a script: it opened the browser and had a blank icon. `ci.yml` builds
-  the app on every push, so a broken recipe is found before a release.
+  binary in a script: it opened the browser and had a blank icon. `mac.yml` builds
+  the app on a push, when GitHub has a Mac, so a broken recipe is usually found before a
+  release.
+- The checks on a Mac are a workflow of their own, `mac.yml`, which nothing waits for.
+  GitHub often has no Mac to give and cancels the job after fifteen minutes, so `ci.yml`
+  failed with nothing wrong, and a release needed a Mac to check the app and then
+  another to build it. It now needs the one that builds the file it publishes.
 
 ## Tried and dropped
 
@@ -63,3 +68,4 @@ app's Apple silicon half prints its version on a macOS runner.
 - 2026-10-23: releases moved to GitHub.
 - 2026-10-30: the macOS app became a release file.
 - 2026-12-19: the source catalogue was deleted.
+- 2026-12-24: the Mac checks left `ci.yml`.

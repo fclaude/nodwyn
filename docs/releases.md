@@ -52,25 +52,29 @@ evidence that the Windows-browser flow has passed.
 ## How a release is made
 
 `ci.yml` runs on every push to `main` and every pull request: the acceptance
-checks, the release builder's tests, `govulncheck`, the four portable builds,
-the macOS app on a macOS runner (`scripts/app-macos.sh`, which also runs the
-built app's `nodwyn version`), the browser checks, and the iPhone app's
-simulator build and unit tests on another (`ios/scripts/build.sh sim`,
-`ios/scripts/test.sh`, unsigned). It has no write permission. The iPhone app
-is not released (ADR 64), so a release skips that job.
+checks, the release builder's tests, `govulncheck`, the four portable builds
+and the browser checks. It has no write permission.
+
+`mac.yml` runs on the same events and checks what needs a Mac: the macOS app
+(`scripts/app-macos.sh`, which also runs the built app's `nodwyn version`), and
+the iPhone app's simulator build, unit tests and end-to-end test
+(`ios/scripts/build.sh sim`, `test.sh`, `phone.sh`, unsigned). It is optional:
+GitHub often has no Mac free, and cancels a job that waited fifteen minutes for
+one. Neither `ci.yml` nor a release waits for it. Read its result when it has
+one, and run it again from the Actions tab when a change needs it.
 
 `release.yml` is started by hand from the Actions tab, on `main`, with a
-version such as `v0.1.0`. It runs `ci.yml` first. A macOS runner then builds
-the app with `scripts/app-macos.sh`, the full commit as what `nodwyn version`
-prints and the release's number as the version Finder shows, and runs the
-Apple Silicon half. The Linux runner builds the rest with
-`scripts/release.py build`, which takes the app only whole, universal, built
-from this commit and numbered as this release, which refuses tracked changes and an output
-directory that isn't empty, archives the source commit into scratch, builds the
-binaries with that commit as their version, runs the Linux amd64 selfcheck and
-builds both books from their LaTeX sources. Archive ownership and timestamps are
-fixed, and `SOURCE_DATE_EPOCH` comes from the commit. That doesn't promise
-identical output across Go or TeX versions.
+version such as `v0.1.0`. It runs `ci.yml` first. A macOS runner, the one a
+release cannot do without, then builds the app with `scripts/app-macos.sh`, the
+full commit as what `nodwyn version` prints and the release's number as the
+version Finder shows, and runs the Apple Silicon half. The Linux runner builds
+the rest with `scripts/release.py build`, which takes the app only whole,
+universal, built from this commit and numbered as this release, which refuses
+tracked changes and an output directory that isn't empty, archives the source
+commit into scratch, builds the binaries with that commit as their version,
+runs the Linux amd64 selfcheck and builds both books from their LaTeX sources.
+Archive ownership and timestamps are fixed, and `SOURCE_DATE_EPOCH` comes from
+the commit. That doesn't promise identical output across Go or TeX versions.
 
 The workflow uploads the ten files to a draft release, downloads them again,
 and runs `scripts/release.py verify`: the draft has those files and no others,
