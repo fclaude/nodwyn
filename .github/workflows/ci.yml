@@ -112,7 +112,9 @@ jobs:
   ios:
     if: github.workflow == 'ci'
     runs-on: macos-15
-    timeout-minutes: 30
+    # It took 21 minutes on a slow Mac, most of them building and starting
+    # simulators (run 51690147801).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
