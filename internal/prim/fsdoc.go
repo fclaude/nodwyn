@@ -27,7 +27,7 @@ func behind(abs string) string {
 // readDocumentText is what fs-read returns for a document: a line saying
 // what it is and how many lines its text has, and the text, whole or the
 // range asked for.
-func readDocumentText(c *scheme.Call, o Options, abs string) (string, error) {
+func readDocumentText(c *scheme.Call, o Options, abs string, reader *extract.Reader) (string, error) {
 	start, count, ranged, err := readRange(c)
 	if err != nil {
 		return "", err
@@ -41,7 +41,7 @@ func readDocumentText(c *scheme.Call, o Options, abs string) (string, error) {
 	if !searching || mode == "ocr" {
 		ocr = OCR(o)
 	}
-	r, err := extract.FileOCR(c.Ctx, file, filepath.Base(file), ocr)
+	r, err := reader.FileOCR(c.Ctx, file, filepath.Base(file), ocr)
 	if err != nil {
 		return "", documentError(c.Args[0].S, err, ocr != nil)
 	}

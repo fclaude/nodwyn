@@ -38,6 +38,7 @@ func resolve(pin guard.RepoPin, c *scheme.Call, i int) (string, error) {
 const readRangeLines = 200
 
 func fsRead(o Options, pin guard.RepoPin) *scheme.Prim {
+	reader := new(extract.Reader)
 	doc := "Read a UTF-8 text file inside the repository, or the text of a PDF, .docx, .xlsx or .pptx. Without start, returns the whole file. With start (a 1-based line number) and count (default 200), returns a header [lines A-B of N] and those lines exactly as in the file, without line numbers. Read files over about 18 KB in ranges: a whole read that large is shortened in your context. index-grep gives line numbers to start from."
 	params := []scheme.Param{
 		{Name: "path", Type: "string", Doc: "path relative to the repository root", Role: "path"},
@@ -65,7 +66,7 @@ func fsRead(o Options, pin guard.RepoPin) *scheme.Prim {
 				return scheme.Value{}, fmt.Errorf("%s is a directory (use fs-list)", c.Args[0].S)
 			}
 			if extract.IsDocument(behind(abs)) {
-				text, err := readDocumentText(c, o, abs)
+				text, err := readDocumentText(c, o, abs, reader)
 				if err != nil {
 					return scheme.Value{}, err
 				}

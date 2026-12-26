@@ -122,9 +122,20 @@ func File(ctx context.Context, path, name string) (Result, error) {
 	return FileOCR(ctx, path, name, nil)
 }
 
-// FileOCR is File, with the pages of a PDF that are pictures read by ocr when
-// it is not nil.
+// Reader identifies one session's document reader. The non-zero size gives
+// each reader a distinct address without keeping its work box or OCR closure
+// alive in the shared, bounded cache.
+type Reader struct{ _ byte }
+
+// FileOCR reads a file once. A caller reading ranges with the same OCR
+// settings can reuse a Reader instead.
 func FileOCR(ctx context.Context, path, name string, ocr OCR) (Result, error) {
+	return new(Reader).FileOCR(ctx, path, name, ocr)
+}
+
+// FileOCR is File, with the pages of a PDF that are pictures read by ocr when
+// it is not nil. Use a different Reader for each OCR configuration.
+func (reader *Reader) FileOCR(ctx context.Context, path, name string, ocr OCR) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
@@ -140,7 +151,7 @@ func FileOCR(ctx context.Context, path, name string, ocr OCR) (Result, error) {
 		return Result{}, err
 	}
 	if Kind(name) != "" {
-		return readDocument(ctx, raw, ext, ocr)
+		return readDocument(ctx, raw, ext, ocr, reader)
 	}
 	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	if !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
@@ -154,7 +165,7 @@ func Bytes(ctx context.Context, raw []byte, name string) (Result, error) {
 	if Kind(name) == "" {
 		return Result{}, fmt.Errorf("%w: %s", ErrUnsupported, name)
 	}
-	return readDocument(ctx, raw, strings.ToLower(filepath.Ext(name)), nil)
+	return readDocument(ctx, raw, strings.ToLower(filepath.Ext(name)), nil, nil)
 }
 
 // Read reads the regular file at path whole, at most MaxInput of it.
@@ -183,8 +194,8 @@ func Read(path, name string) ([]byte, error) {
 
 // recent keeps the text of the documents read last, by their content, since
 // a long one is read a range at a time and each range would read it all
-// again. What a document's bytes are decides, never its name or its time, so
-// what is given is always this file's text.
+// again. Only the reader that ran OCR may reuse its answer. Even an empty
+// or failed scan can affect the text of a mixed document.
 var recent struct {
 	sync.Mutex
 	kept []keptText
@@ -192,19 +203,25 @@ var recent struct {
 
 type keptText struct {
 	sum    [sha256.Size]byte
+	reader *Reader
 	result Result
 }
 
 const recentTexts = 3
 
-func readDocument(ctx context.Context, raw []byte, ext string, ocr OCR) (Result, error) {
+func readDocument(ctx context.Context, raw []byte, ext string, ocr OCR, reader *Reader) (Result, error) {
+	if ext != ".pdf" || ocr == nil {
+		reader = nil // Embedded text depends only on the document.
+	} else if reader == nil {
+		reader = new(Reader) // A one-off OCR call must never hit the text-only cache.
+	}
 	h := sha256.New()
-	fmt.Fprintf(h, "%s %v\n", ext, ocr != nil)
+	fmt.Fprintln(h, ext)
 	h.Write(raw)
 	sum := [sha256.Size]byte(h.Sum(nil))
 	recent.Lock()
 	for _, k := range recent.kept {
-		if k.sum == sum {
+		if k.sum == sum && k.reader == reader {
 			recent.Unlock()
 			return k.result, nil
 		}
@@ -222,7 +239,7 @@ func readDocument(ctx context.Context, raw []byte, ext string, ocr OCR) (Result,
 	}
 	recent.Lock()
 	defer recent.Unlock()
-	recent.kept = append(recent.kept, keptText{sum, r})
+	recent.kept = append(recent.kept, keptText{sum, reader, r})
 	if n := len(recent.kept) - recentTexts; n > 0 {
 		recent.kept = append([]keptText(nil), recent.kept[n:]...)
 	}

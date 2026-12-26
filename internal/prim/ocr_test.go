@@ -75,6 +75,28 @@ func TestAScanInTheFolderIsReadByTesseract(t *testing.T) {
 	}
 }
 
+// Searching a scan can warm the range cache. Another reader of the very
+// same PDF may have a different program, language or work box.
+func TestScanTextBelongsToTheReaderThatRanOCR(t *testing.T) {
+	prepareSearchPDF(t)
+	scan := document.PDF(nil, nil)
+	for _, word := range []string{"North", "South"} {
+		program, dir := fakeTesseract(t, "echo "+word)
+		h := ocrHarness(t, program)
+		must.WriteFile(t, filepath.Join(h.root, "scan.pdf"), scan, 0o644)
+		got := grepResult(t, h.mustEval(t, `(index-grep "scan.pdf" "North|South")`))
+		if len(got.Matches) != 2 || got.Matches[0].Text != word {
+			t.Fatalf("want %q from this reader, got %+v", word, got.Matches)
+		}
+		if text := h.mustEval(t, `(fs-read "scan.pdf" 3 1)`).S; !strings.Contains(text, word) {
+			t.Fatalf("range: %q", text)
+		}
+		if n := strings.Count(read(t, dir, "argv"), "stdin stdout"); n != 2 {
+			t.Fatalf("read the two pages %d times in all", n)
+		}
+	}
+}
+
 // Without tesseract, or when it finds nothing or fails, the answer says so
 // and what would help.
 func TestAScanThatIsNotReadSaysWhy(t *testing.T) {
