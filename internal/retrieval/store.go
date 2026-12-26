@@ -28,6 +28,10 @@ type FileState struct {
 	MTime int64  `json:"mtime_ns"`
 	Inode uint64 `json:"inode"`
 	Hash  string `json:"hash"`
+	// Document ranges depend on whether the search read scans. Their
+	// extracted length, rather than their compressed size, counts here.
+	Document  string `json:"document,omitempty"`
+	TextBytes int64  `json:"text_bytes,omitempty"`
 }
 
 // Manifest is one working tree's index: its root, its files by their path

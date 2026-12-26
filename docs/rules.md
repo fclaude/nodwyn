@@ -18,6 +18,10 @@ the computer or cannot be taken back.
   operating-system sandbox that reads the system and the folder, writes the
   folder, and cannot see the rest of your home directory. No box, no commands
   ([65](adr/0065-work-runs-in-boxes.md), [48](adr/0048-experimental-terminal.md)).
+- **Searches in the folder** use the same checks as reading a file. A
+  named document can use local OCR. A folder search skips documents unless
+  the model asks for text or for text and scans
+  ([70](adr/0070-documents-with-nothing-installed.md)).
 - **Edits in the folder.** The version before an overwrite is kept, and a turn
   can be undone ([17](adr/0017-standing-command-approvals.md),
   [35](adr/0035-chat-is-the-way-to-work.md), [65](adr/0065-work-runs-in-boxes.md)).

@@ -33,12 +33,22 @@ func readDocumentText(c *scheme.Call, o Options, abs string) (string, error) {
 		return "", err
 	}
 	file := behind(abs)
-	ocr := OCR(o)
+	mode, searching := c.Ctx.Value(documentReadKey{}).(string)
+	if searching && mode != "ocr" && mode != "text" {
+		return "", fmt.Errorf("%s became a document during search", c.Args[0].S)
+	}
+	var ocr extract.OCR
+	if !searching || mode == "ocr" {
+		ocr = OCR(o)
+	}
 	r, err := extract.FileOCR(c.Ctx, file, filepath.Base(file), ocr)
 	if err != nil {
 		return "", documentError(c.Args[0].S, err, ocr != nil)
 	}
-	head := fmt.Sprintf("[%s, as %s of text]\n", r.About(), extract.Count(lineCount(r.Text), "line"))
+	head := ""
+	if !searching {
+		head = fmt.Sprintf("[%s, as %s of text]\n", r.About(), extract.Count(lineCount(r.Text), "line"))
+	}
 	if !ranged {
 		if int64(len(r.Text)) > o.MaxReadBytes {
 			return "", fmt.Errorf("%s holds %d bytes of text; fs-read reads at most %d at once: read it in ranges with start and count", c.Args[0].S, len(r.Text), o.MaxReadBytes)

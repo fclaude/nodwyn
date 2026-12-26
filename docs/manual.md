@@ -1995,8 +1995,30 @@ spreadsheet as a table, the rest as text, on a phone too
 ([the browser view](browser.md)).
 
 The file tools do not write these formats as text: an edit of one is refused
-rather than leaving a file that no longer opens. `index-grep` and
-`index-search` do not search inside them; `index-grep` says how many it left out.
+rather than leaving a file that no longer opens.
+
+Ask nodwyn to search a particular document by name. It reads the text and,
+where tesseract is installed, scans. Ordinary folder searches skip documents.
+To include them, ask to search the documents in that folder and say whether
+to read scans too. For example, ask “Find renewal dates in the contracts,
+including scanned pages.” OCR runs locally. Check dates and figures against
+the original.
+
+For more control, the last argument to `index-grep`, repository `index-search`
+or `index-update` selects `"text"` for embedded text, `"ocr"` to include scans,
+or `"skip"` to leave out documents. It applies to that call alone.
+
+```scheme
+(index-grep "terms.pdf" "renewal")
+(index-grep "contracts" "renewal" "*.pdf" 2 "text")
+(index-search "renewal date" "repo" 8 "contracts" "ocr")
+(index-update "" "text")
+```
+
+Lines refer to the extracted text. Each search or refresh attempts up to
+20 new document conversions. If it reports skipped documents, narrow the
+folder or glob, or repeat the index update with the same mode. See
+[search and indexing](memory.md#the-repository-index) for the limits.
 
 ### Documents out
 

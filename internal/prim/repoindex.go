@@ -78,7 +78,7 @@ type indexedChunk struct {
 // root, is indexed whole from now on, git's ignores notwithstanding.
 // Nobody is asked about a read (guard.WithoutAsking): a file the guard
 // would ask about is left out and named, as one it refuses is.
-func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, verify bool) (nlog.IndexUpdate, retrieval.Manifest, error) {
+func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, verify bool, docs *documentSearch) (nlog.IndexUpdate, retrieval.Manifest, error) {
 	start := time.Now()
 	sum := nlog.IndexUpdate{Root: x.o.Root}
 	read, ok := c.In.Lookup("fs-read")
@@ -87,6 +87,8 @@ func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, ver
 	}
 	deny := denylist(x.o)
 	ctx := guard.WithoutAsking(c.Ctx)
+	docCtx, cancel := context.WithDeadline(ctx, start.Add(bound))
+	defer cancel()
 	var m retrieval.Manifest
 	hasChunks := x.store.Has
 	if verify || x.manifest == nil {
@@ -129,8 +131,16 @@ func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, ver
 			abs := filepath.Join(x.o.Root, filepath.FromSlash(rel))
 			info, err := os.Lstat(abs)
 			searchable := err == nil
+			mode := ""
 			if searchable && x.passed[rel] != stateOf(info, "") {
-				if searchable = searchableFile(ctx, x.pin, deny, read, abs, x.o.MaxReadBytes); searchable {
+				doc, ok := searchCandidate(ctx, x.pin, deny, read, abs, x.o.MaxReadBytes)
+				searchable = ok
+				if doc && ok {
+					mode = docs.modeFor(abs)
+					if mode == "skip" {
+						searchable = false
+					}
+				} else if ok {
 					if x.passed == nil {
 						x.passed = map[string]retrieval.FileState{}
 					}
@@ -143,20 +153,39 @@ func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, ver
 				drop(rel)
 				continue
 			}
-			if text+info.Size() > indexTextLimit {
+			old, exists := m.Files[rel]
+			cached := exists && sameFile(old, info) && old.Document == mode && hasChunks(old.Hash)
+			size := info.Size()
+			if mode != "" {
+				size = 0
+				if cached {
+					size = old.TextBytes
+				}
+			}
+			if text+size > indexTextLimit {
 				sum.Partial = true
 				drop(rel)
 				continue
 			}
-			if old, ok := m.Files[rel]; ok && sameFile(old, info) && hasChunks(old.Hash) {
-				text += info.Size()
+			if cached {
+				text += size
 				continue
 			}
-			if time.Since(start) > bound {
+			if time.Since(start) > bound || (mode != "" && !docs.take()) {
 				sum.Unread++
+				drop(rel)
 				continue
 			}
-			value, err := c.In.Apply(ctx, scheme.Value{Kind: scheme.KPrim, Prim: read}, []scheme.Value{scheme.Str(abs)})
+			readCtx := ctx
+			if mode != "" {
+				readCtx = docCtx
+			}
+			value, err := searchRead(readCtx, c, read, abs, mode)
+			if err != nil && readCtx.Err() != nil && ctx.Err() == nil {
+				sum.Unread++
+				drop(rel)
+				continue
+			}
 			var denied *scheme.Denied
 			if errors.As(err, &denied) {
 				sum.Refused = append(sum.Refused, rel)
@@ -168,6 +197,9 @@ func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, ver
 			// every search of the repository, and the model could not
 			// leave it out.
 			if err != nil && scheme.Catchable(ctx, err) {
+				if mode != "" {
+					docs.failed++
+				}
 				sum.Skipped++
 				drop(rel)
 				continue
@@ -183,6 +215,14 @@ func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, ver
 			// Indexed as the model would read it: no credential shape
 			// reaches the store.
 			redacted := redact.Redact(value.S, nil).Text
+			if mode != "" {
+				size = int64(len(redacted))
+				if text+size > indexTextLimit {
+					sum.Partial = true
+					drop(rel)
+					continue
+				}
+			}
 			hash := retrieval.Hash(redacted)
 			if hasChunks(hash) {
 				x.store.Touch(hash)
@@ -198,9 +238,13 @@ func (x *repoIndex) refresh(c *scheme.Call, bound time.Duration, add string, ver
 				drop(rel)
 				continue
 			}
-			m.Files[rel] = stateOf(info, hash)
+			state := stateOf(info, hash)
+			if mode != "" {
+				state.Document, state.TextBytes = mode, size
+			}
+			m.Files[rel] = state
 			sum.Read++
-			text += info.Size()
+			text += size
 		}
 		for rel := range m.Files {
 			if !seen[rel] {
@@ -293,8 +337,8 @@ func stateOf(info os.FileInfo, hash string) retrieval.FileState {
 }
 
 func sameFile(old retrieval.FileState, info os.FileInfo) bool {
-	now := stateOf(info, old.Hash)
-	return now == old
+	old.Document, old.TextBytes = "", 0
+	return stateOf(info, old.Hash) == old
 }
 
 // load builds the in-memory index from the manifest, unless it was built
@@ -335,10 +379,10 @@ func (x *repoIndex) load(m retrieval.Manifest) error {
 // under (a path relative to the root, "" for all) if given, each read from
 // the file now through the guarded fs-read: its heading line and the lines
 // that hold the most of the words matched.
-func (x *repoIndex) search(c *scheme.Call, query string, limit int, under string) (string, error) {
+func (x *repoIndex) search(c *scheme.Call, query string, limit int, under string, docs *documentSearch) (string, error) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	sum, m, err := x.refresh(c, indexSearchTime, "", false)
+	sum, m, err := x.refresh(c, indexSearchTime, "", false, docs)
 	if err != nil {
 		return "", err
 	}
@@ -361,7 +405,7 @@ func (x *repoIndex) search(c *scheme.Call, query string, limit int, under string
 			return p == under || strings.HasPrefix(p, under+"/")
 		}
 	}
-	state := x.state(sum)
+	state := x.state(sum, docs)
 	hits := x.index.Search(query, limit, keep)
 	if len(hits) == 0 {
 		return fmt.Sprintf("No chunk of the %d files indexed holds any of these words.%s", x.files, state), nil
@@ -372,19 +416,33 @@ func (x *repoIndex) search(c *scheme.Call, query string, limit int, under string
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "[the %d best of %d chunks in %d files, best first; read more with fs-read]%s\n", len(hits), len(x.chunks), x.files, state)
+	// Matching documents have to pass the guard again. Bound the time
+	// spent extracting those snippets as well as the refresh.
+	docCtx, cancel := context.WithTimeout(c.Ctx, searchTimeout)
+	defer cancel()
 	for _, h := range hits {
 		ch := x.chunks[h.Doc]
 		abs := filepath.Join(x.o.Root, filepath.FromSlash(ch.path))
 		// Read now, through the whole guard: what the index found is shown
 		// only as the guard lets the file be read today.
-		value, err := c.In.Apply(c.Ctx, scheme.Value{Kind: scheme.KPrim, Prim: read},
-			[]scheme.Value{scheme.Str(abs), scheme.Int(int64(ch.start)), scheme.Int(int64(ch.end - ch.start + 1))})
+		mode := m.Files[ch.path].Document
+		ctx := c.Ctx
+		if mode != "" {
+			ctx = docCtx
+		}
+		value, err := searchRead(ctx, c, read, abs, mode, scheme.Int(int64(ch.start)), scheme.Int(int64(ch.end-ch.start+1)))
 		var denied *scheme.Denied
 		if errors.As(err, &denied) {
 			x.forget(c.Ctx, ch.path)
 			return "", err
 		}
 		if err != nil {
+			if c.Ctx.Err() != nil {
+				return "", c.Ctx.Err()
+			}
+			if mode != "" {
+				fmt.Fprintf(&b, "%s: document could not be read again; try fs-read\n", ch.path)
+			}
 			continue // the file changed since the refresh: a line past its end
 		}
 		lines := strings.Split(strings.TrimSuffix(value.S, "\n"), "\n")
@@ -393,6 +451,9 @@ func (x *repoIndex) search(c *scheme.Call, query string, limit int, under string
 		}
 		if len(lines) == 0 {
 			continue
+		}
+		if mode != "" {
+			b.WriteString("[lines in extracted document text]\n")
 		}
 		fmt.Fprintf(&b, "%s:%d-%d: %s\n", ch.path, ch.start, ch.end, cutLine(lines[0]))
 		for _, n := range bestOf(lines[1:], h.Matched) {
@@ -403,10 +464,13 @@ func (x *repoIndex) search(c *scheme.Call, query string, limit int, under string
 }
 
 // state says what a search should know of the index beyond its results.
-func (x *repoIndex) state(sum nlog.IndexUpdate) string {
+func (x *repoIndex) state(sum nlog.IndexUpdate, docs *documentSearch) string {
 	var notes []string
+	if said := docs.note(); said != "" {
+		notes = append(notes, said)
+	}
 	if sum.Unread > 0 {
-		notes = append(notes, fmt.Sprintf("%d changed files were not read again in time: index-update reads them", sum.Unread))
+		notes = append(notes, fmt.Sprintf("incomplete refresh: %d left to read with index-update using the same document mode", sum.Unread))
 	}
 	if sum.Partial {
 		notes = append(notes, fmt.Sprintf("the tree has more than %d files or %d MiB of text, so the index holds only part of it: search a directory with index-grep", indexFileLimit, indexTextLimit>>20))
@@ -433,10 +497,10 @@ func (x *repoIndex) forget(ctx context.Context, rel string) {
 
 // update brings the index up to date, adding path (relative to the root)
 // whole when given, and says what it holds.
-func (x *repoIndex) update(c *scheme.Call, path string) (string, error) {
+func (x *repoIndex) update(c *scheme.Call, path string, docs *documentSearch) (string, error) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	sum, m, err := x.refresh(c, indexUpdateTime, path, true)
+	sum, m, err := x.refresh(c, indexUpdateTime, path, true, docs)
 	if err != nil {
 		return "", err
 	}
@@ -446,13 +510,16 @@ func (x *repoIndex) update(c *scheme.Call, path string) (string, error) {
 	}
 	_ = x.store.Collect(time.Now().Add(-indexKeep))
 	var b strings.Builder
-	fmt.Fprintf(&b, "The index holds %d files in %d chunks: %d read now, %d removed, %d skipped (not a regular file, too large, binary, a document or protected).",
+	fmt.Fprintf(&b, "The index holds %d files in %d chunks: %d read now, %d removed, %d skipped (not a regular file, too large, binary, excluded or protected).",
 		x.files, len(x.chunks), sum.Read, sum.Removed, sum.Skipped)
+	if said := docs.note(); said != "" {
+		fmt.Fprintf(&b, " %s.", said)
+	}
 	if len(sum.Refused) > 0 {
 		fmt.Fprintf(&b, " The guard refused %d, left out: %s.", len(sum.Refused), strings.Join(sum.Refused, ", "))
 	}
 	if sum.Unread > 0 {
-		fmt.Fprintf(&b, " %d files are still to read: call index-update again.", sum.Unread)
+		fmt.Fprintf(&b, " Still to read: %d. Repeat index-update with the same document mode.", sum.Unread)
 	}
 	if sum.Partial {
 		fmt.Fprintf(&b, " The tree has more than %d files or %d MiB of text, so the index holds only part of it.", indexFileLimit, indexTextLimit>>20)
@@ -524,12 +591,13 @@ func indexPrims(o Options, pin guard.RepoPin) []*scheme.Prim {
 	search := &scheme.Prim{
 		Name: "index-search",
 		Meta: scheme.Meta{
-			Doc: "Search by words, best match first. Scope \"repo\" searches the repository's files: for code by what it does or under names you can only guess, give plain words and likely names together, such as \"credential binding check egress\"; it reads the files that changed first, and leaves out documents (PDF, .docx, .xlsx, .pptx). Each match is a file's lines A-B, its first line and its lines that hold the most of your words; read more with fs-read. For an exact string or a pattern use index-grep. Scope \"conversation\" searches this task's conversation: the person's messages, your replies and their tool calls, and tool results, including those the window has since elided, folded or cut, and sub-agents' work; each match is an event's seq with its best lines, and recall brings one back whole. Use it to find what was said, decided, run or shown earlier rather than run a command again. Scope \"earlier\" searches this project's other tasks the same way, when the person has turned that on for the project; each match names its task, and recall takes the seq with the task.",
+			Doc: "Search by words, best match first. Scope \"repo\" searches the repository's files: for code by what it does or under names you can only guess, give plain words and likely names together, such as \"credential binding check egress\"; it reads the files that changed first. Name a document or set documents to include them for this call. Each match is a file's lines A-B, its first line and its lines that hold the most of your words; read more with fs-read. For an exact string or a pattern use index-grep. Scope \"conversation\" searches this task's conversation: the person's messages, your replies and their tool calls, and tool results, including those the window has since elided, folded or cut, and sub-agents' work; each match is an event's seq with its best lines, and recall brings one back whole. Use it to find what was said, decided, run or shown earlier rather than run a command again. Scope \"earlier\" searches this project's other tasks the same way, when the person has turned that on for the project; each match names its task, and recall takes the seq with the task.",
 			Params: []scheme.Param{
 				{Name: "query", Type: "string", Doc: "words or names to look for: chunks and events holding more of them, and rarer ones, rank first; a name matches its parts too (ScrubEnv matches scrub)"},
 				{Name: "scope", Type: "string", Doc: "\"repo\": the repository's files; \"conversation\": this task's conversation; \"earlier\": this project's earlier tasks, when the person allows it"},
 				{Name: "limit", Type: "integer", Doc: "how many to return: 8 unless given, at most 20", Optional: true},
 				{Name: "path", Type: "string", Doc: "with \"repo\", only this directory or file of the repository", Role: "path", Optional: true},
+				documentsParam,
 			},
 			Host: true,
 		},
@@ -567,12 +635,19 @@ func indexPrims(o Options, pin guard.RepoPin) []*scheme.Prim {
 				if err != nil {
 					return scheme.Void, err
 				}
-				out, err := x.search(c, query, int(limit), under)
+				docs, err := searchDocuments(c, 4, filepath.Join(o.Root, under))
+				if err != nil {
+					return scheme.Void, err
+				}
+				out, err := x.search(c, query, int(limit), under, docs)
 				if err != nil {
 					return scheme.Void, err
 				}
 				return scheme.Tainted(scheme.Str(out), scheme.TaintOf(scheme.TagFile)), nil
 			case "conversation", "earlier":
+				if len(c.Args) > 4 {
+					return scheme.Void, errors.New("documents applies only to the repository")
+				}
 				if len(c.Args) > 3 && c.Args[3].S != "" {
 					return scheme.Void, errors.New("path narrows a search of the repository, not of a conversation")
 				}
@@ -592,9 +667,10 @@ func indexPrims(o Options, pin guard.RepoPin) []*scheme.Prim {
 	update := &scheme.Prim{
 		Name: "index-update",
 		Meta: scheme.Meta{
-			Doc: "Bring the repository's index up to date and say what it holds: the files index-search with scope \"repo\" ranks, which are those git lists (tracked, or untracked and not ignored). A search keeps the index up to date itself; call this to index the whole repository at once, to finish when a search said files were left to read, or with path to add a directory or file git ignores (a vendored library, generated code), which is then indexed whole from now on.",
+			Doc: "Bring the repository's index up to date and say what it holds: the files index-search with scope \"repo\" ranks, which are those git lists (tracked, or untracked and not ignored). A search keeps the index up to date itself; call this to index the whole repository at once, to finish when a search said files were left to read, or with path to add a directory or file git ignores (a vendored library, generated code), which is then indexed whole from now on. Request documents on each call to include them.",
 			Params: []scheme.Param{
 				{Name: "path", Type: "string", Doc: "a directory or file of the repository to index whole, git's ignores notwithstanding; the whole repository unless given", Role: "path", Optional: true},
+				documentsParam,
 			},
 			Host: true, TaintSource: scheme.TagFile,
 		},
@@ -606,7 +682,11 @@ func indexPrims(o Options, pin guard.RepoPin) []*scheme.Prim {
 			if err != nil {
 				return scheme.Void, err
 			}
-			out, err := x.update(c, add)
+			docs, err := searchDocuments(c, 1, filepath.Join(o.Root, add))
+			if err != nil {
+				return scheme.Void, err
+			}
+			out, err := x.update(c, add, docs)
 			if err != nil {
 				return scheme.Void, err
 			}

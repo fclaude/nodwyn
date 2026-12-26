@@ -70,7 +70,7 @@ every call observes current files under that session's repository root.
 
 `fs-find` lists file names the same way, without reading them.
 
-Search runs entirely in Go and needs no program on `PATH` (before 2026-09-30
+Except for optional OCR, search needs no program on `PATH` (before 2026-09-30
 it needed ripgrep, `rg`, which an app on a machine without developer tools
 lacked). Discovery walks the directory in path order and lists regular files
 only: it skips hidden entries below the path searched (a name starting with a
@@ -80,9 +80,16 @@ Non-hidden ignored files are therefore candidates; select a narrower
 directory, or pass a glob, to leave out build and vendor output. An explicit
 file path may name a hidden file, subject to the same guard.
 
-Documents (PDF, `.docx`, `.xlsx`, `.pptx`) are not searched, though `fs-read`
-reads them (ADR 70): each is counted in `skipped`, and `note` says how many
-there were. A text file that only has such a name is searched.
+For documents (PDF, `.docx`, `.xlsx`, `.pptx`), name the file directly or
+pass `"text"` or `"ocr"` as the fifth argument to search a directory
+(ADR 70). The latter includes scans where local tesseract is available,
+as does naming one file. `"skip"` excludes documents. A text file that
+only has such a name is searched in all modes. An ordinary directory search
+counts omitted documents in `skipped`. Check `note` for failed conversions.
+A search past 20 conversions is truncated. Narrow the path or glob to
+continue. Matches and context start at the first line of extracted text,
+without the description that `fs-read` puts above it. In a PDF containing
+both scans and text, OCR can change subsequent line numbers.
 
 A glob follows ripgrep's `--glob`: `*`, `?` and `[...]` match within a path
 component, `**` spans directories and `{a,b}` is either alternative; a glob
@@ -197,9 +204,22 @@ adds a directory or file of the repository whole, git's ignores
 notwithstanding, from then on. A repository's `.gitignore` is written by
 whoever commits to it, a stranger's clone included; it can only narrow
 what is indexed, since every file enters through the guard. At most 20,000
-files and 128 MiB of text a tree; a file over 1 MiB, binary or not UTF-8
-is skipped, as is a document (PDF, `.docx`, `.xlsx`, `.pptx`; ADR 70), and past
-the limits a search says the index holds only part.
+files and 128 MiB of text a tree. A file holding over 1 MiB of text, binary
+or invalid UTF-8 data is skipped. A search past the limits says the index
+holds only part.
+
+The optional last argument to `index-search` (repository only) and
+`index-update` uses the same document modes as `index-grep`. Only documents
+under the given path are eligible, even when refreshing the rest of the
+tree. A named document defaults to `"ocr"`, a folder to `"skip"`. Pass the
+mode on each call. `(index-update "" "text")` followed by
+`(index-search "renewal" "repo" 8 "" "text")` includes embedded text without
+running OCR. At most 20 new documents are attempted per refresh. An update
+with the same mode reuses unchanged files. Changing the mode can change
+the lines, so a refresh drops excluded documents and reads changed modes
+again. The 20 MiB input limit for documents applies before extraction,
+the 1 MiB text limit after. Ranked hits are read again under the guard,
+with at most 30 seconds for document snippets.
 
 How a file enters: through `fs-read`, so the pin, the denylist, a
 project's `register-check` checkers and the turn's limits apply, and each
@@ -216,7 +236,7 @@ project's notes, so the model's file tools cannot reach it and a clone
 cannot write it. A file's chunks are stored once under the hash of its
 redacted text, so the worktrees and branches of a repository share them; a
 manifest per working tree records each file's size, modification time,
-inode and hash, updated under a lock and renamed into place. All of it is
+inode and hash, plus the mode and extracted size for documents, updated under a lock and renamed into place. All of it is
 derived: deleting the directory loses nothing.
 
 Fresh: every search first reads again, for at most 10 seconds, the files

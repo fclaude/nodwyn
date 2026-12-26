@@ -125,6 +125,16 @@ nothing seems to happen: Python's \code{-u} above is the cure for Python,
 and \code{stdbuf -oL} for many others.
 \end{tip}
 
+\subsection{Searching documents}
+
+Name a document to search it, as in \code{(index-grep "terms.pdf" "renewal")}.
+A directory skips documents by default. Ask for embedded text with
+\code{(index-grep "contracts" "renewal" "*.pdf" 1 "text")}, or use
+\code{"ocr"} to read scans too with local tesseract, as a named file does.
+The last argument to repository \code{index-search} and \code{index-update}
+makes the same choice for one call. Lines refer to the extracted text.
+A search or refresh attempts twenty new documents at most.
+
 \subsection{Globs}
 
 \code{index-grep} and \code{fs-find} walk the folder themselves, in Go:

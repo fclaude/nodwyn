@@ -23,7 +23,10 @@ model can describe but not spell.
 
 The files git lists, tracked or untracked and not ignored, and of `.nodwyn/` only the
 tracked ones. Without git, the walk `index-grep` does. `index-update` with a path adds
-an ignored directory whole. Documents are left out (ADR 70). A stranger's `.gitignore` can only narrow the index: it can
+an ignored directory whole. A named document is searched. A directory includes
+documents only when asked, under that path, for that call (ADR 70). A change of
+document mode invalidates the cached line ranges, since reading a scan can add lines.
+A stranger's `.gitignore` can only narrow the index: it can
 hide a file from the search, never expose one the guard refuses.
 
 A tree holds at most 20,000 files and 128 MiB of text; a search past that says the index

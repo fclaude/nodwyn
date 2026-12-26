@@ -28,6 +28,16 @@ before redaction, so a key cut in two is still a key.
 
 A file is a document when its name and its first bytes both say so.
 
+`index-grep`, repository `index-search` and `index-update` search a named document
+through the same guarded `fs-read`. A folder search skips documents unless asked
+for `"text"` (embedded text) or `"ocr"` (also scans with local tesseract). Converting
+every file on an ordinary code search can take minutes, while excluding even a named
+file hid matches in contracts. A call attempts at most 20 new conversions. The
+repository index also reads up to 20 ranked snippets again under the guard, with
+30 seconds for those reads. Search omits the descriptive header above line one.
+Line numbers belong to the extracted text in the chosen mode. A skip, failed
+conversion or limit is reported.
+
 `fs-edit` and `fs-write` refuse to write text over a document, or under a document's
 name: what the model read is not the file's bytes. The refusal says to write Markdown
 and export it.
@@ -97,9 +107,7 @@ These were considered and not built.
 
 - A key that OCR misreads by a letter is not always caught, and a picture of a page shown
   in the console is not redacted.
-- `index-grep` and the repository index leave documents out: a search would convert every
-  one in the folder, a scan by OCR, each time. `index-grep` says how many it left out, so
-  that no match is not taken for an answer about them. To search one, the model reads it.
+- The line numbers after a scanned page in a mixed PDF can change if OCR is turned on.
 - A spreadsheet's formula is never worked out or shown: its last saved value is.
 - The written `.docx` has been checked by nodwyn's reader, macOS's and pandoc's. It has not
   been opened in Word or LibreOffice.
