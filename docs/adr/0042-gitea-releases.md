@@ -1,6 +1,6 @@
 # ADR 0042: GitHub releases distribute the binaries, the apps and the books
 
-- Status: **accepted**, as it stands on 2026-12-24 (releases were on Gitea until
+- Status: **accepted**, as it stands on 2026-12-26 (releases were on Gitea until
   2026-10-23)
 - Date: 2026-10-05
 - The full text, with its amendments: `git show 5c98baef:docs/adr/0042-gitea-releases.md`
@@ -10,8 +10,9 @@
 1. **A release is started by hand**, on `main`, with a version `vMAJOR.MINOR.PATCH`
    (`.github/workflows/release.yml`). No push publishes one. The live suite may start
    the same workflow after it passes (ADR 63).
-2. **The checks come first.** The workflow runs `ci.yml`, and only the job that
-   publishes has a token that can write releases.
+2. **The checks come first.** Publication requires `ci.yml`, the release build and
+   run of the Mac app, and the iPhone simulator checks in `mac.yml` on the same
+   commit. Only the publishing job has a token that can write releases.
 3. **Everything is built from one commit**, in a scratch copy: four portable archives
    (Linux and macOS, amd64 and arm64, without cgo), the universal macOS app, a Linux
    amd64 desktop archive (ADR 44), both books, `SOURCE.json` and `SHA256SUMS`: ten files.
@@ -38,13 +39,14 @@ app's Apple silicon half prints its version on a macOS runner.
   binary in a script: it opened the browser and had a blank icon. `mac.yml` builds
   the app on a push, when GitHub has a Mac, so a broken recipe is usually found before a
   release.
-- The checks on a Mac are a workflow of their own, `mac.yml`, which nothing waits for.
-  GitHub often has no Mac to give and cancels the job after fifteen minutes, so `ci.yml`
-  failed with nothing wrong, and a release needed a Mac to check the app and then
-  another to build it. It now needs the one that builds the file it publishes.
+- Ordinary CI can finish when GitHub has no Mac available. A release waits for
+  the iPhone suite because it drives the console and daemon that ship. The
+  release builds and runs the numbered Mac app once, so it skips the duplicate
+  app build in `mac.yml`.
 
 ## Tried and dropped
 
+- **Optional iPhone checks at release time** could miss a broken phone connection.
 - **Releases on Gitea**, with a publisher written in Python: the repository became
   public on GitHub (ADR 58).
 - **A release for every commit on `main`** (`build-<commit>`): replaced by a version

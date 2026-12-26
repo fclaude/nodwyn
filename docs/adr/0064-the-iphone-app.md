@@ -1,6 +1,6 @@
 # ADR 0064: The iPhone app
 
-- Status: **accepted**, as it stands on 2026-12-24
+- Status: **accepted**, as it stands on 2026-12-26
 - Date: 2026-12-01
 - The full text, with its amendments: `git show 5c98baef:docs/adr/0064-the-iphone-app.md`
 
@@ -23,8 +23,8 @@
    it, and it installs on phones registered with that team. The repository names no
    team, device or host. `mac.yml` builds it unsigned, runs its unit tests
    and drives it end to end in the simulator, against a real daemon and console on the
-   same Mac (`ios/scripts/phone.sh`). No other workflow and no release waits for it. A change in `ios/` runs both
-   scripts before it lands.
+   same Mac (`ios/scripts/phone.sh`). A release requires these checks of the
+   console and daemon (ADR 42). A change in `ios/` runs both scripts before it lands.
 7. **It signs in with the person's passkey where the console names the app**
    (`--apple-app TEAMID.BUNDLE`) and the app was built for that host. The phone is then
    the person's device, and changes setup after a touch. Elsewhere it only answers.

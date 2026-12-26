@@ -65,9 +65,9 @@ scenario that needs `systemd-run`. Run those two by hand after a change to
 
 No Gitea runner is a Mac. The Seatbelt work box, the Mac app and the iPhone app
 (its unit tests and its end-to-end test) are built or tested only by GitHub's
-`mac.yml` and by hand, and the Go tests run on a Mac only by hand. `mac.yml` is
-optional: GitHub often has no Mac free and cancels its jobs unrun after fifteen
-minutes, and no other workflow waits for it.
+`mac.yml` and by hand, and the Go tests run on a Mac only by hand. Normal CI
+can finish while a Mac is unavailable. Publication requires the iPhone job
+from `mac.yml` and a successful build and run of the release's own Mac app.
 
 Its jobs must be able to make unprivileged user namespaces and mount their own
 `/proc`, which the work box (ADR 65) is made of: without them every box test

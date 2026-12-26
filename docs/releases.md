@@ -58,14 +58,14 @@ and the browser checks. It has no write permission.
 `mac.yml` runs on the same events and checks what needs a Mac: the macOS app
 (`scripts/app-macos.sh`, which also runs the built app's `nodwyn version`), and
 the iPhone app's simulator build, unit tests and end-to-end test
-(`ios/scripts/build.sh sim`, `test.sh`, `phone.sh`, unsigned). It is optional:
-GitHub often has no Mac free, and cancels a job that waited fifteen minutes for
-one. Neither `ci.yml` nor a release waits for it. Read its result when it has
-one, and run it again from the Actions tab when a change needs it.
+(`ios/scripts/build.sh sim`, `test.sh`, `phone.sh`, unsigned). Ordinary CI runs
+independently. A release calls the iPhone job on its own commit in parallel
+with CI. A failed or cancelled simulator run blocks publication. If GitHub
+has no Mac available, rerun the failed jobs when one is free.
 
 `release.yml` is started by hand from the Actions tab, on `main`, with a
-version such as `v0.1.0`. It runs `ci.yml` first. A macOS runner, the one a
-release cannot do without, then builds the app with `scripts/app-macos.sh`, the
+version such as `v0.1.0`. Once `ci.yml` passes, a macOS runner builds
+the app with `scripts/app-macos.sh`, the
 full commit as what `nodwyn version` prints and the release's number as the
 version Finder shows, and runs the Apple Silicon half. The Linux runner builds
 the rest with `scripts/release.py build`, which takes the app only whole,

@@ -17,6 +17,14 @@ jobs:
   check:
     uses: ./.github/workflows/ci.yml
 
+  # The simulator exercises this commit's console and daemon together.
+  # A busy runner pool may delay a release, but cannot waive this check.
+  phone:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/mac.yml
+    with:
+      release: true
+
   # The macOS app needs cgo and the macOS SDK, so a Mac builds it. Its
   # executable reports the source commit, as the portable archives do, and
   # Finder shows the release's number; the script runs this Mac's slice.
@@ -45,7 +53,7 @@ jobs:
           retention-days: 1
 
   release:
-    needs: [check, app]
+    needs: [check, app, phone]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60

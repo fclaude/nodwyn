@@ -3,25 +3,31 @@ name: mac
 # What only a Mac can check: the macOS app and the iPhone app. It is a
 # workflow of its own because GitHub often has no Mac to give: a job then waits
 # fifteen minutes and is cancelled with nothing run, which made ci fail with
-# nothing wrong. ci.yml and a release's checks do not wait for it (ADR 42). A run
-# that got no Mac says nothing about the push; one whose steps failed does.
+# nothing wrong. Ordinary CI stays independent. Releases require the phone
+# checks here and build and run their own numbered macOS app (ADR 42).
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: mac-${{ github.ref }}
-  cancel-in-progress: true
+  group: mac-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.release }}
 
 jobs:
   # The macOS app's recipe, on every push: a release builds it the same way
   # (release.yml), so a push that breaks it is found before a release.
   app:
+    if: ${{ !inputs.release }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
