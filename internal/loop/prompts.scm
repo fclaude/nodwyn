@@ -23,14 +23,31 @@
 ;; on 2026-12-21) in about 13%, neither with an effect on the score.
 ;; The short prompt and lean-tools are for a session nobody answers, where
 ;; they were measured (2026-10-17); a session a person answers is given the
-;; interactive prompt and every tool, since its tools (MCP servers, the
-;; browser, git-land, notes) are the person's features, not habits. There is
+;; interactive prompt and every tool, since its tools (the browser, git-land,
+;; notes, MCP tools that ask) are the person's features, not habits. There is
 ;; one loop otherwise (ADR 32, amended 2026-12-19).
 ;; The terminal's tools join them (2026-12-19): the owner made the terminal a
 ;; tool of every session (ADR 48, amended), and a benchmark of the trimmed loop
 ;; with them measures what they are worth where nobody answers.
 (define lean-prompt (unattended?))
-(define lean-tools '("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close"))
+;; The MCP tools the person approved and declared as reads (ADR 23) run without
+;; asking in every session, so a session nobody answers is offered them too.
+;; Until 2026-12-28 lean-tools named none: a run nobody answers (Run
+;; unattended, nodwyn run) could not reach a server the person had approved for
+;; its folder, not even to search it, though a chat in the same folder could.
+;; A tool undeclared or declared to change things asks at every call, which
+;; nobody is there to answer, so it stays out; a project adds one by name. An
+;; MCP tool is named server__tool, is a host primitive, which a project's own
+;; tool cannot be, and is irreversible unless declared a read. The benchmarks
+;; behind lean-tools had no MCP server, so what they measured is unchanged.
+(define (connected-reads)
+  (filter (lambda (name)
+            (let ((info (primitive-info name)))
+              (and (string-contains? name "__")
+                   (assoc-ref info 'host #f)
+                   (not (assoc-ref info 'irreversible #f)))))
+          (primitives)))
+(define lean-tools (append '("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close") (connected-reads)))
 ;; What the lean prompt says of each tool lean-tools may name, in one phrase; a
 ;; tool not listed is named alone, and scheme has a sentence of its own below.
 (define prompt-tool-phrases

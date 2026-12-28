@@ -42,7 +42,9 @@ the arguments it is sent, and the results it returns.
 
 3. **What is not declared is assumed to be the worst.** A tool runs without asking only
    if the person declared that it reads. One that changes things, or says nothing, asks
-   at every call, and "Don't ask" does not answer it.
+   at every call, and "Don't ask" does not answer it. A run nobody answers is offered
+   the tools declared as reads and none that asks, since nobody is there to answer
+   ([ADR 32](0032-working-habits.md)).
 
 4. **Arguments go out, and results come in as data.** Every string in the arguments is
    scanned. A key is refused unless its class is bound for the server's host, or, for a
@@ -113,3 +115,5 @@ even contacted, since connecting tells it that a task began
 - 2026-10-01: W3b, contained servers and the egress proxy.
 - 2026-12-19: boxed servers.
 - 2026-12-20: a boxed server reads only its listed folders wherever the workspace is.
+- 2026-12-28: a run nobody answers is offered the tools declared as reads. It had been
+  offered no MCP tool, so a server approved for a folder could not be used there.

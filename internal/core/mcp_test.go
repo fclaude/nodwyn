@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +38,13 @@ func mcpTools() []fakemcp.Tool {
 // keyed server has a credential bound to its host; a keyless one has
 // neither, so no binding names its host.
 func mcpRig(t *testing.T, server *fakemcp.Server, approve, keyed bool, after func(), turns ...fake.Turn) (*rig, config.Paths) {
+	t.Helper()
+	return mcpRigWith(t, server, approve, keyed, after, nil, turns...)
+}
+
+// mcpRigWith is mcpRig with adjust setting the session's options last: who
+// answers its confirms.
+func mcpRigWith(t *testing.T, server *fakemcp.Server, approve, keyed bool, after func(), adjust func(*Options), turns ...fake.Turn) (*rig, config.Paths) {
 	t.Helper()
 	root := t.TempDir()
 	repo := filepath.Join(root, "work")
@@ -78,7 +86,11 @@ func mcpRig(t *testing.T, server *fakemcp.Server, approve, keyed bool, after fun
 	cfg := config.Default()
 	cfg.Control.URL, cfg.Control.Model = srv.URL, "test-model"
 	logb := &logbuf.Buffer{}
-	s, err := New(Options{Config: cfg, Repo: repo, Paths: paths, Keychain: store, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb})
+	o := Options{Config: cfg, Repo: repo, Paths: paths, Keychain: store, Version: "test", Provider: llm.NewOllama(srv.URL), LogWriter: logb}
+	if adjust != nil {
+		adjust(&o)
+	}
+	s, err := New(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +167,48 @@ func TestMCPToolsCrossTheGuard(t *testing.T) {
 	}
 	if !strings.Contains(r.logb.String(), `"kind":"egress.check"`) {
 		t.Fatal("egress checks were not recorded")
+	}
+}
+
+// A run nobody answers is offered, beside lean-tools, the tools of an
+// approved server that the person declared as reads, which ask nothing in any
+// session; one undeclared or one that changes things asks at every call, which
+// nobody is there to answer, so it is not offered. Until 2026-12-28 such a run
+// was offered no MCP tool at all, and could not reach a server approved for
+// its folder (ADR 32, ADR 23).
+func TestARunNobodyAnswersIsOfferedTheMCPToolsThatRead(t *testing.T) {
+	t.Parallel()
+	for name, adjust := range map[string]func(*Options){
+		"unattended":   func(o *Options) { o.Unattended = true },
+		"auto-approve": func(o *Options) { o.AutoApprove = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := fakemcp.New(mcpTools()...)
+			defer server.Close()
+			r, _ := mcpRigWith(t, server, true, false, nil, adjust,
+				fake.Turn{ToolCalls: []fake.ToolCall{{ID: "s", Name: "chat__search", Args: map[string]any{"q": "status"}}}},
+				fake.Turn{Content: "3 messages about status"},
+				fake.Turn{Content: "Nothing needed a change."},
+			)
+			if status := r.s.MCP(); len(status) != 1 || status[0].State != "ready" || strings.Join(status[0].Tools, ",") != "chat__post_message,chat__search" {
+				t.Fatalf("status: %+v", status)
+			}
+			if e := r.turn("find the status messages"); e != "" {
+				t.Fatal(e)
+			}
+			want := []string{"chat__search", "fs-edit", "shell-exec", "term-close", "term-keys", "term-open", "term-screen", "term-type", "term-wait"}
+			for i := range r.srv.Requests {
+				if got := offeredTools(t, r, i); !slices.Equal(got, want) {
+					t.Errorf("request %d offered %v, want %v", i, got, want)
+				}
+			}
+			if len(server.Calls) != 1 || server.Calls[0].Args["q"] != "status" {
+				t.Fatalf("calls: %+v", server.Calls)
+			}
+			if d := r.mcpDecisions("chat__search"); len(d) != 1 || d[0].Decision != "allow" || d[0].Answer != "" {
+				t.Fatalf("the read was asked about: %+v", d)
+			}
+		})
 	}
 }
 

@@ -541,7 +541,8 @@ if it has one, bound to it, and a tool you did not declare as reading only confi
 call. Every argument is a payload: a literal key in it is refused unless its
 class is bound for that host (L1), and content from outside may go there
 because you approved the server, key or not (L2). Results are tagged
-`external:mcp`. They are offered to the model like the tools above.
+`external:mcp`. They are offered to the model like the tools above; in a
+session nobody answers (§9.8), only those you declared as reading.
 
 A local server's tools, a contained server's (ADR 23 W3b) or a boxed one's
 (amended 2026-12-19), send to the server, `mcp:NAME`, which may pass the
@@ -1387,7 +1388,8 @@ mounted beside it (`(workspace-section)`) and the repository's `AGENTS.md` when 
 but not the project notes; in sandbox mode, `(sandbox?)`, it names the folder
 without calling it a repository and says the machine is a disposable sandbox),
 the control model offered `shell-exec`, `fs-edit` and the terminal's six
-tools (`lean-tools`; the terminal's since 2026-12-19, ADR 48 amended), its
+tools (`lean-tools`; the terminal's since 2026-12-19, ADR 48 amended), and
+the MCP tools you declared as reading (since 2026-12-28), its
 one-line plan recorded hidden (`lean-plan-hidden`, also `(unattended?)` by
 default), `/tmp` to write to and read from as its scratch directory
 (`prim.Options.Temp`), and the lean primitives (§5): `scheme` registered, an edit answered with
@@ -1402,7 +1404,7 @@ gone.
 | | |
 |---|---|
 | `lean-prompt` | `(unattended?)` by default. True: `system-prompt` is `lean-system-prompt` and the control model is offered `lean-tools` (`model-turn`'s `tools` option, when the strategy gives none). False: the interactive prompt, every tool but five of the terminal's: `terminal-later-tools` (`term-type`, `term-keys`, `term-screen`, `term-wait`, `term-close`) are offered from the request after the model calls `term-open` (ADR 48, amended 2026-12-21), and `code-tools` (`read-definition`, `second-look`) only where `(code-folder?)` |
-| `lean-tools` | the tools the control model is offered under `lean-prompt`, default `("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close")`; the lean prompt's second sentence names what they do. A project's own tools (`register-tool`), MCP tools and the other built-ins are not offered under `lean-prompt` unless it adds them: `(define lean-tools (append lean-tools '("validate")))`. A name no tool has is an error when the first request is made |
+| `lean-tools` | the tools the control model is offered under `lean-prompt`, default `("shell-exec" "fs-edit" "term-open" "term-type" "term-keys" "term-screen" "term-wait" "term-close")` followed by `(connected-reads)`: the MCP tools of the session you declared as reading (`server__tool`, a host primitive, not irreversible), which ask nothing in any session (since 2026-12-28; before, a run nobody answers could not reach a server approved for its folder). The lean prompt's second sentence names what they do. A project's own tools (`register-tool`), MCP tools that change things or are undeclared, which ask at every call, and the other built-ins are not offered under `lean-prompt` unless it adds them: `(define lean-tools (append lean-tools '("validate")))`. A name no tool has is an error when the first request is made |
 | `plan-minimal`, `plan-minimal-text` | a run's turn that must plan records `plan-minimal-text` as its plan and goes on, unless the run already has one (§9.5) |
 | `lean-empty-reminders` | how many times a turn that changed nothing is told so (§9), 1 by default |
 | `lean-plan-hidden` | true: the one-line plan of `plan-minimal` is recorded with `hidden` (`gate.plan`), where it is recorded, carried to a run's later turn or brought back after a compaction, so the window shows the model no plan and no plan header, and `run-turn-prompt` drops its sentences about the plan's steps |

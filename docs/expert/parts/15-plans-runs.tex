@@ -238,7 +238,8 @@ includes \code{working-rules} (Chapter~\ref{ch:habits}).
 In a session nobody approves (\code{lean-prompt}, \code{(unattended?)} by
 default) the system prompt is \code{(lean-system-prompt repo)}, about 250 tokens, which says
 the session is unattended and names only the tools in \code{lean-tools}
-(\code{shell-exec} and \code{fs-edit}): \code{ask-model} offers the control
+(\code{shell-exec}, \code{fs-edit}, the terminal's, and the MCP tools the
+person declared as reads, \code{(connected-reads)}): \code{ask-model} offers the control
 model those and no others. It names the folders
 mounted beside this one and ends with the repository's \file{AGENTS.md},
 by \code{(project-instructions-section)}, as the interactive one does, but carries

@@ -1160,9 +1160,10 @@ a row that only read (since 2026-12-21; `(define lean-no-read-reminder #t)` in
 session nobody approves (`nodwyn run --yolo`, `--unattended`, a run's
 `auto_approve`) gets a system prompt of about 90 tokens (who and where, that
 nobody approves or answers the calls, the tools, where throwaway files go, one
-sentence on the work and one on the answer) and the model offered `shell-exec`,
-`fs-edit` and the terminal's six tools alone (the repository's own tools, MCP tools and the other
-built-ins are not offered unless the project adds them to `lean-tools`), its
+sentence on the work and one on the answer) and the model offered `shell-exec`, `fs-edit`, the terminal's six tools and the
+MCP tools you declared as reads, which ask nothing (since 2026-12-28; the
+repository's own tools, MCP tools that ask and the other built-ins are not
+offered unless the project adds them to `lean-tools`), its
 one-line plan recorded for you and not shown to it. A session you answer gets
 the interactive prompt, every tool, and its run's plan shown. A command the
 model runs that is still running at `shell-exec`'s ten minutes is left running,
@@ -2131,7 +2132,12 @@ adds, reviews and approves them. A server offers nothing until you approve
 its tool list, which is then pinned: a changed name, description or schema
 withholds its tools until you review it again. Each tool is a primitive
 `server__tool` that crosses the guard; one you have not declared a read
-asks every call.
+asks every call. A server is offered only in the folders its entry lists
+(`workspaces`, **Offered in** in Connections), and of its tools only those
+you turned on. A run nobody answers ("Unattended runs") is offered the ones
+you declared as reads, which ask nothing; one that asks would have nobody to
+answer it there, so it is not offered (since 2026-12-28; before, such a run
+was offered none).
 
 A remote server is a URL; nodwyn sends it the arguments of the calls you
 allow. A local server is never run as a process of yours, with your
@@ -2296,7 +2302,8 @@ start afterwards; another nodwyn linked to this one cannot.
 The model gets the browser as tools named `browser-navigate`,
 `browser-snapshot`, `browser-click`, `browser-type` and so on
 ([docs/scheme.md](scheme.md) lists them), in the full loop; the lean loop
-offers them only if the project adds them to `lean-tools`, as for MCP tools.
+offers them only if the project adds them to `lean-tools`, as for MCP tools
+that ask.
 It reads a page as text, with a reference on each element it can act on. The
 browser starts at the first call and closes with the task.
 

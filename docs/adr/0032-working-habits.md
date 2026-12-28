@@ -30,7 +30,8 @@ to earn its place in a measurement, or keep a run safe. Otherwise it is left out
   until a terminal is asked for.
 - *A session nobody answers* gets the lean prompt, about 90 tokens and the
   repository's `AGENTS.md`, and `lean-tools`: `shell-exec`, `fs-edit` and the
-  terminal's six, with `delegate` when models are offered. Its plan is one line the
+  terminal's six, with `delegate` when models are offered and the MCP tools the
+  person declared as reads. Its plan is one line the
   model does not see. A project adds tools with `(define lean-tools (append
   lean-tools '("name")))`.
 
@@ -143,6 +144,7 @@ requests before a stop, the terminal's worth, and the finish check in sandbox mo
 | 2026-10-19 | A sandbox run made its checks pass with a result shaped to them, and did not say | The finish check in sandbox mode |
 | 2026-11-22, 2026-11-23 | A program that offered no tools got a call to one, or nothing | `name-task` stays offered until used, an empty reply is asked again, and a stray call is answered as not run |
 | 2026-12-21 | The first request of a chat was 36 KB | Rules on code only where there is code; the terminal's tools wait |
+| 2026-12-28 | A run nobody answers could not use an MCP server approved for its folder, not even to search it: no MCP tool was in `lean-tools` | The tools declared as reads, which ask nothing, are offered there; one that asks is not, as nobody can answer it. The benchmarks had no MCP server |
 
 ## Tried and dropped
 

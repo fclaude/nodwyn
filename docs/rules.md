@@ -136,8 +136,9 @@ No answer of yours changes these from inside a task.
   unattended** on a new task or a reply, on the computer itself or a phone with your
   passkey. A question is answered no; with `--yolo`, or where you turned the task's
   "Don't ask" on, ordinary ones are answered yes and those about hosts, keys and
-  images still no. It has the shell, the editor and the terminal
-  ([18](adr/0018-turn-budgets-and-long-runs.md), [32](adr/0032-working-habits.md)). It
+  images still no. It has the shell, the editor, the terminal and the connected tools
+  you declared as ones that read ([18](adr/0018-turn-budgets-and-long-runs.md),
+  [23](adr/0023-untrusted-mcp-servers.md), [32](adr/0032-working-habits.md)). It
   goes on while its turns change files or mark steps, and stops when one does neither
   or the model says the work is done. Then the task is a chat again, and asks you.
 - **A scheduled task** is an ordinary chat turn. It asks as usual and waits for you;
