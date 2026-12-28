@@ -246,6 +246,10 @@ final class TaskModel {
             if streamTask == nil {
                 streamTask = Task {
                     try? await Task.sleep(for: .milliseconds(80))
+                    // A flush meanwhile cancelled this task; try? swallowed
+                    // the CancellationError, so without the guard the body
+                    // still ran and flushed the next task's fragments early.
+                    guard !Task.isCancelled else { return }
                     self.flushStreams()
                 }
             }
