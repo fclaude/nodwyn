@@ -302,7 +302,12 @@ final class TaskModel {
             let state = p.first("State", "state").str
             if state == "idle" {
                 busy = false
-                held = []
+                // Idle does not say the queue is empty: the daemon announces
+                // every queue change, including each start and a Stop's
+                // discard, and those events alone govern held. Clearing it
+                // here would drop messages still waiting whenever an idle
+                // report arrived between turns, with no queue event to
+                // restore them.
                 transcript.draw(["kind": "turn.end", "payload": [:]])
                 for e in prompts { resolved.insert(e["payload"]["ID"].str) }
                 prompts = []

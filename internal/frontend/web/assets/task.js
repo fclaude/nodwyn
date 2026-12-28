@@ -596,9 +596,11 @@ export class TaskView {
         const state = p.State ?? p.state;
         if (state === "idle") {
           this.busy = false;
-          // A Stop discards what was still waiting behind the response.
-          this.held = [];
-          this.drawHeld();
+          // Idle does not say the queue is empty: the daemon announces
+          // every queue change, including each start and a Stop's discard,
+          // and those events alone govern this.held. Clearing it here
+          // would drop messages still waiting whenever an idle report
+          // arrived between turns, with no queue event to restore them.
           this.transcript.end();
           for (const id of this.prompts.keys()) this.resolved.add(id);
           this.prompts.clear();

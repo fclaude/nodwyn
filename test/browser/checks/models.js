@@ -738,6 +738,39 @@ check(async () => {
   await until("the Enter message to finish", async () => (await userTexts()).includes("steer with Enter") && (await page.$eval(".task-head .pill", (p) => p.textContent)) === "Idle");
   step("Queue waits; Send and Enter steer a running response");
 
+  // ---------- two messages queued behind one response ----------
+  // When the response ends, the first queued message starts and the second
+  // stays queued: it is still listed while the first runs, and only leaves
+  // the list when its own turn starts.
+  await fetch(`${chatBase}/_fake/hold`, { method: "POST" });
+  await page.fill("#reply", "Hold two");
+  await page.press("#reply", "Enter");
+  await until("the fourth request to be held", async () => (await waiting()) === 1);
+  const twoCalls = sent.of("session.send").length;
+  await page.fill("#reply", "first queued");
+  await page.click("#reply-queue");
+  await until("the first queue call", async () => sent.of("session.send").length === twoCalls + 1);
+  assert.deepStrictEqual(sent.of("session.send").at(-1), { id, text: "first queued", mode: "queue" });
+  await until("the first queued message to be listed", async () => (await queuedTexts()).includes("first queued"));
+  await page.fill("#reply", "second queued");
+  await page.click("#reply-queue");
+  await until("the second queue call", async () => sent.of("session.send").length === twoCalls + 2);
+  assert.deepStrictEqual(sent.of("session.send").at(-1), { id, text: "second queued", mode: "queue" });
+  await until("both queued messages to be listed", async () => JSON.stringify(await queuedTexts()) === JSON.stringify(["first queued", "second queued"]));
+  await fetch(`${chatBase}/_fake/release`, { method: "POST" });
+  // Re-arm the hold before the first queued turn reaches the provider, so
+  // it stays under way while the second is still queued: the second must
+  // stay listed until its own turn starts.
+  await fetch(`${chatBase}/_fake/hold`, { method: "POST" });
+  await until("the first queued turn to be held", async () => (await waiting()) === 1);
+  assert.deepStrictEqual(await queuedTexts(), ["second queued"], "the second queued message is not listed while the first queued turn runs");
+  assert.ok(await page.isVisible("#queued-list"), "the queued list is not visible while the first queued turn runs");
+  assert.notStrictEqual(await page.$eval(".task-head .pill", (p) => p.textContent), "Idle", "the task went idle while a queued turn runs");
+  await fetch(`${chatBase}/_fake/release`, { method: "POST" });
+  await until("both queued messages to have been answered", async () => (await userTexts()).includes("second queued") && (await page.$eval(".task-head .pill", (p) => p.textContent)) === "Idle");
+  assert.deepStrictEqual(await queuedTexts(), [], "a message that ran is still listed as queued");
+  step("two queued messages run in order, the second staying listed while the first runs");
+
   // ---------- a message another client queued is listed here too ----------
   // The queue is the daemon's: what a phone queues shows in this page's list,
   // live and after a reload, until it runs. The other client is a second
