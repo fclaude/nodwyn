@@ -135,8 +135,9 @@ func (c *cli) help(args []string) error {
 	if len(args) > 1 {
 		return fmt.Errorf("help takes one command, got %q", strings.Join(args, " "))
 	}
+	word := commandName(args[0])
 	for _, p := range pages {
-		if p.name != args[0] || p.name == "" {
+		if p.name != word || p.name == "" {
 			continue
 		}
 		fmt.Printf("nodwyn %s: %s\n", p.name, p.brief)

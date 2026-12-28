@@ -134,6 +134,13 @@ func TestEveryCommandHasItsHelp(t *testing.T) {
 	for name := range known {
 		t.Errorf("%s has no page", name)
 	}
+	// A command's old name answers its help as the name it has now does.
+	for _, args := range [][]string{{"help", "workflows"}, {"workflows", "--help"}, {"workflows", "-h"}} {
+		out, err := run(args...)
+		if err != nil || !strings.HasPrefix(out, "nodwyn schedules: ") {
+			t.Errorf("%v: %v\n%s", args, err, out)
+		}
+	}
 	if out, _ := run("help", "chat"); !strings.Contains(out, "-resume") {
 		t.Errorf("help chat leaves out the flags that go before a command:\n%s", out)
 	}

@@ -137,10 +137,20 @@ func (c *cli) afterCommand(command string) error {
 	return nil
 }
 
+// commandName maps a command's old name to the name it has now, for the
+// scripts that hold the old one. It is applied before dispatch and in help's
+// lookup alike, so the old name runs and answers its help as the new one does.
+func commandName(name string) string {
+	if name == "workflows" {
+		return "schedules" // its name until 2026-12
+	}
+	return name
+}
+
 // run dispatches. help, version and licenses answer before configuration is
 // resolved, so they work even where nodwyn has no home directory.
 func (c *cli) run() error {
-	name := c.fs.Arg(0)
+	name := commandName(c.fs.Arg(0))
 	switch {
 	case name == "help":
 		return c.help(c.rest())
@@ -157,9 +167,6 @@ func (c *cli) run() error {
 	case name == "licenses":
 		fmt.Print(licenseText())
 		return nil
-	}
-	if name == "workflows" {
-		name = "schedules" // its name until 2026-12, which a script may hold
 	}
 	handler, ok := commands[name]
 	if !ok {
