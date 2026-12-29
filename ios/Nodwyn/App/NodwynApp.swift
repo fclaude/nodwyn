@@ -92,13 +92,17 @@ final class AppModel {
     }
 
     func forget(_ host: Host) {
+        // Only forgetting the host this phone would connect to next moves
+        // it; forgetting any other host must leave the live connection
+        // alone, which reconnecting would tear down.
+        let wasCurrent = hosts.current?.id == host.id
         if conn?.host.id == host.id {
             conn?.close()
             conn = nil
             desk = nil
         }
         hosts.forget(host)
-        if let next = hosts.current { connect(next) }
+        if wasCurrent, let next = hosts.current { connect(next) }
     }
 
     func open(_ route: Route) {
