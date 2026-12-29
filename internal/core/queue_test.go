@@ -1,6 +1,10 @@
 package core
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -312,5 +316,124 @@ func TestTheQueueIsAnnouncedAsItChanges(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, [][]string{{"e"}, {}}) {
 		t.Fatalf("around Stop the queue was announced as %v, want e, then empty", got)
+	}
+}
+
+// failOnText is a log destination that fails one correction's record, as a
+// full disk would, after every earlier record succeeded.
+type failOnText struct {
+	text string
+	buf  bytes.Buffer
+}
+
+func (w *failOnText) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte(`"harness.msg"`)) && bytes.Contains(p, []byte(w.text)) {
+		return 0, errors.New("disk full")
+	}
+	return w.buf.Write(p)
+}
+
+func correctionSession(t *testing.T, w io.Writer) *Session {
+	t.Helper()
+	srv := newChat()
+	t.Cleanup(srv.Close)
+	o := effortOptions(t, srv)
+	o.LogWriter = w
+	s, err := New(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+func harnessTexts(t *testing.T, s *Session) []string {
+	t.Helper()
+	var out []string
+	for _, ev := range s.EventsSoFar() {
+		if ev.Kind != log.KindHarnessMsg {
+			continue
+		}
+		var msg log.HarnessMsg
+		if err := ev.Decode(&msg); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, msg.Text)
+	}
+	return out
+}
+
+// A failed correction record loses neither the failed message nor those
+// behind it, and a correction recorded before the failure is not delivered
+// twice. The old code removed the whole batch before recording any of it.
+func TestFailedCorrectionDeliveryKeepsTheUnrecordedTail(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		fail       string
+		wantQueue  []string
+		wantLogged []string
+	}{
+		{"first", []string{"first", "second", "third"}, nil},
+		{"second", []string{"second", "third"}, []string{"first"}},
+	} {
+		t.Run(tc.fail, func(t *testing.T) {
+			s := correctionSession(t, &failOnText{text: tc.fail})
+			s.mu.Lock()
+			s.sends = []pendingSend{{"first", sendCorrection}, {"second", sendCorrection}, {"third", sendCorrection}}
+			s.mu.Unlock()
+			err := s.deliverCorrections(context.Background())
+			if err == nil || !strings.Contains(err.Error(), "disk full") {
+				t.Fatalf("delivery error = %v, want disk full", err)
+			}
+			if got := s.Queued().Messages; !reflect.DeepEqual(got, tc.wantQueue) {
+				t.Fatalf("queue after the failure = %v, want %v", got, tc.wantQueue)
+			}
+			if got := harnessTexts(t, s); !reflect.DeepEqual(got, tc.wantLogged) {
+				t.Fatalf("recorded corrections = %v, want %v", got, tc.wantLogged)
+			}
+		})
+	}
+}
+
+// blockOnText holds one correction's record until the test releases it.
+type blockOnText struct {
+	text    string
+	started chan struct{}
+	release chan struct{}
+	buf     bytes.Buffer
+}
+
+func (w *blockOnText) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte(`"harness.msg"`)) && bytes.Contains(p, []byte(w.text)) {
+		select {
+		case w.started <- struct{}{}:
+		default:
+		}
+		<-w.release
+		return 0, errors.New("disk full")
+	}
+	return w.buf.Write(p)
+}
+
+// Stop during the failed record wins over the delivery's attempt to put the
+// unrecorded tail back: Stop discards the whole queue, including this batch.
+func TestStopDuringCorrectionDeliveryKeepsTheBatchDiscarded(t *testing.T) {
+	t.Parallel()
+	w := &blockOnText{text: "first", started: make(chan struct{}, 1), release: make(chan struct{})}
+	s := correctionSession(t, w)
+	s.mu.Lock()
+	s.sends = []pendingSend{{"first", sendCorrection}, {"second", sendCorrection}}
+	s.mu.Unlock()
+	done := make(chan error, 1)
+	go func() { done <- s.deliverCorrections(context.Background()) }()
+	waitFor(t, "the correction record to block", func() bool { return len(w.started) == 1 })
+	s.Abort()
+	close(w.release)
+	waitFor(t, "the failed delivery to finish", func() bool { return len(done) == 1 })
+	if err := <-done; err == nil || !strings.Contains(err.Error(), "disk full") {
+		t.Fatalf("delivery error = %v, want disk full", err)
+	}
+	if got := s.Queued().Messages; len(got) != 0 {
+		t.Fatalf("Stop resurrected corrections %v", got)
 	}
 }

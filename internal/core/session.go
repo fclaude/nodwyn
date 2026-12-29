@@ -57,6 +57,7 @@ type Session struct {
 	// changes (announceQueue).
 	sends    []pendingSend
 	queueRev uint64
+	stopRev  uint64 // changes when Abort discards pending work
 	queueMu  sync.Mutex
 	// attaching: an attachment is being added, perhaps waiting for an
 	// image's confirm (attach.go); no turn starts meanwhile.
@@ -301,7 +302,8 @@ func (s *Session) Correct(text string) error { return s.sendWhenBusy(text, sendC
 
 // deliverCorrections runs on the turn goroutine with no tool results due.
 // A harness message reaches the window as user text without starting a new
-// checkpoint, dropping the plan or resetting the turn budget.
+// checkpoint, dropping the plan or resetting the turn budget. A failed record
+// leaves the unrecorded tail queued, unless Stop discarded it meanwhile.
 func (s *Session) deliverCorrections(ctx context.Context) error {
 	s.mu.Lock()
 	n := 0
@@ -315,12 +317,40 @@ func (s *Session) deliverCorrections(ctx context.Context) error {
 	batch := s.sends[:n:n]
 	s.sends = s.sends[n:]
 	s.queueRev++
+	stopRev := s.stopRev
 	s.mu.Unlock()
 	s.announceQueue()
-	for _, msg := range batch {
-		if _, err := s.Record(log.KindHarnessMsg, log.HarnessMsg{Text: msg.text, Correction: true}); err != nil {
-			return err
+	for i, msg := range batch {
+		recorded, err := s.Record(log.KindHarnessMsg, log.HarnessMsg{Text: msg.text, Correction: true})
+		if err == nil {
+			continue
 		}
+		restart := i
+		if recorded.Seq != 0 {
+			// The event reached the log; only a later redaction record
+			// failed, so this correction must not be delivered twice.
+			restart++
+		}
+		if restart < len(batch) {
+			tail := slices.Clone(batch[restart:])
+			s.mu.Lock()
+			if s.stopRev != stopRev {
+				// Stop discarded the batch while its record was in flight.
+				s.mu.Unlock()
+				return err
+			}
+			// A new interrupt keeps its priority; older corrections stay
+			// ahead of newer ones and of ordinary queued messages.
+			at := 0
+			for at < len(s.sends) && s.sends[at].mode == sendInterrupt {
+				at++
+			}
+			s.sends = slices.Insert(s.sends, at, tail...)
+			s.queueRev++
+			s.mu.Unlock()
+			s.announceQueue()
+		}
+		return err
 	}
 	return nil
 }
@@ -655,6 +685,8 @@ func (s *Session) Busy() bool {
 // are discarded: Stop stops everything the person had waiting.
 func (s *Session) Abort() {
 	s.mu.Lock()
+	// A correction delivery already recording must not put discarded work back.
+	s.stopRev++
 	discarded := len(s.sends) > 0
 	if discarded {
 		s.sends = nil
