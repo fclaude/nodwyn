@@ -178,10 +178,15 @@ type ceiling struct {
 type sessionDetails struct {
 	Bindings []binding.Binding `json:"bindings"`
 	ID       string            `json:"id"`
-	Repo     string            `json:"repo"`
-	Busy     bool              `json:"busy"`
-	Tools    []llm.Tool        `json:"tools"`
-	Budgets  budgetInfo        `json:"budgets"`
+	// Opened says this call opened the session: session.resume answers it
+	// true only when it resumed the stored task itself, so a client that
+	// resumes without checking first can tell a task it opened from one
+	// another client had open.
+	Opened  bool       `json:"opened,omitempty"`
+	Repo    string     `json:"repo"`
+	Busy    bool       `json:"busy"`
+	Tools   []llm.Tool `json:"tools"`
+	Budgets budgetInfo `json:"budgets"`
 	// Model is the model this conversation talks to now (ADR 40): the
 	// configured or chosen one, never a key.
 	Model core.ModelState `json:"model"`
@@ -489,7 +494,9 @@ func (s *server) resume(p idParams, _ *peer) (any, *rpcError) {
 		return nil, failure(-32000, resumeErr.Error())
 	}
 	s.own(session)
-	return s.details(session), nil
+	details := s.details(session)
+	details.Opened = true
+	return details, nil
 }
 
 // session.model.set moves a conversation to another model, from its next turn

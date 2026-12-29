@@ -102,7 +102,7 @@ changes a setting, as `.write` says. It was called `.set` for a day, after
 | `worktree.open` | as `session.open` | Open-session details of a session in a new git worktree of `repo` |
 | `worktree.diff` | `{"id"}` | `{base,changes:[{path,status,diff}],omitted}`: what the open session changed: in its worktree since its base, or in the folder itself since its first kept turn (`base` empty, `since` when) commit |
 | `worktree.review` | `{"id","comments":[{"path","line"?,"text"}],"note"?}` | `{}`: sends the comments to the session as one message |
-| `session.resume` | `{"id":"SESSION_ID"}` | Open-session details |
+| `session.resume` | `{"id":"SESSION_ID"}` | Open-session details, with `opened: true` when this call opened the session |
 | `session.totals` | `{"id":"SESSION_ID"}` | Indexed totals and latest turn/run boundaries, for an open or closed session |
 | `spend.read` | `{"since":"2026-12-13T00:00:00+01:00"}` | `{hours: [{start, cost, unpriced, estimated}], unread}`: every task's model and judge spend by the hour from `since`, open and closed tasks alike |
 | `session.info` | `{"id":"SESSION_ID"}` | Details of a session owned by this daemon |
@@ -315,8 +315,11 @@ line targets. Both layouts use the same `worktree.diff` reply and
 `worktree.review` payload: no mode, old-line or quoted-content field is added,
 and the wire schema is unchanged.
 
-`session.resume` returns the already-open session if this daemon owns it.
-Otherwise it uses `core.Resume`, including its exclusive writer lock, recovery
+`session.resume` returns the already-open session if this daemon owns it,
+with `opened` absent; when it resumes the stored task itself the details
+carry `opened: true`, so a client that resumes without checking first can
+tell a task it opened from one another client had open. Otherwise it uses
+`core.Resume`, including its exclusive writer lock, recovery
 and current initialization. A writer held by another process is an error.
 There is no automatic execution or replay of interrupted tools. Closing a
 session keeps its log. Disconnecting a client keeps the session open; another

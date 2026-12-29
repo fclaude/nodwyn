@@ -10328,6 +10328,9 @@
         "model": {
           "$ref": "#/$defs/core.ModelState"
         },
+        "opened": {
+          "type": "boolean"
+        },
         "repo": {
           "type": "string"
         },

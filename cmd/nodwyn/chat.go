@@ -256,7 +256,9 @@ func (c *cli) open(ctx context.Context, client *rpc.Client, choice core.ModelCho
 		return info, false, nil
 	}
 	err = client.Call(ctx, "session.resume", map[string]any{"id": c.resume}, &info)
-	return info, err == nil, err
+	// resume says whether it opened the task itself; one another client had
+	// open is only described, and line mode leaves that one open.
+	return info, err == nil && info.Opened, err
 }
 
 // checkFolder refuses --repo naming a folder the resumed task is not in.
