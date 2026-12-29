@@ -20,16 +20,6 @@ func judgeLabel(_ j: JSON?) -> String {
     return j["name"].str
 }
 
-// Draft holds what is typed into Home's ask box. Only the box and the send
-// button read it, so a keystroke redraws them and not the page around them,
-// whose task lists and folder chips are costly to lay out.
-@MainActor
-@Observable
-final class Draft {
-    var text = ""
-    var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-}
-
 // HomeView is the console's Home on a phone: what needs you, the ask bar
 // that starts a task, the folders, and what is running and finished.
 struct HomeView: View {
@@ -42,7 +32,6 @@ struct HomeView: View {
     @State private var effort: String?
     @State private var judge: String? // nil for the default, "" for none
     @State private var worktree: Bool?
-    @State private var unattended = false // for the task being written, and never kept
     @State private var starting = false
     @State private var failure: String?
     @State private var addingFolder = false
@@ -171,7 +160,7 @@ struct HomeView: View {
                 .disabled(noWorktree != nil)
             }
             if conn.has("session.run") {
-                Toggle(isOn: $unattended) {
+                Toggle(isOn: Binding(get: { draft.unattended }, set: { draft.unattended = $0 })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Run unattended").font(Face.sans(15, .medium)).foregroundStyle(Ink.ink2)
                         Text("It keeps going until the work is done or a turn changes nothing. Any question is answered no.").font(Face.sans(13)).foregroundStyle(Ink.faint)
@@ -267,17 +256,15 @@ struct HomeView: View {
         if canJudge, let judge { params["judge"] = .string(judge) }
         var opened = ""
         let text = draft.text
+        let unattended = draft.unattended // this message's choice, not a later toggle's
         do {
             let info = try await conn.call(inWorktree ? "worktree.open" : "session.open", .object(params))
             opened = info["id"].str
-            _ = try await conn.call(unattended && conn.has("session.run") ? "session.run" : "session.send", ["id": .string(opened), "text": .string(text)])
-            // Only clear what was sent: a word typed while the task started
-            // stays in the box, as the task page's composer keeps it.
-            if draft.text == text {
-                draft.text = ""
-                unattended = false
-                focused = false
+            let cleared = try await draft.send(text) {
+                _ = try await conn.call(unattended && conn.has("session.run") ? "session.run" : "session.send", ["id": .string(opened), "text": .string(text)])
+                return true
             }
+            if cleared { focused = false }
             await desk.refresh()
             app.open(.task(opened))
         } catch {

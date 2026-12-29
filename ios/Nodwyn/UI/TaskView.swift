@@ -230,8 +230,7 @@ struct TaskView: View {
 struct Composer: View {
     let model: TaskModel
     let live: Bool
-    @State private var text = ""
-    @State private var unattended = false // for the message being written, and never kept
+    @State private var draft = Draft()
     @FocusState private var focused: Bool
     @State private var pickingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
@@ -269,7 +268,7 @@ struct Composer: View {
                     .accessibilityLabel("Attach a file")
                     .disabled(model.busy || model.uploading || model.acting || !live)
                 }
-                TextField(placeholder, text: $text, axis: .vertical)
+                TextField(placeholder, text: Binding(get: { draft.text }, set: { draft.text = $0 }), axis: .vertical)
                     .font(Face.sans(17))
                     .lineLimit(1...6)
                     .focused($focused)
@@ -299,8 +298,8 @@ struct Composer: View {
             } else if model.busy {
                 Text("Working… send to steer, or queue for after this response.").font(Face.sans(12)).foregroundStyle(Ink.faint).frame(maxWidth: .infinity, alignment: .leading)
             } else if offersRun {
-                Toggle(isOn: $unattended) {
-                    Text(unattended ? "Run unattended: any question is answered no" : "Run unattended").font(Face.sans(14)).foregroundStyle(unattended ? Ink.warnInk : Ink.muted)
+                Toggle(isOn: Binding(get: { draft.unattended }, set: { draft.unattended = $0 })) {
+                    Text(draft.unattended ? "Run unattended: any question is answered no" : "Run unattended").font(Face.sans(14)).foregroundStyle(draft.unattended ? Ink.warnInk : Ink.muted)
                 }
                 .padding(.horizontal, 4)
             }
@@ -312,7 +311,7 @@ struct Composer: View {
         .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
         // A question that comes as the keyboard is up had its buttons under
         // it: the keyboard goes, unless something is being typed.
-        .onChange(of: model.activePrompt != nil) { _, asked in if asked && text.isEmpty { focused = false } }
+        .onChange(of: model.activePrompt != nil) { _, asked in if asked && draft.text.isEmpty { focused = false } }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
@@ -351,15 +350,14 @@ struct Composer: View {
 
     // A message to an open, idle task can start a run, once there is one: the
     // switch is not a row of every conversation.
-    private var offersRun: Bool { model.open && model.conn.has("session.run") && model.activePrompt == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var offersRun: Bool { model.open && model.conn.has("session.run") && model.activePrompt == nil && !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func go(_ mode: String?) {
-        let sent = text
-        let alone = unattended && offersRun
+        let sent = draft.text
+        let alone = draft.unattended && offersRun
         Task {
-            if await model.send(sent, mode: mode, unattended: alone), text == sent {
-                text = ""
-                unattended = false
+            _ = await draft.send(sent) {
+                await model.send(sent, mode: mode, unattended: alone)
             }
         }
     }
@@ -371,7 +369,7 @@ struct Composer: View {
     }
 
     private var canSend: Bool {
-        live && !running && !model.loading && !model.acting && !model.uploading && model.failed == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (model.open || model.conn.has("session.resume"))
+        live && !running && !model.loading && !model.acting && !model.uploading && model.failed == nil && !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (model.open || model.conn.has("session.resume"))
     }
 }
 
