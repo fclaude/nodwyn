@@ -1,4 +1,5 @@
 import XCTest
+import Network
 @testable import Nodwyn
 
 // Fixtures reads what the test bundle carries: session logs the demo daemon
@@ -102,4 +103,67 @@ func event(_ kind: String, _ payload: JSON, seq: Int? = nil) -> JSON {
     var o: [String: JSON] = ["kind": .string(kind), "payload": payload, "id": "S1"]
     if let seq { o["seq"] = .number(Double(seq)) }
     return .object(o)
+}
+
+
+// until polls on the main actor, as the app and its tests do.
+@MainActor
+func until(_ what: String, _ holds: @MainActor () -> Bool) async throws {
+    for _ in 0..<500 {
+        if holds() { return }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    XCTFail("it never came to this: \(what)")
+    throw CancellationError()
+}
+
+// Bridge is a console's socket on this machine that answers each request
+// with the frames a test gives, in their order.
+@MainActor
+final class Bridge {
+    typealias Reply = @MainActor (JSON) -> JSON
+    private let listener: NWListener
+    private let answer: @MainActor (String, Reply) -> [JSON]
+    private var sockets: [NWConnection] = []
+    var port: UInt16 { listener.port?.rawValue ?? 0 }
+
+    init(_ answer: @escaping @MainActor (String, Reply) -> [JSON]) async throws {
+        self.answer = answer
+        let socket = NWProtocolWebSocket.Options()
+        socket.setClientRequestHandler(.main) { _, _ in
+            NWProtocolWebSocket.Response(status: .accept, subprotocol: "nodwyn")
+        }
+        let parameters = NWParameters.tcp
+        parameters.requiredInterfaceType = .loopback
+        parameters.defaultProtocolStack.applicationProtocols.insert(socket, at: 0)
+        listener = try NWListener(using: parameters)
+        listener.newConnectionHandler = { [weak self] connection in
+            MainActor.assumeIsolated {
+                self?.sockets.append(connection)
+                connection.start(queue: .main)
+                self?.receive(connection)
+            }
+        }
+        listener.start(queue: .main)
+        for _ in 0..<500 where port == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        guard port != 0 else { throw CancellationError() }
+    }
+
+    func stop() {
+        for s in sockets { s.cancel() }
+        listener.cancel()
+    }
+
+    private func receive(_ connection: NWConnection) {
+        connection.receiveMessage { [weak self] data, _, _, error in
+            MainActor.assumeIsolated {
+                guard let self, error == nil, let data, let request = JSON.parse(data) else { return }
+                for frame in self.answer(request["method"].str, { ["jsonrpc": "2.0", "id": request["id"], "result": $0] }) {
+                    let text = NWConnection.ContentContext(identifier: "text", metadata: [NWProtocolWebSocket.Metadata(opcode: .text)])
+                    connection.send(content: frame.data(), contentContext: text, completion: .idempotent)
+                }
+                self.receive(connection)
+            }
+        }
+    }
 }

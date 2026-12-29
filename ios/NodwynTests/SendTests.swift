@@ -1,4 +1,3 @@
-import Network
 import XCTest
 @testable import Nodwyn
 
@@ -124,63 +123,4 @@ final class SendTests: XCTestCase {
         ["jsonrpc": "2.0", "method": "session.event", "params": ["id": "t1", "seq": .number(Double(seq)), "kind": .string(kind), "payload": payload]]
     }
 
-    private func until(_ what: String, _ holds: () -> Bool) async throws {
-        for _ in 0..<500 {
-            if holds() { return }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        XCTFail("it never came to this: \(what)")
-        throw CancellationError()
-    }
-}
-
-// Bridge is a console's socket on this machine that answers each request
-// with the frames a test gives, in their order.
-@MainActor
-private final class Bridge {
-    typealias Reply = (JSON) -> JSON
-    private let listener: NWListener
-    private let answer: (String, Reply) -> [JSON]
-    private var sockets: [NWConnection] = []
-    var port: UInt16 { listener.port?.rawValue ?? 0 }
-
-    init(_ answer: @escaping (String, Reply) -> [JSON]) async throws {
-        self.answer = answer
-        let socket = NWProtocolWebSocket.Options()
-        socket.setClientRequestHandler(.main) { _, _ in
-            NWProtocolWebSocket.Response(status: .accept, subprotocol: "nodwyn")
-        }
-        let parameters = NWParameters.tcp
-        parameters.requiredInterfaceType = .loopback
-        parameters.defaultProtocolStack.applicationProtocols.insert(socket, at: 0)
-        listener = try NWListener(using: parameters)
-        listener.newConnectionHandler = { [weak self] connection in
-            MainActor.assumeIsolated {
-                self?.sockets.append(connection)
-                connection.start(queue: .main)
-                self?.receive(connection)
-            }
-        }
-        listener.start(queue: .main)
-        for _ in 0..<500 where port == 0 { try await Task.sleep(for: .milliseconds(10)) }
-        guard port != 0 else { throw CancellationError() }
-    }
-
-    func stop() {
-        for s in sockets { s.cancel() }
-        listener.cancel()
-    }
-
-    private func receive(_ connection: NWConnection) {
-        connection.receiveMessage { [weak self] data, _, _, error in
-            MainActor.assumeIsolated {
-                guard let self, error == nil, let data, let request = JSON.parse(data) else { return }
-                for frame in self.answer(request["method"].str, { ["jsonrpc": "2.0", "id": request["id"], "result": $0] }) {
-                    let text = NWConnection.ContentContext(identifier: "text", metadata: [NWProtocolWebSocket.Metadata(opcode: .text)])
-                    connection.send(content: frame.data(), contentContext: text, completion: .idempotent)
-                }
-                self.receive(connection)
-            }
-        }
-    }
 }
