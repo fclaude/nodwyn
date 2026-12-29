@@ -210,18 +210,42 @@ func ChangedSince(ctx context.Context, o Options, base string, perFile, total in
 
 var objectID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
-// TaskChanges folds the task's immutable ranges, skipping the upstream
-// advances between them. The first version of each path is its own diff
-// base. Equal object and mode pairs cancel even across separate landings.
+// A taskSpan is a run of edits to one path. The mode and object ID
+// on each side tell us whether the next range picks up where this one
+// ended. An empty head denotes the working tree.
+type taskSpan struct {
+	base, head string
+	old, now   string
+}
+
+func (v taskSpan) status() string {
+	if strings.HasPrefix(v.old, "000000") {
+		return "A"
+	}
+	if strings.HasPrefix(v.now, "000000") {
+		return "D"
+	}
+	return "M"
+}
+
+// TaskChanges folds contiguous edits, keeping separate diffs where an
+// upstream contributor edited the same path between task landings.
 func TaskChanges(ctx context.Context, o Options, start string, landings []log.Landing, perFile, total int) ([]Change, int, error) {
 	if !objectID.MatchString(start) {
 		return nil, 0, errors.New("invalid worktree base")
 	}
-	type entry struct {
-		base, old, now string
-		dirty          bool
+	paths := map[string][]taskSpan{}
+	appendSpan := func(path string, v taskSpan) {
+		spans := paths[path]
+		if n := len(spans); n > 0 && spans[n-1].now == v.old {
+			v.base, v.old = spans[n-1].base, spans[n-1].old
+			spans = spans[:n-1]
+		}
+		if v.old != v.now {
+			spans = append(spans, v)
+		}
+		paths[path] = spans
 	}
-	paths := map[string]entry{}
 	const limit = 16 << 20
 	add := func(base, head string) error {
 		args := []string{"diff", "--raw", "--no-abbrev", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", base}
@@ -238,14 +262,8 @@ func TaskChanges(ctx context.Context, o Options, start string, landings []log.La
 			if len(f) != 5 || fields[i+1] == "" {
 				return errors.New("incomplete worktree comparison")
 			}
-			path := fields[i+1]
-			v, ok := paths[path]
-			if !ok {
-				v = entry{base: base, old: strings.TrimPrefix(f[0], ":") + f[2]}
-			}
-			v.now = f[1] + f[3]
-			v.dirty = head == ""
-			paths[path] = v
+			appendSpan(fields[i+1], taskSpan{base: base, head: head,
+				old: strings.TrimPrefix(f[0], ":") + f[2], now: f[1] + f[3]})
 		}
 		return nil
 	}
@@ -293,28 +311,50 @@ func TaskChanges(ctx context.Context, o Options, start string, landings []log.La
 		if path == "" {
 			continue
 		}
-		v := paths[path]
-		v.now = "untracked"
-		v.dirty = true
-		paths[path] = v
+		appendSpan(path, taskSpan{base: "HEAD", old: strings.Repeat("0", 6+len(start)), now: "untracked"})
 	}
 	var named []Change
-	for path, v := range paths {
-		if v.old == v.now {
+	for path, spans := range paths {
+		if len(spans) == 0 {
 			continue
 		}
-		status := "M"
-		if v.old == "" || strings.HasPrefix(v.old, "000000") {
-			status = "A"
-		} else if strings.HasPrefix(v.now, "000000") {
-			status = "D"
+		last := spans[len(spans)-1]
+		status := last.status()
+		if len(spans) > 1 {
+			// The path has multiple independent patches rather than a
+			// single addition or deletion.
+			status = "M"
 		}
-		named = append(named, Change{Path: path, Status: status, Uncommitted: v.dirty})
+		named = append(named, Change{Path: path, Status: status, Uncommitted: last.head == ""})
 	}
 	slices.SortFunc(named, func(a, b Change) int { return strings.Compare(a.Path, b.Path) })
-	return renderChanges(ctx, o, named, func(path string, limit int) ([]byte, string) {
-		return blobAt(ctx, o, paths[path].base)(path, limit)
-	}, perFile, total)
+	return renderNamed(ctx, o, named, perFile, total, func(pin *os.Root, c Change) string {
+		var out strings.Builder
+		spans := paths[c.Path]
+		contextLines := 3
+		if len(spans) > 1 {
+			contextLines = 0
+		}
+		for _, v := range spans {
+			c.Status = v.status()
+			now := workingFile(pin)
+			if v.head != "" {
+				if c.Status != "D" && !strings.HasPrefix(v.now, "100") {
+					return noteNotRegular
+				}
+				now = blobAt(ctx, o, v.head)
+			}
+			diff := changeDiff(blobAt(ctx, o, v.base), now, c, perFile, contextLines)
+			if out.Len() > 0 {
+				out.WriteByte('\n')
+			}
+			if len(spans) > 1 && out.Len()+len(diff) > perFile {
+				return noteTooLarge
+			}
+			out.WriteString(diff)
+		}
+		return out.String()
+	})
 }
 
 // blobAt reads files as a commit or tree has them.
@@ -328,7 +368,7 @@ func blobAt(ctx context.Context, o Options, base string) func(string, int) ([]by
 		if n, err := strconv.Atoi(strings.TrimSpace(size)); err != nil || n > limit {
 			return nil, noteTooLarge
 		}
-		out, err := runGit(ctx, o, "show", base+":"+path)
+		out, err := runGitLimit(ctx, o, limit, "cat-file", "blob", base+":"+path)
 		if err != nil {
 			return nil, noteUnreadable
 		}
@@ -391,6 +431,12 @@ func TurnFolder(o Options) turnkeep.Folder {
 // it was, up to the limits ChangedSince states. With perFile 0 it reads no
 // file and gives no diff: the names alone.
 func renderChanges(ctx context.Context, o Options, named []Change, before func(string, int) ([]byte, string), perFile, total int) (changes []Change, omitted int, err error) {
+	return renderNamed(ctx, o, named, perFile, total, func(pin *os.Root, c Change) string {
+		return changeDiff(before, workingFile(pin), c, perFile, 3)
+	})
+}
+
+func renderNamed(ctx context.Context, o Options, named []Change, perFile, total int, render func(*os.Root, Change) string) (changes []Change, omitted int, err error) {
 	pin, err := os.OpenRoot(o.Root)
 	if err != nil {
 		return nil, 0, err
@@ -407,7 +453,7 @@ func renderChanges(ctx context.Context, o Options, named []Change, before func(s
 			continue
 		}
 		if perFile > 0 {
-			c.Diff = changeDiff(pin, before, c, perFile)
+			c.Diff = render(pin, c)
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, 0, err
@@ -425,29 +471,39 @@ func renderChanges(ctx context.Context, o Options, named []Change, before func(s
 	return changes, omitted, nil
 }
 
-// changeDiff renders one change as a unified diff, or as a note when there
-// are no lines to show. What is not a regular file now (a link, say) is not
-// read, so the diff never follows it out of the root.
-func changeDiff(pin *os.Root, was func(string, int) ([]byte, string), c Change, limit int) string {
-	var before, after []byte
-	if c.Status != "D" {
-		info, err := pin.Lstat(c.Path)
+// workingFile never follows a link out of the root.
+func workingFile(pin *os.Root) func(string, int) ([]byte, string) {
+	return func(path string, limit int) ([]byte, string) {
+		info, err := pin.Lstat(path)
 		switch {
-		case err == nil && !info.Mode().IsRegular():
-			return noteNotRegular
-		case err != nil && !errors.Is(err, os.ErrNotExist):
-			return noteUnreadable
-		case err == nil:
-			if info.Size() > int64(limit) {
-				return noteTooLarge
-			}
-			if after, err = pin.ReadFile(c.Path); err != nil {
-				return noteUnreadable
-			}
+		case errors.Is(err, os.ErrNotExist):
+			return nil, ""
+		case err != nil:
+			return nil, noteUnreadable
+		case !info.Mode().IsRegular():
+			return nil, noteNotRegular
+		case info.Size() > int64(limit):
+			return nil, noteTooLarge
+		}
+		raw, err := pin.ReadFile(path)
+		if err != nil {
+			return nil, noteUnreadable
+		}
+		return raw, ""
+	}
+}
+
+// changeDiff renders one change as a unified diff, or as a note when there
+// are no lines to show.
+func changeDiff(was, now func(string, int) ([]byte, string), c Change, limit, contextLines int) string {
+	var before, after []byte
+	var note string
+	if c.Status != "D" {
+		if after, note = now(c.Path, limit); note != "" {
+			return note
 		}
 	}
 	if c.Status != "A" {
-		var note string
 		if before, note = was(c.Path, limit); note != "" {
 			return note
 		}
@@ -455,7 +511,7 @@ func changeDiff(pin *os.Root, was func(string, int) ([]byte, string), c Change, 
 	if bytes.IndexByte(before, 0) >= 0 || bytes.IndexByte(after, 0) >= 0 {
 		return noteBinary
 	}
-	diff := Unified(c.Path, string(before), string(after), 3)
+	diff := Unified(c.Path, string(before), string(after), contextLines)
 	// A change of mode alone, or an empty file, has headers and no lines.
 	if !strings.Contains(diff, "\n@@ ") {
 		if strings.Contains(diff, noteTooLarge) {

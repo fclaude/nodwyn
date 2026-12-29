@@ -47,7 +47,9 @@
    land with `git-land` and not through the shell, never to turn signing off, and never
    to use `git stash`, which every worktree of a repository shares.
 6. **Review** combines the immutable base-to-tip ranges from each landing
-   and the work since. Comparing the final tip to the initial checkout counted
+   and the work since. Join edits to the same path only when the earlier
+   result matches the later starting version, including its mode. Otherwise
+   show separate patches so upstream edits stay out of the task. Comparing the final tip to the initial checkout counted
    863 files for a three-file change. Keep both tips and the rebase base in the
    log. Report the push and each configured destination separately using a
    read-only ref check and known ancestry. Never add a push for verification.

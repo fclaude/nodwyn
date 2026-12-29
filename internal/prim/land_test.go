@@ -10,6 +10,7 @@ import (
 
 	"github.com/fclaude/brote/scheme"
 
+	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/test/fakes/must"
 )
 
@@ -329,4 +330,33 @@ func TestGitLandVerifiesIndividualPushDestinations(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "primary verified") || !strings.Contains(err.Error(), "mirror 1 missing commit") {
 		t.Fatalf("partial push: %v", err)
 	}
+}
+
+func TestTaskChangesIsolatesEditsToTheSamePath(t *testing.T) {
+	r := newLandRig(t)
+	commit := func(file, text string) string {
+		t.Helper()
+		r.write(r.tree, file, text)
+		r.git(r.tree, "add", file)
+		r.git(r.tree, "commit", "-qm", file)
+		return r.git(r.tree, "rev-parse", "HEAD")
+	}
+	first := commit("app.txt", "mine\n")
+	upstream := commit("app.txt", "mine\nother contributor\n")
+	second := commit("second.txt", "also mine\n")
+	history := []log.Landing{{Base: r.base, Head: first}, {Base: upstream, Head: second}}
+	check := func(head string, pending bool, extra string) {
+		t.Helper()
+		got, n, err := TaskChanges(t.Context(), DefaultOptions(r.tree), head, history, 4096, 65536)
+		if err != nil || n != 0 || len(got) != 2 || got[0].Path != "app.txt" || got[0].Uncommitted != pending || !strings.Contains(got[0].Diff, "+mine") || strings.Contains(got[0].Diff, "other contributor") || !strings.Contains(got[0].Diff, extra) {
+			t.Fatalf("task patches: %+v, omitted %d, err %v", got, n, err)
+		}
+	}
+	check(second, false, "")
+	const final = "mine\nother contributor\nlast edit\n"
+	r.write(r.tree, "app.txt", final)
+	check(second, true, "+last edit")
+	third := commit("app.txt", final)
+	history = append(history, log.Landing{Base: second, Head: third})
+	check(third, false, "+last edit")
 }
