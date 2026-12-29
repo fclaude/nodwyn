@@ -94,6 +94,61 @@ func TestAgentToolAnswersFromSubAgent(t *testing.T) {
 	}
 }
 
+// An agent tool's failure is an answer to its call, not the end of the
+// turn. Its label is reset on that path too, so a later nameless sub-agent
+// does not inherit the failed tool's name.
+func TestAgentToolFailureAnswersAndResetsLabel(t *testing.T) {
+	t.Parallel()
+	r := strategyRig(t, `
+(define-agent-tool "break" "Fail while answering."
+  '(("question" "string" "what to ask"))
+  (lambda (call args) (error "helper exploded")))
+(define (agent-turn request)
+  (let ((reply (model-turn)))
+    (run-calls (assoc-ref reply 'tool-calls '()))
+    (let ((verdict (sub-agent "You review." "Review the failure." '())))
+      (add-message verdict)
+      (model-turn))))`, 10,
+		fake.Turn{ToolCalls: []fake.ToolCall{{ID: "b", Name: "break", Args: map[string]any{"question": "What failed?"}}}},
+		fake.Turn{Content: "The helper failed."},
+		fake.Turn{Content: "done"},
+	)
+	if err := r.turn("what failed?"); err != "" {
+		t.Fatal(err)
+	}
+	if len(r.srv.Requests) != 3 {
+		t.Fatalf("%d requests, want the call, the sub-agent and the final answer", len(r.srv.Requests))
+	}
+	evs, err := log.Read(bytes.NewReader(r.logb.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var narrow log.ContextNarrow
+	var result log.ToolResult
+	for _, ev := range evs {
+		switch ev.Kind {
+		case log.KindContextNarrow:
+			if err := ev.Decode(&narrow); err != nil {
+				t.Fatal(err)
+			}
+		case log.KindToolResult:
+			var res log.ToolResult
+			if err := ev.Decode(&res); err != nil {
+				t.Fatal(err)
+			}
+			if res.ID == "b" {
+				result = res
+			}
+		}
+	}
+	if !strings.Contains(result.Value+result.Error, "helper exploded") {
+		t.Fatalf("the failed call's answer: %+v", result)
+	}
+	if narrow.Agent != "sub-agent" {
+		t.Fatalf("the next nameless sub-agent inherited %q", narrow.Agent)
+	}
+}
+
 // A sub-agent given a list of tools is offered only those, and the log
 // records the offer, so replay rebuilds the same request.
 func TestSubAgentIsOfferedOnlyItsTools(t *testing.T) {

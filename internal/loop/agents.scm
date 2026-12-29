@@ -40,10 +40,15 @@
             (reverse out)
             (let* ((c (car cs)) (handler (agent-tool c)))
               (if handler
-                  (let ((text (begin (set! agent-label (assoc-ref c 'name))
-                                     (let ((t (handler c (json-parse (assoc-ref c 'args "{}")))))
-                                       (set! agent-label #f)
-                                       t))))
+                  (let ((text (guard (e (else (string-append (assoc-ref c 'name) " failed: "
+                                                              (format "~a" (assoc-ref e 'message "")))))
+                                  (begin
+                                    (set! agent-label (assoc-ref c 'name))
+                                    (handler c (json-parse (assoc-ref c 'args "{}")))))))
+                    ;; The reset follows the guard: malformed arguments and a
+                    ;; handler's error answer the call without ending the turn
+                    ;; or naming the next nameless sub-agent after this tool.
+                    (set! agent-label #f)
                     (answer-call c text)
                     (loop (cdr cs) (cons (list (cons 'id (assoc-ref c 'id)) (cons 'name (assoc-ref c 'name))
                                                (cons 'ok #t) (cons 'value text))
