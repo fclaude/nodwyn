@@ -44,7 +44,8 @@ type Device struct {
 	// Passkey names the passkey this device's person last proved themself
 	// with. A device with one is the person's, and makes this computer's
 	// choices; one paired by a plain invitation has none. Check leaves it
-	// empty once that passkey is removed.
+	// empty once that passkey is removed, and RemovePasskey clears it in
+	// the file.
 	Passkey string `toml:"passkey,omitempty" json:"passkey,omitempty"`
 	// By is who let it in: the device that invited it, the passkey it
 	// signed in with, or the terminal.
@@ -458,6 +459,15 @@ func (d *Devices) Register(code, name string, key Passkey) (string, error) {
 		if slices.ContainsFunc(f.Passkey, func(p Passkey) bool { return p.Name == name }) {
 			return fmt.Errorf("a passkey named %s is registered already: choose another name, or remove it first", name)
 		}
+		// A device still naming this passkey proved a key removed earlier:
+		// the name is free only because that key is gone, so the new key
+		// must not give the device the person's authority back. The device
+		// paired below proves this key.
+		for i := range f.Device {
+			if f.Device[i].Passkey == name {
+				f.Device[i].Passkey = ""
+			}
+		}
 		if token, err = pair(f, name, x.By, name, false); err != nil {
 			return err
 		}
@@ -534,6 +544,15 @@ func (d *Devices) RemovePasskey(name string) error {
 			return errors.New("this is the only passkey: invite a device to register another first, or nodwyn devices invite on the server lets you in again")
 		}
 		f.Passkey = kept
+		// The devices it signed in only answer now, and the file must not
+		// keep their reference to the removed name: a passkey registered
+		// later under the same name would otherwise give them the person's
+		// authority back without proving that key.
+		for i := range f.Device {
+			if f.Device[i].Passkey == name {
+				f.Device[i].Passkey = ""
+			}
+		}
 		return nil
 	})
 }

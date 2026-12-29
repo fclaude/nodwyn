@@ -152,6 +152,70 @@ func TestAuthoriseAnExistingComputerLink(t *testing.T) {
 	}
 }
 
+// A passkey removed and registered again under the same name must not give
+// the devices the old key signed in the person's authority back: the file
+// kept their reference to the name, and Check matched it again once the name
+// was registered anew (a review, 2026-12-28).
+func TestARegisteredPasskeyNameDoesNotResurrectOldDevices(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "devices.toml")
+	devices := OpenDevices(path)
+	first, _, err := devices.Invite(Terminal, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := devices.Register(first, "laptop", Passkey{ID: "key-1", PublicKey: "unused"}); err != nil {
+		t.Fatal(err)
+	}
+	// A second device signs in with the same passkey, and a second passkey
+	// exists so the first can be removed (the last one stays).
+	tablet, err := devices.SignIn("tablet", "laptop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, _, err := devices.Invite(Terminal, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := devices.Register(backup, "backup", Passkey{ID: "key-2", PublicKey: "unused"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := devices.RemovePasskey("laptop"); err != nil {
+		t.Fatal(err)
+	}
+	if dev, ok := devices.Check(tablet); !ok || dev.Passkey != "" || dev.person() {
+		t.Fatalf("a removed passkey still marks the device: %+v", dev)
+	}
+	// The file itself must not keep the dangling reference.
+	f, err := devices.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range f.Device {
+		if d.Passkey == "laptop" {
+			t.Errorf("the file still names the removed passkey for %s", d.Name)
+		}
+	}
+	// The old device of that name is revoked, and a new key is registered
+	// under the same name. The tablet never proved that key.
+	if err := devices.Revoke("laptop"); err != nil {
+		t.Fatal(err)
+	}
+	again, _, err := devices.Invite(Terminal, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := devices.Register(again, "laptop", Passkey{ID: "key-3", PublicKey: "unused"}); err != nil {
+		t.Fatal(err)
+	}
+	dev, ok := devices.Check(tablet)
+	if !ok {
+		t.Fatal("the tablet was forgotten")
+	}
+	if dev.Passkey != "" || dev.person() {
+		t.Fatalf("a re-registered name gave an old device the person's authority back: %+v", dev)
+	}
+}
+
 // join pairs a device named name with a plain invitation from the terminal
 // and returns its token.
 func join(t *testing.T, devices *Devices, name string) string {
