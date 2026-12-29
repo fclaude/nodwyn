@@ -145,6 +145,30 @@ func TestStrategyRedefinedInInit(t *testing.T) {
 	}
 }
 
+// A skip-tools call with one argument too many is refused before it claims
+// anything: the calls it named stay unanswered, so the turn's end answers
+// them as not executed and the next model request stays well formed.
+// Claiming first would leave them answered with no result, which nothing
+// repairs.
+func TestSkipToolsArityErrorClaimsNothing(t *testing.T) {
+	t.Parallel()
+	r := strategyRig(t, `
+(define (agent-turn request)
+  (let ((reply (model-turn)))
+    (let ((calls (assoc-ref reply 'tool-calls '())))
+      (unless (null? calls)
+        (skip-tools calls "not now" #t 'one-too-many)))))`, 10,
+		fake.Turn{ToolCalls: []fake.ToolCall{readCall("r")}},
+	)
+	err := r.turn("read main.go")
+	if !strings.Contains(err, "expected the calls, the reason and optionally #t") {
+		t.Fatalf("turn error %q, want the arity refusal", err)
+	}
+	if _, ok := r.results()["r"]; !ok {
+		t.Fatal("the call skip-tools named was left answered with no result")
+	}
+}
+
 // A strategy that catches everything still cannot keep a turn going past a
 // stop: the budgets and the progress guard are not the strategy's to waive.
 func TestStrategyCannotCatchStops(t *testing.T) {

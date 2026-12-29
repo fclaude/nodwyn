@@ -508,6 +508,12 @@ func (l *Loop) skipToolsPrim(c *scheme.Call) (scheme.Value, error) {
 	if err != nil {
 		return scheme.Void, err
 	}
+	// The arity is refused before anything is claimed: an error raised
+	// after the claim would leave the calls answered with no result, which
+	// the turn's end cannot repair, and the next model request malformed.
+	if len(c.Args) < 2 || len(c.Args) > 3 {
+		return scheme.Void, errors.New("expected the calls, the reason and optionally #t for refused calls")
+	}
 	reason, err := c.String(1)
 	if err != nil {
 		return scheme.Void, err
@@ -522,9 +528,6 @@ func (l *Loop) skipToolsPrim(c *scheme.Call) (scheme.Value, error) {
 	calls, err := t.claim(items)
 	if err != nil {
 		return scheme.Void, err
-	}
-	if len(c.Args) > 3 {
-		return scheme.Void, errors.New("expected the calls, the reason and optionally #t for refused calls")
 	}
 	if len(c.Args) < 3 || !c.Args[2].IsTrue() {
 		return scheme.Void, l.skipTools(calls, reason)
