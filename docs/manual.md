@@ -732,7 +732,9 @@ work: it sends the message you would type ("Land this work on main: commit it
 and push it to main."), the model calls `git-land`, which commits, rebases
 onto the newest base and pushes there by fast-forward, and asks you first, as
 any irreversible call does, unless Don't ask is on. The review closes so that
-question shows in the conversation. Land waits while the task is working,
+question shows in the conversation. If a mirror rejects the push, fix the
+problem and ask the task to land again. With the same task tip it retries
+missing destinations and checks the result. Land waits while the task is working,
 while comments are unsent (landing does not read them) and while nothing has
 changed. Opening a pull request instead is not built: `git-land` pushes to the
 base branch, and nodwyn has no way to open one.

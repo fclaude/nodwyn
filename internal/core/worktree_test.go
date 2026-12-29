@@ -624,3 +624,74 @@ func TestWorktreeLandingSkipsUpstreamAcrossResume(t *testing.T) {
 	git(resumed.Repo(), "rm", "-q", "task-a")
 	turn(resumed, "task-b")
 }
+
+// The primary accepts the first push and advances independently while
+// the mirror is unavailable. A retry must publish only the task's tip.
+func TestWorktreeRetriesThePartialPublication(t *testing.T) {
+	repo, git := gitRepo(t)
+	git(repo, "config", "commit.gpgsign", "false")
+	primary, mirror := filepath.Join(t.TempDir(), "primary.git"), filepath.Join(t.TempDir(), "mirror.git")
+	git(repo, "remote", "add", "origin", primary)
+	for _, dst := range []string{primary, mirror} {
+		git(repo, "init", "--bare", "-b", "main", dst)
+		git(repo, "remote", "set-url", "--add", "--push", "origin", dst)
+	}
+	git(repo, "push", "-u", "origin", "main")
+	git(mirror, "config", "receive.hideRefs", "refs/heads/main")
+	git(repo, "config", "user.name", "Tester")
+	git(repo, "config", "user.email", "test@example.org")
+	var turns []fake.Turn
+	for _, id := range []string{"first", "blocked", "retry"} {
+		turns = append(turns, fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "git-land", Args: map[string]any{"message": "task"}}}}, fake.Turn{Content: "done"})
+	}
+	o := worktreeOptions(t, repo, turns...)
+	s, err := New(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	w := s.Worktree()
+	must.WriteFile(t, filepath.Join(w.Path, "task.txt"), []byte("my change"), 0644)
+	attempt := func(wantState, wantMirror string) *log.Landing {
+		t.Helper()
+		before := len(s.EventsSoFar())
+		if err := s.Send("land the task"); err != nil {
+			t.Fatal(err)
+		}
+		(&rig{t: t, s: s}).drain("y")
+		for _, ev := range s.EventsSoFar()[before:] {
+			if ev.Kind == log.KindWorktreeLand {
+				var rec log.Landing
+				if err := ev.Decode(&rec); err != nil {
+					t.Fatal(err)
+				}
+				if rec.State != wantState || !strings.Contains(strings.Join(rec.Verification, ", "), wantMirror) {
+					t.Fatalf("landing: %+v", rec)
+				}
+				return &rec
+			}
+		}
+		t.Fatal("missing landing receipt")
+		return nil
+	}
+	attempt("push failed", "mirror 1 missing commit")
+	head := git(w.Path, "rev-parse", "HEAD")
+	other := filepath.Join(t.TempDir(), "other")
+	git(repo, "clone", "-q", primary, other)
+	git(other, "commit", "--allow-empty", "-qm", "elsewhere")
+	git(other, "push", "origin", "main")
+	advanced := git(other, "rev-parse", "HEAD")
+	attempt("push failed", "mirror 1 missing commit")
+	git(mirror, "config", "--unset", "receive.hideRefs")
+	last := attempt("pushed", "mirror 1 verified")
+	if !strings.Contains(last.Verification[0], "primary verified (advanced)") {
+		t.Fatalf("retry: %+v", last)
+	}
+	if git(mirror, "rev-parse", "main") != head || git(repo, "rev-parse", "main") != head || git(primary, "rev-parse", "main") != advanced {
+		t.Fatal("retry published the wrong range")
+	}
+	changes, _, rec, err := s.WorktreeChanges(t.Context(), 4096, 65536)
+	if err != nil || rec == nil || rec.State != "pushed" || rec.Head != head || len(changes) != 1 || changes[0].Path != "task.txt" {
+		t.Fatalf("receipt: %+v changes: %v err: %v", rec, changes, err)
+	}
+}

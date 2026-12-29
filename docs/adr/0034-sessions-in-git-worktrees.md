@@ -50,7 +50,9 @@
    and the work since. Comparing the final tip to the initial checkout counted
    863 files for a three-file change. Keep both tips and the rebase base in the
    log. Report the push and each configured destination separately using a
-   read-only ref check and known ancestry. Never add a push for verification. Comments go to the
+   read-only ref check and known ancestry. Never add a push for verification.
+   After a partial push, a new authorised landing of the same tip can retry missing destinations by fast-forward.
+   It uses the recorded commit even if the primary has advanced. Comments go to the
    task as one ordinary message, with the line's number and not its text. **Land on
    BASE** sends the message a person would type.
 

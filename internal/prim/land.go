@@ -200,6 +200,14 @@ func land(ctx context.Context, o Options, message string) (string, error) {
 	}
 	ahead, _ := l.git(root, "rev-list", "--count", onto+"..HEAD")
 	if ahead == "0" {
+		// A successful primary push can leave a mirror behind. Only a
+		// fresh, authorised landing of that same task tip may retry it.
+		if remote != "" && o.LastLanding != nil {
+			rec := o.LastLanding()
+			if rec.State == "push failed" && rec.Head == original && rec.Remote == remote && rec.Branch == ref && objectID.MatchString(rec.Base) {
+				return l.retryPublication(w, rec)
+			}
+		}
 		return strings.Join(append(said, "nothing to land: "+w.Branch+" has no commit "+onto+" lacks"), "\n"), nil
 	}
 	if out, err := l.git(root, "rebase", "--onto", onto, from); err != nil {
@@ -331,7 +339,7 @@ func (l lander) publish(w *Worktree, onto, original, remote, ref string, said []
 	}
 	if remote != "" {
 		_, pushErr := l.git(root, "push", "-q", remote, head+":refs/heads/"+ref)
-		rec.Verification = l.verify(remote, ref, head)
+		rec.Verification, _ = l.destinations(remote, ref, head, false)
 		if pushErr != nil {
 			rec.State = "push failed"
 			// Git's stderr can contain the full push URL and credentials.
@@ -349,15 +357,65 @@ func (l lander) publish(w *Worktree, onto, original, remote, ref string, said []
 	return strings.Join(said, "\n"), nil
 }
 
-// verify checks precisely the destinations of the one push. The first
-// URL is the primary and the rest are numbered in git's push order. A
-// concurrent advance is success when the advertised commit proves ancestry.
-func (l lander) verify(remote, ref, head string) []string {
+// retryPublication reuses the exact range that passed the outgoing
+// credential check. Never publish a later upstream tip on its behalf.
+func (l lander) retryPublication(w *Worktree, rec log.Landing) (string, error) {
+	var complete bool
+	rec.Verification, complete = l.destinations(rec.Remote, rec.Branch, rec.Head, true)
+	if complete {
+		rec.State = "pushed"
+		rec.Local = l.moveLocal(w, rec.Head)
+	}
+	if record := l.o.RecordLanding; record != nil {
+		if e := record(rec); e != nil {
+			return "", fmt.Errorf("recording retry of %s: %w", rec.Head, e)
+		}
+	}
+	status := strings.Join(rec.Verification, ", ")
+	if !complete {
+		return "", fmt.Errorf("publication of %s remains incomplete: %s", rec.Head, status)
+	}
+	return "final commit " + rec.Head + ", " + status + "\n" + rec.Local, nil
+}
+
+// destinationState checks known ancestry, so a concurrent advance can
+// confirm a landing without fetching another repository's objects.
+func (l lander) destinationState(dst, branch, head string) string {
+	state := "unchecked"
+	out, err := l.records(l.o.Root, "ls-remote", "--refs", "--", dst, branch)
+	if err == nil {
+		state = "branch missing"
+		for _, line := range strings.Split(out, "\n") {
+			tip, got, _ := strings.Cut(line, "\t")
+			if got != branch || !objectID.MatchString(tip) {
+				continue
+			}
+			if tip == head {
+				state = "verified"
+			} else if _, err := l.git(l.o.Root, "merge-base", "--is-ancestor", head, tip); err == nil {
+				state = "verified (advanced)"
+			} else if _, err := l.git(l.o.Root, "cat-file", "-e", tip+"^{commit}"); err == nil {
+				state = "missing commit"
+			} else {
+				state = "unchecked (tip changed)"
+			}
+			break
+		}
+	}
+
+	return state
+}
+
+// destinations is read-only on the normal push path. An explicit retry
+// pushes only to missing destinations, never forcing or moving a known
+// descendant backwards. Errors from Git may contain private URLs.
+func (l lander) destinations(remote, ref, head string, retry bool) ([]string, bool) {
 	root := l.o.Root
 	urls, err := l.records(root, "remote", "get-url", "--push", "--all", "--", remote)
 	if err != nil || strings.TrimSpace(urls) == "" {
-		return []string{"destinations unchecked"}
+		return []string{"destinations unchecked"}, false
 	}
+	complete := true
 	var states []string
 	branch := "refs/heads/" + ref
 	for i, dst := range strings.Split(strings.TrimSuffix(urls, "\n"), "\n") {
@@ -365,26 +423,13 @@ func (l lander) verify(remote, ref, head string) []string {
 		if i > 0 {
 			name = fmt.Sprintf("mirror %d", i)
 		}
-		state := "unchecked"
-		out, err := l.records(root, "ls-remote", "--refs", "--", dst, branch)
-		if err == nil {
-			state = "branch missing"
-			for _, line := range strings.Split(out, "\n") {
-				tip, got, _ := strings.Cut(line, "\t")
-				if got != branch || !objectID.MatchString(tip) {
-					continue
-				}
-				if tip == head {
-					state = "verified"
-				} else if _, err := l.git(root, "merge-base", "--is-ancestor", head, tip); err == nil {
-					state = "verified (advanced)"
-				} else if _, err := l.git(root, "cat-file", "-e", tip+"^{commit}"); err == nil {
-					state = "missing commit"
-				} else {
-					state = "unchecked (tip changed)"
-				}
-				break
-			}
+		state := l.destinationState(dst, branch, head)
+		if retry && (state == "branch missing" || state == "missing commit") {
+			_, _ = l.git(root, "push", "-q", "--", dst, head+":"+branch)
+			state = l.destinationState(dst, branch, head)
+		}
+		if !strings.HasPrefix(state, "verified") {
+			complete = false
 		}
 		// Show the host for SSH and HTTP remotes, never a user, token,
 		// path or query. Git also accepts the scp form user@host:path.
@@ -399,7 +444,7 @@ func (l lander) verify(remote, ref, head string) []string {
 		}
 		states = append(states, name+" "+state)
 	}
-	return states
+	return states, complete
 }
 
 // addedText is the lines a unified diff adds, joined by newlines, so that the

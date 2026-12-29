@@ -330,11 +330,29 @@ func (s *Session) primitiveOptions() prim.Options {
 		po.UserInstructions = filepath.Join(o.Paths.ConfigDir, "AGENTS.md")
 	}
 	if w := s.worktree; w != nil {
+		po.LastLanding = func() log.Landing {
+			events := s.EventsSoFar()
+			for i := len(events) - 1; i >= 0; i-- {
+				if events[i].Kind == log.KindWorktreeLand {
+					var rec log.Landing
+					if events[i].Decode(&rec) == nil {
+						return rec
+					}
+					break
+				}
+			}
+			return log.Landing{}
+		}
 		po.RecordLanding = func(rec log.Landing) error {
-			rec.Validation = "not reported"
+			// A retry carries the validation of the same immutable tip.
+			previous := rec.Validation
+			if previous == "" {
+				previous = "not reported"
+			}
+			rec.Validation = previous
 			for _, ev := range s.EventsSoFar() {
 				if ev.Kind == log.KindUserMsg {
-					rec.Validation = "not reported"
+					rec.Validation = previous
 				}
 				var result log.ToolResult
 				if ev.Kind == log.KindToolResult && ev.Decode(&result) == nil && result.Name == "validate" {
