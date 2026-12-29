@@ -9,6 +9,10 @@ check(async () => {
   const manage = () => taskMenu(page, "Schedule…");
   const close = () => page.click('button[aria-label="Close schedule"]');
   const status = async (text) => until(text, async () => (await page.locator('.schedule-status').textContent()).includes(text));
+  const formRedrawn = (previous) => page.waitForFunction((old) => {
+    const form = document.querySelector('.schedule-form');
+    return form && form !== old;
+  }, previous);
   let rejectedTask;
   await page.routeWebSocket('**/socket', (socket) => {
     const server = socket.connectToServer();
@@ -167,11 +171,17 @@ check(async () => {
   await page.fill('#schedule-until', '2099-12-31');
   await page.waitForFunction(() => document.querySelector('.schedule-form [role=status]')?.textContent.startsWith('On the first Monday of each month at 10:00, starting Fri 16 Oct 2099, until Thu 31 Dec 2099'));
   assert.ok((await page.textContent('.schedule-form [role=status]')).includes('Next: Mon 2 Nov 2099 10:00, then Mon 7 Dec 2099 10:00'));
-  // Back to the working-hours interval, which is what is saved.
+  // Back to the working-hours interval, which is what is saved. The exact
+  // draft text differs from the daemon's numeric echo, so the rebuilt form
+  // proves it was reseeded from the save's answer rather than kept as typed.
   await page.selectOption('#schedule-repeat', 'every');
   await page.fill('#schedule-until', '');
+  await page.fill('#schedule-cost', '1.2500');
+  const beforeSave = await page.$('.schedule-form');
   await page.click('.schedule-form button[type=submit]');
   await until('edited saved schedule', () => sent.of('schedule.set').some((p) => p.message === 'Write scheduled-again' && JSON.stringify(p.rule) === JSON.stringify({ every: 30, between: ['09:00', '18:00'], days: ['mon', 'tue', 'wed', 'thu', 'fri'], from: '2099-10-16T00:00' })));
+  await formRedrawn(beforeSave);
+  assert.strictEqual(await page.inputValue('#schedule-cost'), '1.25', 'the saved form kept the draft text instead of the daemon echo');
   await status('Paused');
   await until('saved sentence', async () => (await page.locator('.schedule-dialog .schedule-sentence').first().textContent()) === 'Every 30 minutes from 09:00 to 18:00 on weekdays, starting Fri 16 Oct 2099');
   await page.click('button:text-is("Resume schedule")'); await status('Scheduled');
@@ -200,8 +210,17 @@ check(async () => {
   const records = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(JSON.parse);
   fs.appendFileSync(logPath, JSON.stringify({ session:id, seq:records.at(-1).seq + 1, ts:new Date().toISOString(), kind:'llm.resp', payload:{ content:'Earlier work', usage:{ cost:5 } } }) + '\n');
   await manage(); await status('Scheduled');
+  // Run now replaces the form too. Its unsaved editor contents survive that
+  // redraw, while the run itself still uses the schedule the daemon holds.
+  await page.click('.schedule-edit > summary');
+  await page.fill('#schedule-message', 'Unsaved run-now draft');
+  await page.fill('#schedule-cost', '7.7500');
+  const beforeRun = await page.$('.schedule-form');
   await page.click('button:text-is("Run now")');
   await until('run-now request', () => sent.of('schedule.run').some((p) => p.id === id));
+  await formRedrawn(beforeRun);
+  assert.strictEqual(await page.inputValue('#schedule-message'), 'Unsaved run-now draft', 'Run now discarded the typed message');
+  assert.strictEqual(await page.inputValue('#schedule-cost'), '7.7500', 'Run now discarded the typed spend limit');
   await close();
   // A scheduled write must still ask, and must not change a file before it
   // is allowed. This also checks live delivery for the run marker.
@@ -242,9 +261,10 @@ check(async () => {
   await page.evaluate((hash) => (location.hash = hash), taskHash);
   await page.waitForSelector('.task[data-loaded]');
   await manage(); await status("Scheduled");
-  // What is typed anywhere in the editor survives the dialog's redraws: the
-  // removal ask and Cancel each rebuild it, and daemon state alone would
-  // discard the message, spend limits and repeat rule, including hidden modes.
+  // What is typed anywhere in the editor survives the dialog's redraws:
+  // Pause, Resume, the removal ask and Cancel each rebuild it, and daemon
+  // state alone would discard the message, spend limits and repeat rule,
+  // including hidden modes.
   await page.click('.schedule-edit > summary');
   await page.fill('#schedule-message', 'Write scheduled-typed');
   await page.fill('#schedule-cost', '7.75');
@@ -260,8 +280,8 @@ check(async () => {
   await page.fill('.schedule-time', '16:45');
   await page.fill('#schedule-from', '2099-12-01T00:00');
   await page.fill('#schedule-until', '2100-01-31');
-  const typedEditor = async () => {
-    assert.strictEqual(await page.inputValue('#schedule-message'), 'Write scheduled-typed', 'the redraw discarded the typed message');
+  const typedEditor = async (action = 'the redraw') => {
+    assert.strictEqual(await page.inputValue('#schedule-message'), 'Write scheduled-typed', `${action} discarded the typed message`);
     assert.strictEqual(await page.inputValue('#schedule-cost'), '7.75', 'the redraw discarded the run spend limit');
     assert.strictEqual(await page.inputValue('#schedule-day-cost'), '9.5', 'the redraw discarded the daily spend limit');
     assert.strictEqual(await page.inputValue('#schedule-repeat'), 'monthly', 'the redraw discarded the repeat mode');
@@ -272,10 +292,22 @@ check(async () => {
     assert.strictEqual(await page.inputValue('#schedule-from'), '2099-12-01T00:00', 'the redraw discarded the start');
     assert.strictEqual(await page.inputValue('#schedule-until'), '2100-01-31', 'the redraw discarded the last day');
   };
+  // Pause and Resume are action redraws too; wait for the form node itself
+  // to change, not merely for their requests or an already-matching status.
+  let beforeAction = await page.$('.schedule-form');
+  await page.click('button:text-is("Pause schedule")');
+  await formRedrawn(beforeAction);
+  await status('Paused');
+  await typedEditor('Pause');
+  beforeAction = await page.$('.schedule-form');
+  await page.click('button:text-is("Resume schedule")');
+  await formRedrawn(beforeAction);
+  await status('Scheduled');
+  await typedEditor('Resume');
   await page.click('button:text-is("Remove schedule")');
-  await typedEditor();
+  await typedEditor('the removal ask');
   await page.click('.schedule-dialog button:text-is("Cancel")');
-  await typedEditor();
+  await typedEditor('Cancel');
   await page.selectOption('#schedule-repeat', 'every');
   assert.strictEqual(await page.inputValue('#schedule-every'), '45', 'the redraw discarded the hidden interval');
   assert.strictEqual(await page.inputValue('#schedule-between-from'), '08:15', 'the redraw discarded the hidden window start');
@@ -290,6 +322,9 @@ check(async () => {
   await status('Scheduled');
   await page.click('button:text-is("Remove schedule")');
   await page.click('button:text-is("Remove schedule")'); await status('No schedule');
+  assert.strictEqual(await page.inputValue('#schedule-message'), '', 'removal kept the old schedule draft');
+  assert.strictEqual(await page.inputValue('#schedule-cost'), '0', 'removal kept the old run limit');
+  assert.strictEqual(await page.inputValue('#schedule-day-cost'), '0', 'removal kept the old daily limit');
   assert.strictEqual(sent.of('schedule.set').filter((p) => p.remove).length, 1);
   await close();
   await page.reload(); await ready(page); await page.waitForSelector('.task[data-loaded]');
