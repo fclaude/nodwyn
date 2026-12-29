@@ -52,6 +52,66 @@ func TestOAuth2UnsavedRefreshSurvivesTheNextReload(t *testing.T) {
 	}
 }
 
+// A needs-reauth mark whose save failed stays in effect across the next
+// reload: the provider already refused this grant, so reading the file
+// back would send the refused refresh token again. The save failure
+// itself is reported, not dropped.
+func TestOAuth2UnsavedReauthMarkSurvivesTheNextReload(t *testing.T) {
+	st, srv, c := oauthStore(t)
+	h, err := st.AddOAuth2(context.Background(), "docs", grant(srv), srv.Browser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.RevokeAll()
+	c.Add(time.Hour)
+	dir := filepath.Dir(st.path)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	var seen []Refreshed
+	err = st.Refresh(context.Background(), h.ID, func(r Refreshed) { seen = append(seen, r) })
+	if chmodErr := os.Chmod(dir, 0o700); chmodErr != nil {
+		t.Fatal(chmodErr)
+	}
+	if err == nil || !strings.Contains(err.Error(), "nodwyn credential login "+h.ID) {
+		t.Fatalf("want a re-authorize denial, got %v", err)
+	}
+	if len(seen) != 1 || seen[0].Err == nil || !strings.Contains(seen[0].Err.Error(), "keychain: write") {
+		// Not fatal: the reload half below must run on the unfixed code too.
+		t.Errorf("the failed save of the mark is reported: %+v", seen)
+	}
+	// Another process writes the file, so the next refresh rereads it.
+	// The mark must survive the reload: the refused grant is not tried
+	// again. The report stream shows the attempt (the provider fake
+	// counts only refreshes it accepts, so its counter cannot).
+	other, err := Open(st.path, []byte("pass"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Add("notes", []byte("secret")); err != nil {
+		t.Fatal(err)
+	}
+	var again []Refreshed
+	err = st.Refresh(context.Background(), h.ID, func(r Refreshed) { again = append(again, r) })
+	if err == nil || len(again) != 0 {
+		t.Fatalf("the refused grant was tried again after the reload: %v, %+v", err, again)
+	}
+	if info, _ := st.Info(h.ID); !info.NeedsReauth {
+		t.Fatal("not marked needs-reauth after the reload")
+	}
+	// Re-authorizing clears the mark here and in the file.
+	if err := st.Reauthorize(context.Background(), h.ID, srv.Browser); err != nil {
+		t.Fatal(err)
+	}
+	other2, err := Open(st.path, []byte("pass"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := other2.Info(h.ID); info.NeedsReauth {
+		t.Fatal("the re-authorized credential is still marked")
+	}
+}
+
 // One class names one credential: a second would never be sent, since a
 // lookup by class finds the first (P2-006).
 func TestAddRefusesABadOrTakenClass(t *testing.T) {

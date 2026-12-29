@@ -135,7 +135,9 @@ func (st *Store) Refresh(ctx context.Context, id string, observe func(Refreshed)
 	}
 	if t.RefreshToken == "" {
 		r.Err = errors.New("the access token expired and there is no refresh token")
-		st.markReauth(id)
+		if err := st.markReauth(id); err != nil {
+			r.Err = errors.Join(r.Err, err)
+		}
 		report()
 		return reauthError(id, e.class)
 	}
@@ -145,7 +147,9 @@ func (st *Store) Refresh(ctx context.Context, id string, observe func(Refreshed)
 		r.Err = err
 		var refused *refusedError
 		if errors.As(err, &refused) {
-			st.markReauth(id)
+			if markErr := st.markReauth(id); markErr != nil {
+				r.Err = errors.Join(r.Err, markErr)
+			}
 			report()
 			return reauthError(id, e.class)
 		}
@@ -154,8 +158,10 @@ func (st *Store) Refresh(ctx context.Context, id string, observe func(Refreshed)
 	}
 	if t.Provider == "openai" {
 		if err := checkOpenAIGrant(tok, true); err != nil {
-			st.markReauth(id)
 			r.Err = err
+			if markErr := st.markReauth(id); markErr != nil {
+				r.Err = errors.Join(r.Err, markErr)
+			}
 			report()
 			return reauthError(id, e.class)
 		}
@@ -204,17 +210,35 @@ func (st *Store) stale(t *tokenSet) bool {
 }
 
 // markReauth records that id's refresh failed for good. The caller holds
-// the file lock.
-func (st *Store) markReauth(id string) {
+// the file lock. A mark whose save failed stays in memory across reloads,
+// as an unsaved refreshed token set does, and the save error is returned
+// so the caller reports it: without the mark the next use would send the
+// refused refresh token to the provider again.
+func (st *Store) markReauth(id string) error {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if e, ok := st.entries[id]; ok && e.oauth != nil {
-		t := *e.oauth
-		t.NeedsReauth = true
-		e.oauth = &t
-		st.entries[id] = e
-		_ = st.save()
+	e, ok := st.entries[id]
+	if !ok || e.oauth == nil {
+		return nil
 	}
+	t := *e.oauth
+	t.NeedsReauth = true
+	e.oauth = &t
+	st.entries[id] = e
+	err := st.save()
+	// A mark that was not saved stays in memory, and a reload puts it
+	// back while the file still holds the token set it was taken on.
+	var published *publishedError
+	if err != nil && !errors.As(err, &published) {
+		if st.pendingReauth == nil {
+			st.pendingReauth = map[string]string{}
+		}
+		st.pendingReauth[id] = t.RefreshToken
+	}
+	if err != nil {
+		return fmt.Errorf("keychain: saving the needs-reauth mark for %s: %w", id, err)
+	}
+	return nil
 }
 
 // Revoke revokes an oauth2 credential at its provider, when the provider

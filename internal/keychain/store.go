@@ -136,7 +136,11 @@ type Store struct {
 	// id: the provider may already have retired the refresh token the file
 	// still holds, so a reload puts the set back until a save publishes it.
 	pending map[string]pendingToken
-	mu      sync.Mutex
+	// pendingReauth holds a needs-reauth mark whose save failed, by
+	// credential id, against the refresh token of the set it was taken on:
+	// a reload puts the mark back while the file still holds that set.
+	pendingReauth map[string]string
+	mu            sync.Mutex
 
 	// client and now are the HTTP client and clock of OAuth2 refresh,
 	// revocation and acquisition (ADR 24); tests replace them.
@@ -438,10 +442,10 @@ func (st *Store) reloadLocked() error {
 	return nil
 }
 
-// restorePending puts back each refreshed token set the file still lacks.
-// A file whose refresh token is not the one the set replaced was written
-// by someone else since (a sign-in again, another process's refresh), and
-// wins.
+// restorePending puts back each refreshed token set and needs-reauth mark
+// the file still lacks. A file whose refresh token is not the one the set
+// or mark came from was written by someone else since (a sign-in again,
+// another process's refresh), and wins.
 func (st *Store) restorePending() {
 	for id, p := range st.pending {
 		e, ok := st.entries[id]
@@ -450,6 +454,17 @@ func (st *Store) restorePending() {
 			continue
 		}
 		t := p.set
+		e.oauth = &t
+		st.entries[id] = e
+	}
+	for id, from := range st.pendingReauth {
+		e, ok := st.entries[id]
+		if !ok || e.oauth == nil || e.oauth.RefreshToken != from {
+			delete(st.pendingReauth, id)
+			continue
+		}
+		t := *e.oauth
+		t.NeedsReauth = true
 		e.oauth = &t
 		st.entries[id] = e
 	}
@@ -842,6 +857,7 @@ func (st *Store) save() error {
 	}
 	st.stamp = stampOf(st.path)
 	st.pending = nil
+	st.pendingReauth = nil
 	dir, err := os.Open(filepath.Dir(st.path))
 	if err != nil {
 		return &publishedError{err}
