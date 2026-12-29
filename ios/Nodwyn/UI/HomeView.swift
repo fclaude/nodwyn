@@ -273,9 +273,13 @@ struct HomeView: View {
             let info = try await conn.call(inWorktree ? "worktree.open" : "session.open", .object(params))
             opened = info["id"].str
             _ = try await conn.call(unattended && conn.has("session.run") ? "session.run" : "session.send", ["id": .string(opened), "text": .string(text)])
-            draft.text = ""
-            unattended = false
-            focused = false
+            // Only clear what was sent: a word typed while the task started
+            // stays in the box, as the task page's composer keeps it.
+            if draft.text == text {
+                draft.text = ""
+                unattended = false
+                focused = false
+            }
             await desk.refresh()
             app.open(.task(opened))
         } catch {
