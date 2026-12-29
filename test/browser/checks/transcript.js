@@ -1312,6 +1312,47 @@ check(async () => {
       out.runHistoryFailures = { retryPage, retryRun, stale: !task.root.textContent.includes("STALE HISTORY") && task.item.id === "history-next" && !task.seen.has(51), latest: requests.filter((r) => r.method === "session.subscribe").every((r) => r.latest_run), bounds: requests.filter((r) => r.method === "log.read").every((r) => r.after === 49 && r.through === 99) };
       task.dispose();
     }
+    {
+      // An idle report between turns does not say the daemon's queue is
+      // empty. Deliver one through the real event listener while two
+      // messages are held; only a later queue or close event may change them.
+      const { TaskView } = await import("/task.js");
+      const { Desk } = await import("/desk.js");
+      const listeners = new Set();
+      const conn = {
+        live: true,
+        methods: new Set(["session.send", "session.abort", "session.answer"]),
+        has(method) { return this.methods.has(method); },
+        onEvent(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+        onResult() { return () => {}; },
+        async call(method) {
+          if (method === "session.subscribe") return { page: { events: [], through: 0, more: false }, busy: true, pending: [] };
+          if (method === "session.info" || method === "session.unsubscribe") return {};
+          throw new Error(`unexpected request: ${method}`);
+        },
+      };
+      const desk = new Desk(conn);
+      desk.sessions.set("queued-idle", { id: "queued-idle", repo: "/tmp/queued-idle", open: true, busy: true });
+      const task = new TaskView(conn, desk, () => {});
+      document.body.replaceChildren(task.root);
+      await task.open("queued-idle");
+      const emit = (kind, payload = {}) => {
+        for (const fn of listeners) fn({ method: "session.event", params: { id: "queued-idle", kind, payload } });
+      };
+      const state = () => ({
+        held: [...task.held],
+        listed: [...task.el.held.querySelectorAll(".you-text")].map((node) => node.textContent),
+        visible: !task.el.held.hidden,
+      });
+      emit("queue", { revision: 1, messages: ["first queued", "second queued"] });
+      const before = state();
+      emit("status", { State: "idle" });
+      const after = state();
+      emit("session.closed");
+      const closed = state();
+      out.queuedIdle = { before, after, closed };
+      task.dispose();
+    }
     document.body.replaceChildren(window.monitorFixture.root);
     return out;
   });
@@ -1328,6 +1369,11 @@ check(async () => {
   console.log(JSON.stringify(results, null, 1));
   const fail = [];
   const want = (ok, what) => ok || fail.push(what);
+  const queued = results.queuedIdle;
+  const two = "first queued|second queued";
+  want(queued.before.held.join("|") === two && queued.before.listed.join("|") === two && queued.before.visible, `the queue event lists both held messages: ${JSON.stringify(queued.before)}`);
+  want(queued.after.held.join("|") === two && queued.after.listed.join("|") === two && queued.after.visible, `status idle clears messages still queued: ${JSON.stringify(queued.after)}`);
+  want(queued.closed.held.length === 0 && queued.closed.listed.length === 0 && !queued.closed.visible, `session.closed no longer clears the queue: ${JSON.stringify(queued.closed)}`);
   const replay = results.newerSessionReplayLoadsHistoryAndStatistics;
   for (const [state, r] of [["open", replay.open], ["closed", replay.closed]]) {
     want(r.loaded && !r.failed && r.completed, `newerSessionReplayLoadsHistoryAndStatistics ${state}: replay reaches completion: ${JSON.stringify(r)}`);
