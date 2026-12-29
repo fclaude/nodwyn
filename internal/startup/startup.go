@@ -164,6 +164,16 @@ func (p Place) Enable(exe string, env []string) error {
 	if err := p.ours(file); err != nil {
 		return err
 	}
+	if link != "" {
+		// The link is replaced only when it is nodwyn's own; anything else
+		// there is left as it is, and this is known before anything is
+		// written.
+		if target, err := os.Readlink(link); err == nil && target != file {
+			return fmt.Errorf("%s points at %s, not the login item nodwyn writes; it is left as it is", link, target)
+		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%s exists and is not a link nodwyn made; it is left as it is", link)
+		}
+	}
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
@@ -183,9 +193,6 @@ func (p Place) Enable(exe string, env []string) error {
 	}
 	if target, err := os.Readlink(link); err == nil && target == file {
 		return nil
-	}
-	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
 	}
 	return os.Symlink(file, link)
 }

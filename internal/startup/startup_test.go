@@ -134,6 +134,52 @@ func TestALoginItemNodwynDidNotWriteStays(t *testing.T) {
 	}
 }
 
+// The link that makes default.target want the unit is replaced only when it
+// is nodwyn's own: a symlink to something else or a regular file there is
+// left as it is, as a unit file nodwyn did not write is (a review,
+// 2026-12-28).
+func TestAForeignWantsLinkStays(t *testing.T) {
+	p := place(t, "linux")
+	unit := filepath.Join(p.ConfigHome, "systemd", "user", "nodwyn.service")
+	link := filepath.Join(p.ConfigHome, "systemd", "user", "default.target.wants", "nodwyn.service")
+	must.MkdirAll(t, filepath.Dir(link), 0o755)
+	other := filepath.Join(t.TempDir(), "other.service")
+	must.WriteFile(t, other, []byte("[Service]\n"), 0o644)
+	if err := os.Symlink(other, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Enable("/usr/bin/nodwyn", nil); err == nil {
+		t.Fatal("replaced a link nodwyn did not make")
+	}
+	if target, err := os.Readlink(link); err != nil || target != other {
+		t.Fatalf("the foreign link changed: %q %v", target, err)
+	}
+	if _, err := os.Lstat(unit); !os.IsNotExist(err) {
+		t.Fatalf("the unit was written before the link was refused: %v", err)
+	}
+	// A regular file at the link path is left alone too.
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	must.WriteFile(t, link, []byte("someone else's file\n"), 0o644)
+	if err := p.Enable("/usr/bin/nodwyn", nil); err == nil {
+		t.Fatal("removed a file nodwyn did not write")
+	}
+	if raw, _ := os.ReadFile(link); string(raw) != "someone else's file\n" {
+		t.Fatalf("the foreign file changed: %q", raw)
+	}
+	// With the path free, Enable makes its own link as before.
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Enable("/usr/bin/nodwyn", nil); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := os.Readlink(link); err != nil || target != unit {
+		t.Fatalf("link %q %v", target, err)
+	}
+}
+
 func TestNoLoginItemElsewhere(t *testing.T) {
 	p := place(t, "windows")
 	if item := p.Status("/x/nodwyn"); item.Supported || item.On {
