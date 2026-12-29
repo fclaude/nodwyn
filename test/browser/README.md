@@ -56,6 +56,13 @@ CSS change. A check names no browser; `lib.js` launches the one `BROWSER`
 says. The other checks need Chromium: `remote` maps a host name with one of
 its flags.
 
+Use `npm ci` in `test/browser` to match the engine revisions in the lockfile.
+WebKit 2370 reported a blocked inline style when creating even a bare native
+select. The locked Playwright uses WebKit 2405. For screenshots in these three
+checks use `screenshot(page, options)` from `lib.js`. On WebKit it verifies
+that Playwright inserted exactly its empty `body {}` rule and the console
+refused it once. Other errors still fail the check.
+
 What a check asserts is what each action did: the JSON-RPC requests the page
 sent over its socket (`requests` in `lib.js`), the files the daemon wrote, and
 what the page shows after. Finding a control is never enough, since a control

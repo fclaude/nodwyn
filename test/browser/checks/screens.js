@@ -3,7 +3,7 @@
 // what each shot asserts is what its view shows, its background, and what
 // the actions in it did.
 const assert = require("assert");
-const { out, start, line, launch, watch, expectError, requests, shows, until, ready, openOptions, check } = require("../lib");
+const { out, screenshot, start, line, launch, watch, expectError, requests, shows, until, ready, openOptions, check } = require("../lib");
 
 check(async () => {
   const demo = start(process.env.DEMO, ["-seed", "-pace=0"]);
@@ -37,7 +37,7 @@ check(async () => {
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(sideways <= 0, `${name}: the page scrolls ${sideways} px sideways at phone width`);
     }
-    await page.screenshot({ path: `${out}/${name}.png`, fullPage: false });
+    await screenshot(page, { path: `${out}/${name}.png`, fullPage: false });
     await ctx.close();
   };
   const go = (page, hash) => page.evaluate((h) => (location.hash = h), hash);
@@ -193,13 +193,13 @@ check(async () => {
     // The choice put back is kept for the next task before the page goes:
     // the next shot's page would otherwise start in a worktree.
     await until("the worktree choice kept", () => sent.of("newtask.last").filter((request) => request.choices).length >= 2 && sent.settled("newtask.last"));
-    await page.screenshot({ path: `${out}/home-options-open.png` });
+    await screenshot(page, { path: `${out}/home-options-open.png` });
     assert.ok(await page.isEnabled("#new-task-schedule"), "Schedule is off with an empty box");
     await page.click("#new-task-schedule");
     await page.waitForSelector("dialog.schedule-dialog[open]");
     assert.strictEqual(await page.inputValue("#schedule-message"), "", "the dialog did not start from the empty box");
     await shows(page, "dialog.schedule-dialog", "Schedule");
-    await page.screenshot({ path: `${out}/home-schedule-dialog.png` });
+    await screenshot(page, { path: `${out}/home-schedule-dialog.png` });
     await page.click('button[aria-label="Close schedule"]');
   });
   await shoot("home-options-phone", { width: 390, height: 844 }, "light", async (page) => {
@@ -227,7 +227,7 @@ check(async () => {
     // $eval does) may have been taken out of it, reading 0.
     const [needs, composer, finished] = await page.evaluate(() => [".home-needs", "#task", "#done"].map((sel) => document.querySelector(sel).getBoundingClientRect().top));
     assert.ok(needs < composer && composer < finished, `the phone's order is not Needs you, composer, the rest: ${needs} ${composer} ${finished}`);
-    await page.screenshot({ path: `${out}/home-phone-order.png` });
+    await screenshot(page, { path: `${out}/home-phone-order.png` });
   });
   // The topbar's "1 needs you" is how a phone reaches the waiting task: the
   // sidebar is a drawer there.
@@ -371,12 +371,12 @@ check(async () => {
     await page.locator(".review-bar").scrollIntoViewIfNeeded();
     await bounds();
     await shows(page, ".review", "veryLongLine", "Old", "New");
-    await page.screenshot({ path: `${out}/${name}-unified.png` });
+    await screenshot(page, { path: `${out}/${name}-unified.png` });
     await page.click("button:text-is('Side-by-side')");
     assert.ok(await page.locator(".diff-pair .old.del").count(), `${name}: deletions missing from the old column`);
     assert.ok(await page.locator(".diff-pair .new.add").count(), `${name}: additions missing from the new column`);
     await bounds();
-    await page.screenshot({ path: `${out}/${name}-split.png` });
+    await screenshot(page, { path: `${out}/${name}-split.png` });
     const scrolled = await page.evaluate(() => {
       const body = document.querySelector(".review-file .diff-body");
       body.scrollTop = 200;
@@ -455,7 +455,7 @@ check(async () => {
     assert.ok(idle.placeholder.startsWith("Working"), `${name}: not the working placeholder: ${idle.placeholder}`);
     assert.ok(idle.text >= idle.room - 1, `${name}: the reply text is ${idle.text} px of the box's ${idle.room}`);
     assert.ok(idle.overflow <= 0 && idle.scrolls === "hidden", `${name}: the placeholder scrolls: ${JSON.stringify(idle)}`);
-    await page.screenshot({ path: `${out}/${name}.png` });
+    await screenshot(page, { path: `${out}/${name}.png` });
     await page.fill("#reply", Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n"));
     const full = await measure();
     assert.ok(full.height <= 240 && full.overflow > 0 && full.scrolls === "auto", `${name}: a long reply does not stop at its cap and scroll: ${JSON.stringify(full)}`);
@@ -539,7 +539,7 @@ check(async () => {
     const error = page.locator(".toast.error");
     await error.waitFor();
     assert.ok((await error.textContent()).includes("Could not read settings.read: simulated read failure"), await error.textContent());
-    await page.screenshot({ path: `${out}/settings-read-failed-error.png` });
+    await screenshot(page, { path: `${out}/settings-read-failed-error.png` });
     await page.evaluate(() => (location.hash = "#/settings"));
     await page.waitForSelector("#settings-tab-general");
     assert.ok(!(await page.textContent("#view")).includes("live in config.toml"), "a failed read was shown as an older daemon");
@@ -578,14 +578,14 @@ check(async () => {
     await page.click('#sidebar .nav-task:has-text("Summarize what is in this folder")');
     await page.waitForSelector(".task .transcript");
     await shows(page, ".transcript", "Loading the conversation…");
-    await page.screenshot({ path: `${out}/task-loading.png` });
+    await screenshot(page, { path: `${out}/task-loading.png` });
     release();
     await page.waitForSelector(".load-failed");
     await shows(page, ".transcript", "This conversation could not be loaded.", "simulated load failure", "Retry");
     assert.ok(!(await page.textContent(".transcript")).includes("Loading the conversation…"), "the loading line stayed after the failure");
     assert.ok(await page.isDisabled("#reply"), "the reply box is enabled after a failed load");
     assert.ok((await page.getAttribute("#reply", "placeholder")).includes("Retry"), await page.getAttribute("#reply", "placeholder"));
-    await page.screenshot({ path: `${out}/task-load-failed-panel.png` });
+    await screenshot(page, { path: `${out}/task-load-failed-panel.png` });
     // Another task opening changes the list, which the page reads again;
     // the failed conversation stays failed, waiting for its Retry.
     const before = loads;
@@ -636,7 +636,7 @@ check(async () => {
     await go(page, "#/connections");
     await page.waitForSelector("#fault");
     await shows(page, "#view", "This page could not be drawn", "needs exploded", "Reload");
-    await page.screenshot({ path: `${out}/fault-panel.png` });
+    await screenshot(page, { path: `${out}/fault-panel.png` });
     await page.evaluate(async () => {
       const { Desk } = await import("/desk.js");
       Object.assign(Desk.prototype, window.kept);

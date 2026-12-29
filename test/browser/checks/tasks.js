@@ -4,7 +4,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { out, requests, openOptions, taskMenu, until, step, ready, desk, openDetails, check } = require("../lib");
+const { out, screenshot, requests, openOptions, taskMenu, until, step, ready, desk, openDetails, check } = require("../lib");
 
 check(async () => {
   const { url, repo: consoleRepo, ctx, page } = await desk();
@@ -104,7 +104,7 @@ check(async () => {
   await start("console", "Hello from the console");
   s = await settled("folders by activity", (s) => s.folders.map((f) => f.name).join() === "console,receipts" && folder(s, "receipts").tasks.length === 5);
   if (folder(s, "receipts").more !== "Show 1 more" || folder(s, "receipts").tasks[0] !== "Receipt question 5") await fail(`receipts: ${JSON.stringify(folder(s, "receipts"))}`);
-  await page.screenshot({ path: `${out}/tasks-grouped.png` });
+  await screenshot(page, { path: `${out}/tasks-grouped.png` });
   await page.click('.folder:has(.name:text-is("receipts")) .nav-more');
   await settled("show more", (s) => folder(s, "receipts").tasks.length === 6 && !folder(s, "receipts").more);
   // A message in an older task makes its folder the latest active again.
@@ -144,7 +144,7 @@ check(async () => {
   await page.waitForSelector('.task[data-loaded]');
   await openDetails(page);
   assert.strictEqual(await page.locator('[data-totals]').textContent(), totalsBeforeReload, "reopening changed the indexed totals");
-  await page.screenshot({ path: `${out}/tasks-indexed-totals.png` });
+  await screenshot(page, { path: `${out}/tasks-indexed-totals.png` });
 
 
   // Rename from the heading: Escape keeps the name, Enter saves it.
@@ -159,7 +159,7 @@ check(async () => {
   if ((await page.textContent(".task-head h1")) !== "Receipts overview") await fail("heading not renamed");
   const renamed = sent.of("session.rename");
   assert.deepStrictEqual(renamed.map((r) => r.title), ["Receipts overview"], "Escape sent no rename");
-  await page.screenshot({ path: `${out}/tasks-renamed.png` });
+  await screenshot(page, { path: `${out}/tasks-renamed.png` });
   step("renamed");
 
   // A task picked from the sidebar takes the focus to its message box,
@@ -169,7 +169,7 @@ check(async () => {
   const replyFocused = () => page.waitForFunction(() => document.activeElement?.id === "reply", null, { timeout: 15000 });
   await openTask("Hello from the console");
   await replyFocused().catch((e) => fail(`focus not in the message box when switching to the console task: ${e.message}`));
-  await page.screenshot({ path: `${out}/tasks-switch-focus.png` });
+  await screenshot(page, { path: `${out}/tasks-switch-focus.png` });
   await page.fill("#reply", "Still here");
   await page.keyboard.press("Enter");
   await idle();
@@ -201,7 +201,7 @@ check(async () => {
   s = await settled("archived", (s) => !folder(s, "receipts").tasks.includes("Receipts overview") && s.archived?.n === "1");
   if (!s.archived.tasks.includes("Receipts overview") || !(await page.$('.task-head .badge:text-is("archived")'))) await fail(`archive: ${JSON.stringify(s.archived)}`);
   assert.deepStrictEqual(sent.of("session.archive"), [{ id: renamed[0].id, archived: true }]);
-  await page.screenshot({ path: `${out}/tasks-archived.png` });
+  await screenshot(page, { path: `${out}/tasks-archived.png` });
   await page.reload();
   await ready(page);
   s = await settled("archived after reload", (s) => s.archived?.n === "1" && s.archived.tasks.includes("Receipts overview") && !folder(s, "receipts").tasks.includes("Receipts overview"));
@@ -219,7 +219,7 @@ check(async () => {
   if (await page.$(".delete-confirm")) await fail("Cancel left the question");
   assert.strictEqual(sent.of("session.delete").length, 0, "Cancel deleted");
   await button("Delete…");
-  await page.screenshot({ path: `${out}/tasks-delete.png` });
+  await screenshot(page, { path: `${out}/tasks-delete.png` });
   await page.click('.delete-confirm button:text-is("Delete")');
   await page.waitForFunction(() => location.hash === "#/");
   await settled("deleted", (s) => !folder(s, "receipts").tasks.includes("Receipt question 1"));
@@ -240,7 +240,7 @@ check(async () => {
   };
   await rightClick("Receipt question 5");
   assert.deepStrictEqual(await sideMenu(), ["Close"], "an open task's menu");
-  await page.screenshot({ path: `${out}/tasks-context-menu.png` });
+  await screenshot(page, { path: `${out}/tasks-context-menu.png` });
   // Escape closes the menu and puts the focus back on the row, even when a
   // redraw replaced the row while the menu was open.
   await page.evaluate(() => dispatchEvent(new HashChangeEvent("hashchange")));
@@ -283,7 +283,7 @@ check(async () => {
   await rightClick("Receipt question 5");
   await page.click('.side-menu .menu-item:text-is("Delete\u2026")');
   await page.waitForSelector('.side-menu .menu-confirm');
-  await page.screenshot({ path: `${out}/tasks-context-delete.png` });
+  await screenshot(page, { path: `${out}/tasks-context-delete.png` });
   await page.click('.side-menu button:text-is("Cancel")');
   await page.waitForSelector(".side-menu", { state: "detached" });
   assert.strictEqual(sent.of("session.delete").length, deletes, "Cancel deleted");
@@ -318,7 +318,7 @@ check(async () => {
   if ("limits" in sent.of("session.open").at(-1)) await fail(`the task opened with limits: ${JSON.stringify(sent.of("session.open").at(-1))}`);
   await page.waitForSelector(".task-limits .limits-none");
   assert.strictEqual(await page.$(".reply-opts .limits-toggle"), null, "the reply box has a Limits tick");
-  await page.screenshot({ path: `${out}/tasks-limits-none.png` });
+  await screenshot(page, { path: `${out}/tasks-limits-none.png` });
   const chips = () => page.$$eval(".task-limits .limit-chip", (els) => els.map((el) => el.textContent.trim()));
   const limitsSent = () => sent.of("session.limits.set").map((p) => ({ ...p }));
   const addLimit = async (kind, text) => {
@@ -340,7 +340,7 @@ check(async () => {
   const offered = await page.$$eval(".limit-menu button", (els) => els.map((el) => el.textContent));
   assert.ok(offered.length === 3 && !offered.some((t) => t.startsWith("Tool calls") || t.startsWith("Time")), `the menu offered ${offered}`);
   await page.click(".task-limits .limit-add");
-  await page.screenshot({ path: `${out}/tasks-limits-set.png` });
+  await screenshot(page, { path: `${out}/tasks-limits-set.png` });
   // The panel fits the column beside the conversation, chips and all.
   // Measured in one step in the page: $eval finds the element first and
   // reads it in a second step, between which a redraw of the panel (its
@@ -418,7 +418,7 @@ check(async () => {
   await settled("search", (s) => s.folders.length === 1 && folder(s, "receipts").tasks.join() === "Receipt question 2");
   assert.strictEqual(await page.$eval(".search input", (el) => el.value), "question 2", "the search did not read as typed");
   assert.ok(await page.$eval(".search input", (el) => el === document.activeElement), "the search lost the focus while typing");
-  await page.screenshot({ path: `${out}/tasks-search.png` });
+  await screenshot(page, { path: `${out}/tasks-search.png` });
 
   // A saved task with eight driver runs opens at the latest one. Older
   // runs are previews until expanded, and both directions retain fixed ends.
@@ -448,7 +448,8 @@ check(async () => {
   await page.reload(); await ready(page);
   const begin = sent.of("log.read").length;
   await page.evaluate((id) => location.hash = `#/task/${id}`, historyID);
-  await page.waitForSelector('.task[data-loaded]');
+  // The previous task still has data-loaded until hashchange runs.
+  await page.locator(".task[data-loaded] .task-head h1").filter({ hasText: /^History paging$/ }).waitFor();
   assert.deepStrictEqual(await page.locator('.transcript > .turn.user .you-text').allTextContents(), ["History request 8"], "the initial conversation includes an earlier run");
   const initialReads = sent.of("log.read").slice(begin);
   assert.ok(initialReads[0].latest_run && initialReads.slice(1).every((p) => p.after >= boundaries[7]), "initial log pages started before the latest run");
@@ -475,7 +476,7 @@ check(async () => {
   await page.click('button.earlier-runs');
   await until("all earlier runs", async () => await page.locator('.earlier-run').count() === 7);
   assert.strictEqual(await page.isVisible('button.earlier-runs'), false, "the start still offers more runs");
-  await page.screenshot({ path: `${out}/tasks-earlier-runs.png` });
+  await screenshot(page, { path: `${out}/tasks-earlier-runs.png` });
   // Resuming establishes a latest-run subscription, then a new message is
   // delivered once while older run panels remain independent.
   await button("Resume");
@@ -493,7 +494,7 @@ check(async () => {
   await page.click("#menu");
   await page.waitForSelector(".shell.menu-open");
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished"));
-  await page.screenshot({ path: `${out}/tasks-phone.png` });
+  await screenshot(page, { path: `${out}/tasks-phone.png` });
   await page.click("#scrim", { position: { x: 380, y: 100 } });
   await page.click("button.earlier-runs");
   await until("phone previews", async () => await page.locator('.earlier-run').count() === 5);
@@ -501,7 +502,7 @@ check(async () => {
   await phoneRun.locator(':scope > summary').click();
   await phoneRun.locator('.run-transcript .you-text').waitFor();
   assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false, "earlier run history scrolls the phone sideways");
-  await page.screenshot({ path: `${out}/tasks-earlier-runs-phone.png` });
+  await screenshot(page, { path: `${out}/tasks-earlier-runs-phone.png` });
 
   // A saved task's reply box works: Send resumes the task, and the message
   // goes once it is open, in that order; the Resume button stays too.
@@ -520,7 +521,7 @@ check(async () => {
   // The policy files are edited in an idle task: the reply arrives before
   // its turn ends, and an edit asked for meanwhile is refused.
   await idle();
-  await page.screenshot({ path: `${out}/tasks-saved-reply.png` });
+  await screenshot(page, { path: `${out}/tasks-saved-reply.png` });
   step("a saved task is answered from its own reply box");
 
   // The policy editor looks like the rest of the console (its buttons are
@@ -557,7 +558,7 @@ check(async () => {
   await until("the file read again after the confirm", async () => sent.of("session.policy.read").length === reads + 2);
   await page.waitForFunction(() => document.querySelector("#policy-content") && !document.querySelector(".inspector-view").textContent.includes("Reading policy through the guard"));
   assert.strictEqual(await page.inputValue("#policy-content"), original, "the draft was not replaced by the file");
-  await page.screenshot({ path: `${out}/tasks-policy.png` });
+  await screenshot(page, { path: `${out}/tasks-policy.png` });
   step("the policy editor asks before discarding a draft");
 
   // Review and save asks with a diff in the conversation, which the editor
@@ -574,7 +575,7 @@ check(async () => {
   assert.ok(await page.isHidden(".inspector-view"), "the editor still covers the question");
   await page.click('.ask-card button:text-is("Allow once")');
   await page.waitForFunction(() => !document.querySelector(".inspector-view")?.hidden && document.querySelector(".inspector-view").textContent.includes("Policy saved"), null, { timeout: 15000 });
-  await page.screenshot({ path: `${out}/tasks-policy-saved.png` });
+  await screenshot(page, { path: `${out}/tasks-policy-saved.png` });
   step("a policy save is answered in the conversation and the editor says it was saved");
 
   // A new task is named by the model from its first message (ADR 39,
@@ -585,7 +586,7 @@ check(async () => {
   s = await settled("the model's title in the sidebar", (s) => folder(s, "console")?.tasks[0] === "Fix login redirect");
   await page.waitForFunction(() => document.querySelector(".task-head h1")?.textContent === "Fix login redirect", null, { timeout: 15000 });
   assert.ok(!s.folders.flatMap((f) => f.tasks).some((t) => t.startsWith("hey, so the login page")), `the first message is still a title: ${JSON.stringify(s)}`);
-  await page.screenshot({ path: `${out}/tasks-model-title.png` });
+  await screenshot(page, { path: `${out}/tasks-model-title.png` });
   await page.click(".rename-btn");
   await page.fill(".title-input", "Login bug");
   await page.press(".title-input", "Enter");
@@ -656,6 +657,6 @@ check(async () => {
   assert.deepStrictEqual(sent.of("spend.read").at(-1), { since }, "Home asked for another week");
   assert.strictEqual(await page.textContent("#home-spend [data-spend=today]"), "at least $0.500", "today's spend");
   assert.strictEqual(await page.textContent("#home-spend [data-spend=week]"), "at least $1.75", "the last seven days' spend");
-  await page.screenshot({ path: `${out}/tasks-home-spend.png` });
+  await screenshot(page, { path: `${out}/tasks-home-spend.png` });
   step("Home adds up today's spend and the last seven days'");
 });

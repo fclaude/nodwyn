@@ -129,6 +129,38 @@ async function launch(options) {
   return browser;
 }
 
+// Playwright inserts an empty rule into the head to synchronise animations
+// before every WebKit screenshot. The console's policy correctly rejects it.
+// Require both the exact mutation and one refusal on this page during capture.
+// A second refusal, a different rule or an error outside the shot still fails.
+const capturing = new WeakSet();
+const refusedStyle = "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.";
+
+async function screenshot(page, options) {
+  if (engine !== webkit) return page.screenshot(options);
+  const observed = await page.evaluateHandle(() => {
+    const rules = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) if (node.nodeName === "STYLE") rules.push(node.textContent);
+      }
+    });
+    observer.observe(document.head, { childList: true });
+    return () => { observer.disconnect(); return rules; };
+  });
+  capturing.add(page);
+  try {
+    const image = await page.screenshot(options);
+    const rules = await observed.evaluate((finish) => finish());
+    if (rules.length !== 1 || rules[0] !== "body {}" || capturing.has(page))
+      throw new Error("Expected WebKit to refuse Playwright's empty screenshot rule");
+    return image;
+  } finally {
+    capturing.delete(page);
+    await observed.dispose();
+  }
+}
+
 // watch fails the check on any error a page throws or logs, but for those
 // expectError allowed. A warning is printed, and does not fail it.
 function watch(page, label = "") {
@@ -137,6 +169,7 @@ function watch(page, label = "") {
   page.on("console", (m) => {
     if (m.type() === "warning") warnings.push(tag + m.text());
     if (m.type() !== "error") return;
+    if (m.text() === refusedStyle && capturing.delete(page)) return;
     const allowed = expected.findIndex((re) => re.test(m.text()));
     if (allowed < 0) errors.push(tag + m.text());
     else console.log("expected error:", tag + m.text(), expected.splice(allowed, 1)[0]);
@@ -317,4 +350,4 @@ function check(body) {
   })();
 }
 
-module.exports = { out, start, line, tempDir, runtimeDir, freePort, launch, watch, expectError, requests, step, ready, desk, shows, openOptions, openDetails, closeDetails, openTaskMenu, taskMenu, until, check };
+module.exports = { out, screenshot, start, line, tempDir, runtimeDir, freePort, launch, watch, expectError, requests, step, ready, desk, shows, openOptions, openDetails, closeDetails, openTaskMenu, taskMenu, until, check };

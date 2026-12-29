@@ -14,7 +14,7 @@
 // idle and takes a message.
 const assert = require("assert");
 const fs = require("fs");
-const { out, tempDir, expectError, requests, shows, until, step, ready, desk, openDetails, closeDetails, check } = require("../lib");
+const { out, screenshot, tempDir, expectError, requests, shows, until, step, ready, desk, openDetails, closeDetails, check } = require("../lib");
 
 check(async () => {
   const { url, repo, page } = await desk();
@@ -187,7 +187,7 @@ check(async () => {
   await page.waitForSelector("#dont-ask-warning");
   await shows(page, "#dont-ask-warning", "Don't ask hands a task the keys to your account.", "SSH private key");
   await page.locator("#dont-ask-warning").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${out}/dont-ask-warning.png` });
+  await screenshot(page, { path: `${out}/dont-ask-warning.png` });
   await page.click(".save-bar button:has-text('Save')");
   await until("the setting saved", async () => sent.of("settings.write").length === 1);
   assert.deepStrictEqual(sent.of("settings.write")[0], { set: { "approval.dont_ask": true } }, "what Save sent");
@@ -210,7 +210,7 @@ check(async () => {
   socket.send(heldApproveReply);
   heldApproveReply = null;
   await until("the switch state reloaded", async () => !(await page.$eval(".dont-ask input", (el) => el.disabled)));
-  await page.screenshot({ path: `${out}/switched.png` });
+  await screenshot(page, { path: `${out}/switched.png` });
   // An overlapping older info read must not overwrite the newest result.
   const newestInfoWins = await page.evaluate(async () => {
     const { TaskView } = await import("/task.js");
@@ -258,7 +258,7 @@ check(async () => {
   await page.click(".toast.error [aria-label=Dismiss]");
   assert.strictEqual(await page.locator(".toast.error").count(), 0, "Dismiss left the error on screen");
   await until("the refused switch restored", async () => page.$eval(".dont-ask", (el) => el.querySelector("input").checked && el.classList.contains("on") && !el.querySelector("input").disabled));
-  await page.screenshot({ path: `${out}/switch-refused.png` });
+  await screenshot(page, { path: `${out}/switch-refused.png` });
   // The panel ticks only while the turn runs, and a turn faster than a
   // tick leaves it stale, so closing Details and opening it redraws it from the
   // settled log before the two lines are read. What must hold is that
@@ -324,7 +324,7 @@ check(async () => {
     await openDetails(page);
     await closeDetails(page);
     assert.strictEqual(await page.getAttribute(".change-toggle", "aria-expanded"), "true", "preview folded during redraw");
-    await page.screenshot({ path: `${out}/changes-preview.png` });
+    await screenshot(page, { path: `${out}/changes-preview.png` });
   }
   await changesPreviewInspector();
   assert.strictEqual(after.code, 'const meta = [session.repo, when, state].join(" · ");');
@@ -339,7 +339,7 @@ check(async () => {
   assert.ok(noted.folds[3].open && noted.folds[3].noteShown && noted.folds[3].titleShown && !noted.folds[3].shown, `the Check step's fold: ${JSON.stringify(noted.folds[3])}`);
   await page.evaluate(() => document.querySelectorAll("ol.plan li")[3].click());
   assert.ok(!(await planPanel()).folds[3].open, "the Check step folded again");
-  await page.screenshot({ path: `${out}/after.png` });
+  await screenshot(page, { path: `${out}/after.png` });
 
   // A follow-up in the same task.
   await say("Thanks");
@@ -369,7 +369,7 @@ check(async () => {
   });
   assert.deepStrictEqual((await planPanel()).steps.map((s) => s.split(":")[0]), ["Change", "Test", "Docs", "Check"]);
   step("plan carried");
-  await page.screenshot({ path: `${out}/carried-plan.png` });
+  await screenshot(page, { path: `${out}/carried-plan.png` });
   // The work since the first ask (the commands, the follow-up and the
   // rate-limited turn) moved both clocks on: the wait counted for running,
   // not for working, and the work after it counted for both.
@@ -393,7 +393,7 @@ check(async () => {
     removed: [...document.querySelectorAll(".ask-card .diff-line.del .t")].map((e) => e.textContent),
   }));
   assert.deepStrictEqual(card, { title: "Edit Makefile", security: true, added: ["\t@go build ./...", "\t@go test ./... >/dev/null"], removed: ["\tgo build ./...", "\tgo test ./..."] }, "the Makefile's security confirm, one diff of both edits");
-  await page.screenshot({ path: `${out}/edits-ask.png` });
+  await screenshot(page, { path: `${out}/edits-ask.png` });
   assert.strictEqual(fs.readFileSync(makefile, "utf8"), original, "the Makefile changed before the answer");
   // Home offers this one Review only: a security confirmation is answered
   // where its reasons and diff are, not from a line on Home.
@@ -420,7 +420,7 @@ check(async () => {
   assert.ok(row && row.text.includes("written") && row.args?.includes('"edits"'), `the transcript does not show the edit and its arguments: ${JSON.stringify(row)}`);
   assert.deepStrictEqual(sent.of("session.send").map((s) => s.text), ["Thanks", "Tidy the notes", "continue", "Quiet the build"]);
   step("edits written");
-  await page.screenshot({ path: `${out}/edits-written.png` });
+  await screenshot(page, { path: `${out}/edits-written.png` });
 
   // The rules both clocks add up with, against the console's own module on
   // crafted logs: a person's wait stays out of the working time and stays
@@ -540,7 +540,7 @@ check(async () => {
   const sidebar = await page.innerText("#sidebar");
   assert.ok(!sidebar.includes("NEEDS YOU"), `the sidebar still has a task waiting:\n${sidebar}`);
   await shows(page, "#view", "RECENTLY FINISHED", "The session list shows");
-  await page.screenshot({ path: `${out}/home-after.png` });
+  await screenshot(page, { path: `${out}/home-after.png` });
 
   // An image's confirm comes before any turn (ADR 22), so no idle follows
   // its answer. A task started from Home with an image, denied or stopped,
@@ -581,7 +581,7 @@ check(async () => {
   // person is, and Home starts afresh: no draft, and no image chosen to be
   // asked about again.
   await until("the message in the task's reply box", async () => (await page.inputValue("#reply")) === "Describe this screenshot");
-  await page.screenshot({ path: `${out}/image-denied.png` });
+  await screenshot(page, { path: `${out}/image-denied.png` });
   await page.fill("#reply", "Describe the folder instead");
   await page.keyboard.press("Enter");
   await until("the answer without the image", async () => (await transcript()).includes("This request carries 0 image(s)"));
@@ -594,14 +594,21 @@ check(async () => {
 
   // The upload's answer is held until the person has gone to Settings: a
   // start that ends after they left does not pull them back to its task.
-  let releaseUpload;
-  const uploadHeld = new Promise((resolve) => (releaseUpload = resolve));
-  let uploadAnswered = false;
-  await page.route("**/attach?*", async (route) => {
-    const response = await route.fetch();
-    await uploadHeld;
-    await route.fulfill({ response });
-    uploadAnswered = true;
+  // WebKit sent this File POST straight past page.route. Hold the real
+  // fetch reply in the page, keeping the upload and confirmation intact.
+  const upload = await page.evaluateHandle(() => {
+    const original = window.fetch;
+    const gate = {};
+    const held = new Promise((resolve) => { gate.release = resolve; });
+    window.fetch = async (url, options) => {
+      if (new URL(url, location.href).pathname !== "/attach" || options?.method !== "POST") return original(url, options);
+      window.fetch = original;
+      const response = await original(url, options);
+      gate.status = response.status;
+      await held;
+      return response;
+    };
+    return gate;
   });
   const stopped = await withImage("Describe this screenshot again");
   await page.click(".task-actions button:has-text('Stop')");
@@ -611,10 +618,14 @@ check(async () => {
   assert.ok(!sent.of("session.send").some((s) => s.id === stopped), "the message went without its image");
   await page.evaluate(() => (location.hash = "#/settings/keys"));
   await page.waitForSelector("[id='set-policy.allow_insecure_http-default']");
-  releaseUpload();
-  await until("the stopped upload answered", async () => uploadAnswered);
-  await page.unroute("**/attach?*");
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await until("the stopped upload answered", async () => upload.evaluate((gate) => gate.status));
+  assert.strictEqual(await upload.evaluate((gate) => gate.status), 422);
+  const canceled = page.locator(".toast.error").filter({ hasText: "shot.png" }).filter({ hasText: "canceled" });
+  assert.strictEqual(await canceled.count(), 0, "the upload ended before its reply was released");
+  await upload.evaluate((gate) => gate.release());
+  await upload.dispose();
+  await canceled.waitFor();
+  assert.ok(!sent.of("session.send").some((s) => s.id === stopped), "the late reply sent the message");
   assert.strictEqual(await page.evaluate(() => location.hash), "#/settings/keys", "the stopped start pulled the page back to its task");
   step("image stopped, and its start ending later leaves the page where the person went");
 
@@ -643,7 +654,7 @@ check(async () => {
   await page.reload();
   await page.waitForSelector(".task[data-loaded]");
   await until("the switch shown on a device while it is on", async () => page.$eval(".dont-ask", (el) => !el.hidden && el.querySelector("input").checked));
-  await page.screenshot({ path: `${out}/device-dont-ask.png` });
+  await screenshot(page, { path: `${out}/device-dont-ask.png` });
   await page.$eval(".dont-ask input", (el) => el.click());
   await until("the switch turned off from the device", async () => sent.of("session.approve_all").at(-1)?.on === false);
   assert.deepStrictEqual(sent.of("session.approve_all").at(-1), { id, on: false });
