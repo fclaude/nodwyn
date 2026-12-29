@@ -229,7 +229,11 @@ function pick(selection, desk) {
 function setFolder(folder, desk) {
   const host = desk?.host || "";
   stateOf(host).chosen = folder;
-  localStorage.setItem(keyFor(LAST_KEY, host), folder);
+  try {
+    localStorage.setItem(keyFor(LAST_KEY, host), folder);
+  } catch {
+    /* this browser keeps nothing: the pick lives in this tab */
+  }
   if (desk?.conn?.has("workspace.active")) desk.conn.call("workspace.active", { path: folder }).catch(() => {});
 }
 
@@ -237,7 +241,11 @@ function setFolder(folder, desk) {
 // computer, as far as this tab knows: what the sidebar's search takes its
 // project from.
 export function chosenFolder() {
-  return stateOf("").chosen || localStorage.getItem(LAST_KEY) || "";
+  try {
+    return stateOf("").chosen || localStorage.getItem(LAST_KEY) || "";
+  } catch {
+    return stateOf("").chosen || "";
+  }
 }
 
 // changedWords says which files a finished task changed, and where. That none
@@ -266,7 +274,11 @@ export function chooseFolder(folder, desk) {
 export function forgetFolder(folder, host = "") {
   const st = stateOf(host);
   if (st.chosen === folder) st.chosen = "";
-  if (localStorage.getItem(keyFor(LAST_KEY, host)) === folder) localStorage.removeItem(keyFor(LAST_KEY, host));
+  try {
+    if (localStorage.getItem(keyFor(LAST_KEY, host)) === folder) localStorage.removeItem(keyFor(LAST_KEY, host));
+  } catch {
+    /* this browser keeps nothing */
+  }
 }
 
 // What every task cost today and in the last seven days, by this browser's
@@ -376,7 +388,11 @@ export function renderHome(root, ctx, openSchedule = false) {
   // picked in this tab is kept, forgotten or not, since a device that cannot
   // add folders chooses one by its path, and using it brings it back.
   if (!st.chosen) {
-    st.chosen = localStorage.getItem(keyFor(LAST_KEY, target.name)) || desk.last || "";
+    try {
+      st.chosen = localStorage.getItem(keyFor(LAST_KEY, target.name)) || desk.last || "";
+    } catch {
+      st.chosen = desk.last || "";
+    }
     if (desk.forgotten.has(st.chosen)) {
       forgetFolder(st.chosen, target.name);
       st.chosen = "";

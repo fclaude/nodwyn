@@ -65,6 +65,37 @@ check(async () => {
   assert.strictEqual(await pressed(), receipts, "the folder New task here picked did not survive a reload");
   step("New task here sticks across a reload");
 
+  // A browser that denies storage — cookies blocked, a strict webview —
+  // must still draw: the pick lives in this tab, and every other read of
+  // localStorage in the console is guarded. Before the guards, the
+  // sidebar's read of the last pick threw inside every draw and the console
+  // showed its fault page for good, and a pick threw before the daemon
+  // heard it.
+  const denied = watch(await ctx.newPage());
+  await denied.addInitScript(() => {
+    const deny = () => {
+      throw new Error("storage denied");
+    };
+    Storage.prototype.getItem = deny;
+    Storage.prototype.setItem = deny;
+    Storage.prototype.removeItem = deny;
+  });
+  const deniedPicks = requests(denied);
+  // A fresh launch ticket: the URL's was spent by the first page, and a
+  // browser that denies storage cannot read the session that page kept.
+  demo.stdin.write("\n");
+  const [ticket] = await line(demo, /TICKET (\S+)/);
+  await denied.goto(`${url.split("#")[0]}#ticket=${ticket}`);
+  await ready(denied);
+  await denied.waitForSelector("#work-in button.chip[aria-pressed=true]");
+  assert.strictEqual(await denied.locator("#fault").count(), 0, "a browser that denies storage got the fault page");
+  step("a browser that denies storage still draws Home");
+  await denied.click(`#work-in button.chip[title="${receipts}"]`);
+  await denied.waitForFunction((f) => document.querySelector("#work-in button.chip[aria-pressed=true]").title === f, receipts);
+  await until("the pick kept with storage denied", async () => deniedPicks.of("workspace.active").length > 0 && deniedPicks.settled("workspace.active"));
+  step("a pick works in a browser that denies storage");
+  await denied.close();
+
   // An app restart gives the window a console on a new port: an origin
   // this browser has never seen, whose localStorage holds nothing. A
   // second demo on the same root is such a restart — what a fresh tab
