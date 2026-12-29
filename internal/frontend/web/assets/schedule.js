@@ -122,10 +122,11 @@ function repeatForm(rule, changed) {
 
 // scheduleEditor is the form of a schedule: what to ask on each run, when,
 // and the spend it may reach. A new schedule starts from draft, the message
-// already typed, if any; save is given the definition.
-export function scheduleEditor(conn, state, save, { draft = "", submitLabel = "Save schedule" } = {}) {
+// already typed, if any; save is given the definition. runDraft carries what
+// is typed in the run editor across a rebuild of the form.
+export function scheduleEditor(conn, state, save, { draft = "", submitLabel = "Save schedule", runDraft = null } = {}) {
   const d = state?.definition || { message: draft, cost: 0, paused: false };
-  const run = runEditor(d, { prefix: "schedule" });
+  const run = runEditor(d, { prefix: "schedule", draft: runDraft ?? {} });
   const cost = h("input", { id: "schedule-cost", class: "input", type: "number", min: 0, max: 1000000000, step: "any", required: true, value: d.cost });
   const dayCost = h("input", { id: "schedule-day-cost", class: "input", type: "number", min: 0, max: 1000000000, step: "any", value: d.day_cost || 0 });
   const preview = h("div", { class: "schedule-preview", role: "status" });
@@ -218,12 +219,19 @@ export async function manageSchedule(conn, id, done) {
     // away until it is wanted, so the dialog holds what a person came to see.
     let removing = false;
     let editing = false;
+    // The run editor's draft outlives a redraw: an action button redraws the
+    // dialog, and rebuilding the form from the daemon's state alone would
+    // discard what is typed in it. A successful save reseeds it.
+    const editDraft = {};
     const update = async (method, params = {}) => {
       try { state = await conn.call(method, { id, ...params }); await done(); draw(); }
       catch (e) { toastError(e.message); }
     };
     function draw() {
       const d = state.definition;
+      // With no schedule there is nothing edited to carry: the draft belongs
+      // to the schedule it was typed for.
+      if (!d) for (const key of Object.keys(editDraft)) delete editDraft[key];
       body.replaceChildren(h("p", { class: "schedule-status" }, d ? `${d.paused ? "Paused" : state.archived ? "Archived" : "Scheduled"} · ${state.timezone}` : "No schedule"));
       if (d) {
         body.append(h("p", { class: "schedule-sentence" }, state.sentence), d.program ? h("pre", { class: "scheme-preview", "aria-label": "Scheme program" }, schemeCode(d.program)) : h("p", {}, d.message), h("p", { class: "hint", title: state.next_words.length ? `${state.timezone}: ${state.next_words.join(" · ")}` : "" }, nextLine(state)));
@@ -238,8 +246,10 @@ export async function manageSchedule(conn, id, done) {
       }
       if (conn.has("schedule.set")) {
         const form = scheduleEditor(conn, d ? state : null, async (value) => {
-          state = await conn.call("schedule.set", { id, ...value }); await done(); draw();
-        });
+          state = await conn.call("schedule.set", { id, ...value });
+          for (const key of Object.keys(editDraft)) delete editDraft[key];
+          await done(); draw();
+        }, { runDraft: editDraft });
         if (d) body.append(h("details", { class: "schedule-edit", open: editing, ...folds((open) => (editing = open)) }, h("summary", {}, "Edit"), form));
         else body.append(form);
       }

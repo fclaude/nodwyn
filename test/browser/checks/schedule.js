@@ -242,6 +242,15 @@ check(async () => {
   await page.evaluate((hash) => (location.hash = hash), taskHash);
   await page.waitForSelector('.task[data-loaded]');
   await manage(); await status("Scheduled");
+  // What is typed in the editor survives the dialog's redraws: the removal
+  // ask and its Cancel each redraw, and rebuilding the form from the
+  // daemon's state alone discarded the typed message (a review, 2026-12-28).
+  await page.click('.schedule-edit > summary');
+  await page.fill('#schedule-message', 'Write scheduled-typed');
+  await page.click('button:text-is("Remove schedule")');
+  assert.strictEqual(await page.inputValue('#schedule-message'), 'Write scheduled-typed', 'the removal ask discarded the typed message');
+  await page.click('.schedule-dialog button:text-is("Cancel")');
+  assert.strictEqual(await page.inputValue('#schedule-message'), 'Write scheduled-typed', 'Cancel discarded the typed message');
   // Removing asks first, as every removal does: Cancel keeps it.
   await page.click('button:text-is("Remove schedule")');
   assert.ok((await page.locator('.schedule-dialog').textContent()).includes('Remove the schedule? The task and what it has done stay.'));
