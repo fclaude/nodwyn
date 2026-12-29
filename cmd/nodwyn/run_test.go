@@ -31,7 +31,8 @@ func TestCLIBoundedRun(t *testing.T) {
 	repo := filepath.Join(dir, "repo")
 	os.MkdirAll(filepath.Join(repo, ".nodwyn"), 0o755)
 	os.WriteFile(filepath.Join(repo, ".nodwyn", "init.scm"), []byte("(define plan-explore-rounds 0)\n(define finish-reminders 0)\n"), 0o644)
-	socket := filepath.Join(dir, "sock")
+	socket := filepath.Join(dir, "user's socket")
+	quotedSocket := "'" + dir + "/user'\\''s socket'"
 	listener, err := rpc.Listen(socket)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +86,7 @@ func TestCLIBoundedRun(t *testing.T) {
 	if err := json.Unmarshal(invoke("start", "--socket", socket, "--repo", repo, "--task", task, "--budget-wall", "1m", "--max-turns", "2"), &started); err != nil || started.ID == "" {
 		t.Fatalf("start %v %+v", err, started)
 	}
-	wantHint := "Run submitted. Attach with nodwyn ui --socket " + socket + " to answer checkpoints. Disconnecting does not stop the run.\n"
+	wantHint := "Run submitted. Attach with nodwyn ui --socket " + quotedSocket + " to answer checkpoints. Disconnecting does not stop the run.\n"
 	if lastStderr != wantHint {
 		t.Fatalf("the supervised hint:\n%q\nwant:\n%q", lastStderr, wantHint)
 	}
@@ -112,9 +113,19 @@ func TestCLIBoundedRun(t *testing.T) {
 	if err := json.Unmarshal(invoke("start", "--socket", socket, "--repo", repo, "--task", task, "--budget-wall", "1m", "--max-turns", "1", "--sandbox", "container"), &started); err != nil || started.ID == "" {
 		t.Fatalf("start --sandbox %v %+v", err, started)
 	}
-	wantHint = "Run submitted. Follow it with nodwyn run status " + started.ID + ", or nodwyn ui --socket " + socket + " to watch it. Disconnecting does not stop the run.\n"
+	wantHint = "Run submitted. Follow it with nodwyn run status --socket " + quotedSocket + " " + started.ID + " or nodwyn ui --socket " + quotedSocket + " to watch it. Disconnecting does not stop the run.\n"
 	if !strings.HasSuffix(lastStderr, wantHint) {
 		t.Fatalf("the unattended hint's suffix:\n%q\nwant:\n%q", lastStderr, wantHint)
+	}
+	// Use the exact arguments printed for a non-default socket, including
+	// shell quoting. The whole hint above must match our controlled inputs first.
+	line, _, _ := strings.Cut(strings.TrimPrefix(wantHint, "Run submitted. Follow it with nodwyn run "), " or nodwyn ui")
+	raw, err := exec.Command("sh", "-c", "printf '%s\\n' "+line).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(invoke(strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")...), &state); err != nil {
+		t.Fatal(err)
 	}
 	ended(started.ID)
 	if state.Status != "completed" || !state.Sandbox || !state.Unattended || !state.AutoApprove {

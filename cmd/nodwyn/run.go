@@ -53,6 +53,16 @@ func runMessage(args []string, task string) (string, error) {
 	return string(data), nil
 }
 
+// hintArg keeps a path or session ID one literal argument when pasted into a shell.
+func hintArg(arg string) string {
+	if arg != "" && strings.IndexFunc(arg, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("/._-:", r))
+	}) < 0 {
+		return arg
+	}
+	return "'" + strings.ReplaceAll(arg, "'", "'\\''") + "'"
+}
+
 func runTask(args []string) error {
 	// "nodwyn run --task ..." and "nodwyn run start --task ..." both start a run.
 	command := "start"
@@ -187,9 +197,9 @@ func runTask(args []string) error {
 	}
 	fmt.Println(string(result))
 	if (command == "start" || command == "resume") && *unattended {
-		fmt.Fprintln(os.Stderr, "Run submitted. Follow it with nodwyn run status "+submitted.ID+", or nodwyn ui --socket", *socket, "to watch it. Disconnecting does not stop the run.")
+		fmt.Fprintf(os.Stderr, "Run submitted. Follow it with nodwyn run status --socket %s %s or nodwyn ui --socket %s to watch it. Disconnecting does not stop the run.\n", hintArg(*socket), hintArg(submitted.ID), hintArg(*socket))
 	} else if command == "start" || command == "resume" {
-		fmt.Fprintln(os.Stderr, "Run submitted. Attach with nodwyn ui --socket", *socket, "to answer checkpoints. Disconnecting does not stop the run.")
+		fmt.Fprintln(os.Stderr, "Run submitted. Attach with nodwyn ui --socket", hintArg(*socket), "to answer checkpoints. Disconnecting does not stop the run.")
 	}
 	return nil
 }

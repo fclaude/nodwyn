@@ -1261,7 +1261,7 @@ The daemon holds the keychain and the binding table; every session it opens
 inherits them, so the run has exactly the credentials you bound and no way
 to acquire others. `--yolo` there is a property of **that run**, not of the
 daemon: a daemon left running never auto-approves a session someone opens
-later from the browser. `nodwyn run status|stop` follow the run. Its limits
+later from the browser. Use `nodwyn run status --socket PATH ID` to follow the run on the same daemon. The unattended submission prints this command. Use `nodwyn run stop --socket PATH ID` to stop it. Its limits
 are yours to give, none unless you do: `--max-turns` and `--budget-wall` (the
 whole run's deadline) bound the run, and its task takes the limits a task
 takes ("A task's limits" above), each turn's time as `--turn-wall`; a
