@@ -105,7 +105,8 @@ func TestAgentToolFailureAnswersAndResetsLabel(t *testing.T) {
   (lambda (call args) (error "helper exploded")))
 (define (agent-turn request)
   (let ((reply (model-turn)))
-    (run-calls (assoc-ref reply 'tool-calls '()))
+    (let ((result (car (run-calls (assoc-ref reply 'tool-calls '())))))
+      (when (assoc-ref result 'ok #t) (error "the failed tool reported success")))
     (let ((verdict (sub-agent "You review." "Review the failure." '())))
       (add-message verdict)
       (model-turn))))`, 10,
@@ -141,7 +142,7 @@ func TestAgentToolFailureAnswersAndResetsLabel(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(result.Value+result.Error, "helper exploded") {
+	if result.OK || result.Value != "" || !strings.Contains(result.Error, "helper exploded") {
 		t.Fatalf("the failed call's answer: %+v", result)
 	}
 	if narrow.Agent != "sub-agent" {

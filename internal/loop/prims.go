@@ -174,10 +174,11 @@ func (l *Loop) install() error {
 		{
 			Name: "answer-call",
 			Meta: scheme.Meta{
-				Doc:    "Answer one of the model's calls with text the strategy produced, as a successful result, without running the tool: how a tool the strategy handles itself, such as a sub-agent, answers. Counts against the turn's tool-call budget.",
-				Params: []scheme.Param{{Name: "call", Type: "list", Doc: "one call from the latest model-turn"}, {Name: "text", Type: "string", Doc: "the result the model reads"}},
-				Hidden: true,
-				Origin: "builtin",
+				Doc:      "Answer one of the model's calls with text the strategy produced, optionally passing #f as a third argument to record a failure, without running the tool: how a tool the strategy handles itself, such as a sub-agent, answers. Counts against the turn's tool-call budget.",
+				Params:   []scheme.Param{{Name: "call", Type: "list", Doc: "one call from the latest model-turn"}, {Name: "text", Type: "string", Doc: "the result the model reads"}},
+				Variadic: true,
+				Hidden:   true,
+				Origin:   "builtin",
 			},
 			Handler: l.answerCall,
 		},
@@ -1064,14 +1065,14 @@ func (l *Loop) fold(t *turnState) error {
 	return nil
 }
 
-// answerCall is (answer-call call text).
+// answerCall is (answer-call call text [ok]).
 func (l *Loop) answerCall(c *scheme.Call) (scheme.Value, error) {
 	t, err := l.active(c)
 	if err != nil {
 		return scheme.Void, err
 	}
-	if len(c.Args) != 2 {
-		return scheme.Void, errors.New("expected a call and the text that answers it")
+	if len(c.Args) < 2 || len(c.Args) > 3 || (len(c.Args) == 3 && c.Args[2].Kind != scheme.KBool) {
+		return scheme.Void, errors.New("expected a call, its answer and optionally a boolean success flag")
 	}
 	text, err := c.String(1)
 	if err != nil {
@@ -1084,7 +1085,13 @@ func (l *Loop) answerCall(c *scheme.Call) (scheme.Value, error) {
 	if err := l.reserveCall(c.Ctx, t); err != nil {
 		return scheme.Void, l.stop(err, calls)
 	}
-	return scheme.Void, l.record(log.KindToolResult, log.ToolResult{ID: calls[0].ID, Name: calls[0].Name, OK: true, Value: text})
+	res := log.ToolResult{ID: calls[0].ID, Name: calls[0].Name, OK: len(c.Args) == 2 || c.Args[2].IsTrue()}
+	if res.OK {
+		res.Value = text
+	} else {
+		res.Error = text
+	}
+	return scheme.Void, l.record(log.KindToolResult, res)
 }
 
 // sessionRequests is (session-requests), read from the events the session

@@ -40,7 +40,10 @@
             (reverse out)
             (let* ((c (car cs)) (handler (agent-tool c)))
               (if handler
-                  (let ((text (guard (e (else (string-append (assoc-ref c 'name) " failed: "
+                  (let* ((ok #t)
+                         (previous agent-label)
+                         (text (guard (e (else (set! ok #f)
+                                               (string-append (assoc-ref c 'name) " failed: "
                                                               (format "~a" (assoc-ref e 'message "")))))
                                   (begin
                                     (set! agent-label (assoc-ref c 'name))
@@ -48,10 +51,10 @@
                     ;; The reset follows the guard: malformed arguments and a
                     ;; handler's error answer the call without ending the turn
                     ;; or naming the next nameless sub-agent after this tool.
-                    (set! agent-label #f)
-                    (answer-call c text)
+                    (set! agent-label previous)
+                    (answer-call c text ok)
                     (loop (cdr cs) (cons (list (cons 'id (assoc-ref c 'id)) (cons 'name (assoc-ref c 'name))
-                                               (cons 'ok #t) (cons 'value text))
+                                               (cons 'ok ok) (cons 'value text))
                                          out)))
                   (loop (cdr cs) (append (reverse (run-tools (list c))) out))))))))
 
