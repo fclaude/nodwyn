@@ -360,3 +360,38 @@ func TestTaskChangesIsolatesEditsToTheSamePath(t *testing.T) {
 	history = append(history, log.Landing{Base: second, Head: third})
 	check(third, false, "+last edit")
 }
+
+func TestTaskChangesDropsUnstagedUndo(t *testing.T) {
+	for _, action := range []string{"edit", "delete"} {
+		t.Run(action, func(t *testing.T) {
+			r := newLandRig(t)
+			if action == "delete" {
+				r.git(r.tree, "rm", "-q", "app.txt")
+			} else {
+				r.write(r.tree, "app.txt", "temporary\n")
+				r.git(r.tree, "add", "app.txt")
+			}
+			r.git(r.tree, "commit", "-qm", action)
+			head := r.git(r.tree, "rev-parse", "HEAD")
+			history := []log.Landing{{Base: r.base, Head: head}}
+			check := func(want int) {
+				t.Helper()
+				for _, size := range []int{0, 4096} {
+					got, n, err := TaskChanges(t.Context(), DefaultOptions(r.tree), head, history, size, 65536)
+					if err != nil || n != 0 || len(got) != want || (want == 1 && !got[0].Uncommitted) {
+						t.Fatalf("limit %d: %+v, omitted %d, error %v", size, got, n, err)
+					}
+				}
+			}
+			r.write(r.tree, "app.txt", "one\ntwo\nthree\n")
+			check(0)
+			r.git(r.tree, "add", "app.txt")
+			check(0)
+			r.git(r.tree, "update-index", "--chmod=+x", "app.txt")
+			if err := os.Chmod(filepath.Join(r.tree, "app.txt"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			check(1)
+		})
+	}
+}

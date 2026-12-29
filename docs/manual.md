@@ -707,8 +707,10 @@ on a phone without widening the page. **Close review** brings back the
 conversation and its reply draft; it does not close the task.
 A link, a binary file, a file too large to show or an empty one says so instead
 of showing nothing; if a branch
-has more changes than a reply holds, the rest are counted. Review reads the
-worktree while the task is open, and says to resume a closed one; once opened
+has more changes than a reply holds, the rest are counted. Review omits edits you have undone
+even before staging the restored file. If someone else edited the same
+file between landings, review shows the task's patches separately.
+Review reads the worktree while the task is open, and says to resume a closed one; once opened
 it is read again when a turn ends, and **Refresh** reads it now. Failed refreshes
 keep the previous diff; a late reply does not reopen a review you closed.
 Hover a current-file line and press **+** to comment on it, or use **Comment

@@ -228,6 +228,38 @@ func (v taskSpan) status() string {
 	return "M"
 }
 
+// Git leaves an unstaged object's ID at zero. Ask for an actual
+// comparison against the start of this span, including the mode.
+// A recreated deletion is untracked and invisible to git diff, so
+// compare regular files within the workspace read limit ourselves.
+func (v taskSpan) restored(ctx context.Context, o Options, path string) bool {
+	if !strings.HasPrefix(v.old, "100") {
+		return false
+	}
+	if v.now != "untracked" {
+		if v.old[:6] != v.now[:6] || strings.Trim(v.now[6:], "0") != "" {
+			return false
+		}
+		_, err := runGit(ctx, o, "--literal-pathspecs", "diff", "--quiet", "--no-renames", "--no-ext-diff", "--no-textconv", v.base, "--", path)
+		return err == nil
+	}
+	pin, err := os.OpenRoot(o.Root)
+	if err != nil {
+		return false
+	}
+	defer pin.Close()
+	info, err := pin.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || (info.Mode()&0100 != 0) != (v.old[:6] == "100755") {
+		return false
+	}
+	current, note := workingFile(pin)(path, int(o.MaxReadBytes))
+	if note != "" || current == nil {
+		return false
+	}
+	original, note := blobAt(ctx, o, v.base)(path, len(current))
+	return note == "" && bytes.Equal(original, current)
+}
+
 // TaskChanges folds contiguous edits, keeping separate diffs where an
 // upstream contributor edited the same path between task landings.
 func TaskChanges(ctx context.Context, o Options, start string, landings []log.Landing, perFile, total int) ([]Change, int, error) {
@@ -235,11 +267,19 @@ func TaskChanges(ctx context.Context, o Options, start string, landings []log.La
 		return nil, 0, errors.New("invalid worktree base")
 	}
 	paths := map[string][]taskSpan{}
+	deny := denylist(o)
 	appendSpan := func(path string, v taskSpan) {
+		if deny.Denies(path) != "" {
+			return
+		}
 		spans := paths[path]
 		if n := len(spans); n > 0 && spans[n-1].now == v.old {
 			v.base, v.old = spans[n-1].base, spans[n-1].old
 			spans = spans[:n-1]
+			if v.head == "" && v.restored(ctx, o, path) {
+				paths[path] = spans
+				return
+			}
 		}
 		if v.old != v.now {
 			spans = append(spans, v)
