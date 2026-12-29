@@ -194,7 +194,7 @@ func (l *Loop) install() error {
 		{
 			Name: "request-context",
 			Meta: scheme.Meta{
-				Doc:    "What the latest request answers and carries, beside its words: an alist of reply, the agent's last answer before it (\"\" when there is none), and attachments, the names of the files the person attached to it, as recorded (redacted). What a strategy hands a context of its own, such as a sub-agent, which sees neither the conversation nor the files.",
+				Doc:    "What the latest request answers and carries, beside its words: an alist of reply, the agent's last answer before it (\"\" when there is none), attachments, the names of the files the person attached to it, and corrections delivered since that request, as recorded (redacted). What a strategy hands a context of its own, such as a sub-agent, which sees neither the conversation nor the files.",
 				Hidden: true,
 				Origin: "builtin",
 			},
@@ -1132,8 +1132,17 @@ func (l *Loop) requestContext(c *scheme.Call) (scheme.Value, error) {
 		}
 	}
 	reply := ""
-	var attached []scheme.Value
+	var attached, corrections []scheme.Value
 	if last >= 0 {
+		for _, ev := range events[last+1:] {
+			if ev.Kind != log.KindHarnessMsg {
+				continue
+			}
+			var msg log.HarnessMsg
+			if ev.Decode(&msg) == nil && msg.Correction {
+				corrections = append(corrections, scheme.Str(msg.Text))
+			}
+		}
 		for i := last - 1; i >= 0; i-- {
 			ev := events[i]
 			if ev.Kind == log.KindUserMsg {
@@ -1159,6 +1168,7 @@ func (l *Loop) requestContext(c *scheme.Call) (scheme.Value, error) {
 	return scheme.List(
 		scheme.Cons(scheme.Sym("reply"), scheme.Str(reply)),
 		scheme.Cons(scheme.Sym("attachments"), scheme.List(attached...)),
+		scheme.Cons(scheme.Sym("corrections"), scheme.List(corrections...)),
 	), nil
 }
 

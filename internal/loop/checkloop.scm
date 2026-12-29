@@ -96,10 +96,14 @@
            (script (if readable
                        (guard (e (else (string-append "(could not read " path ")"))) (fs-read readable))
                        (string-append "(not shown: " path " is outside the repository and $TMPDIR; judge from what they ran and saw)")))
-           (reading (second-look-ask second-look-read-system
-                                     (string-append "The request, word for word:\n" checkloop-request)))
+           ;; Both readers need the corrections already delivered to the main
+           ;; model, in order. Never give the blind reader the check itself.
+           (request (string-append "The request, word for word:\n" checkloop-request
+                                   (string-join (map (lambda (text) (string-append "\n\nUser correction:\n" text))
+                                                     (assoc-ref (request-context) 'corrections '())) "")))
+           (reading (second-look-ask second-look-read-system request))
            (compared (second-look-ask second-look-compare-system
-                                      (string-append "The request, word for word:\n" checkloop-request
+                                      (string-append request
                                                      "\n\nAn independent reading of it:\n" reading
                                                      "\n\nTheir check script (" path "):\n" script
                                                      "\n\nWhat they ran and saw:\n" (format "~a" (assoc-ref args "saw" ""))))))

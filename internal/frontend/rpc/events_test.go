@@ -518,3 +518,38 @@ func TestCorrectionBetweenCommandAndNextRequest(t *testing.T) {
 		t.Fatal("expected exactly one tool result followed by the correction")
 	}
 }
+
+// Both interactive readers must see the same corrected request even though
+// each has its own narrowed context and only the second sees the check.
+func TestSecondLookReceivesDeliveredCorrections(t *testing.T) {
+	srv := fake.NewT(t, fake.Turn{ToolCalls: []fake.ToolCall{{ID: "once", Name: "shell-exec", Args: map[string]any{"cmd": "echo", "args": []any{"finished"}}}}}, fake.Turn{ToolCalls: []fake.ToolCall{{ID: "look", Name: "second-look", Args: map[string]any{"check": "main.go", "saw": "private observation"}}}}, fake.Turn{Content: "read"}, fake.Turn{Content: "compare"}, fake.Turn{Content: "done"})
+	defer srv.Close()
+	o := options(t)
+	o.Provider = llm.NewOllama(srv.URL)
+	path, _ := start(t, o)
+	c := connect(t, path)
+	c.hello()
+	id := opened(t, c, t.TempDir())
+	subscribed(t, c, id, 0, 100)
+	c.ok("session.send", map[string]any{"id": id, "text": "run a command"})
+	confirm := prompt[event.Confirm](t, c, event.PromptConfirm)
+	c.ok("session.send", map[string]any{"id": id, "text": "check the queue too", "mode": "correct"})
+	c.ok("session.send", map[string]any{"id": id, "text": "then verify timing", "mode": "correct"})
+	c.ok("session.answer", map[string]any{"id": id, "prompt_id": confirm.ID, "reply": "y"})
+	texts, outcomes := waitLogged(t, c, id, 1)
+	if len(texts) != 1 || outcomes[0] != "completed" || len(srv.Requests) != 5 {
+		t.Fatalf("texts %v, outcomes %v, requests %d", texts, outcomes, len(srv.Requests))
+	}
+	raw := string(srv.Requests[1].Raw)
+	tool := strings.Index(raw, `"role":"tool"`)
+	if tool < 0 || strings.Count(raw, `"role":"tool"`) != 1 || strings.Index(raw, "check the queue too") <= tool {
+		t.Fatal("expected exactly one tool result followed by the correction")
+	}
+	for _, i := range []int{2, 3} {
+		raw := string(srv.Requests[i].Raw)
+		a, b := strings.Index(raw, "check the queue too"), strings.Index(raw, "then verify timing")
+		if a < 0 || b <= a || strings.Count(raw, "check the queue too") != 1 || strings.Contains(raw, "private observation") != (i == 3) {
+			t.Fatalf("reader %d lost correction order or isolation", i-1)
+		}
+	}
+}
