@@ -32,7 +32,7 @@ function kindOf(rule) {
 // repeatForm is the form of a rule. A new one runs every day at 09:00 from
 // now (the daemon fills in now); an existing one is shown as the daemon's
 // normal form has it, so saving it unchanged keeps the schedule's progress.
-function repeatForm(rule, changed) {
+function repeatForm(rule, changed, draft = null) {
   const r = rule || { at: ["09:00"] };
   const kind = h("select", { id: "schedule-repeat", class: "input" }, [["times", "At set times"], ["every", "Every few minutes or hours"], ["monthly", "Monthly"], ["once", "Once"]].map(([value, label]) => h("option", { value, selected: value === kindOf(r) }, label)));
   // Times of day, for set times and monthly.
@@ -91,6 +91,26 @@ function repeatForm(rule, changed) {
     }
     for (const input of between) input.disabled ||= !windowed.checked;
   };
+  if (draft) {
+    kind.value = draft.kind;
+    times.replaceChildren();
+    for (const value of draft.times) addTime(value);
+    picked.clear();
+    for (const day of draft.days) picked.add(day);
+    for (const button of days.querySelectorAll("button")) button.setAttribute("aria-pressed", String(picked.has(button.dataset.day)));
+    every.value = draft.every;
+    unit.value = draft.unit;
+    windowed.checked = draft.windowed;
+    between[0].value = draft.between[0];
+    between[1].value = draft.between[1];
+    monthly.value = draft.monthly;
+    dates.value = draft.dates;
+    nth.value = draft.nth;
+    nthDay.value = draft.nthDay;
+    once.value = draft.once;
+    from.value = draft.from;
+    until.value = draft.until;
+  }
   kind.addEventListener("change", show);
   monthly.addEventListener("change", show);
   windowed.addEventListener("change", show);
@@ -120,15 +140,43 @@ function repeatForm(rule, changed) {
   return { node: h("fieldset", { class: "schedule-repeat" }, h("legend", {}, "Repeat"), kind, ...Object.values(sections)), value };
 }
 
+// captureEditor reads the whole form before a redraw replaces it, including
+// hidden repeat modes and the spend fields' exact text.
+function captureEditor(form) {
+  if (!form) return null;
+  const field = (id) => form.querySelector(`#${id}`);
+  return {
+    run: { kind: field("schedule-run-kind").value, message: field("schedule-message").value, program: field("schedule-program").value },
+    rule: {
+      kind: field("schedule-repeat").value,
+      times: [...form.querySelectorAll(".schedule-time")].map((input) => input.value),
+      days: [...form.querySelectorAll(".schedule-days [aria-pressed=true]")].map((button) => button.dataset.day),
+      every: field("schedule-every").value,
+      unit: field("schedule-every-unit").value,
+      windowed: field("schedule-window").checked,
+      between: [field("schedule-between-from").value, field("schedule-between-to").value],
+      monthly: field("schedule-month").value,
+      dates: field("schedule-dates").value,
+      nth: field("schedule-nth").value,
+      nthDay: field("schedule-nth-day").value,
+      once: field("schedule-once").value,
+      from: field("schedule-from").value,
+      until: field("schedule-until").value,
+    },
+    cost: field("schedule-cost").value,
+    dayCost: field("schedule-day-cost").value,
+  };
+}
+
 // scheduleEditor is the form of a schedule: what to ask on each run, when,
 // and the spend it may reach. A new schedule starts from draft, the message
-// already typed, if any; save is given the definition. runDraft carries what
-// is typed in the run editor across a rebuild of the form.
-export function scheduleEditor(conn, state, save, { draft = "", submitLabel = "Save schedule", runDraft = null } = {}) {
+// already typed, if any; save is given the definition. editDraft carries the
+// whole editor across a rebuild of the form.
+export function scheduleEditor(conn, state, save, { draft = "", submitLabel = "Save schedule", editDraft = null } = {}) {
   const d = state?.definition || { message: draft, cost: 0, paused: false };
-  const run = runEditor(d, { prefix: "schedule", draft: runDraft ?? {} });
-  const cost = h("input", { id: "schedule-cost", class: "input", type: "number", min: 0, max: 1000000000, step: "any", required: true, value: d.cost });
-  const dayCost = h("input", { id: "schedule-day-cost", class: "input", type: "number", min: 0, max: 1000000000, step: "any", value: d.day_cost || 0 });
+  const run = runEditor(d, { prefix: "schedule", draft: editDraft?.run ?? {} });
+  const cost = h("input", { id: "schedule-cost", class: "input", type: "number", min: 0, max: 1000000000, step: "any", required: true, value: editDraft?.cost ?? d.cost });
+  const dayCost = h("input", { id: "schedule-day-cost", class: "input", type: "number", min: 0, max: 1000000000, step: "any", value: editDraft?.dayCost ?? (d.day_cost || 0) });
   const preview = h("div", { class: "schedule-preview", role: "status" });
   const error = h("p", { class: "error", role: "alert" });
   let revision = 0;
@@ -144,7 +192,7 @@ export function scheduleEditor(conn, state, save, { draft = "", submitLabel = "S
       }
     } catch (e) { if (version === revision) preview.replaceChildren(h("p", { class: "hint" }, e.message)); }
   };
-  const rule = repeatForm(state?.rule, () => refresh());
+  const rule = repeatForm(state?.rule, () => refresh(), editDraft?.rule ?? null);
   const value = () => ({ ...run.value(), rule: rule.value(), cost: Number(cost.value), day_cost: Number(dayCost.value) || 0, paused: !!d.paused });
   const submit = h("button", { type: "submit", class: "btn dark" }, submitLabel);
   const form = h("form", { class: "schedule-form", onsubmit: async (event) => {
@@ -219,19 +267,22 @@ export async function manageSchedule(conn, id, done) {
     // away until it is wanted, so the dialog holds what a person came to see.
     let removing = false;
     let editing = false;
-    // The run editor's draft outlives a redraw: an action button redraws the
-    // dialog, and rebuilding the form from the daemon's state alone would
-    // discard what is typed in it. A successful save reseeds it.
-    const editDraft = {};
+    // An action redraws the dialog; capture the form first so rebuilding it
+    // from daemon state does not discard typing. A successful save reseeds it.
+    let editDraft = null;
+    function redraw() {
+      editDraft = captureEditor(body.querySelector(".schedule-form"));
+      draw();
+    }
     const update = async (method, params = {}) => {
-      try { state = await conn.call(method, { id, ...params }); await done(); draw(); }
+      try { state = await conn.call(method, { id, ...params }); await done(); redraw(); }
       catch (e) { toastError(e.message); }
     };
     function draw() {
       const d = state.definition;
       // With no schedule there is nothing edited to carry: the draft belongs
       // to the schedule it was typed for.
-      if (!d) for (const key of Object.keys(editDraft)) delete editDraft[key];
+      if (!d) editDraft = null;
       body.replaceChildren(h("p", { class: "schedule-status" }, d ? `${d.paused ? "Paused" : state.archived ? "Archived" : "Scheduled"} · ${state.timezone}` : "No schedule"));
       if (d) {
         body.append(h("p", { class: "schedule-sentence" }, state.sentence), d.program ? h("pre", { class: "scheme-preview", "aria-label": "Scheme program" }, schemeCode(d.program)) : h("p", {}, d.message), h("p", { class: "hint", title: state.next_words.length ? `${state.timezone}: ${state.next_words.join(" · ")}` : "" }, nextLine(state)));
@@ -241,15 +292,15 @@ export async function manageSchedule(conn, id, done) {
           "div",
           { class: "row-actions" },
           ...scheduleActions(conn, d, state.archived, update),
-          conn.has("schedule.set") ? removal({ label: "Remove schedule", consequence: "Remove the schedule? The task and what it has done stay.", asking: removing, ask: () => ((removing = true), draw()), cancel: () => ((removing = false), draw()), run: () => ((removing = false), update("schedule.set", { remove: true })) }) : null,
+          conn.has("schedule.set") ? removal({ label: "Remove schedule", consequence: "Remove the schedule? The task and what it has done stay.", asking: removing, ask: () => ((removing = true), redraw()), cancel: () => ((removing = false), redraw()), run: () => ((removing = false), update("schedule.set", { remove: true })) }) : null,
         ), h("h3", { class: "eyebrow" }, "Recent runs"), history(state));
       }
       if (conn.has("schedule.set")) {
         const form = scheduleEditor(conn, d ? state : null, async (value) => {
           state = await conn.call("schedule.set", { id, ...value });
-          for (const key of Object.keys(editDraft)) delete editDraft[key];
+          editDraft = null;
           await done(); draw();
-        }, { runDraft: editDraft });
+        }, { editDraft });
         if (d) body.append(h("details", { class: "schedule-edit", open: editing, ...folds((open) => (editing = open)) }, h("summary", {}, "Edit"), form));
         else body.append(form);
       }

@@ -242,15 +242,46 @@ check(async () => {
   await page.evaluate((hash) => (location.hash = hash), taskHash);
   await page.waitForSelector('.task[data-loaded]');
   await manage(); await status("Scheduled");
-  // What is typed in the editor survives the dialog's redraws: the removal
-  // ask and its Cancel each redraw, and rebuilding the form from the
-  // daemon's state alone discarded the typed message (a review, 2026-12-28).
+  // What is typed anywhere in the editor survives the dialog's redraws: the
+  // removal ask and Cancel each rebuild it, and daemon state alone would
+  // discard the message, spend limits and repeat rule, including hidden modes.
   await page.click('.schedule-edit > summary');
   await page.fill('#schedule-message', 'Write scheduled-typed');
+  await page.fill('#schedule-cost', '7.75');
+  await page.fill('#schedule-day-cost', '9.5');
+  await page.fill('#schedule-every', '45');
+  await page.fill('#schedule-between-from', '08:15');
+  await page.fill('#schedule-between-to', '17:45');
+  await page.click('.schedule-days [data-day=mon]');
+  await page.selectOption('#schedule-repeat', 'monthly');
+  await page.selectOption('#schedule-month', 'nth');
+  await page.selectOption('#schedule-nth', '2');
+  await page.selectOption('#schedule-nth-day', 'wed');
+  await page.fill('.schedule-time', '16:45');
+  await page.fill('#schedule-from', '2099-12-01T00:00');
+  await page.fill('#schedule-until', '2100-01-31');
+  const typedEditor = async () => {
+    assert.strictEqual(await page.inputValue('#schedule-message'), 'Write scheduled-typed', 'the redraw discarded the typed message');
+    assert.strictEqual(await page.inputValue('#schedule-cost'), '7.75', 'the redraw discarded the run spend limit');
+    assert.strictEqual(await page.inputValue('#schedule-day-cost'), '9.5', 'the redraw discarded the daily spend limit');
+    assert.strictEqual(await page.inputValue('#schedule-repeat'), 'monthly', 'the redraw discarded the repeat mode');
+    assert.strictEqual(await page.inputValue('#schedule-month'), 'nth', 'the redraw discarded the monthly mode');
+    assert.strictEqual(await page.inputValue('#schedule-nth'), '2', 'the redraw discarded the ordinal');
+    assert.strictEqual(await page.inputValue('#schedule-nth-day'), 'wed', 'the redraw discarded the weekday');
+    assert.strictEqual(await page.inputValue('.schedule-time'), '16:45', 'the redraw discarded the time');
+    assert.strictEqual(await page.inputValue('#schedule-from'), '2099-12-01T00:00', 'the redraw discarded the start');
+    assert.strictEqual(await page.inputValue('#schedule-until'), '2100-01-31', 'the redraw discarded the last day');
+  };
   await page.click('button:text-is("Remove schedule")');
-  assert.strictEqual(await page.inputValue('#schedule-message'), 'Write scheduled-typed', 'the removal ask discarded the typed message');
+  await typedEditor();
   await page.click('.schedule-dialog button:text-is("Cancel")');
-  assert.strictEqual(await page.inputValue('#schedule-message'), 'Write scheduled-typed', 'Cancel discarded the typed message');
+  await typedEditor();
+  await page.selectOption('#schedule-repeat', 'every');
+  assert.strictEqual(await page.inputValue('#schedule-every'), '45', 'the redraw discarded the hidden interval');
+  assert.strictEqual(await page.inputValue('#schedule-between-from'), '08:15', 'the redraw discarded the hidden window start');
+  assert.strictEqual(await page.inputValue('#schedule-between-to'), '17:45', 'the redraw discarded the hidden window end');
+  assert.ok(await page.isChecked('#schedule-window'), 'the redraw discarded the hidden window toggle');
+  assert.deepStrictEqual(await page.$$eval('.schedule-days [aria-pressed=true]', (els) => els.map((el) => el.dataset.day)), ['tue', 'wed', 'thu', 'fri'], 'the redraw discarded the hidden days');
   // Removing asks first, as every removal does: Cancel keeps it.
   await page.click('button:text-is("Remove schedule")');
   assert.ok((await page.locator('.schedule-dialog').textContent()).includes('Remove the schedule? The task and what it has done stay.'));
