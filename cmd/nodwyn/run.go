@@ -174,9 +174,20 @@ func runTask(args []string) error {
 	if err := client.Call(ctx, "run."+method, params, &result); err != nil {
 		return err
 	}
+	var submitted struct {
+		ID string `json:"id"`
+	}
+	if (command == "start" || command == "resume") && *unattended {
+		if err := json.Unmarshal(result, &submitted); err != nil {
+			return fmt.Errorf("run %s returned an invalid result: %w", command, err)
+		}
+		if submitted.ID == "" {
+			return errors.New("run " + command + " returned no session ID")
+		}
+	}
 	fmt.Println(string(result))
 	if (command == "start" || command == "resume") && *unattended {
-		fmt.Fprintln(os.Stderr, "Run submitted. Follow it with nodwyn run status, or nodwyn ui --socket", *socket, "to watch it. Disconnecting does not stop the run.")
+		fmt.Fprintln(os.Stderr, "Run submitted. Follow it with nodwyn run status "+submitted.ID+", or nodwyn ui --socket", *socket, "to watch it. Disconnecting does not stop the run.")
 	} else if command == "start" || command == "resume" {
 		fmt.Fprintln(os.Stderr, "Run submitted. Attach with nodwyn ui --socket", *socket, "to answer checkpoints. Disconnecting does not stop the run.")
 	}

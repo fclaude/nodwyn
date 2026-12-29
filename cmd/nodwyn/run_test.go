@@ -63,6 +63,7 @@ func TestCLIBoundedRun(t *testing.T) {
 	}()
 	task := filepath.Join(dir, "task.txt")
 	os.WriteFile(task, []byte("Return an answer."), 0600)
+	var lastStderr string
 	invoke := func(args ...string) []byte {
 		t.Helper()
 		callCtx, stop := context.WithTimeout(context.Background(), 10*time.Second)
@@ -72,6 +73,7 @@ func TestCLIBoundedRun(t *testing.T) {
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
+		lastStderr = stderr.String()
 		if err != nil {
 			t.Fatalf("CLI %v: %v %s", args, err, stderr.String())
 		}
@@ -82,6 +84,10 @@ func TestCLIBoundedRun(t *testing.T) {
 	}
 	if err := json.Unmarshal(invoke("start", "--socket", socket, "--repo", repo, "--task", task, "--budget-wall", "1m", "--max-turns", "2"), &started); err != nil || started.ID == "" {
 		t.Fatalf("start %v %+v", err, started)
+	}
+	wantHint := "Run submitted. Attach with nodwyn ui --socket " + socket + " to answer checkpoints. Disconnecting does not stop the run.\n"
+	if lastStderr != wantHint {
+		t.Fatalf("the supervised hint:\n%q\nwant:\n%q", lastStderr, wantHint)
 	}
 	// The submitting CLI has exited; a new invocation sees daemon-owned progress.
 	var state run.State
@@ -105,6 +111,10 @@ func TestCLIBoundedRun(t *testing.T) {
 	// --yolo nor --unattended said: it is both.
 	if err := json.Unmarshal(invoke("start", "--socket", socket, "--repo", repo, "--task", task, "--budget-wall", "1m", "--max-turns", "1", "--sandbox", "container"), &started); err != nil || started.ID == "" {
 		t.Fatalf("start --sandbox %v %+v", err, started)
+	}
+	wantHint = "Run submitted. Follow it with nodwyn run status " + started.ID + ", or nodwyn ui --socket " + socket + " to watch it. Disconnecting does not stop the run.\n"
+	if !strings.HasSuffix(lastStderr, wantHint) {
+		t.Fatalf("the unattended hint's suffix:\n%q\nwant:\n%q", lastStderr, wantHint)
 	}
 	ended(started.ID)
 	if state.Status != "completed" || !state.Sandbox || !state.Unattended || !state.AutoApprove {
