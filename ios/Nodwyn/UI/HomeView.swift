@@ -59,8 +59,11 @@ struct HomeView: View {
                 Text("What should we get done?").font(Face.serif(36)).foregroundStyle(Ink.ink).fixedSize(horizontal: false, vertical: true)
                 ask
                 folders
-                section("Running", desk.active.filter { $0.busy })
-                section("Recently finished", Array(desk.active.filter { !$0.busy }.prefix(8)))
+                // As the console's desk.js running() and recent(): a task
+                // waiting for an answer is not finished, and an unattended
+                // run between turns is still running.
+                section("Running", desk.active.filter { $0.open && !$0.needsAnswer && ($0.busy || !$0.run.isNull) })
+                section("Recently finished", Array(desk.active.filter { !($0.open && ($0.needsAnswer || $0.busy || !$0.run.isNull)) }.prefix(8)))
             }
             .padding(16)
             .padding(.bottom, 40)
