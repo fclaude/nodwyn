@@ -79,8 +79,11 @@ final class TaskModel {
         listener = nil
         if subscribed { Task { [conn, id] in _ = try? await conn.call("session.unsubscribe", ["id": .string(id)]) } }
         subscribed = false
+        // A restart must not mistake a cancelled stream flush for one still pending.
         totalsTask?.cancel()
+        totalsTask = nil
         streamTask?.cancel()
+        streamTask = nil
     }
 
     func load() async {
@@ -220,7 +223,7 @@ final class TaskModel {
         }
     }
 
-    private func frame(_ method: String, _ params: JSON) {
+    func frame(_ method: String, _ params: JSON) {
         guard params["id"].str == id else { return }
         if method == "session.closed" || (method == "session.event" && params["kind"].str == "session.closed") {
             flushStreams()
