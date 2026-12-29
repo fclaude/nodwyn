@@ -7,6 +7,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -55,10 +56,11 @@ type Session struct {
 	// Abort discards them. queueRev counts their changes (Queued), and
 	// queueMu keeps the announcements of the queue in the order of its
 	// changes (announceQueue).
-	sends    []pendingSend
-	queueRev uint64
-	stopRev  uint64 // changes when Abort discards pending work
-	queueMu  sync.Mutex
+	sends       []pendingSend
+	queueRev    uint64
+	queuePaused bool   // do not consume the queue after a failed correction write
+	stopRev     uint64 // changes when Abort discards pending work
+	queueMu     sync.Mutex
 	// attaching: an attachment is being added, perhaps waiting for an
 	// image's confirm (attach.go); no turn starts meanwhile.
 	attaching    bool
@@ -321,6 +323,14 @@ func (s *Session) deliverCorrections(ctx context.Context) error {
 	s.mu.Unlock()
 	s.announceQueue()
 	for i, msg := range batch {
+		// Stop cannot retract an in-flight write. It can still discard
+		// every correction whose write has yet to begin.
+		s.mu.Lock()
+		stopped := s.stopRev != stopRev
+		s.mu.Unlock()
+		if stopped {
+			return nil
+		}
 		recorded, err := s.Record(log.KindHarnessMsg, log.HarnessMsg{Text: msg.text, Correction: true})
 		if err == nil {
 			continue
@@ -331,26 +341,26 @@ func (s *Session) deliverCorrections(ctx context.Context) error {
 			// failed, so this correction must not be delivered twice.
 			restart++
 		}
+		s.mu.Lock()
+		if s.stopRev != stopRev {
+			s.mu.Unlock()
+			return err
+		}
+		// endTurn would otherwise pop every restored message and try
+		// to write it to the very log that just failed.
+		s.queuePaused = true
 		if restart < len(batch) {
-			tail := slices.Clone(batch[restart:])
-			s.mu.Lock()
-			if s.stopRev != stopRev {
-				// Stop discarded the batch while its record was in flight.
-				s.mu.Unlock()
-				return err
-			}
-			// A new interrupt keeps its priority; older corrections stay
-			// ahead of newer ones and of ordinary queued messages.
+			// New interrupts retain priority over the restored tail.
 			at := 0
 			for at < len(s.sends) && s.sends[at].mode == sendInterrupt {
 				at++
 			}
-			s.sends = slices.Insert(s.sends, at, tail...)
+			s.sends = slices.Insert(s.sends, at, batch[restart:]...)
 			s.queueRev++
-			s.mu.Unlock()
-			s.announceQueue()
 		}
-		return err
+		s.mu.Unlock()
+		s.announceQueue()
+		return fmt.Errorf("correction log failed, queue paused until the next recorded message: %w", err)
 	}
 	return nil
 }
@@ -446,6 +456,10 @@ func (s *Session) runTurn(ctx context.Context, text string, required, reviewed b
 	if err != nil {
 		return err
 	}
+	// A new message reaching the log is evidence that storage recovered.
+	s.mu.Lock()
+	s.queuePaused = false
+	s.mu.Unlock()
 	var msg log.UserMsg
 	if err := safe.Decode(&msg); err != nil {
 		return err
@@ -542,7 +556,7 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 			s.flushOutput()
 			cancel()
 			// A queued message starts the next turn with the session still
-			// busy: it is idle only when nothing follows.
+			// busy, unless failed storage paused delivery.
 			if !s.endTurn() {
 				s.Emit(event.Event{Kind: event.Status, Payload: event.StatusInfo{State: "idle"}})
 			}
@@ -573,7 +587,8 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 // reports it, until it has been applied or has failed to be: applyQueued
 // clears it together with the change it makes.
 //
-// A message queued behind the turn (Queue, Correct, Steer) runs next, on the model
+// Unless a log error paused delivery, a message queued behind the turn
+// (Queue, Correct, Steer) runs next, on the model
 // just applied, and busy is never cleared between the two, so no other send
 // slips in and no client sees the session idle. endTurn reports whether it
 // started such a turn; the caller then does not announce idle, since the next
@@ -589,7 +604,7 @@ func (s *Session) endTurn() (continued bool) {
 			s.applyQueued(*queued)
 			continue
 		}
-		if len(s.sends) == 0 {
+		if len(s.sends) == 0 || s.queuePaused {
 			s.busy = false
 			s.turnCancel = nil
 			s.mu.Unlock()
@@ -687,6 +702,7 @@ func (s *Session) Abort() {
 	s.mu.Lock()
 	// A correction delivery already recording must not put discarded work back.
 	s.stopRev++
+	s.queuePaused = false
 	discarded := len(s.sends) > 0
 	if discarded {
 		s.sends = nil

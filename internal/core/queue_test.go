@@ -397,6 +397,7 @@ func TestFailedCorrectionDeliveryKeepsTheUnrecordedTail(t *testing.T) {
 
 // blockOnText holds one correction's record until the test releases it.
 type blockOnText struct {
+	succeed bool
 	text    string
 	started chan struct{}
 	release chan struct{}
@@ -410,6 +411,9 @@ func (w *blockOnText) Write(p []byte) (int, error) {
 		default:
 		}
 		<-w.release
+		if w.succeed {
+			return w.buf.Write(p)
+		}
 		return 0, errors.New("disk full")
 	}
 	return w.buf.Write(p)
@@ -435,5 +439,48 @@ func TestStopDuringCorrectionDeliveryKeepsTheBatchDiscarded(t *testing.T) {
 	}
 	if got := s.Queued().Messages; len(got) != 0 {
 		t.Fatalf("Stop resurrected corrections %v", got)
+	}
+}
+
+func TestCorrectionWriteFailureSurvivesEndTurn(t *testing.T) {
+	s := correctionSession(t, &failOnText{text: "first"})
+	ready := make(chan struct{})
+	if err := s.startTurn(func(ctx context.Context) error { <-ready; return s.deliverCorrections(ctx) }); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []string{"first", "second"} {
+		if err := s.Correct(x); err != nil {
+			close(ready)
+			t.Fatal(err)
+		}
+	}
+	close(ready)
+	(&rig{t: t, s: s}).drain("n")
+	if got := s.Queued().Messages; !reflect.DeepEqual(got, []string{"first", "second"}) {
+		t.Fatalf("queue after turn ended: %v", got)
+	}
+	s.Abort()
+	if got := s.Queued().Messages; len(got) != 0 {
+		t.Fatalf("Stop left %v", got)
+	}
+}
+
+func TestStopDuringSuccessfulCorrectionWriteDiscardsTail(t *testing.T) {
+	w := &blockOnText{text: "first", started: make(chan struct{}, 1), release: make(chan struct{}), succeed: true}
+	s := correctionSession(t, w)
+	s.mu.Lock()
+	s.sends = []pendingSend{{"first", sendCorrection}, {"second", sendCorrection}}
+	s.mu.Unlock()
+	done := make(chan error, 1)
+	go func() { done <- s.deliverCorrections(context.Background()) }()
+	waitFor(t, "the first correction to block", func() bool { return len(w.started) > 0 })
+	s.Abort()
+	close(w.release)
+	waitFor(t, "the correction to finish", func() bool { return len(done) > 0 })
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := harnessTexts(t, s); !reflect.DeepEqual(got, []string{"first"}) {
+		t.Fatalf("messages after Stop: %v", got)
 	}
 }

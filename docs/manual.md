@@ -416,7 +416,10 @@ until the running response and any messages already queued have finished;
 the conversation lists it as queued until it starts. The queue is the
 daemon's, so the console and the iPhone app list every queued message,
 whichever device queued it, and a message queued on the computer shows on
-the phone too. An empty reply cannot be sent, and a pending approval must be
+the phone too. If recording a correction fails, unrecorded messages
+stay in the open session's queue. After fixing the storage problem, send
+a message to resume delivery. Closing the session loses unsaved messages.
+An empty reply cannot be sent, and a pending approval must be
 answered first.
 
 Line mode reads
