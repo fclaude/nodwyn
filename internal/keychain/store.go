@@ -44,6 +44,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -136,10 +137,10 @@ type Store struct {
 	// id: the provider may already have retired the refresh token the file
 	// still holds, so a reload puts the set back until a save publishes it.
 	pending map[string]pendingToken
-	// pendingReauth holds a needs-reauth mark whose save failed, by
-	// credential id, against the refresh token of the set it was taken on:
-	// a reload puts the mark back while the file still holds that set.
-	pendingReauth map[string]string
+	// pendingReauth holds the token set a needs-reauth mark was taken on
+	// when its save failed, by credential id. A reload puts the mark back
+	// only while the file still holds that set.
+	pendingReauth map[string]tokenSet
 	mu            sync.Mutex
 
 	// client and now are the HTTP client and clock of OAuth2 refresh,
@@ -148,12 +149,34 @@ type Store struct {
 	now    func() time.Time
 }
 
-// pendingToken is a token set the file does not hold yet, and the refresh
-// token the file has instead, which tells a reload whether the file is
+// pendingToken is a token set the file does not hold yet, and the complete
+// token set the file has instead, which tells a reload whether the file is
 // still the version the set came from.
 type pendingToken struct {
-	from string
+	from tokenSet
 	set  tokenSet
+}
+
+// sameTokenSet reports whether a and b are the same grant state. The whole
+// set matters: a sign-in again can keep the refresh token but replace the
+// access token and expiry. Time.Equal and slices.Equal ignore representation
+// differences that carry no grant change.
+func sameTokenSet(a, b tokenSet) bool {
+	return a.Provider == b.Provider &&
+		a.ClientID == b.ClientID &&
+		a.ClientSecret == b.ClientSecret &&
+		a.AuthEndpoint == b.AuthEndpoint &&
+		a.TokenEndpoint == b.TokenEndpoint &&
+		a.RevokeEndpoint == b.RevokeEndpoint &&
+		a.TokenAuth == b.TokenAuth &&
+		slices.Equal(a.AuthParams, b.AuthParams) &&
+		slices.Equal(a.Scopes, b.Scopes) &&
+		a.AccessToken == b.AccessToken &&
+		a.RefreshToken == b.RefreshToken &&
+		a.ExpiresAt.Equal(b.ExpiresAt) &&
+		a.Subject == b.Subject &&
+		a.HostID == b.HostID &&
+		a.NeedsReauth == b.NeedsReauth
 }
 
 // stamp identifies a version of the keychain file, so a read can tell that
@@ -409,6 +432,9 @@ func (st *Store) Reopen(passphrase []byte) error {
 	defer st.mu.Unlock()
 	st.aead, st.kdf, st.salt, st.open = fresh.aead, fresh.kdf, fresh.salt, fresh.open
 	st.entries, st.order, st.openAIHostID, st.stamp = fresh.entries, fresh.order, fresh.openAIHostID, fresh.stamp
+	// The new entries and the pending maps must describe the same state
+	// before a direct use or save, just as they do after every other reload.
+	st.restorePending()
 	return nil
 }
 
@@ -443,13 +469,13 @@ func (st *Store) reloadLocked() error {
 }
 
 // restorePending puts back each refreshed token set and needs-reauth mark
-// the file still lacks. A file whose refresh token is not the one the set
-// or mark came from was written by someone else since (a sign-in again,
-// another process's refresh), and wins.
+// the file still lacks. Comparison is of the whole token set, not just the
+// refresh token: a sign-in again may re-issue that token with a new access
+// token and expiry, and that file wins over every unsaved mark.
 func (st *Store) restorePending() {
 	for id, p := range st.pending {
 		e, ok := st.entries[id]
-		if !ok || e.oauth == nil || e.oauth.RefreshToken != p.from {
+		if !ok || e.oauth == nil || !sameTokenSet(*e.oauth, p.from) {
 			delete(st.pending, id)
 			continue
 		}
@@ -459,7 +485,7 @@ func (st *Store) restorePending() {
 	}
 	for id, from := range st.pendingReauth {
 		e, ok := st.entries[id]
-		if !ok || e.oauth == nil || e.oauth.RefreshToken != from {
+		if !ok || e.oauth == nil || !sameTokenSet(*e.oauth, from) {
 			delete(st.pendingReauth, id)
 			continue
 		}

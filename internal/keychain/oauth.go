@@ -187,7 +187,14 @@ func (st *Store) Refresh(ctx context.Context, id string, observe func(Refreshed)
 			if st.pending == nil {
 				st.pending = map[string]pendingToken{}
 			}
-			st.pending[id] = pendingToken{from: e.oauth.RefreshToken, set: t}
+			from := *e.oauth
+			if previous, ok := st.pending[id]; ok {
+				// A reload may already have restored an earlier unsaved set.
+				// Keep the file version that set came from, not the restored
+				// in-memory one, or the next reload cannot recognise the file.
+				from = previous.from
+			}
+			st.pending[id] = pendingToken{from: from, set: t}
 		}
 	}
 	st.mu.Unlock()
@@ -221,7 +228,8 @@ func (st *Store) markReauth(id string) error {
 	if !ok || e.oauth == nil {
 		return nil
 	}
-	t := *e.oauth
+	from := *e.oauth
+	t := from
 	t.NeedsReauth = true
 	e.oauth = &t
 	st.entries[id] = e
@@ -231,9 +239,9 @@ func (st *Store) markReauth(id string) error {
 	var published *publishedError
 	if err != nil && !errors.As(err, &published) {
 		if st.pendingReauth == nil {
-			st.pendingReauth = map[string]string{}
+			st.pendingReauth = map[string]tokenSet{}
 		}
-		st.pendingReauth[id] = t.RefreshToken
+		st.pendingReauth[id] = from
 	}
 	if err != nil {
 		return fmt.Errorf("keychain: saving the needs-reauth mark for %s: %w", id, err)
