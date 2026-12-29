@@ -77,8 +77,7 @@ struct Shell: View {
         let n = desk.needsYou
         if n > 0 {
             Button {
-                let waiting = desk.waiting
-                if n == 1, waiting.count == 1 { app.open(.task(waiting[0].session.id)) } else { app.home() }
+                if n == 1, let only = desk.needsYouSessions.first { app.open(.task(only.id)) } else { app.home() }
             } label: {
                 Text("\(n) need\(n == 1 ? "s" : "") you").font(Face.sans(15, .semibold)).foregroundStyle(Ink.warnInk)
                     .padding(.horizontal, 14).padding(.vertical, 8)

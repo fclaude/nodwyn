@@ -10,7 +10,11 @@ struct PromptSummary {
     var title: String
     var mcp = false
 
-    init(_ event: JSON) {
+    init(_ event: JSON?) {
+        guard let event else {
+            self.init(kind: "Approval", tool: "", title: "Waiting for your answer")
+            return
+        }
         let p = event["payload"]
         switch event["kind"].str {
         case "prompt.secret":

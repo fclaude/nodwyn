@@ -59,11 +59,9 @@ struct HomeView: View {
                 Text("What should we get done?").font(Face.serif(36)).foregroundStyle(Ink.ink).fixedSize(horizontal: false, vertical: true)
                 ask
                 folders
-                // As the console's desk.js running() and recent(): a task
-                // waiting for an answer is not finished, and an unattended
-                // run between turns is still running.
-                section("Running", desk.active.filter { $0.open && !$0.needsAnswer && ($0.busy || !$0.run.isNull) })
-                section("Recently finished", Array(desk.active.filter { !($0.open && ($0.needsAnswer || $0.busy || !$0.run.isNull)) }.prefix(8)))
+                // The same classifications and recent limit as the console.
+                section("Running", desk.running)
+                section("Recently finished", desk.recent)
             }
             .padding(16)
             .padding(.bottom, 40)
@@ -91,14 +89,14 @@ struct HomeView: View {
                             Tag(text: s.kind, mono: false)
                             if !s.tool.isEmpty { Text(s.tool).font(Face.mono(14)).foregroundStyle(Ink.warnInk) }
                             Spacer()
-                            Text(ago(desk.firstSeen[w.event["payload"]["ID"].str])).font(Face.sans(13)).foregroundStyle(Ink.faint)
+                            Text(ago(w.event.flatMap { desk.firstSeen[$0["payload"]["ID"].str] })).font(Face.sans(13)).foregroundStyle(Ink.faint)
                         }
                         Text(s.title).font(Face.sans(18, .semibold)).foregroundStyle(Ink.ink)
                         Text("\(oneLine(w.session.title, 80)) · \(desk.folderName(w.session.project))").font(Face.sans(14)).foregroundStyle(Ink.muted)
                         HStack(spacing: 10) {
                             Button("Review") { app.open(.task(w.session.id)) }.buttonStyle(PillButton(kind: .invert))
-                            if plainConfirm(w.event) && conn.has("session.answer") {
-                                Button("Allow once") { Task { await allowOnce(w.session.id, w.event) } }.buttonStyle(PillButton())
+                            if let event = w.event, plainConfirm(event) && conn.has("session.answer") {
+                                Button("Allow once") { Task { await allowOnce(w.session.id, event) } }.buttonStyle(PillButton())
                             }
                         }
                     }

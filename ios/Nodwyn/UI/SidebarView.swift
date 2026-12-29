@@ -29,7 +29,7 @@ struct SidebarView: View {
                     let waiting = desk.waiting
                     if !waiting.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack { Eyebrow("Needs you"); Text("\(waiting.count)").font(Face.sans(12, .semibold)).foregroundStyle(Ink.warnInk) }
+                            HStack { Eyebrow("Needs you"); Text("\(desk.needsYou)").font(Face.sans(12, .semibold)).foregroundStyle(Ink.warnInk) }
                             ForEach(Array(waiting.enumerated()), id: \.offset) { _, w in
                                 Button { app.open(.task(w.session.id)) } label: {
                                     VStack(alignment: .leading, spacing: 2) {

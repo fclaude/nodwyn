@@ -9,6 +9,11 @@ struct Session: Identifiable, Hashable {
     var busy: Bool
     var needsAnswer: Bool
 
+    // Home's classifications, as desk.js needsYou(), running() and recent().
+    var needsYou: Bool { open && needsAnswer }
+    var running: Bool { open && !needsAnswer && (busy || !run.isNull) }
+    var recent: Bool { !archived && !(open && (needsAnswer || busy || !run.isNull)) }
+
     var repo: String { raw["repo"].str }
     var archived: Bool { raw["archived"].bool }
     var title: String {
@@ -35,6 +40,23 @@ struct Session: Identifiable, Hashable {
     // run is the run that works on the task now, turn after turn
     // (ADR 18), or null.
     var run: JSON { raw["run"]["status"].str == "running" ? raw["run"] : .null }
+}
+
+// waitingTasks lists one card per flagged task, with its first event as
+// home.js does, even before attention.list has that event. An absent event is
+// nil, so the lists show a generic waiting card and offer no answer until the
+// question itself is known.
+func waitingTasks(_ sessions: [Session], pending: [String: [JSON]]) -> [(session: Session, event: JSON?)] {
+    var out: [(session: Session, event: JSON?)] = []
+    for session in sessions where session.needsYou {
+        out.append((session, pending[session.id]?.first))
+    }
+    return out
+}
+
+// recentTasks is Home's Recently finished, with the console's limit of five.
+func recentTasks(_ sessions: [Session]) -> [Session] {
+    Array(sessions.filter { $0.recent }.prefix(5))
 }
 
 // Desk is what every screen reads, as desk.js is the page's: the task list,
@@ -195,16 +217,15 @@ final class Desk {
 
     var active: [Session] { all.filter { !$0.archived } }
 
-    // waiting is every prompt waiting for the person, with its task.
-    var waiting: [(session: Session, event: JSON)] {
-        var out: [(Session, JSON)] = []
-        for s in all {
-            for ev in pending[s.id] ?? [] { out.append((s, ev)) }
-        }
-        return out
-    }
+    var running: [Session] { all.filter { $0.running } }
+    var recent: [Session] { recentTasks(all) }
+    var needsYouSessions: [Session] { all.filter { $0.needsYou } }
 
-    var needsYou: Int { waiting.count }
+    // waiting has one entry per task that needs you, with its first waiting
+    // prompt, or a generic entry while attention.list has no event.
+    var waiting: [(session: Session, event: JSON?)] { waitingTasks(all, pending: pending) }
+
+    var needsYou: Int { needsYouSessions.count }
 
     // folders are where a new task may start: the workspaces the person
     // named, then the folders tasks used, newest first, less the ones
