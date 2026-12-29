@@ -176,7 +176,7 @@ func runTask(args []string) error {
 	}
 	fmt.Println(string(result))
 	if (command == "start" || command == "resume") && *unattended {
-		fmt.Fprintln(os.Stderr, "Run submitted. Follow it with nodwyn run status or nodwyn ui --socket", *socket+". Disconnecting does not stop the run.")
+		fmt.Fprintln(os.Stderr, "Run submitted. Follow it with nodwyn run status, or nodwyn ui --socket", *socket, "to watch it. Disconnecting does not stop the run.")
 	} else if command == "start" || command == "resume" {
 		fmt.Fprintln(os.Stderr, "Run submitted. Attach with nodwyn ui --socket", *socket, "to answer checkpoints. Disconnecting does not stop the run.")
 	}
