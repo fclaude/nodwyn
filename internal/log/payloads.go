@@ -78,6 +78,7 @@ var payloads = map[Kind]any{
 	KindSessionArchive:   SessionArchive{},
 	KindSessionOrigin:    SessionOrigin{},
 	KindIndexUpdate:      IndexUpdate{},
+	KindWorktreeLand:     Landing{},
 	KindWorktreeCreate:   WorktreeChange{},
 	KindWorktreeRestore:  WorktreeChange{},
 	KindWorktreeRemove:   WorktreeChange{},
@@ -114,6 +115,20 @@ type SessionStart struct {
 	Moved bool `json:"moved,omitempty"`
 }
 
+// Landing records the commits a rebase actually used. Destination labels
+// never contain the push URLs, which can carry credentials.
+type Landing struct {
+	Base         string   `json:"base"`
+	Original     string   `json:"original"`
+	Head         string   `json:"head"`
+	Remote       string   `json:"remote,omitempty"`
+	Branch       string   `json:"branch"`
+	State        string   `json:"state"`
+	Local        string   `json:"local"`
+	Verification []string `json:"verification,omitempty"`
+	Validation   string   `json:"validation,omitempty"`
+}
+
 // Worktree is a session's own linked git worktree (ADR 34): made for it in
 // Repository's .nodwyn/worktrees/, on Branch, from Base (the branch the
 // repository had checked out, "" when its HEAD was detached) at BaseCommit.
@@ -148,7 +163,8 @@ type UserMsg struct {
 // add-message. The model reads it as a user message; it never changes the
 // current task.
 type HarnessMsg struct {
-	Text string `json:"text"`
+	Correction bool   `json:"correction,omitempty"`
+	Text       string `json:"text"`
 }
 
 // ContextNarrow starts a narrowed context: until a widen or the next user
@@ -675,7 +691,8 @@ const FolderSnapshot = "folder"
 // replaces the one before, so it says what a command changed, which no
 // guard.decision does, and not what was put back.
 type TurnChanges struct {
-	Files []FileChange `json:"files"`
+	Landing *Landing     `json:"landing,omitempty"`
+	Files   []FileChange `json:"files"`
 	// Omitted counts the changed files after the ones listed.
 	Omitted int `json:"omitted,omitempty"`
 	// Outside are the files the turn's file tools wrote that the comparison
@@ -685,8 +702,9 @@ type TurnChanges struct {
 
 // FileChange is one changed file: A added, M modified, D deleted.
 type FileChange struct {
-	Path   string `json:"path"`
-	Status string `json:"status"`
+	Uncommitted bool   `json:"uncommitted,omitempty"`
+	Path        string `json:"path"`
+	Status      string `json:"status"`
 }
 
 // ApprovalChange records the scope and issuer of an explicit temporary grant.

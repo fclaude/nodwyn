@@ -1336,7 +1336,9 @@ loaded after the files above in this order. Each wraps `run-calls` (and
 - `checkloop.scm`: the tool `second-look` (check, saw): when the model's check
   script does not show the problem a request reports, one read-only helper
   reads the request alone and another compares that reading with the check,
-  listing what may have been read differently.
+  proposing one concrete failing check or naming the missing fact.
+  Each sees how many of four tool rounds remain and gets one final
+  request without tools if it spends them all.
 
 ### 9.7 Per-model tuning
 

@@ -248,21 +248,21 @@ const (
 // guard.decision a listing counts until then. A comparison that fails records
 // nothing: the review says why when it is opened.
 func (s *Session) recordChanges(first int) {
+	var landing *log.Landing
 	ctx, cancel := context.WithTimeout(context.Background(), turnChangesTimeout)
 	defer cancel()
-	o := s.checkpointOptions()
 	var changes []prim.Change
 	var omitted int
 	var err error
 	if s.worktree != nil {
-		changes, omitted, err = prim.ChangedSince(ctx, o, s.worktree.BaseCommit, 0, maxChangeNames)
+		changes, omitted, landing, err = s.WorktreeChanges(ctx, 0, maxChangeNames)
 	} else {
 		changes, omitted, _, err = s.Changed(ctx, 0, maxChangeNames)
 	}
 	if err != nil {
 		return
 	}
-	now := log.TurnChanges{Files: []log.FileChange{}, Omitted: omitted}
+	now := log.TurnChanges{Landing: landing, Files: []log.FileChange{}, Omitted: omitted}
 	listed := map[string]bool{}
 	for _, c := range changes {
 		listed[c.Path] = true
@@ -270,7 +270,7 @@ func (s *Session) recordChanges(first int) {
 			now.Omitted++
 			continue
 		}
-		now.Files = append(now.Files, log.FileChange{Path: c.Path, Status: c.Status})
+		now.Files = append(now.Files, log.FileChange{Path: c.Path, Status: c.Status, Uncommitted: c.Uncommitted})
 	}
 	var inside []string
 	wrote := false
@@ -291,20 +291,48 @@ func (s *Session) recordChanges(first int) {
 		}
 	}
 	if _, ok := s.turnStore(); !ok {
-		ignored, _ := prim.Ignored(ctx, o, inside)
+		ignored, _ := prim.Ignored(ctx, s.checkpointOptions(), inside)
 		for _, path := range inside {
 			if ignored[path] {
 				now.Outside = append(now.Outside, path)
 			}
 		}
 	}
-	files := fmt.Sprint(now.Files, now.Omitted)
+	files := fmt.Sprint(now.Files, now.Omitted, now.Landing)
 	if !wrote && s.changesSaid != nil && *s.changesSaid == files {
 		return
 	}
 	if _, err := s.Record(log.KindTurnChanges, now); err == nil {
 		s.changesSaid = &files
 	}
+}
+
+// WorktreeChanges is shared by turn totals and the live review. Restoring
+// a removed checkout resets the unlanded comparison, preserving the receipts
+// and files of previous landings. Undo keeps its own original checkpoint.
+func (s *Session) WorktreeChanges(ctx context.Context, perFile, total int) ([]prim.Change, int, *log.Landing, error) {
+	if s.worktree == nil {
+		return nil, 0, nil, errors.New("no worktree")
+	}
+	start := s.worktree.BaseCommit
+	var history []log.Landing
+	var latest *log.Landing
+	for _, ev := range s.EventsSoFar() {
+		switch ev.Kind {
+		case log.KindWorktreeRestore:
+			start = s.worktree.BaseCommit
+		case log.KindWorktreeLand:
+			var rec log.Landing
+			if err := ev.Decode(&rec); err != nil {
+				return nil, 0, nil, err
+			}
+			history = append(history, rec)
+			latest = &rec
+			start = rec.Head
+		}
+	}
+	changes, omitted, err := prim.TaskChanges(ctx, s.checkpointOptions(), start, history, perFile, total)
+	return changes, omitted, latest, err
 }
 
 // ErrNoTurnKept is Changed's answer for a task none of whose turns is kept.

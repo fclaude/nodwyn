@@ -757,8 +757,8 @@ func (s *server) send(p sendParams, _ *peer) (any, *rpcError) {
 	if p.ID == "" || p.Text == "" {
 		return nil, failure(-32602, "id and nonempty text are required")
 	}
-	if p.Mode != "" && p.Mode != "queue" && p.Mode != "steer" {
-		return nil, failure(-32602, "mode must be \"queue\" or \"steer\" when it is given")
+	if p.Mode != "" && p.Mode != "queue" && p.Mode != "steer" && p.Mode != "correct" {
+		return nil, failure(-32602, "mode must be \"queue\", \"correct\" or \"steer\" when it is given")
 	}
 	owned, rerr := s.idle(p.ID, "sending a message")
 	if rerr != nil {
@@ -768,6 +768,8 @@ func (s *server) send(p sendParams, _ *peer) (any, *rpcError) {
 	switch p.Mode {
 	case "queue":
 		send = owned.session.Queue
+	case "correct":
+		send = owned.session.Correct
 	case "steer":
 		send = owned.session.Steer
 	}

@@ -38,8 +38,10 @@ type Options struct {
 	Versions *Versions
 	// Worktree is the git worktree Root is, when the session was given one
 	// of its own (ADR 34); nil otherwise.
-	Worktree     *Worktree
-	MaxReadBytes int64 // fs-read refuses larger files, unless it reads a line range
+	Worktree *Worktree
+	// RecordLanding keeps the rebased range even when the push fails.
+	RecordLanding func(nlog.Landing) error
+	MaxReadBytes  int64 // fs-read refuses larger files, unless it reads a line range
 	// MaxRangeBytes caps what a ranged fs-read returns: whole lines up to
 	// this many bytes, so the window never cuts a ranged read (the core
 	// sets it from window.max_result_tokens).

@@ -96,7 +96,7 @@
          (string-args (string? raw)))
     (and (equal? (assoc-ref call 'name) "shell-exec")
          (not (member cmd '("bash" "sh" "/bin/bash" "/bin/sh" "/usr/bin/bash")))
-         (or (string-contains? cmd " ")
+         (or (equal? cmd "cd") (string-contains? cmd " ")
              string-args
              (let any ((as args))
                (and (pair? as)
@@ -109,7 +109,23 @@
                                      args))
                       " "))))
 
+;; One interactive review lost 42 calls to different command lines in
+;; cmd. Count this format failure across names in the last four calls.
+;; A valid executable resets it. Never run the suggested correction.
+(define shell-format-age 3)
+(define shell-base-turn-start turn-start)
+(define (turn-start request)
+  (set! shell-format-age 3)
+  (shell-base-turn-start request))
+
 (define (shell-reason line)
+  (let ((repeated (< shell-format-age 3)))
+    (set! shell-format-age 0)
+    (if repeated
+        "Repeated shell argument format error. Stop sending command lines. For reads use fs-read or fs-list. Otherwise retry with one executable in cmd and a JSON array in args, for example cmd \"git\", args [\"status\", \"--short\"]. A directory change alone cannot persist."
+        (shell-first-reason line))))
+
+(define (shell-first-reason line)
   (string-append "shell-exec runs one program with its arguments, with no shell, and this is a command line. To run it as a shell would, call shell-exec with cmd \"bash\" and args [\"-c\", "
                  (json-emit line) "]."))
 
@@ -135,6 +151,7 @@
                             out))))
             (else
              (let ((c (car cs)) (r (car rs)))
+               (set! shell-format-age (if (equal? (assoc-ref c 'name) "shell-exec") 3 (+ 1 shell-format-age)))
                (when (equal? (assoc-ref c 'name) "shell-exec")
                  (let ((plain (shell-plain (format "~a" (assoc-ref r 'value "")))))
                    (when plain (shell-base-fold (assoc-ref c 'id) plain))))

@@ -570,3 +570,66 @@ func TestLongThinkingWithoutAnEditIsToldToWriteItDown(t *testing.T) {
 		t.Fatalf("%d stall messages, want 1", n)
 	}
 }
+
+// The interactive loop recognises the format across different commands.
+// Only the corrected call runs.
+func TestShellFormatAcrossDifferentCommands(t *testing.T) {
+	var turns []fake.Turn
+	for i, cmd := range []string{"ls -a", "git status", "pwd"} {
+		turns = append(turns, fake.Turn{ToolCalls: []fake.ToolCall{{ID: fmt.Sprint(i), Name: "shell-exec", Args: map[string]any{"cmd": cmd, "args": []any{}}}}})
+	}
+	r := newRigCalls(t, false, 10, nil, append(turns, fake.Turn{Content: "done"})...)
+	if err := r.s.Send("inspect this checkout"); err != nil {
+		t.Fatal(err)
+	}
+	r.drain("y")
+	for i, want := range []bool{false, false, true, true} {
+		if strings.Contains(string(r.srv.Requests[i].Raw), "Repeated shell argument format error") != want {
+			t.Fatalf("wrong format feedback on request %d", i+1)
+		}
+	}
+	results := r.results()
+	if len(results) != 3 || results["2"] != "" || countKind(r.s.EventsSoFar(), log.KindToolCall) != 1 {
+		t.Fatalf("calls: %v", results)
+	}
+}
+
+// Each reader in an interactive second look gets four opportunities to
+// inspect files. Its fifth request must synthesise, even when still curious.
+func TestSecondLookReservesTheLastRequest(t *testing.T) {
+	turns := []fake.Turn{{ToolCalls: []fake.ToolCall{{ID: "review", Name: "second-look", Args: map[string]any{"check": "main.go", "saw": "unique observation"}}}}}
+	for helper := range 2 {
+		for i, path := range []string{".", "main.go", ".", "main.go"} {
+			name := "fs-list"
+			if helper == 1 {
+				// Repeats must not trigger the longer general wrap-up.
+				path = "."
+			} else if i%2 == 1 {
+				name = "fs-read"
+			}
+			turns = append(turns, fake.Turn{ToolCalls: []fake.ToolCall{{ID: fmt.Sprintf("%d-%d", helper, i), Name: name, Args: map[string]any{"path": path}}}})
+		}
+		turns = append(turns, fake.Turn{Content: fmt.Sprintf("finding %d", helper)})
+	}
+	r := strategyRig(t, "", 20, append(turns, fake.Turn{Content: "done"})...)
+	if err := r.turn("the queue stalls. Commit and push."); err != "" {
+		t.Fatal(err)
+	}
+	if len(r.srv.Requests) != 12 {
+		t.Fatalf("requests: %d", len(r.srv.Requests))
+	}
+	for _, start := range []int{1, 6} {
+		req := r.srv.Requests[start]
+		if !strings.Contains(string(req.Raw), "Ignore delivery instructions") || strings.Contains(string(req.Raw), "unique observation") != (start == 6) {
+			t.Fatal("helpers must focus on the symptom and only the second sees the check")
+		}
+		for i := range 4 {
+			if !strings.Contains(string(r.srv.Requests[start+i].Raw), fmt.Sprintf("%d tool rounds left", 4-i)) {
+				t.Fatalf("missing remaining budget on request %d", start+i)
+			}
+		}
+		if last := r.srv.Requests[start+4]; len(last.Tools) != 0 || !strings.Contains(string(last.Raw), "one concrete scenario") {
+			t.Fatalf("helper at %d has no reserved synthesis", start)
+		}
+	}
+}

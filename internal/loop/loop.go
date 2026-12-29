@@ -57,7 +57,10 @@ type Host interface {
 
 // Config bounds the loop.
 type Config struct {
-	Window window.Policy // when and how older context is elided
+	// Corrections delivers pending user text between tool results and the
+	// next request in the main conversation.
+	Corrections func(context.Context) error
+	Window      window.Policy // when and how older context is elided
 	// Ceiling is the most context a control-model request can carry: its
 	// context length less the output reserve, in the window's estimate. The
 	// room between the high water and the ceiling is for a request that may
@@ -402,7 +405,7 @@ func (l *Loop) withTurn(ctx context.Context, request string, work func(context.C
 	if !l.frozen {
 		return errors.New("loop: Freeze was not called")
 	}
-	l.turn = &turnState{budget: budget.From(ctx), progress: turnProgress{warnRepeats: l.cfg.Sandbox}}
+	l.turn = &turnState{conversation: request != "", budget: budget.From(ctx), progress: turnProgress{warnRepeats: l.cfg.Sandbox}}
 	defer func() { l.turn = nil }()
 
 	harness := scheme.WithOrigin(ctx, scheme.OriginHarness)

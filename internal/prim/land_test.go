@@ -308,3 +308,25 @@ func writeHooks(t *testing.T, tree, repo string) string {
 	}
 	return marker
 }
+
+// Git pushes to every URL of the upstream. A partial failure must still
+// say which copy has the final commit, without publishing the URLs.
+func TestGitLandVerifiesIndividualPushDestinations(t *testing.T) {
+	r := newLandRig(t)
+	mirror := filepath.Join(t.TempDir(), "mirror.git")
+	r.git(r.repo, "init", "--bare", "-b", "main", mirror)
+	for _, dst := range []string{r.remote, mirror} {
+		r.git(r.repo, "remote", "set-url", "--add", "--push", "origin", dst)
+	}
+	r.write(r.tree, "first", "one")
+	got, err := r.land("first")
+	if err != nil || !strings.Contains(got, "primary verified") || !strings.Contains(got, "mirror 1 verified") || !strings.Contains(got, r.git(r.repo, "rev-parse", "main")) {
+		t.Fatalf("receipt: %q %v", got, err)
+	}
+	r.git(mirror, "config", "receive.hideRefs", "refs/heads/main")
+	r.write(r.tree, "second", "two")
+	_, err = r.land("second")
+	if err == nil || !strings.Contains(err.Error(), "primary verified") || !strings.Contains(err.Error(), "mirror 1 missing commit") {
+		t.Fatalf("partial push: %v", err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/fclaude/brote/scheme"
 	"github.com/fclaude/nodwyn/internal/detect/l1"
+	"github.com/fclaude/nodwyn/internal/log"
 )
 
 // git-land lands a worktree session's work on its base branch: the step
@@ -179,6 +181,15 @@ func land(ctx context.Context, o Options, message string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// A second task may fetch or fast-forward the base while we rebase.
+	onto, err = l.git(root, "rev-parse", "--verify", onto+"^{commit}")
+	if err != nil {
+		return "", err
+	}
+	original, err := l.git(root, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
 	from := w.BaseCommit
 	if _, err := l.git(root, "merge-base", "--is-ancestor", w.BaseCommit, onto); err == nil {
 		// The base commit is on the base: what the session made is what
@@ -197,7 +208,7 @@ func land(ctx context.Context, o Options, message string) (string, error) {
 		}
 		return "", fmt.Errorf("rebasing onto %s: %w", onto, err)
 	}
-	return l.publish(w, onto, remote, ref, said)
+	return l.publish(w, onto, original, remote, ref, said)
 }
 
 // commit commits every change but the files fs-read refuses, and says so;
@@ -289,16 +300,27 @@ func (l lander) base(w *Worktree) (onto, remote, ref string, err error) {
 
 // publish pushes the rebased branch to the base's upstream by fast-forward,
 // after checking what leaves, and moves the local base branch when safe.
-func (l lander) publish(w *Worktree, onto, remote, ref string, said []string) (string, error) {
+func (l lander) publish(w *Worktree, onto, original, remote, ref string, said []string) (answer string, err error) {
 	root := l.o.Root
 	head, err := l.git(root, "rev-parse", "HEAD")
 	if err != nil {
 		return "", err
 	}
-	count, _ := l.git(root, "rev-list", "--count", onto+"..HEAD")
+	rec := log.Landing{Base: onto, Original: original, Head: head, Branch: w.Base, Remote: remote, State: "not published", Local: "not moved"}
+	if remote != "" {
+		rec.Branch = ref
+	}
+	defer func() {
+		if record := l.o.RecordLanding; record != nil {
+			if failure := record(rec); failure != nil {
+				err = errors.Join(err, fmt.Errorf("recording landing of %s: %w", head, failure))
+			}
+		}
+	}()
+	count, _ := l.git(root, "rev-list", "--count", onto+".."+head)
 	// Only what the change adds can leak: a removed line is the person
 	// taking a credential out, and context is text they did not write.
-	diff, err := l.git(root, "diff", "--no-ext-diff", "--no-textconv", "-U0", onto, "HEAD")
+	diff, err := l.git(root, "diff", "--no-ext-diff", "--no-textconv", "-U0", onto, head)
 	if err != nil {
 		return "", err
 	}
@@ -308,13 +330,76 @@ func (l lander) publish(w *Worktree, onto, remote, ref string, said []string) (s
 		}
 	}
 	if remote != "" {
-		if _, err := l.git(root, "push", "-q", remote, "HEAD:refs/heads/"+ref); err != nil {
-			return "", fmt.Errorf("pushing to %s %s (fast-forward only): %w. If %s moved meanwhile, call git-land again to rebase onto it", remote, ref, err, ref)
+		_, pushErr := l.git(root, "push", "-q", remote, head+":refs/heads/"+ref)
+		rec.Verification = l.verify(remote, ref, head)
+		if pushErr != nil {
+			rec.State = "push failed"
+			// Git's stderr can contain the full push URL and credentials.
+			return "", fmt.Errorf("pushing to %s %s (fast-forward only) failed. If %s moved meanwhile, call git-land again to rebase onto it. Final commit %s, %s", remote, ref, ref, head, strings.Join(rec.Verification, ", "))
 		}
+		rec.State = "pushed"
 		said = append(said, fmt.Sprintf("pushed %s commit(s) to %s %s: it is now %s", count, remote, ref, short(head)))
+		said = append(said, rec.Verification...)
+	} else {
+		rec.State = "local only"
+		said = append(said, "local only: "+w.Base)
 	}
-	said = append(said, l.moveLocal(w, head))
+	rec.Local = l.moveLocal(w, head)
+	said = append(said, "final commit "+head, rec.Local)
 	return strings.Join(said, "\n"), nil
+}
+
+// verify checks precisely the destinations of the one push. The first
+// URL is the primary and the rest are numbered in git's push order. A
+// concurrent advance is success when the advertised commit proves ancestry.
+func (l lander) verify(remote, ref, head string) []string {
+	root := l.o.Root
+	urls, err := l.records(root, "remote", "get-url", "--push", "--all", "--", remote)
+	if err != nil || strings.TrimSpace(urls) == "" {
+		return []string{"destinations unchecked"}
+	}
+	var states []string
+	branch := "refs/heads/" + ref
+	for i, dst := range strings.Split(strings.TrimSuffix(urls, "\n"), "\n") {
+		name := "primary"
+		if i > 0 {
+			name = fmt.Sprintf("mirror %d", i)
+		}
+		state := "unchecked"
+		out, err := l.records(root, "ls-remote", "--refs", "--", dst, branch)
+		if err == nil {
+			state = "branch missing"
+			for _, line := range strings.Split(out, "\n") {
+				tip, got, _ := strings.Cut(line, "\t")
+				if got != branch || !objectID.MatchString(tip) {
+					continue
+				}
+				if tip == head {
+					state = "verified"
+				} else if _, err := l.git(root, "merge-base", "--is-ancestor", head, tip); err == nil {
+					state = "verified (advanced)"
+				} else if _, err := l.git(root, "cat-file", "-e", tip+"^{commit}"); err == nil {
+					state = "missing commit"
+				} else {
+					state = "unchecked (tip changed)"
+				}
+				break
+			}
+		}
+		// Show the host for SSH and HTTP remotes, never a user, token,
+		// path or query. Git also accepts the scp form user@host:path.
+		address := dst
+		if !strings.Contains(dst, "://") {
+			if host, _, ok := strings.Cut(dst, ":"); ok && !strings.Contains(host, "/") {
+				address = "ssh://" + host
+			}
+		}
+		if u, err := url.Parse(address); err == nil && u.Hostname() != "" {
+			state += " (" + u.Hostname() + ")"
+		}
+		states = append(states, name+" "+state)
+	}
+	return states
 }
 
 // addedText is the lines a unified diff adds, joined by newlines, so that the
@@ -430,6 +515,29 @@ func inRebase(l lander, root string) bool {
 	return false
 }
 
+func (l lander) rebaseRange() (string, string, error) {
+	for _, dir := range []string{"rebase-merge", "rebase-apply"} {
+		path, err := l.git(l.o.Root, "rev-parse", "--git-path", dir)
+		if err != nil {
+			continue
+		}
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(l.o.Root, path)
+		}
+		read := func(name string) string {
+			raw, err := os.ReadFile(filepath.Join(path, name))
+			if err != nil {
+				return ""
+			}
+			return strings.TrimSpace(string(raw))
+		}
+		if onto, orig := read("onto"), read("orig-head"); objectID.MatchString(onto) && objectID.MatchString(orig) {
+			return onto, orig, nil
+		}
+	}
+	return "", "", errors.New("cannot determine the commits of the interrupted rebase")
+}
+
 // conflict says which files a rebase stopped on.
 func (l lander) conflict(out string) error {
 	files, _ := l.git(l.o.Root, "diff", "--name-only", "--diff-filter=U")
@@ -440,6 +548,12 @@ func (l lander) conflict(out string) error {
 // resolved its conflicts, and lands the result.
 func (l lander) continueRebase(w *Worktree) (string, error) {
 	root := l.o.Root
+	// A fresh fetch after conflict resolution may point past the actual
+	// rebase. Read git's saved commits before --continue removes them.
+	onto, original, err := l.rebaseRange()
+	if err != nil {
+		return "", err
+	}
 	files, _ := l.git(root, "diff", "--name-only", "--diff-filter=U")
 	for _, f := range strings.Fields(files) {
 		raw, err := os.ReadFile(filepath.Join(root, f))
@@ -450,17 +564,17 @@ func (l lander) continueRebase(w *Worktree) (string, error) {
 			return "", err
 		}
 	}
+	_, remote, ref, err := l.base(w)
+	if err != nil {
+		return "", err
+	}
 	if out, err := l.git(root, "rebase", "--continue"); err != nil {
 		if inRebase(l, root) {
 			return "", l.conflict(out)
 		}
 		return "", fmt.Errorf("going on with the rebase: %w", err)
 	}
-	onto, remote, ref, err := l.base(w)
-	if err != nil {
-		return "", err
-	}
-	return l.publish(w, onto, remote, ref, []string{"rebase finished"})
+	return l.publish(w, onto, original, remote, ref, []string{"rebase finished"})
 }
 
 func lastLine(s string) string {

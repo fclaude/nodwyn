@@ -125,6 +125,7 @@
   (define options (if (and (pair? rest) (pair? (cdr rest))) (cadr rest) '()))
   (define model (assoc-ref options 'model "control"))
   (define max-rounds (assoc-ref options 'rounds sub-agent-max-rounds))
+  (define synthesise (assoc-ref options 'synthesise #f))
   (define (ask)
     (cond ((null? tools) (ask-model model '((tools . #f)))) ; no tools: offer none
           ((pair? tools) (ask-model model (list (cons 'tools tools))))
@@ -132,6 +133,7 @@
           (else (ask-model model '()))))
   (narrow-context system (cond ((pair? name) (car name)) (agent-label agent-label) (else "sub-agent")))
   (add-message task)
+  (when synthesise (add-message (format "~a tool rounds left, then one answer without tools." max-rounds)))
   ;; A failure on the way (a model that does not answer, say) folds the
   ;; context before it reaches the caller, so a caller that goes on (delegate,
   ;; second-look) does so in its own context. The clause's test folds and is
@@ -146,6 +148,11 @@
          ((null? calls)
           (fold-context)
           (string-trim (assoc-ref reply 'content "")))
+         ((and synthesise (>= rounds max-rounds))
+          ;; Even a model that invents unoffered calls gets no extra round.
+          (skip-tools calls sub-agent-text-only-reason)
+          (fold-context)
+          "The helper gave no final reading.")
          ((>= rounds max-rounds)
           (sub-agent-wrap-up calls "this agent is out of rounds" model ask))
          (else
@@ -163,7 +170,9 @@
                          (cond ((not (equal? key last)) (walk (cdr cs) (cons (car cs) run) repeats key 1))
                                ((< runs sub-agent-repeat-limit) (walk (cdr cs) (cons (car cs) run) repeats key (+ runs 1)))
                                (else (walk (cdr cs) run (cons (car cs) repeats) last runs)))))
-                      ((and (pair? repeats) warned)
+                      ;; A bounded reader already has a tools-off answer
+                      ;; reserved. The general wrap-up would ask twice more.
+                      ((and (pair? repeats) warned (not synthesise))
                        (let ((said (sub-agent-wrap-up allowed "this agent was stopped for repeating the same call" model ask)))
                          (if (string-empty? said)
                              sub-agent-stopped-note
@@ -172,7 +181,13 @@
                        (unless (null? repeats) (skip-tools (reverse repeats) sub-agent-repeat-reason))
                        (unless (null? run)
                          (run-calls (reverse run)))
-                       (loop (ask) (+ rounds 1) last runs (or warned (pair? repeats)))))))))))))
+                       (let ((left (- max-rounds (+ rounds 1))))
+                         (when synthesise
+                           (add-message (if (= left 0)
+                                            "No tool rounds left. Give one concrete scenario or the missing fact now."
+                                            (format "~a tool rounds left." left))))
+                         (loop (if (and synthesise (= left 0)) (ask-model model '((tools . #f))) (ask))
+                               (+ rounds 1) last runs (or warned (pair? repeats))))))))))))))
 
 
 ;; Delegation to other models. A task's model may hand work to the models the

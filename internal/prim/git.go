@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/fclaude/nodwyn/internal/turnkeep"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -18,6 +18,8 @@ import (
 
 	"github.com/fclaude/brote/scheme"
 	"github.com/fclaude/nodwyn/internal/guard"
+	"github.com/fclaude/nodwyn/internal/log"
+	"github.com/fclaude/nodwyn/internal/turnkeep"
 )
 
 // gitTimeout bounds one git-status or git-diff.
@@ -151,9 +153,10 @@ func deniedChanges(ctx context.Context, o Options, diffArgs []string) ([]string,
 // diff of the file, or a note in parentheses when there is nothing to show
 // as lines (a binary file, a link, a file too large to show).
 type Change struct {
-	Path   string `json:"path"`
-	Status string `json:"status"`
-	Diff   string `json:"diff"`
+	Uncommitted bool   `json:"uncommitted,omitempty"`
+	Path        string `json:"path"`
+	Status      string `json:"status"`
+	Diff        string `json:"diff"`
 }
 
 // The notes a Change's Diff holds in place of a diff.
@@ -203,6 +206,115 @@ func ChangedSince(ctx context.Context, o Options, base string, perFile, total in
 		}
 	}
 	return renderChanges(ctx, o, named, blobAt(ctx, o, base), perFile, total)
+}
+
+var objectID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// TaskChanges folds the task's immutable ranges, skipping the upstream
+// advances between them. The first version of each path is its own diff
+// base. Equal object and mode pairs cancel even across separate landings.
+func TaskChanges(ctx context.Context, o Options, start string, landings []log.Landing, perFile, total int) ([]Change, int, error) {
+	if !objectID.MatchString(start) {
+		return nil, 0, errors.New("invalid worktree base")
+	}
+	type entry struct {
+		base, old, now string
+		dirty          bool
+	}
+	paths := map[string]entry{}
+	const limit = 16 << 20
+	add := func(base, head string) error {
+		args := []string{"diff", "--raw", "--no-abbrev", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", base}
+		if head != "" {
+			args = append(args, head)
+		}
+		raw, err := runGitLimit(ctx, o, limit, append(args, "--")...)
+		if err != nil {
+			return err
+		}
+		fields := strings.Split(raw, "\x00")
+		for i := 0; i+1 < len(fields); i += 2 {
+			f := strings.Fields(fields[i])
+			if len(f) != 5 || fields[i+1] == "" {
+				return errors.New("incomplete worktree comparison")
+			}
+			path := fields[i+1]
+			v, ok := paths[path]
+			if !ok {
+				v = entry{base: base, old: strings.TrimPrefix(f[0], ":") + f[2]}
+			}
+			v.now = f[1] + f[3]
+			v.dirty = head == ""
+			paths[path] = v
+		}
+		return nil
+	}
+	for i, r := range landings {
+		if !objectID.MatchString(r.Base) || !objectID.MatchString(r.Head) {
+			return nil, 0, errors.New("invalid landing range")
+		}
+		// A rejected push may have reached the primary before a mirror
+		// failed. Keep it when the new base contains it, even after an
+		// unrelated advance. Otherwise the retry replaces the old range.
+		if i+1 < len(landings) && (r.State == "push failed" || r.State == "not published") {
+			next := landings[i+1].Base
+			if !objectID.MatchString(next) {
+				return nil, 0, errors.New("invalid landing range")
+			}
+			if _, err := runGit(ctx, o, "merge-base", "--is-ancestor", r.Head, next); err != nil && ctx.Err() == nil {
+				continue
+			}
+		}
+		if err := add(r.Base, r.Head); err != nil {
+			return nil, 0, err
+		}
+	}
+	// A conflict leaves HEAD detached on the new base. Never compare it
+	// with the original branch point while the rebase is unfinished.
+	l := lander{ctx: ctx, o: o, env: landEnv(o)}
+	if inRebase(l, o.Root) {
+		onto, _, err := l.rebaseRange()
+		if err != nil {
+			return nil, 0, err
+		}
+		start = onto
+	}
+	if err := add(start, "HEAD"); err != nil {
+		return nil, 0, err
+	}
+	if err := add("HEAD", ""); err != nil {
+		return nil, 0, err
+	}
+	others, err := runGitLimit(ctx, o, limit, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, path := range strings.Split(others, "\x00") {
+		if path == "" {
+			continue
+		}
+		v := paths[path]
+		v.now = "untracked"
+		v.dirty = true
+		paths[path] = v
+	}
+	var named []Change
+	for path, v := range paths {
+		if v.old == v.now {
+			continue
+		}
+		status := "M"
+		if v.old == "" || strings.HasPrefix(v.old, "000000") {
+			status = "A"
+		} else if strings.HasPrefix(v.now, "000000") {
+			status = "D"
+		}
+		named = append(named, Change{Path: path, Status: status, Uncommitted: v.dirty})
+	}
+	slices.SortFunc(named, func(a, b Change) int { return strings.Compare(a.Path, b.Path) })
+	return renderChanges(ctx, o, named, func(path string, limit int) ([]byte, string) {
+		return blobAt(ctx, o, paths[path].base)(path, limit)
+	}, perFile, total)
 }
 
 // blobAt reads files as a commit or tree has them.

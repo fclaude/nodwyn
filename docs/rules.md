@@ -147,6 +147,15 @@ No answer of yours changes these from inside a task.
 - **Work on a repository** can have a worktree of its own, started from the commit
   your checkout is on ([34](adr/0034-sessions-in-git-worktrees.md)).
 
+  Review counts the task's rebased ranges and pending edits. The landing
+  records the final commit and checks each configured push destination.
+- **Send during work** in the console corrects the next main request after
+  pending tools finish. Interrupt cancels and sends next. Queue waits for
+  the turn to end ([35](adr/0035-chat-is-the-way-to-work.md)).
+- **Repeated shell format errors** prompt an explicit argument list. A
+  second look reserves a final answer after at most four tool rounds per
+  helper ([32](adr/0032-working-habits.md)).
+
 ## What stops a task
 
 - **Your limits**, on calls, tokens, time or money. There are none until you set

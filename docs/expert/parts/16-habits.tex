@@ -53,7 +53,8 @@ nonsense, and on some tasks a model sent 8 to 15 such malformed calls. So
 a call whose arguments contain shell operators is answered, unrun, with
 the exact \code{bash -c} call that would run it as meant. A strategy may
 skip a model's call but never rewrite it, so this is the honest fix: tell
-the model the right call.
+the model the right call. Two malformed calls within four prompt a concrete
+argument array and a file tool for reads.
 
 Results are shown as plain text (the exit status, then the output), and
 long output keeps its start and its end, where test runners print their
@@ -113,7 +114,9 @@ When the model's check script does not reproduce a reported problem, the
 tool \code{second-look} gets two read-only helpers. The first reads the
 request \emph{alone}, literally, and works out which inputs would produce
 the outputs it shows. The second compares that reading with the check
-script and lists concrete differences to try. The order matters: a helper
+script and suggests one failing scenario or a missing fact. Each sees
+the remaining budget of four tool rounds and has a final request without
+tools for the answer. The order matters: a helper
 shown the check first adopted the check's (wrong) reading.
 
 \begin{tip}

@@ -822,6 +822,7 @@ stay aligned even when one side wraps; only the diff scrolls on a phone. */
 }
 .file-row .mono { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-row .badge { margin-left: auto; }
+.landing-receipt { overflow-wrap: anywhere; line-height: 1.5; padding-bottom: 8px; }
 .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink-2); }
 .kv span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kv span:last-child { color: var(--faint); white-space: nowrap; }

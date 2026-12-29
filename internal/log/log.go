@@ -94,6 +94,7 @@ const (
 
 // A session's git worktree (ADR 34).
 const (
+	KindWorktreeLand    Kind = "worktree.land"    // immutable rebase range and publication receipt
 	KindWorktreeCreate  Kind = "worktree.create"  // made for the session: repository, path, branch, base
 	KindWorktreeRestore Kind = "worktree.restore" // made again by a resume that found it missing
 	KindWorktreeRemove  Kind = "worktree.remove"  // removed on close, with its branch: it held nothing unlanded

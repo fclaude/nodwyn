@@ -491,3 +491,30 @@ func TestEveryClientSeesTheQueue(t *testing.T) {
 		}
 	}
 }
+
+// A correction sent while a command awaits approval must neither cancel
+// nor replay it. The interactive model sees its result before the correction.
+func TestCorrectionBetweenCommandAndNextRequest(t *testing.T) {
+	srv := fake.NewT(t, fake.Turn{ToolCalls: []fake.ToolCall{{ID: "once", Name: "shell-exec", Args: map[string]any{"cmd": "echo", "args": []any{"finished"}}}}}, fake.Turn{Content: "done"})
+	defer srv.Close()
+	o := options(t)
+	o.Provider = llm.NewOllama(srv.URL)
+	path, _ := start(t, o)
+	c := connect(t, path)
+	c.hello()
+	id := opened(t, c, t.TempDir())
+	subscribed(t, c, id, 0, 100)
+	c.ok("session.send", map[string]any{"id": id, "text": "run a command"})
+	confirm := prompt[event.Confirm](t, c, event.PromptConfirm)
+	c.ok("session.send", map[string]any{"id": id, "text": "check the queue too", "mode": "correct"})
+	c.ok("session.answer", map[string]any{"id": id, "prompt_id": confirm.ID, "reply": "y"})
+	texts, outcomes := waitLogged(t, c, id, 1)
+	if len(texts) != 1 || outcomes[0] != "completed" || len(srv.Requests) != 2 {
+		t.Fatalf("texts %v, outcomes %v, requests %d", texts, outcomes, len(srv.Requests))
+	}
+	raw := string(srv.Requests[1].Raw)
+	tool := strings.Index(raw, `"role":"tool"`)
+	if tool < 0 || strings.Count(raw, `"role":"tool"`) != 1 || strings.Index(raw, "check the queue too") <= tool {
+		t.Fatal("expected exactly one tool result followed by the correction")
+	}
+}

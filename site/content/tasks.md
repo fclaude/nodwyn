@@ -12,7 +12,7 @@ When the model makes a plan, it is pinned at the end of the conversation, under 
 
 When the model needs something from you, an approval card appears in the conversation and the task shows **Waiting for you** in its heading. [Approvals](approvals.html) has the details. The reply box under it says to answer first, because a turn that's waiting can't take another message.
 
-While a turn runs, you can write a message and choose **Queue** to send it after the current response and any messages already queued. **Send** or Enter stops the current response and sends your message next, ahead of the queue. There is no separate Steer button. **Stop** stops the response and discards messages still waiting in the queue.
+While a turn runs, you can write a message and choose **Queue** to send it after the current response and any messages already queued. **Send** or Enter delivers a correction after the current tools finish, before the next model request. If the response ends first, the correction runs next. **Interrupt** stops this response and sends your message immediately. **Stop** stops the response and discards messages still waiting in the queue.
 
 ![Send a correction while a response runs, or choose Queue to wait](shot:reply-working)
 

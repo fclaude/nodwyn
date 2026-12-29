@@ -76,6 +76,7 @@ type logIndex struct {
 // session holds the events from base on: every reader of its events finds
 // in them what it found in the whole log.
 type resumeFold struct {
+	FirstLanding uint64 `json:"first_landing,omitempty"`
 	// Window is where a window built now begins (window.StartTracker).
 	Window window.StartTracker `json:"window"`
 	// Requests are the seqs of the latest three user messages: session-requests
@@ -126,6 +127,10 @@ func (r *resumeFold) observe(ev log.Event) {
 		r.Latest[ev.Kind] = ev
 	}
 	switch ev.Kind {
+	case log.KindWorktreeLand:
+		if r.FirstLanding == 0 {
+			r.FirstLanding = ev.Seq
+		}
 	case log.KindUserMsg:
 		var m log.UserMsg
 		if ev.Decode(&m) != nil {
@@ -166,6 +171,9 @@ func (r resumeFold) base() uint64 {
 		return 1
 	}
 	b := min(r.Window.Start(), r.Requests[0], r.Finished+1)
+	if r.FirstLanding > 0 {
+		b = min(b, r.FirstLanding)
+	}
 	if r.Request > 0 {
 		b = min(b, r.Request)
 	}

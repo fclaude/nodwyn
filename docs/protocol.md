@@ -100,7 +100,7 @@ changes a setting, as `.write` says. It was called `.set` for a day, after
 | `session.list` | `{}` or omitted | Stored sessions, in ID order |
 | `session.open` | `{"repo":"/absolute/repository"}`, or with `"name"`, or `"server"` and `"model"`, and `"effort"`, and `"judge"`, and `"delegates":["MODEL",…]`, and `"limits":{"tool_calls":200,…}` | Open-session details |
 | `worktree.open` | as `session.open` | Open-session details of a session in a new git worktree of `repo` |
-| `worktree.diff` | `{"id"}` | `{base,changes:[{path,status,diff}],omitted}`: what the open session changed: in its worktree since its base, or in the folder itself since its first kept turn (`base` empty, `since` when) commit |
+| `worktree.diff` | `{"id"}` | `{base,changes:[{path,status,diff,uncommitted?}],omitted}`: what the open session changed: in its worktree since its base, or in the folder itself since its first kept turn (`base` empty, `since` when) commit |
 | `worktree.review` | `{"id","comments":[{"path","line"?,"text"}],"note"?}` | `{}`: sends the comments to the session as one message |
 | `session.resume` | `{"id":"SESSION_ID"}` | Open-session details, with `opened: true` when this call opened the session |
 | `session.totals` | `{"id":"SESSION_ID"}` | Indexed totals and latest turn/run boundaries, for an open or closed session |
@@ -285,9 +285,7 @@ refused (`-32002`). For a session in the folder itself, not in a worktree
 (ADR 65, amended 2026-12-21), `base` is empty and `since` is when the folder
 was kept before the session's first turn, the oldest one still kept, which the
 changes are counted from; with none kept `worktree.diff` is refused
-(`-32000`). For one in a worktree (ADR 34) it returns the base commit (the one the worktree's branch
-started from: a worktree made again on a new branch when its task resumed
-starts from where its base branch was then, ADR 34 amended 2026-10-15) and,
+(`-32000`). For one in a worktree (ADR 34) it returns the latest landing base (the worktree's starting commit before landing) and,
 per file, `status` (`A`, `M` or
 `D`; committed, staged, unstaged and untracked changes alike) and a unified
 `diff`, with the files the model may not read left out. A file whose diff has
@@ -337,7 +335,7 @@ the daemon or other clients.
 
 | Method | Named parameters | Result |
 |---|---|---|
-| `session.send` | `{"id":"SESSION_ID","text":"your message"}`, and optionally `"mode":"queue"` or `"mode":"steer"` | `{}` when the turn is accepted. Without `mode` a send while a turn runs is refused (`-32000`). `queue` holds the text and runs it as its own turn when the running turn has ended, after any queued before it; `steer` stops the running turn, as `session.abort` does, and runs the text next, ahead of those queued. On an idle session both are a plain send. Any other `mode` is `-32602`. Both are refused where a plain send is: no model chosen, an attachment waiting, a model switch under way, a run active |
+| `session.send` | `{"id":"SESSION_ID","text":"your message"}`, and optionally `"mode":"correct"`, `"mode":"queue"` or `"mode":"steer"` | `{}` when the turn is accepted. Without `mode` a send while a turn runs is refused (`-32000`). `queue` holds the text and runs it as its own turn when the running turn has ended, after any queued before it; `steer` stops the running turn, as `session.abort` does, and runs the text next, ahead of those queued. `correct` supplies the message after outstanding tools, before the next main control request, or runs next if the response ends. On an idle session all three are a plain send. Any other `mode` is `-32602`. All are refused where a plain send is: no model chosen, an attachment waiting, a model switch under way, a run active |
 | `session.abort` | `{"id":"SESSION_ID"}` | `{}` when cancellation is requested. Messages queued behind the turn are discarded |
 | `session.subscribe` | `{"id":"SESSION_ID","after":0,"limit":100}` | First catch-up page, `busy`, `pending` and `queue` |
 | `session.unsubscribe` | `{"id":"SESSION_ID"}` | `{}` after stopping new delivery |
@@ -347,7 +345,12 @@ the daemon or other clients.
 Only one turn may run in a session. Send and abort return immediately; subscribe
 before sending to observe progress. Disconnecting does not abort a turn.
 
-The messages a `queue` or `steer` send holds are the daemon's, not the
+A delivered correction is a `harness.msg` with `correction:true` and `text`,
+replayed as user input in the same turn. It keeps the checkpoint and budget.
+Corrections wait in arrival order before queued turns. `steer` is the console's
+explicit Interrupt action.
+
+The messages a `correct`, `queue` or `steer` send holds are the daemon's, not the
 sending client's, and every client is told of them: `session.subscribe`
 returns them as `queue` `{revision, messages}`, the next to run first, and an
 ephemeral `queue` event with the same payload follows each change, whichever
@@ -655,10 +658,19 @@ message's `seq` and `commit` the git commit, under
 `folder` where nodwyn's own store does, in a folder without git. A
 client offers `session.undo_turn` with it.
 
+`worktree.land` records `{base,original,head,branch,remote?,state,local,verification?,validation?}`.
+The first three are the immutable rebase base, original tip and final tip.
+`state` is `pushed`, `push failed`, `local only` or `not published`.
+`local` describes checkout movement, `verification` lists the primary and mirrors
+in Git push order and `validation` summarises the last validate tool result in that
+turn. The latest receipt appears as `landing` in `turn.changes`. Both the review
+and the totals combine the task's ranges without counting intervening upstream
+commits. A path with pending edits has `uncommitted:true`.
+
 A `turn.changes` event comes before the `turn.end` of a turn, an undo or a
 restore: which files the task has changed so far, the workspace compared with
 a worktree's base, else with the first turn kept, as `worktree.diff` compares
-them. `files` lists up to 200 as `{path,status}` (`A`, `M` or `D`), `omitted`
+them. `files` lists up to 200 as `{path,status,uncommitted?}` (`A`, `M` or `D`), `omitted`
 counts the rest, and `outside` names the files this turn's file tools wrote
 that the comparison does not cover, in a mounted folder or ignored by git. Each
 replaces the one before, but for `outside`, which adds up. It is recorded

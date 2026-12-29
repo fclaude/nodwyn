@@ -344,6 +344,11 @@ func (l *Loop) modelTurn(c *scheme.Call) (scheme.Value, error) {
 			return scheme.Void, halt(err)
 		}
 	}
+	if l.cfg.Corrections != nil && name == ControlModel && !headroom && t.conversation && len(t.contexts) == t.mainDepth {
+		if err := l.cfg.Corrections(c.Ctx); err != nil {
+			return scheme.Void, err
+		}
+	}
 	var rates llm.Rates
 	if ep, err := l.endpoint(name); err == nil {
 		rates = ep.Rates
@@ -1000,6 +1005,9 @@ func (l *Loop) narrowContext(c *scheme.Call) (scheme.Value, error) {
 	}
 	// The latest model-turn's calls wait for this context to fold; its own
 	// model-turns start with none pending.
+	if rec.Lasting && len(t.contexts) == t.mainDepth {
+		t.mainDepth++
+	}
 	t.contexts = append(t.contexts, t.pending)
 	t.pending = nil
 	return scheme.Void, nil
@@ -1052,6 +1060,7 @@ func (l *Loop) fold(t *turnState) error {
 	}
 	n := len(t.contexts)
 	t.pending, t.contexts = t.contexts[n-1], t.contexts[:n-1]
+	t.mainDepth = min(t.mainDepth, n-1)
 	return nil
 }
 
@@ -1174,6 +1183,7 @@ func (l *Loop) widen(c *scheme.Call) (scheme.Value, error) {
 		return scheme.Void, err
 	}
 	t.contexts = nil
+	t.mainDepth = 0
 	return scheme.Void, nil
 }
 

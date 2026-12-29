@@ -65,7 +65,7 @@ export const composerMethods = {
       : prompt
         ? "Answer the request above first."
         : this.busy
-          ? "Working… send to steer, or queue for after this response."
+          ? "Working… send after current tools, or queue for later."
           : "Steer it, or answer in words…";
     fitReply(this.el.reply);
     // A run owns its turns; ordinary responses can be steered by Send or
@@ -73,9 +73,9 @@ export const composerMethods = {
     const running = this.item?.run?.status === "running";
     const later = this.busy && !running;
     this.el.send.disabled = !canSend || this.queuing || running || prompt || !this.el.reply.value.trim();
-    this.el.send.title = later ? "Stop the response and send this next" : "Send message";
+    this.el.send.title = later ? "Correct the next model request without stopping work" : "Send message";
     this.el.later.hidden = !later;
-    this.el.queue.disabled = !later || this.el.send.disabled;
+    this.el.interrupt.disabled = this.el.queue.disabled = !later || this.el.send.disabled;
     for (const b of this.el.form.querySelectorAll("[aria-label='Attach a file']")) b.disabled = !canSend || !open || this.busy || prompt;
     for (const control of this.el.transcript.querySelectorAll(".ask-card button, .ask-card input")) control.disabled = this.acting || !this.conn.live;
     // A run that answers its own confirms has no questions to stop asking,
@@ -233,7 +233,8 @@ export const composerMethods = {
     }
   },
   // sendLater sends the reply to a task that is working: "queue" runs it when
-  // the response ends, "steer" stops the response and runs it next. The task
+  // the response ends, "correct" waits for the next model request,
+  // "steer" stops the response and runs it next. The task
   // is busy already, so unlike send() it leaves acting and busy alone, and Stop
   // stays usable. The message is listed before the call, since a steer's
   // user.msg can arrive before the call returns; a failure unlists it and
@@ -288,7 +289,7 @@ export const composerMethods = {
   },
   async send() {
     if (this.el.send.disabled) return;
-    if (this.busy) return this.sendLater("steer");
+    if (this.busy) return this.sendLater("correct");
     const item = this.item,
       text = this.el.reply.value,
       version = this.version;

@@ -90,6 +90,7 @@ type archiveParams struct {
 }
 
 // sendParams: Mode is empty for a plain send, which a running turn refuses,
+// "correct" for the next safe model request in this turn,
 // "queue" to send the text when the running turn has ended, or "steer" to
 // stop the running turn and send the text next.
 type sendParams struct {

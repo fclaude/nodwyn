@@ -47,7 +47,7 @@ async function folderReview(page) {
     task.render({ seq: 5, kind: "turn.snapshot", payload: { turn: 4, commit: "folder" } });
     // What a command changed is in the host's comparison and in no decision:
     // Changes lists it, reads its diff as the review does, and undoes the turn.
-    task.render({ seq: 6, kind: "turn.changes", payload: { files: [{ path: "letter.txt", status: "M" }, { path: "gone.txt", status: "D" }], omitted: 3, outside: ["/tmp/elsewhere/a.txt"] } });
+    task.render({ seq: 6, kind: "turn.changes", payload: { landing: { head: "fe53f6da", branch: "main", remote: "origin", state: "pushed", local: "checkout unchanged", verification: ["primary verified", "mirror 1 unchecked"], validation: "passed" }, files: [{ path: "letter.txt", status: "M", uncommitted: true }, { path: "gone.txt", status: "D" }], omitted: 3, outside: ["/tmp/elsewhere/a.txt"] } });
     task.aside();
     out.changes = side();
     document.querySelector(".change-toggle").click();
@@ -285,7 +285,7 @@ check(async () => {
   assert.ok(!folder.before && folder.offered, `Review comes with a kept turn: ${JSON.stringify(folder)}`);
   assert.ok(folder.review.includes("since this task began") && folder.review.includes("Dear Grace") && !folder.land, `a folder's review: ${JSON.stringify(folder)}`);
   assert.match(folder.unchanged, /^No files changed yet\.\s+Details$/);
-  for (const words of ["6 files", "letter.txt", "modified", "gone.txt", "deleted", "/tmp/elsewhere/a.txt", "written"]) assert.ok(folder.changes.includes(words), `Changes does not say "${words}": ${folder.changes}`);
+  for (const words of ["6 files", "letter.txt", "modified · uncommitted", "pushed · origin/main", "fe53f6da", "primary verified", "mirror 1 unchecked", "checkout unchanged", "validate before landing · passed", "gone.txt", "deleted", "/tmp/elsewhere/a.txt", "written"]) assert.ok(folder.changes.includes(words), `Changes does not say "${words}": ${folder.changes}`);
   assert.ok(folder.diff.includes("Dear Grace"), `a file a command changed shows no diff: ${JSON.stringify(folder)}`);
   assert.deepEqual(folder.besides, [{ id: "folder-check", turn: 4 }], "Undo the last turn, beside the changes, asked something else");
   assert.ok(folder.wayBack.includes("Put the changes back") && !folder.wayBack.includes("letter.txt"), `an undo of everything left no way back: ${folder.wayBack}`);

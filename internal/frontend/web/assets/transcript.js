@@ -456,7 +456,7 @@ export class Transcript {
         break;
       }
       case "harness.msg":
-        this.audit("nodwyn told the model", p.text ?? p.Text, "harness-note");
+        this.audit(p.correction ? "Your correction" : "nodwyn told the model", p.text ?? p.Text, "harness-note");
         break;
       case "stream.text": {
         if (!this.streamText && asideAgent(this.narrowed)) {

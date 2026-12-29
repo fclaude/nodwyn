@@ -31,7 +31,9 @@
    marks. A turn that finished leaves none, since the next message is a new request.
 6. **A message can be sent while a turn runs.** *Steer* stops the turn and runs the
    message next, ahead of the queue. *Queue* runs it when the turn ends. In the console
-   Send and Enter steer, and Queue is a button. On the wire a send that names neither is
+   Send and Enter correct the next main request after outstanding calls finish.
+   If the turn ends first, the correction starts the next one. Interrupt uses
+   *steer*. On the wire a busy send that names no mode is
    refused. Stop discards the queue. The queue is the session's, and every client is
    told what it holds.
 
@@ -69,7 +71,7 @@
   unnecessary, and the judge left the loop on 2026-12-19 (ADR 46).
 - **Soft limits equal to hard ones** (500 calls, 10 million tokens, 200 actions, 4
   hours): replaced by each task's own limits, none by default.
-- **A Steer button beside Send**: Send steers by itself.
+- **Stopping on every correction** discarded commands in progress and made a correction cost another turn.
 - **A queue each client kept to itself**: a message queued on the computer showed on
   the phone only once it started.
 

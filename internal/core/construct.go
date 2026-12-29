@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/fclaude/brote/scheme"
@@ -329,6 +330,27 @@ func (s *Session) primitiveOptions() prim.Options {
 		po.UserInstructions = filepath.Join(o.Paths.ConfigDir, "AGENTS.md")
 	}
 	if w := s.worktree; w != nil {
+		po.RecordLanding = func(rec log.Landing) error {
+			rec.Validation = "not reported"
+			for _, ev := range s.EventsSoFar() {
+				if ev.Kind == log.KindUserMsg {
+					rec.Validation = "not reported"
+				}
+				var result log.ToolResult
+				if ev.Kind == log.KindToolResult && ev.Decode(&result) == nil && result.Name == "validate" {
+					switch {
+					case !result.OK || strings.Contains(result.Value, "validate: FAIL"):
+						rec.Validation = "failed"
+					case strings.Contains(result.Value, "validate: PASS"):
+						rec.Validation = "passed"
+					default:
+						rec.Validation = "unknown"
+					}
+				}
+			}
+			_, err := s.Record(log.KindWorktreeLand, rec)
+			return err
+		}
 		po.Worktree = &prim.Worktree{Repository: w.Repository, Branch: w.Branch, Base: w.Base, BaseCommit: w.BaseCommit}
 	}
 	for _, m := range s.workspace.Mounts {
@@ -586,6 +608,7 @@ func (s *Session) initialize() (err error) {
 		s.note(sizing)
 	}
 	s.loop, err = loop.New(s, s.interp, loop.Config{
+		Corrections:    s.deliverCorrections,
 		Window:         window.Policy{HighWater: win.HighWater, LowWater: win.LowWater, MaxResultTokens: win.MaxResultTokens, Thinking: true, InConversation: true, PairTools: true, NamedCuts: true, Blocks: true, WideReads: true},
 		Ceiling:        ceiling,
 		MaxOutput:      o.Config.Window.OutputReserve,

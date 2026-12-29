@@ -46,7 +46,11 @@
 5. **The model is told** which branch it is on, that others may work beside it, to
    land with `git-land` and not through the shell, never to turn signing off, and never
    to use `git stash`, which every worktree of a repository shares.
-6. **Review** shows what the task changed since its base commit. Comments go to the
+6. **Review** combines the immutable base-to-tip ranges from each landing
+   and the work since. Comparing the final tip to the initial checkout counted
+   863 files for a three-file change. Keep both tips and the rebase base in the
+   log. Report the push and each configured destination separately using a
+   read-only ref check and known ancestry. Never add a push for verification. Comments go to the
    task as one ordinary message, with the line's number and not its text. **Land on
    BASE** sends the message a person would type.
 

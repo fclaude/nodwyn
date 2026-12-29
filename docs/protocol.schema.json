@@ -2036,6 +2036,9 @@
         },
         "status": {
           "type": "string"
+        },
+        "uncommitted": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -2150,6 +2153,9 @@
     },
     "log.HarnessMsg": {
       "properties": {
+        "correction": {
+          "type": "boolean"
+        },
         "text": {
           "type": "string"
         }
@@ -2433,6 +2439,52 @@
         "content",
         "done_reason",
         "usage"
+      ],
+      "type": "object"
+    },
+    "log.Landing": {
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "local": {
+          "type": "string"
+        },
+        "original": {
+          "type": "string"
+        },
+        "remote": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "validation": {
+          "type": "string"
+        },
+        "verification": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "base",
+        "original",
+        "head",
+        "branch",
+        "state",
+        "local"
       ],
       "type": "object"
     },
@@ -3187,6 +3239,16 @@
             "null"
           ]
         },
+        "landing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/log.Landing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "omitted": {
           "type": "integer"
         },
@@ -3848,6 +3910,9 @@
     "payload.worktree.create": {
       "$ref": "#/$defs/log.WorktreeChange"
     },
+    "payload.worktree.land": {
+      "$ref": "#/$defs/log.Landing"
+    },
     "payload.worktree.remove": {
       "$ref": "#/$defs/log.WorktreeChange"
     },
@@ -3864,6 +3929,9 @@
         },
         "status": {
           "type": "string"
+        },
+        "uncommitted": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -12975,6 +13043,30 @@
             },
             "payload": {
               "$ref": "#/$defs/log.WorktreeChange"
+            },
+            "seq": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "seq",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "worktree.land"
+            },
+            "payload": {
+              "$ref": "#/$defs/log.Landing"
             },
             "seq": {
               "minimum": 0,

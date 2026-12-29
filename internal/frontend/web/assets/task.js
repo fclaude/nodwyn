@@ -619,7 +619,7 @@ export class TaskView {
       case "eval.req":
         if (!this.loading) this.busy = true;
         this.deliver();
-        if (event.kind === "user.msg") this.releaseHeld(p.text);
+        if (event.kind === "user.msg" || (event.kind === "harness.msg" && p.correction)) this.releaseHeld(p.text);
         this.transcript.render(event);
         break;
       case "policy.result":
@@ -728,7 +728,8 @@ export class TaskView {
     // Sending while a response runs steers it; Queue explicitly waits for
     // the response to finish instead.
     const queue = h("button", { type: "button", id: "reply-queue", class: "btn small", title: "Send this when the response ends", onclick: () => this.sendLater("queue") }, "Queue");
-    const later = h("div", { class: "reply-later", hidden: true }, queue);
+    const interrupt = h("button", { type: "button", id: "reply-interrupt", class: "btn small", title: "Stop this response and send immediately", onclick: () => this.sendLater("steer") }, "Interrupt");
+    const later = h("div", { class: "reply-later", hidden: true }, queue, interrupt);
     // What was queued or steered and has not started yet.
     const held = h("div", { class: "queued-list", id: "queued-list", hidden: true, "aria-label": "Queued messages" });
     // Files chosen but not yet sent survive a reload of the same task.
@@ -778,7 +779,7 @@ export class TaskView {
     const head = h("header", { class: "task-head" });
     this.root.replaceChildren(head, h("div", { class: "task-body" }, main, side));
     this.picker = picker;
-    this.el = { head, transcript, reply, send, queue, later, held, form, side, inspector, main, dontAsk, unattended, helpers };
+    this.el = { head, transcript, reply, send, queue, interrupt, later, held, form, side, inspector, main, dontAsk, unattended, helpers };
     this.transcript = new Transcript(transcript);
     this.transcript.onUndo = (turn, holder, idle) => this.undoTurn(turn, holder, idle);
   }

@@ -29,24 +29,24 @@ export const changesMethods = {
     const files = compared
       ? [...(compared.files || []), ...(compared.outside || []).map((path) => ({ path, status: "outside" }))]
       : [...allowed.keys()].reverse().map((path) => ({ path, status: "allowed" }));
-    return { files, allowed, compared: !!compared, total: files.length + (compared?.omitted || 0) };
+    return { files, allowed, landing: compared?.landing, compared: !!compared, total: files.length + (compared?.omitted || 0) };
   },
   changesPanel() {
-    const { files, allowed, compared, total } = this.changedFiles();
+    const { files, allowed, landing, compared, total } = this.changedFiles();
     const pending = [...this.prompts.values()].map((e) => e.payload?.Prompt?.Path).filter((path) => path && !files.some((f) => f.path === path));
     // An undo that leaves nothing changed keeps its way back on the page.
     const undone = this.undoLast?.turn === this.kept && this.undoLast.node.childElementCount > 1;
-    if (!files.length && !pending.length && !undone) return null;
+    if (!files.length && !pending.length && !undone && !landing) return null;
     const rows = [
       ...pending.map((path) => h("div", { class: "file-row" }, icon("file", 15), h("span", { class: "mono", title: path }, path), h("span", { class: "badge" }, "proposed"))),
-      ...files.slice(0, 50).flatMap(({ path, status }) => {
+      ...files.slice(0, 50).flatMap(({ path, status, uncommitted }) => {
         const [word, tone] = words[status] || [status, "plain"];
         const row = h(
           "div",
           { class: "file-row" },
           icon("file", 15),
           h("button", { type: "button", class: "btn small ghost change-toggle mono", title: path, dataset: { keep: `change ${path}` }, "aria-expanded": String(this.changeOpen.has(path)), onclick: () => this.toggleChange(path) }, path),
-          h("span", { class: `badge ${tone}` }, word),
+          h("span", { class: `badge ${tone}` }, uncommitted ? word + " · uncommitted" : word),
           // In git too: a file git cannot give back keeps a version (ADR 35).
           this.info && this.conn.has("versions.list")
             ? h("button", { type: "button", class: "btn small ghost", style: "margin-left:auto", onclick: () => this.history(path) }, "History")
@@ -60,6 +60,13 @@ export const changesMethods = {
       "section",
       { class: "panel changes" },
       h("h2", {}, "Changes", h("span", { class: "note" }, note)),
+      landing ? h("div", { class: "hint landing-receipt" },
+        h("strong", {}, landing.state + " · " + (landing.remote ? landing.remote + "/" : "") + landing.branch),
+        h("div", { class: "mono", title: "Rebased from " + landing.original + " onto " + landing.base }, landing.head),
+        h("div", {}, (landing.verification || []).join(" · ")),
+        h("div", {}, landing.local),
+        h("div", {}, "Last validate before landing · " + (landing.validation || "not reported")),
+      ) : null,
       rows,
       compared ? null : h("p", { class: "hint" }, "What its commands changed is not known: this task's folder was not kept before its turns."),
       this.changesActions(total || undone),

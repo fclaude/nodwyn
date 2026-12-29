@@ -407,10 +407,11 @@ the console and a paired phone):
 | `/compact [what to keep]` | compact the conversation now, whatever its size: the model writes a handover note for your latest request, and your next message goes on from the note instead of the whole conversation. Words after it are what the note must keep (`/compact the failing test names`). The log keeps everything |
 | `/optimize [n \| ids] [focus]` | learn from this repository's past sessions and improve `.nodwyn/init.scm` ("Changing the loop" below) |
 
-**Sending while a turn runs.** In the console, **Send** and Enter steer:
-they stop the running response and send your message next, ahead of any
-queued messages. There is no separate Steer button. A stopped turn keeps
-its plan, so the message can be a correction. **Queue** holds the message
+**Sending while a turn runs.** In the console, **Send** and Enter
+deliver a correction after outstanding tools finish, before the next
+main model request. If the response ends first, the correction starts the
+next turn. **Interrupt** stops the response immediately and sends your
+message next, keeping the plan. **Queue** holds the message
 until the running response and any messages already queued have finished;
 the conversation lists it as queued until it starts. The queue is the
 daemon's, so the console and the iPhone app list every queued message,
@@ -424,7 +425,7 @@ along with the turn. A model chosen while the turn ran is applied before
 a queued message runs, so the model you chose answers it. Nothing is
 queued while a file is being attached, a model switch is under way or a
 run drives the task, and an `:eval` is never queued. On the wire it is
-`session.send` with `mode` `queue` or `steer` ([protocol](protocol.md)).
+`session.send` with `mode` `correct`, `queue` or `steer` ([protocol](protocol.md)).
 
 Flags go before the command (`nodwyn --show-thinking replay ID`); a command
 refuses the ones it does not read, and a command with flags of its own, such
@@ -653,6 +654,13 @@ repository's mounted folders, from the workspace list. The model is told it
 is in a worktree, that others may be working beside it, and to compare with
 the unchanged code on a copy of the last commit rather than with `git
 stash`, which every worktree shares.
+
+After a landing, **Changes** shows the final commit, target, local checkout,
+and the latest validate result reported in that turn. It checks each configured
+push destination in Git order. A mirror marked unchecked has no confirmed result.
+A local landing makes no remote check. The list combines the task's rebased
+changes across landings, skips intervening upstream changes and marks paths
+with uncommitted edits. The original undo checkpoints stay separate.
 
 The work stays on the branch until it lands. Ask the task to land it
 ("commit and push to main") and it calls **git-land** once validate has

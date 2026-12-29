@@ -75,7 +75,7 @@ it can see the thing but not change it.
 | Jump from a search match to bounded, read-only turn history (`log.context`) | yes; load earlier/later within that turn, or open the live task | replays whole | `memory recall` reads an event and the turn’s card |
 | Open at the latest run; page back through collapsed earlier runs (ADR 49) | yes; earlier contents load on expansion | replays whole | `replay` reads whole |
 | Send a message, abort a turn | yes | yes, including typed and pasted lines longer than 4096 characters | — |
-| Queue a message behind a running turn, or steer with it (stop the turn and send it next) | yes; Send or Enter steers a running response; Queue waits; every queued message is listed until it starts, whichever client queued it (the daemon's `queue`) | — (line mode reads no line while a turn runs) | — |
+| Correct, queue or interrupt a running response | Send or Enter corrects after pending tools, Interrupt stops and sends next, Queue waits, every queued message is listed until it starts, whichever client queued it (the daemon's `queue`) | — (line mode reads no line while a turn runs) | — |
 | A turn another client or the schedule started | live | shown when line mode next reads a line, with its message | — |
 | `/compact`, `/optimize` | yes | yes | — |
 | Evaluate Scheme (`session.eval`) | deliberate gap: the console never offers it (protocol.md) | yes, `:eval` (recorded as `eval.req` and `eval.result`) | `nodwyn eval`, `nodwyn repl` |
@@ -126,7 +126,7 @@ function, `Session.busyWith`, in `internal/core/session.go`):
 | Change | While a turn runs |
 |---|---|
 | Move to another model | queued, applied when the turn ends (ADR 40) |
-| Send a message | refused, as a plain send always is while a turn runs; a message sent as *queue* waits and runs when the turn ends, and one sent as *steer* stops the turn and runs next |
+| Send a message | refused, as a plain send always is while a turn runs; *correct* reaches the next main model request after outstanding calls or starts the next turn, a message sent as *queue* waits and runs when the turn ends, and one sent as *steer* stops the turn and runs next |
 | Move to another judge, or none | refused: "choose its judge when this turn ends" |
 | Attach a file | refused until the turn ends |
 | A task's limits set | applies from the next turn |
@@ -137,8 +137,7 @@ its "will apply when the turn ends" state were built for the model (ADR 40)
 and no client shows one for the judge. Making the judge queue is a change in
 every client's picker, not in the core's guard.
 
-Queued messages are held by the session, first in first out; a steering
-message goes ahead of them. The daemon tells every client what is queued
+The session holds queued messages in arrival order. Corrections precede them and an explicit interrupt goes first. The daemon tells every client what is queued
 (`queue` in `session.subscribe` and a `queue` event at each change), so a
 client lists another's queued messages too. Stop discards them with the turn. A model chosen
 while the turn ran is applied first, so a queued message runs on it. An
@@ -168,9 +167,9 @@ an evaluation is never queued.
 
 | | Console | Line mode | CLI |
 |---|---|---|---|
-| What a task changed (`worktree.diff`): in a worktree since its base, in the folder itself since its first message (ADR 65, amended 2026-12-21) | yes: the Changes tab lists the files, and Review shows them in the centre panel; Home names them of a finished task | — | `git diff` in the worktree |
+| What a task changed (`worktree.diff`): in a worktree across its rebased ranges and pending edits, in the folder itself since its first message (ADR 65, amended 2026-12-21) | yes: the Changes tab lists the files, and Review shows them in the centre panel; Home names them of a finished task | — | `git diff` in the worktree |
 | Line comments sent as one message (`worktree.review`) | yes, Review in the centre panel | — | — |
-| Land a worktree task's work on its base (`git-land`, ADR 34 amended 2026-12-19) | yes, Review's and the Changes tab's **Land on BASE**, which sends the message that has the model call `git-land` (it asks before it pushes); opening a pull request instead is not built | yes, by asking for it in words ("land it") in a worktree task it resumes | — (`nodwyn run` starts no worktree) |
+| Land a worktree task's work on its base (`git-land`, ADR 34 amended 2026-12-19) | Changes shows the final commit, target, verification per push destination, checkout and last validation. Review and Changes offer **Land on BASE**, which sends the message that has the model call `git-land` (it asks before it pushes); opening a pull request instead is not built | yes, by asking for it in words ("land it") in a worktree task it resumes | — (`nodwyn run` starts no worktree) |
 | Kept versions of a file, restore (`versions.*`, `session.restore`) | yes, Changes | — | `nodwyn versions`, `nodwyn undo` |
 | Undo a turn (`session.undo_turn`, ADR 65) | yes: **Undo this turn** under the message that began it, and **Undo the last turn** in Changes, in two steps, when the task is open and idle, in a git work tree or any other folder; then **Put the changes back** | not built | not built |
 | Recorded write approvals, attachments list | yes, Changes | the conversation only | `replay` |

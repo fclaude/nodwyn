@@ -1,6 +1,8 @@
 package core
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +14,7 @@ import (
 	"github.com/fclaude/nodwyn/internal/llm"
 	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/prim"
+	"github.com/fclaude/nodwyn/test/fakes/must"
 	fake "github.com/fclaude/nodwyn/test/fakes/ollama"
 )
 
@@ -535,4 +538,89 @@ func TestWorktreeMadeAgainHasTheBaseItStartsFrom(t *testing.T) {
 	if len(restores) != 1 || restores[0] != head {
 		t.Fatalf("worktree.restore records %v, want one with base %s", restores, head)
 	}
+}
+
+// Two hundred upstream files used to hide every path this task owned. Use
+// a real rebase in the interactive loop and read the durable client totals
+// after restoring a clean worktree, then after undoing one landed addition.
+func TestWorktreeLandingSkipsUpstreamAcrossResume(t *testing.T) {
+	repo, git := gitRepo(t)
+	git(repo, "config", "user.name", "Tester")
+	git(repo, "config", "user.email", "test@example.org")
+	git(repo, "config", "commit.gpgsign", "false")
+	land := func(id string) fake.Turn {
+		return fake.Turn{ToolCalls: []fake.ToolCall{{ID: id, Name: "git-land", Args: map[string]any{"message": "Land the task"}}}}
+	}
+	o := worktreeOptions(t, repo, land("a"), fake.Turn{Content: "done"}, fake.Turn{Content: "checked"}, land("b"), fake.Turn{Content: "done"})
+	s, err := New(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	w := s.Worktree()
+	for i := range 205 {
+		must.WriteFile(t, filepath.Join(repo, fmt.Sprintf("other-%03d", i)), []byte("their change"), 0644)
+	}
+	git(repo, "add", "other-*")
+	git(repo, "commit", "-qm", "concurrent work")
+	base := git(repo, "rev-parse", "HEAD")
+	must.WriteFile(t, filepath.Join(w.Path, "task-a"), []byte("mine"), 0644)
+	git(w.Path, "add", "task-a")
+	git(w.Path, "commit", "-qm", "first task change")
+	must.WriteFile(t, filepath.Join(w.Path, "task-b"), []byte("also mine"), 0644)
+	turn := func(session *Session, want string) {
+		t.Helper()
+		if err := session.Send("check these changes"); err != nil {
+			t.Fatal(err)
+		}
+		(&rig{t: t, s: session}).drain("y")
+		totals, err := (Store{Dir: o.Paths.SessionsDir}).Totals(s.ID())
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := totals.Files
+		if files == nil {
+			t.Fatal("missing comparison")
+		}
+		var names []string
+		for _, f := range files.Files {
+			names = append(names, f.Path)
+		}
+		if files.Omitted != 0 || strings.Join(names, ",") != want {
+			t.Fatalf("got %d paths and %d omitted, want only %s", len(names), files.Omitted, want)
+		}
+		raw, err := json.Marshal(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), `"state":"local only"`) {
+			t.Fatalf("missing local receipt: %s", raw)
+		}
+	}
+	turn(s, "task-a,task-b")
+	head := git(repo, "rev-parse", "main")
+	if git(repo, "rev-parse", "main~2") != base {
+		t.Fatal("both task commits should follow the new base")
+	}
+	var receipt map[string]any
+	for _, ev := range s.EventsSoFar() {
+		if string(ev.Kind) == "worktree.land" {
+			if err := ev.Decode(&receipt); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if receipt["head"] != head || receipt["base"] != base || receipt["original"] == head {
+		t.Fatalf("wrong range: %v", receipt)
+	}
+	s.Close()
+	o.Repo = ""
+	resumed, err := Resume(o, s.ID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resumed.Close()
+	turn(resumed, "task-a,task-b")
+	git(resumed.Repo(), "rm", "-q", "task-a")
+	turn(resumed, "task-b")
 }

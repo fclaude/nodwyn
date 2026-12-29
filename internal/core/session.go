@@ -7,6 +7,7 @@ package core
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -49,12 +50,12 @@ type Session struct {
 	mu         sync.Mutex
 	busy       bool
 	turnCancel context.CancelFunc
-	// sends are the messages queued behind the running turn (Queue, Steer),
+	// sends are the messages queued behind the running turn (Queue, Correct, Steer),
 	// the next one first. endTurn starts the first when the turn ends and
 	// Abort discards them. queueRev counts their changes (Queued), and
 	// queueMu keeps the announcements of the queue in the order of its
 	// changes (announceQueue).
-	sends    []string
+	sends    []pendingSend
 	queueRev uint64
 	queueMu  sync.Mutex
 	// attaching: an attachment is being added, perhaps waiting for an
@@ -281,39 +282,90 @@ func (s *Session) sendWork(text string, required bool) func(context.Context) err
 	return func(ctx context.Context) error { return s.turn(ctx, text, required, !required) }
 }
 
+type sendMode int
+
+const (
+	sendQueued sendMode = iota
+	sendCorrection
+	sendInterrupt
+)
+
+type pendingSend struct {
+	text string
+	mode sendMode
+}
+
+// Correct supplies a correction at the next control request. If the model
+// has already finished, it runs as the next turn, ahead of queued follow-ups.
+func (s *Session) Correct(text string) error { return s.sendWhenBusy(text, sendCorrection) }
+
+// deliverCorrections runs on the turn goroutine with no tool results due.
+// A harness message reaches the window as user text without starting a new
+// checkpoint, dropping the plan or resetting the turn budget.
+func (s *Session) deliverCorrections(ctx context.Context) error {
+	s.mu.Lock()
+	n := 0
+	for n < len(s.sends) && s.sends[n].mode == sendCorrection {
+		n++
+	}
+	if n == 0 || ctx.Err() != nil {
+		s.mu.Unlock()
+		return nil
+	}
+	batch := s.sends[:n:n]
+	s.sends = s.sends[n:]
+	s.queueRev++
+	s.mu.Unlock()
+	s.announceQueue()
+	for _, msg := range batch {
+		if _, err := s.Record(log.KindHarnessMsg, log.HarnessMsg{Text: msg.text, Correction: true}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Queue sends text once the running turn has ended, after any message
 // queued before it, and returns at once; on an idle session it is Send. It
 // is refused where Send is: with no model chosen, while an attachment or a
 // model switch holds the session, and once it is closed. A plain Send while a
 // turn runs is still refused, so queueing is a choice made per message.
-func (s *Session) Queue(text string) error { return s.sendWhenBusy(text, false) }
+func (s *Session) Queue(text string) error { return s.sendWhenBusy(text, sendQueued) }
 
 // Steer stops the running turn, as Abort does, and sends text as the next
 // one, ahead of what is queued, which stays queued; on an idle session it is
 // Send. A turn that is stopped keeps its plan (ADR 35), so the text may be a
 // correction of it. A second steer before the first has run goes ahead of it.
-func (s *Session) Steer(text string) error { return s.sendWhenBusy(text, true) }
+func (s *Session) Steer(text string) error { return s.sendWhenBusy(text, sendInterrupt) }
 
-// sendWhenBusy is Queue and Steer: the decision whether a turn is running is
+// sendWhenBusy serves Queue, Correct and Steer: the decision whether a turn is running is
 // taken under s.mu, with the one endTurn takes before it ends the session's
 // busy, so a message is never queued behind a turn that has already looked
 // for it.
-func (s *Session) sendWhenBusy(text string, steer bool) error {
+func (s *Session) sendWhenBusy(text string, mode sendMode) error {
 	if err := s.modelAvailable(); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	if s.busyWith() == holdTurn {
-		if steer {
-			s.sends = append([]string{text}, s.sends...)
-		} else {
-			s.sends = append(s.sends, text)
+		msg := pendingSend{text, mode}
+		i := len(s.sends)
+		switch mode {
+		case sendInterrupt:
+			i = 0
+		case sendCorrection:
+			// An explicit interrupt already accepted must still run first.
+			i = 0
+			for i < len(s.sends) && s.sends[i].mode != sendQueued {
+				i++
+			}
 		}
+		s.sends = slices.Insert(s.sends, i, msg)
 		s.queueRev++
 		cancel := s.turnCancel
 		s.mu.Unlock()
 		s.announceQueue()
-		if steer {
+		if mode == sendInterrupt {
 			cancel()
 		}
 		return nil
@@ -491,7 +543,7 @@ func (s *Session) launchLocked(work func(context.Context) error, run *log.Schedu
 // reports it, until it has been applied or has failed to be: applyQueued
 // clears it together with the change it makes.
 //
-// A message queued behind the turn (Queue, Steer) runs next, on the model
+// A message queued behind the turn (Queue, Correct, Steer) runs next, on the model
 // just applied, and busy is never cleared between the two, so no other send
 // slips in and no client sees the session idle. endTurn reports whether it
 // started such a turn; the caller then does not announce idle, since the next
@@ -513,7 +565,7 @@ func (s *Session) endTurn() (continued bool) {
 			s.mu.Unlock()
 			return false
 		}
-		text := s.sends[0]
+		text := s.sends[0].text
 		s.sends = s.sends[1:]
 		s.queueRev++
 		s.launchLocked(s.sendWork(text, false), nil)
@@ -571,7 +623,11 @@ func (s *Session) holdSwitching() (done func()) {
 func (s *Session) Queued() event.QueueInfo {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return event.QueueInfo{Revision: s.queueRev, Messages: append([]string{}, s.sends...)}
+	texts := make([]string, len(s.sends))
+	for i, msg := range s.sends {
+		texts[i] = msg.text
+	}
+	return event.QueueInfo{Revision: s.queueRev, Messages: texts}
 }
 
 // announceQueue tells every client what the queue holds after a change,

@@ -15,6 +15,7 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/guard"
+	"github.com/fclaude/nodwyn/internal/log"
 	"github.com/fclaude/nodwyn/internal/prim"
 )
 
@@ -500,10 +501,12 @@ func (s *server) worktreeDiff(p worktreeDiffParams, _ *peer) (any, *rpcError) {
 	var err error
 	s.slow("", func() {
 		if w := owned.session.Worktree(); w != nil {
-			o := prim.DefaultOptions(w.Path)
-			o.Private = []string{s.options.Paths.ConfigDir, s.options.Paths.DataDir}
 			result.Base = w.BaseCommit
-			result.Changes, result.Omitted, err = prim.ChangedSince(ctx, o, w.BaseCommit, maxVersionDiffBytes, maxReviewDiffBytes)
+			var receipt *log.Landing
+			result.Changes, result.Omitted, receipt, err = owned.session.WorktreeChanges(ctx, maxVersionDiffBytes, maxReviewDiffBytes)
+			if receipt != nil {
+				result.Base = receipt.Base
+			}
 			return
 		}
 		var since time.Time

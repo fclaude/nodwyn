@@ -683,7 +683,7 @@ check(async () => {
 
   // ---------- a message queued or steered while a response is held ----------
   // Send steers while a response runs. Queue sends the reply to wait for the
-  // response's end, while Send stops the response and sends it next; each is
+  // response's end, while Interrupt stops the response and sends it next; each is
   // one session.send with its mode, and the text shows as queued until its
   // own user.msg arrives.
   const userTexts = () => page.$$eval(".transcript .turn.user .you-text", (els) => els.map((e) => e.textContent));
@@ -713,7 +713,7 @@ check(async () => {
   assert.strictEqual(await page.isDisabled("button[aria-label='Send']"), true, "Steer is on after its message was sent");
   await page.screenshot({ path: `${out}/models-conversation-queued-message.png` });
   await page.fill("#reply", "then");
-  await page.click("button[aria-label='Send']");
+  await page.click("#reply-interrupt");
   await until("the steer call", async () => sent.of("session.send").length === calls + 2);
   assert.deepStrictEqual(sent.of("session.send").at(-1), { id, text: "then", mode: "steer" });
   // The response held is stopped and the steering message is the next turn,
@@ -733,7 +733,9 @@ check(async () => {
   const beforeEnter = sent.of("session.send").length;
   await page.press("#reply", "Enter");
   await until("Enter to steer", async () => sent.of("session.send").length === beforeEnter + 1);
-  assert.deepStrictEqual(sent.of("session.send").at(-1), { id, text: "steer with Enter", mode: "steer" });
+  assert.deepStrictEqual(sent.of("session.send").at(-1), { id, text: "steer with Enter", mode: "correct" });
+  await until("the correction to wait", async () => (await queuedTexts()).includes("steer with Enter"));
+  assert.strictEqual(await waiting(), 1, "Send interrupted the response");
   await fetch(`${chatBase}/_fake/release`, { method: "POST" });
   await until("the Enter message to finish", async () => (await userTexts()).includes("steer with Enter") && (await page.$eval(".task-head .pill", (p) => p.textContent)) === "Idle");
   step("Queue waits; Send and Enter steer a running response");

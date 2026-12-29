@@ -22,6 +22,10 @@ type turnState struct {
 	// Each keeps the calls that were pending when it opened; they wait,
 	// unanswered, until it folds (a sub-agent answering the model's call).
 	contexts [][]pendingCall
+	// A lasting compaction continues the main conversation. Temporary
+	// helpers nested inside it must never consume a correction.
+	mainDepth    int
+	conversation bool
 	// plan is the plan recorded this turn, with its marks.
 	plan log.Plan
 }

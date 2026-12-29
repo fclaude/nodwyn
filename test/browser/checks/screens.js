@@ -489,7 +489,7 @@ check(async () => {
     assert.ok(await send.isDisabled(), `${name}: Send stayed on while its call was pending`);
     assert.ok(await page.locator("#reply-queue").isDisabled(), `${name}: Queue stayed on while Send was pending`);
     await page.press("#reply", "Enter");
-    assert.deepStrictEqual(await page.evaluate(() => window.workingComposer.calls), [{ id: "reply-working", text: "A correction", mode: "steer" }], `${name}: Enter duplicated the pending send`);
+    assert.deepStrictEqual(await page.evaluate(() => window.workingComposer.calls), [{ id: "reply-working", text: "A correction", mode: "correct" }], `${name}: Enter duplicated the pending send`);
     await page.evaluate(() => window.workingComposer.release({}));
     await until(`${name}: the sent draft clears`, async () => await page.inputValue("#reply") === "");
     assert.ok(await send.isDisabled(), `${name}: an empty sent draft stayed enabled`);
@@ -498,7 +498,7 @@ check(async () => {
     await send.click();
     await until(`${name}: the refused draft is usable`, async () => await send.isEnabled());
     assert.strictEqual(await page.inputValue("#reply"), "Keep this draft", `${name}: a refused correction lost the draft`);
-    assert.deepStrictEqual(await page.evaluate(() => window.workingComposer.calls.at(-1)), { id: "reply-working", text: "Keep this draft", mode: "steer" });
+    assert.deepStrictEqual(await page.evaluate(() => window.workingComposer.calls.at(-1)), { id: "reply-working", text: "Keep this draft", mode: "correct" });
   };
   await shoot("reply-working", { width: 1280, height: 800 }, "light", working("reply-working"));
   await shoot("reply-working-phone", { width: 390, height: 844 }, "dark", working("reply-working-phone"));

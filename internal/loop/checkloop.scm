@@ -40,7 +40,9 @@
   (set! checkloop-request (format "~a" request))
   (checkloop-base-turn-start request))
 
-(define second-look-rounds 8)
+;; Both readers of a queue bug exhausted eight rounds, then spent
+;; requests wrapping up. One reported delivery work it could not do.
+(define second-look-rounds 4)
 
 ;; The helper reads the request blind first: asked with the model's check in
 ;; view, it adopted the check's reading (hrcel-2: "the issue asks that
@@ -49,10 +51,10 @@
 ;; any output it shows to the input that gives it; a second compares that
 ;; reading with the check.
 (define second-look-read-system
-  "You read a request carefully and literally, for someone who will check their own reading against yours. From the request alone, state what it shows and asks: every example exactly as written, character for character; where the request shows outputs (printed text, errors, results) rather than the inputs behind them, work out which inputs would produce each output shown, especially the wrong or unwanted one, and say what makes you think so; and the cases the request implies but does not spell out. You can read and search files inside the repository to understand how inputs become outputs, nothing outside it; you cannot run or change anything. Answer with your reading, most important first.")
+  "You read a request carefully and literally, for someone who will check their own reading against yours. From the request alone, state what it shows and asks: every example exactly as written, character for character; where the request shows outputs (printed text, errors, results) rather than the inputs behind them, work out which inputs would produce each output shown, especially the wrong or unwanted one, and say what makes you think so; and the cases the request implies but does not spell out. You can read and search files inside the repository to understand how inputs become outputs, nothing outside it; you cannot run or change anything. Focus on the reported symptom. Ignore delivery instructions such as editing, testing, committing or pushing. Return one concrete reproduction scenario with expected and observed behaviour, or the one missing fact needed to construct it.")
 
 (define second-look-compare-system
-  "You compare two readings of a request: an independent careful reading, and someone's check script for it, which does not show the problem the request reports. List concrete differences: inputs written differently (names, symbols, characters, encodings, types, values, options), cases the reading has that the check does not try, and assumptions in the check that the request does not support. For each, say exactly what to try. You can read and search files inside the repository, nothing outside it; the check script is shown to you in full. You cannot run or change anything. Answer with the list, most likely first.")
+  "You compare two readings of a request: an independent careful reading, and someone's check script for it, which does not show the problem the request reports. List concrete differences: inputs written differently (names, symbols, characters, encodings, types, values, options), cases the reading has that the check does not try, and assumptions in the check that the request does not support. For each, say exactly what to try. You can read and search files inside the repository, nothing outside it; the check script is shown to you in full. You cannot run or change anything. Ignore delivery instructions. Return the single most likely difference and one concrete check that should fail before the fix, or name the missing fact.")
 
 (define second-look-tools
   (filter (lambda (t) (guard (e (else #f)) (primitive-info t) #t))
@@ -60,7 +62,7 @@
 
 (define (second-look-ask system task)
   (guard (e (else (string-append "(the helper failed: " (format "~a" (assoc-ref e 'message "")) ")")))
-    (sub-agent system task second-look-tools "second-look" (list (cons 'rounds second-look-rounds)))))
+    (sub-agent system task second-look-tools "second-look" (list (cons 'rounds second-look-rounds) (cons 'synthesise #t)))))
 
 ;; The tool reads the check only where the session may read: a path the
 ;; repository-pin guard refuses does not raise, it ends the turn (q4-hrcel-1,
