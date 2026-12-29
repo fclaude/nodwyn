@@ -1338,7 +1338,8 @@ loaded after the files above in this order. Each wraps `run-calls` (and
   reads the request alone and another compares that reading with the check,
   proposing one concrete failing check or naming the missing fact.
   Each sees how many of four tool rounds remain and gets one final
-  request without tools if it spends them all.
+  request without tools if it spends them all. A truncated reply consumes a round.
+  The final request is never retried.
 
 ### 9.7 Per-model tuning
 

@@ -139,9 +139,16 @@
           ((pair? tools) (ask-model model (list (cons 'tools tools))))
           ((equal? model "control") (ask-model))
           (else (ask-model model '()))))
+  ;; A cut-off reply used to spend two unseen retries even on the final
+  ;; synthesis. Each reader owns its retries, including the tools-off call.
+  (define (read-once left)
+    (when turn-stopping (error "the turn is stopping"))
+    (add-message (if (<= left 0)
+                     "No tool rounds left. Give one concrete scenario or the missing fact now."
+                     (format "~a tool rounds left, then one answer without tools." left)))
+    (model-turn model (list (cons 'tools (if (or (<= left 0) (null? tools)) #f tools)))))
   (narrow-context system (cond ((pair? name) (car name)) (agent-label agent-label) (else "sub-agent")))
   (add-message task)
-  (when synthesise (add-message (format "~a tool rounds left, then one answer without tools." max-rounds)))
   ;; A failure on the way (a model that does not answer, say) folds the
   ;; context before it reaches the caller, so a caller that goes on (delegate,
   ;; second-look) does so in its own context. The clause's test folds and is
@@ -150,9 +157,15 @@
   (guard (e ((begin (guard (ignored (else #f)) (fold-context)) #f) #f))
     ;; last and runs: the latest call run and how many times in a row;
     ;; warned: a repeat was already skipped.
-    (let loop ((reply (ask)) (rounds 0) (last "") (runs 0) (warned #f))
+    (let loop ((reply (if synthesise (read-once max-rounds) (ask))) (rounds 0) (last "") (runs 0) (warned #f))
       (let ((calls (assoc-ref reply 'tool-calls '())))
         (cond
+         ((and synthesise (null? calls) (equal? (assoc-ref reply 'done "") "length"))
+          (if (< rounds max-rounds)
+              (begin
+                (add-message output-cut-message)
+                (loop (read-once (- max-rounds rounds 1)) (+ rounds 1) last runs warned))
+              (begin (fold-context) "The helper's final reading was cut off.")))
          ((null? calls)
           (fold-context)
           (string-trim (assoc-ref reply 'content "")))
@@ -190,11 +203,7 @@
                        (unless (null? run)
                          (run-calls (reverse run)))
                        (let ((left (- max-rounds (+ rounds 1))))
-                         (when synthesise
-                           (add-message (if (= left 0)
-                                            "No tool rounds left. Give one concrete scenario or the missing fact now."
-                                            (format "~a tool rounds left." left))))
-                         (loop (if (and synthesise (= left 0)) (ask-model model '((tools . #f))) (ask))
+                         (loop (if synthesise (read-once left) (ask))
                                (+ rounds 1) last runs (or warned (pair? repeats))))))))))))))
 
 

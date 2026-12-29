@@ -41,7 +41,7 @@ to earn its place in a measurement, or keep a run safe. Otherwise it is left out
 |---|---|---|
 | A turn ends with no file changed | It is asked once whether the request needs a change | A run |
 | Two malformed command lines within four calls, with no valid shell-exec between them | Ask for an executable and argument array or a file tool. Different commands caused 42 rejections in one review. | Every session |
-| A second look at a failed reproduction | Each reader gets four tool rounds and one text answer about the symptom. Two exhausted readers had spent 20 requests. | Interactive code tasks |
+| A second look at a failed reproduction | Each reader gets four tool rounds and one text answer about the symptom. Truncation retries count against those rounds. Retrying the final answer used to exceed the limit. Two exhausted readers had spent 20 requests. | Interactive code tasks |
 | Six test commands in a row did not run | It may finish and say so | A run |
 | Twelve rounds that only looked | Write down what was found, and start | A session nobody answers |
 | Three rounds of long thinking and no edit | Write the design down, then edit | Every session |

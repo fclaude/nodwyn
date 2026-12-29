@@ -154,7 +154,7 @@ No answer of yours changes these from inside a task.
   the turn to end ([35](adr/0035-chat-is-the-way-to-work.md)).
 - **Repeated shell format errors** prompt an explicit argument list. A
   second look reserves a final answer after at most four tool rounds per
-  helper ([32](adr/0032-working-habits.md)).
+  helper, including retries for truncated replies ([32](adr/0032-working-habits.md)).
 
 ## What stops a task
 

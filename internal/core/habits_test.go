@@ -633,3 +633,28 @@ func TestSecondLookReservesTheLastRequest(t *testing.T) {
 		}
 	}
 }
+
+// An interactive second look must bound requests, even if both readers
+// repeatedly hit the output limit, including on their final answers.
+func TestSecondLookCountsTruncatedReplies(t *testing.T) {
+	turns := []fake.Turn{{ToolCalls: []fake.ToolCall{{ID: "look", Name: "second-look", Args: map[string]any{"check": "main.go", "saw": "the check passes"}}}}}
+	for range 10 {
+		turns = append(turns, fake.Turn{DoneReason: "length", Content: "partial"})
+	}
+	r := strategyRig(t, "", 20, append(turns, fake.Turn{Content: "done"})...)
+	if err := r.turn("the queue stalls"); err != "" {
+		t.Fatal(err)
+	}
+	if len(r.srv.Requests) != 12 {
+		t.Fatalf("requests: %d", len(r.srv.Requests))
+	}
+	for i := 1; i <= 10; i++ {
+		req := r.srv.Requests[i]
+		if (len(req.Tools) == 0) != (i%5 == 0) {
+			t.Fatalf("wrong tool offer on request %d", i)
+		}
+	}
+	if !strings.Contains(string(r.srv.Requests[11].Raw), "final reading was cut off") {
+		t.Fatal("a truncated answer passed as a completed review")
+	}
+}
