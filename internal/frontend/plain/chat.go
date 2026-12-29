@@ -612,7 +612,15 @@ func (c *Chat) secretInput(p event.SecretPrompt) {
 	if !ok {
 		line = ""
 	}
-	_ = c.call("session.secret", map[string]any{"prompt_id": p.ID, "secret": line}, nil)
+	// A refused answer is said, not dropped: "cancelled" below must not
+	// claim a cancel that never arrived, and a failed store must not look
+	// stored. Every refusal the daemon can give this answer is one a
+	// retry would get again (the prompt is gone, its turn has ended, or
+	// this connection may not answer), so none is made.
+	if err := c.call("session.secret", map[string]any{"prompt_id": p.ID, "secret": line}, nil); err != nil {
+		fmt.Fprintf(c.Out, "credential-register: %s\n", err)
+		return
+	}
 	if line == "" {
 		fmt.Fprintln(c.Out, "cancelled")
 	}

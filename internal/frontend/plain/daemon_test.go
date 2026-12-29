@@ -3,6 +3,7 @@ package plain
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/fclaude/nodwyn/internal/config"
 	"github.com/fclaude/nodwyn/internal/core"
+	"github.com/fclaude/nodwyn/internal/event"
 	"github.com/fclaude/nodwyn/internal/frontend/rpc"
 	"github.com/fclaude/nodwyn/internal/keychain"
 	"github.com/fclaude/nodwyn/internal/llm"
@@ -262,5 +264,78 @@ func TestNoConfirmCancelsASecretPromptWithoutReadingALine(t *testing.T) {
 	}
 	if list := store.List(); len(list) != 0 {
 		t.Fatalf("a credential was stored: %v", list)
+	}
+}
+
+// A secret answer the daemon refuses is said, and no "cancelled" is
+// printed for a cancel that never arrived. Another client answers the
+// prompt first, so line mode's own cancel fails: the credential the
+// other client stored stays stored, and line mode must not tell the
+// person their cancel settled anything.
+func TestARefusedSecretAnswerIsSaid(t *testing.T) {
+	model := fake.NewT(t)
+	o := testOptions(t, model.URL)
+	store, err := keychain.Create(filepath.Join(t.TempDir(), "keychain"), keychain.FastKDF, []byte("test-passphrase"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Keychain = store
+	client, socket := testDaemon(t, o)
+	id := openTask(t, client, o.Repo)
+	// A second client watches the task, so it can answer the prompt
+	// before line mode does.
+	other := dial(t, socket)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := other.Call(ctx, "session.subscribe", map[string]any{"id": id}, nil); err != nil {
+		t.Fatal(err)
+	}
+	input, typing := io.Pipe()
+	out := &screen{}
+	chat := &Chat{Client: client, ID: id, In: input, Out: out}
+	done := make(chan error, 1)
+	go func() { done <- chat.Run(context.Background()) }()
+	out.waitFor(t, "you> ", 1)
+	if _, err := typing.Write([]byte(":eval (credential-register \"svc\")\n")); err != nil {
+		t.Fatal(err)
+	}
+	out.waitFor(t, "credential-register: svc", 1)
+	// The other client answers the prompt line mode is still reading.
+	var prompt event.SecretPrompt
+	for {
+		ev, err := other.Next(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ev.Kind != event.PromptSecret {
+			continue
+		}
+		if err := json.Unmarshal(ev.Payload, &prompt); err != nil {
+			t.Fatal(err)
+		}
+		break
+	}
+	if err := other.Call(ctx, "session.secret", map[string]any{"id": id, "prompt_id": prompt.ID, "secret": "stored-elsewhere"}, nil); err != nil {
+		t.Fatalf("the other client could not answer the prompt: %v", err)
+	}
+	// Line mode's cancel now arrives too late: the prompt is gone.
+	if _, err := typing.Write([]byte("\n")); err != nil {
+		t.Fatal(err)
+	}
+	typing.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "no pending secret prompt") {
+		// Not fatal: the false "cancelled" below must show on the
+		// unfixed code too.
+		t.Errorf("the refused answer was not said:\n%s", got)
+	}
+	if strings.Contains(got, "cancelled") {
+		t.Fatalf("a cancel that never arrived was reported as done:\n%s", got)
+	}
+	if list := store.List(); len(list) != 1 {
+		t.Fatalf("the credential the other client stored is gone: %v", list)
 	}
 }
