@@ -130,9 +130,18 @@ func (c *cli) only(command string, allowed ...string) error {
 func (c *cli) afterCommand(command string) error {
 	for _, arg := range c.rest() {
 		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		if strings.HasPrefix(arg, "-") && c.fs.Lookup(name) != nil {
-			return fmt.Errorf("%s: put --%s before %s", command, name, command)
+		if !strings.HasPrefix(arg, "-") || c.fs.Lookup(name) == nil {
+			continue
 		}
+		// A flag no command takes any more is refused with where its setting
+		// is now, not with advice to move it before the command, which
+		// refuses it in that position too.
+		for _, u := range unhosted {
+			if name == u.flag {
+				return fmt.Errorf("%s: --%s is no longer taken: %s", command, u.flag, u.instead)
+			}
+		}
+		return fmt.Errorf("%s: put --%s before %s", command, name, command)
 	}
 	return nil
 }

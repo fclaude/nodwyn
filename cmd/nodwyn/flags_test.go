@@ -36,6 +36,9 @@ func TestSharedFlagsAreRefusedWhereTheyDoNothing(t *testing.T) {
 		{[]string{"replay", "ID", "--show-thinking"}, "replay: put --show-thinking before replay"},
 		{[]string{"chat", "--repo", "/tmp"}, "chat: put --repo before chat"},
 		{[]string{"chat", "garbage"}, `chat: unexpected argument "garbage"`},
+		{[]string{"chat", "--url", "x"}, "chat: --url is no longer taken"},
+		{[]string{"sessions", "--url", "x"}, "sessions: --url is no longer taken"},
+		{[]string{"--url", "x", "chat"}, "chat: --url is no longer taken"},
 	} {
 		out, err := run(c.args...)
 		if err == nil || !strings.Contains(out, c.want) {

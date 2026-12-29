@@ -22,7 +22,8 @@ import (
 
 // unhosted are the flags line mode took while it ran its session in its own
 // process, which a task in the daemon has no form for (ADR 30, amended
-// 2026-10-17): each is refused, saying where its setting is now. Its limit
+// 2026-10-17): each is refused, saying where its setting is now, whether it
+// is written before the command (here) or after it (afterCommand). Its limit
 // flags are the task's own limits again (ADR 49, amended 2026-10-27).
 var unhosted = []struct{ flag, instead string }{
 	{"url", "the daemon reaches only the servers config.toml names: set this one as [control]'s url, or add a [models.NAME] on it and pass --model NAME"},
